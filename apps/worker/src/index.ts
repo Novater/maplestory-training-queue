@@ -18,15 +18,46 @@ async function body<T>(req: Request): Promise<T | null> {
 
 /** Mutating API calls from the web must come from our own pages. */
 function sameOrigin(env: Env, req: Request): boolean {
+  // Bearer requests (the overlay) carry no cookie, so they can't be forged cross-site.
   if (req.method === 'GET' || req.headers.get('authorization')) return true;
   const origin = req.headers.get('origin');
   return !origin || origin === new URL(env.APP_URL).origin || origin === new URL(req.url).origin;
+}
+
+/** The overlay app's web view loads the UI from its own origin and calls the API with a bearer token. */
+const APP_ORIGINS = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost']);
+
+function withCors(req: Request, res: Response): Response {
+  const origin = req.headers.get('origin');
+  if (!origin || !APP_ORIGINS.has(origin) || res.status === 101) return res;
+  const r = new Response(res.body, res);
+  r.headers.set('access-control-allow-origin', origin);
+  r.headers.set('vary', 'origin');
+  return r;
 }
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
+    const origin = req.headers.get('origin');
+    if (req.method === 'OPTIONS' && origin && APP_ORIGINS.has(origin)) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-origin': origin,
+          'access-control-allow-methods': 'GET, POST, PUT, DELETE',
+          'access-control-allow-headers': 'authorization, content-type',
+          'access-control-max-age': '86400',
+          vary: 'origin',
+        },
+      });
+    }
+    return withCors(req, await route(req, env, url, path));
+  },
+} satisfies ExportedHandler<Env>;
+
+async function route(req: Request, env: Env, url: URL, path: string): Promise<Response> {
     try {
       if (path.startsWith('/auth/')) return await authRoutes(env, req, path);
       if (path.startsWith('/api/')) {
@@ -39,8 +70,7 @@ export default {
       console.error(e);
       return errorJson(500, 'server_error');
     }
-  },
-} satisfies ExportedHandler<Env>;
+}
 
 // ---------- /auth ----------
 

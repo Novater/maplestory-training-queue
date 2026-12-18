@@ -1,0 +1,7 @@
+[package]
+name = "tq-loopback"
+version = "0.1.0"
+edition = "2021"
+description = "Receives the session token from the browser after sign-in, on a loopback port"
+
+[dependencies]

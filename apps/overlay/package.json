@@ -1,0 +1,12 @@
+{
+  "name": "@tq/overlay",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon app-icon.png",
+    "test": "cd loopback && cargo test"
+  },
+  "devDependencies": { "@tauri-apps/cli": "^2.2.0" }
+}

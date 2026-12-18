@@ -4,3 +4,4 @@ dist
 target
 *.log
 .dev.vars
+apps/overlay/src-tauri/gen

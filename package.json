@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "pnpm -r --if-present test",
+    "test": "pnpm --filter @tq/protocol test && pnpm --filter @tq/worker test && pnpm --filter @tq/overlay test",
     "build": "pnpm --filter @tq/web build",
     "dev": "pnpm --filter @tq/web build && pnpm --filter @tq/worker dev",
+    "e2e": "node e2e/flow.mjs",
+    "deploy": "pnpm --filter @tq/web build && pnpm --filter @tq/worker deploy",
+    "overlay:build": "pnpm --filter @tq/overlay build",
     "typecheck": "pnpm -r --if-present typecheck"
   },
   "packageManager": "pnpm@9.15.0"

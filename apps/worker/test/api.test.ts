@@ -108,6 +108,34 @@ describe('sign-in and invites', () => {
   });
 });
 
+describe('overlay app access', () => {
+  it('answers CORS preflight for the app origin and accepts bearer tokens', async () => {
+    const pre = await worker.fetch(`${BASE}/api/me`, { method: 'OPTIONS', headers: { origin: 'http://tauri.localhost', 'access-control-request-headers': 'authorization' } });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-origin')).toBe('http://tauri.localhost');
+    await invite('TESTCD23');
+    const cookie = await signIn('bearer');
+    const token = cookie.slice(4);
+    const r = await worker.fetch(`${BASE}/api/me`, { headers: { origin: 'http://tauri.localhost', authorization: `Bearer ${token}` } });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('access-control-allow-origin')).toBe('http://tauri.localhost');
+    const t = (await (await worker.fetch(`${BASE}/api/ticket`, { method: 'POST', headers: { authorization: `Bearer ${token}` } })).json()) as { ticket: string };
+    const ws = await worker.fetch(`${BASE}/ws/inbox?ticket=${encodeURIComponent(t.ticket)}`, { headers: { upgrade: 'websocket' } });
+    expect(ws.status).toBe(101);
+  });
+  it('sends the overlay its token on the loopback port after sign-in', async () => {
+    await invite('TESTCD23');
+    const r = await worker.fetch(`${BASE}/auth/dev?name=ovl&invite=TESTCD23&client=overlay&port=45678`, { redirect: 'manual' });
+    expect(r.headers.get('location')).toMatch(/^http:\/\/127\.0\.0\.1:45678\/done\?token=/);
+  });
+  it('rejects cross-site cookie writes', async () => {
+    await invite('TESTCD23');
+    const cookie = await signIn('csrf');
+    const r = await worker.fetch(`${BASE}/api/profile`, { method: 'PUT', headers: { cookie, origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{}' });
+    expect(r.status).toBe(403);
+  });
+});
+
 describe('queue over WebSockets', () => {
   it('runs the join, call, seat flow with per-viewer deltas and inbox alerts', async () => {
     await invite('TESTCD23');
