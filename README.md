@@ -1,0 +1,152 @@
+# Training queue
+
+A fair, live waiting line for MapleStory Classic training spots, with a game overlay.
+It implements the PRD and engineering design in the "MapleStory Classic training queue PRD" Google Doc.
+
+- **Web app**: sign in with an invite code (Google or Discord), lobby, queue page for the leader and members, admin page. Works on a phone.
+- **Overlay**: a small see-through, always-on-top window for Windows (Tauri 2) with every key flow, hotkeys, click-through and alerts. The same overlay also runs in a browser at `/overlay.html`.
+- **Backend**: one Cloudflare Worker, plus a Durable Object for each queue, a lobby object and an inbox object for each player. Account data is in D1.
+
+## What's in the repo
+
+```
+packages/protocol   Queue rules (pure engine), message types, per-viewer views, deltas, client sync
+apps/worker         Cloudflare Worker: auth, invites, profiles, maps, Queue/Lobby/Inbox Durable Objects
+apps/web            Preact + signals UI with GM2 styles (Material Components for the Web, static CSS)
+                    index.html = web app, overlay.html = overlay UI (also loaded by the Tauri app)
+apps/overlay        Tauri 2 app (src-tauri) and the loopback sign-in crate (loopback)
+e2e/flow.mjs        Three-player end-to-end test in real Chrome
+.github/workflows   Tests, and a Windows build that produces the overlay installer
+```
+
+The queue engine (`packages/protocol/src/engine.ts`) is the single source of truth for the rules. The queue object runs it for every message. The leader's client runs the same code to show its own action at once, and rolls the action back if the server rejects it.
+
+## Run it locally
+
+Needs Node 22 and pnpm 9.
+
+```sh
+pnpm install
+cp apps/worker/.dev.vars.example apps/worker/.dev.vars   # sets DEV_LOGIN=1 and a local secret
+pnpm dev                                                 # builds the UI, applies migrations, starts http://localhost:8787
+pnpm --filter @tq/worker invite -- --admin               # prints an admin invite code (local database)
+```
+
+Open http://localhost:8787. With `DEV_LOGIN=1` the sign-in page has a **Dev sign-in** box, so you can try everything without Google or Discord keys. Use a different test name in each browser profile to play several players.
+
+To work on the UI with hot reload, keep `pnpm dev` running and run `pnpm --filter @tq/web dev` (http://localhost:5173, which proxies the API).
+
+## Tests
+
+```sh
+pnpm test        # engine (35), backend on the local Workers runtime (15), Rust sign-in hand-off (5)
+pnpm e2e <adminInvite> <memberInvite> http://localhost:8787   # needs `pnpm dev` running and Playwright + Chrome
+```
+
+The end-to-end run signs in a leader and three players, and covers 19 checks:
+
+- joining and member positions;
+- call, On my way, seat, no-show and swap out;
+- Who's training;
+- a fill ping to a subscriber, then Keep and Release;
+- the member and leader overlays, and the overlay's `A` hotkey;
+- reloading to the current state;
+- closing the queue.
+
+## Deploy (Cloudflare)
+
+1. `npx wrangler login`, then `npx wrangler d1 create training-queue`. Put the printed `database_id` in `apps/worker/wrangler.jsonc`.
+2. Set `APP_URL` in `wrangler.jsonc` to your public URL, e.g. `https://training-queue.<you>.workers.dev`, or a custom domain.
+3. Secrets (run in `apps/worker`):
+   ```sh
+   npx wrangler secret put SESSION_SECRET        # any long random string
+   npx wrangler secret put GOOGLE_CLIENT_ID      # and GOOGLE_CLIENT_SECRET
+   npx wrangler secret put DISCORD_CLIENT_ID     # and DISCORD_CLIENT_SECRET
+   ```
+   You need at least one of Google or Discord. Never set `DEV_LOGIN` in production.
+4. `pnpm deploy`. This builds the UI, applies the D1 migrations and deploys.
+5. Make the first admin: `pnpm --filter @tq/worker invite -- --admin --remote`. Sign in with that code, then create more invites on the **Admin** page.
+
+**Google sign-in.** In Google Cloud Console, go to APIs & Services, then Credentials, and create an OAuth client ID of type Web application.
+- Authorized redirect URI: `<APP_URL>/auth/google/callback`.
+- Scope used: `openid` only. The app stores the account id, never the email address.
+
+**Discord sign-in.** In the Discord Developer Portal, open your application and go to OAuth2.
+- Add the redirect `<APP_URL>/auth/discord/callback`.
+- Scope used: `identify`.
+
+## The overlay app (Windows)
+
+The overlay is a Tauri 2 app that loads `overlay.html` from the build. Players install it once.
+
+**Easiest: build on GitHub.** Push this repo to GitHub, open **Actions → Overlay (Windows) → Run workflow**, and enter your deployed `APP_URL`. A few minutes later the run has `Training Queue Overlay_0.1.0_x64-setup.exe` and an `.msi` to download. Pushing a tag like `v0.1.0` also attaches them to a GitHub release.
+
+**Or build on a Windows PC:**
+
+1. Install Node 22, pnpm, Rust (rustup) and the Visual Studio 2022 C++ Build Tools. WebView2 is already on Windows 10 and 11.
+2. Run:
+   ```powershell
+   pnpm install
+   $env:VITE_API_BASE = "https://your-app-url"; pnpm overlay:build
+   ```
+3. The installer is in `apps/overlay/src-tauri/target/release/bundle/nsis/`.
+
+**What the overlay does:**
+
+- **Window:** frameless, transparent and always on top, and hidden from the taskbar. A tray icon offers Show or hide, Click-through and Quit.
+  - The background is 50% see-through by default; Settings goes from 20% to 100%.
+  - Position and size are remembered.
+- **Hotkeys:**
+  - `Alt+Shift+Q` shows or hides the overlay.
+  - `Alt+Shift+C` turns click-through on or off, so clicks pass to the game.
+  - While the overlay has focus, the leader keys are `N` call next, `S` seat, `X` no-show, `P` ping for fill and `A` add player.
+- **Sign-in:** opens your normal browser, because Google blocks sign-in inside embedded windows. The browser hands the session back on a loopback port, and the token is kept in Windows Credential Manager.
+- **Focus:** the window never takes focus when shown. When a text field opens it takes focus, then hands focus back to the game window when the field closes.
+- **Alerts:** "You're up" and fill pings arrive as system notifications with a chime, even while the overlay is hidden.
+- **The game:** the overlay never reads, captures or injects into the game. Use windowed or borderless mode, because nothing can draw over exclusive fullscreen.
+
+**Without installing:** `/overlay.html` in Chrome has a "Pop out" option in Settings that keeps it on top of other windows (Document Picture-in-Picture). It has no global hotkeys or click-through.
+
+## Decisions I made where the PRD left questions open
+
+Change any of these easily:
+
+| Question | Default | Where |
+|---|---|---|
+| Worlds | One world (`WORLD=Classic`); IGN unique per world | `wrangler.jsonc` |
+| Channels | 1 to 40 | `LIMITS.channelMax` in `packages/protocol/src/messages.ts` |
+| Who makes invites | Admins only; the first admin comes from a seeded invite | `/api/admin/invites` |
+| Guild spot limit | Counted across the whole channel, all queues; default 1 per queue, leader can change it | `guild_seats` table, engine `seat` |
+| Map presets | 5 example maps with tagged slots; edit them on the Admin page | `migrations/0002_seed_maps.sql` |
+| No-show | Sends the player to the back and calls the next player (as in the PRD flow) | engine `no_show` |
+| Fill ping | Lasts 2 minutes, one open ping per queue | `LIMITS.pingTtlMs` |
+| One queue per player | A player is in at most one queue; a leader leads at most one | `/api/queues` |
+| macOS overlay | Not targeted; the Tauri app should build on macOS but is untested there | |
+
+## Performance budgets, as measured so far
+
+| Budget | Target | Measured | How |
+|---|---|---|---|
+| Own action on own screen | < 50 ms | 47–86 ms | End-to-end run; includes Playwright's own polling, so the real figure is lower |
+| Other players' screens | < 300 ms p95 | ~100–120 ms | Local `wrangler dev`; measure again per region after deploying |
+| Data per queue change | < 1 KB | Yes (test asserts it) | Engine and backend tests |
+| Member snapshot | < 5 KB with 30 waiting | Yes (test asserts it) | Engine tests |
+| Overlay JavaScript | < 80 KB gzipped | 26.7 KB (CSS 8.4 KB) | Build fails over budget |
+| Reconnect to current state | < 2 s | ~150–170 ms on reload | End-to-end run |
+| Idle network | 1 heartbeat / 30 s | Yes | Heartbeats are answered without waking the objects |
+| Overlay CPU, GPU and memory | < 0.5% CPU, no idle frames, < 150 MB | Not measured | Needs a Windows PC with the game running (design doc's 1-hour test) |
+
+## Not done yet, or not verified here
+
+- **Windows build:** the overlay was not compiled for Windows in this workspace, because the Windows Rust toolchain couldn't be downloaded.
+  - Its Rust code type-checks against Tauri 2.13. The sign-in hand-off has tests.
+  - The small Windows-only focus code (`GetForegroundWindow` / `SetForegroundWindow`) is unchecked until the first Windows build.
+- **Tests not yet run:** the manual overlay test matrix (Windows 10/11, windowed or borderless, two monitors) and the load test (50 queues × 30 bots).
+- **PRD phase 2/3 items not built:**
+  - wait estimate (V7);
+  - "this is me" for players added by hand (V8);
+  - level and job filters (C9);
+  - templates (C10);
+  - rotation timers (M13);
+  - co-leader.
+- **Auto-pause:** an inactive leader's queue doesn't pause itself (open question in the design). Idle queues drop out of the lobby after 2 hours.

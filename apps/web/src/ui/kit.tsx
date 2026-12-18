@@ -107,8 +107,13 @@ export function TextField(props: {
   const [notch, setNotch] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
-    // The notch in the outline fits the floated label (75% scale) plus padding.
-    if (labelRef.current) setNotch(labelRef.current.scrollWidth * 0.75 + 8);
+    // The notch in the outline fits the floated label (already drawn at 12 px) plus padding. Measure
+    // again once the bundled Roboto has loaded, since it's wider than the fallback font.
+    let live = true;
+    const measure = () => { if (live && labelRef.current) setNotch(labelRef.current.getBoundingClientRect().width + 8); };
+    measure();
+    void document.fonts?.ready.then(measure);
+    return () => { live = false; };
   }, [props.label]);
   useEffect(() => {
     if (props.autoFocus) {
