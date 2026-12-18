@@ -3,9 +3,9 @@ import { signal } from '@preact/signals';
 export const path = signal(location.pathname);
 
 export function go(to: string) {
-  if (to === location.pathname) return;
+  if (to === location.pathname + location.search) return;
   history.pushState(null, '', to);
-  path.value = to;
+  path.value = location.pathname;
   window.scrollTo(0, 0);
 }
 

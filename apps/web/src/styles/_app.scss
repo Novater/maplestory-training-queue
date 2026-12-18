@@ -98,7 +98,7 @@ button { font-family: inherit; }
 .your-queue { display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: $you-tint; border-radius: 4px; margin-bottom: 16px; }
 
 // ---------- queue page ----------
-.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .slot { display: flex; flex-direction: column; gap: 4px; min-height: 132px; padding: 12px 12px 12px 16px; border-top: 3px solid $primary; }
 .slot--called { border-top-color: $you; }
 .slot--open { border-top: 3px dashed rgba(0,0,0,.24); }
@@ -111,6 +111,8 @@ button { font-family: inherit; }
 .slot__note--late { color: $error; font-weight: 500; }
 .slot__actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
 .slot__actions > * { flex: 1; }
+.slot .mdc-button { padding: 0 8px; white-space: nowrap; letter-spacing: 0.75px; }
+.slot > .mdc-button { align-self: flex-start; margin-left: -8px; }
 
 .lrow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 4px 4px 16px; border-top: 1px solid rgba(0,0,0,.08); }
 .lrow--you { background: $you-tint; }
@@ -168,3 +170,6 @@ button { font-family: inherit; }
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table th, .table td { text-align: left; padding: 8px 16px; border-top: 1px solid rgba(0,0,0,.08); }
 .table th { font-weight: 500; color: $ink2; font-size: 12px; }
+
+// The floated label sits in the outline's notch at 75% scale; let it use the notch's full width.
+.mdc-notched-outline__notch .mdc-floating-label--float-above { max-width: none; overflow: visible; }

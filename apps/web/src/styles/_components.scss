@@ -3,4 +3,8 @@
 // are small hand-written GM2 styles in _app.scss / _overlay-app.scss.
 @use "@material/button/styles" as button-styles;
 @use "@material/textfield";
+@use "@material/notched-outline";
+@use "@material/floating-label";
+@include notched-outline.core-styles;
+@include floating-label.core-styles;
 @include textfield.core-styles;

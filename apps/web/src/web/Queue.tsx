@@ -247,7 +247,7 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
           </div>
         </div>
       )}
-      <div class="card">
+      {e?.state !== 'called' && <div class="card">
         {e?.state === 'waiting' && (
           <div class="member-hero">
             <div class="member-hero__label">Your place in line</div>
@@ -277,12 +277,12 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
             <Button kind="text" icon={subscribed ? 'bell-on' : 'bell'} onClick={() => void setSubscribed(v.id, !subscribed)}>{subscribed ? 'Subscribed to fill pings' : 'Subscribe instead (fill pings)'}</Button>
           </div>
         )}
-        {e && e.state !== 'called' && (
+        {e && (
           <div style={{ padding: '0 16px 16px' }}>
             <Button kind="outlined" danger full onClick={() => act({ a: 'leave' })}>{e.state === 'party' ? 'Leave party' : 'Leave line'}</Button>
           </div>
         )}
-      </div>
+      </div>}
       <WhosTraining v={v} />
     </div>
   );

@@ -105,13 +105,14 @@ export class QueueObject extends DurableObject<Env> {
     }
     if (url.pathname === '/subscribers' && req.method === 'POST') {
       const b = (await req.json()) as { userId: string; on: boolean; count: number };
+      const prevSubs = this.subscribers;
       this.subscribers = b.count;
       this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_subs', JSON.stringify(b.count));
       for (const ws of this.ctx.getWebSockets()) {
         const att = ws.deserializeAttachment() as Attachment;
         if (att.userId === b.userId) { att.isSubscriber = b.on; ws.serializeAttachment(att); }
       }
-      if (this.state) this.broadcast(this.state, this.state, Date.now());
+      if (this.state) this.broadcast(this.state, this.state, Date.now(), prevSubs);
       return new Response('ok');
     }
     if (url.pathname === '/summary') {
@@ -149,12 +150,12 @@ export class QueueObject extends DurableObject<Env> {
   }
 
   /** Send each socket the diff of what it can see. Members only get their own slice. */
-  private broadcast(prev: QueueState, next: QueueState, now: number) {
+  private broadcast(prev: QueueState, next: QueueState, now: number, prevSubs = this.subscribers) {
     for (const ws of this.ctx.getWebSockets()) {
       const att = ws.deserializeAttachment() as Attachment | null;
       if (!att) continue;
       const vc = { userId: att.userId, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now };
-      const before = projectFor(prev, vc, this.subscribers);
+      const before = projectFor(prev, vc, prevSubs);
       const after = projectFor(next, vc, this.subscribers);
       if (before.role !== after.role || att.role !== after.role) { this.sendSnap(ws, att, now); continue; }
       const ops = diff(before, after, VIEW_DIFF_DEPTH);
