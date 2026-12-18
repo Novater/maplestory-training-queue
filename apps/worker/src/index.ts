@@ -2,7 +2,7 @@
 // WebSocket to its queue object, the lobby or the player's inbox.
 
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
-import { currentUser, devSignIn, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { currentUser, devSignIn, inviteUsable, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
 export { QueueObject } from './queue';
@@ -37,8 +37,10 @@ function withCors(req: Request, res: Response): Response {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, rawEnv: Env): Promise<Response> {
     const url = new URL(req.url);
+    // Without a configured APP_URL, the app lives wherever it was reached (e.g. workers.dev).
+    const env: Env = rawEnv.APP_URL ? rawEnv : { ...rawEnv, APP_URL: url.origin };
     const path = url.pathname;
     const origin = req.headers.get('origin');
     if (req.method === 'OPTIONS' && origin && APP_ORIGINS.has(origin)) {
@@ -92,8 +94,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   if (path === '/api/invite-check') {
     const code = normalizeInvite(url.searchParams.get('code') ?? '');
     if (!code) return json({ ok: false });
-    const r = await env.DB.prepare('SELECT 1 AS x FROM invites WHERE code = ? AND uses_left > 0 AND expires_at > ?').bind(code, Date.now()).first();
-    return json({ ok: !!r, code });
+    return json({ ok: await inviteUsable(env, code), code });
   }
 
   const me = await currentUser(env, req);

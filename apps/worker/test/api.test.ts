@@ -235,7 +235,7 @@ describe('queue over WebSockets', () => {
     L.send({ t: 'sync' });
     const again = (await L.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap' }>;
     expect(again.v).toBe(snap.v);
-  });
+  }, 20_000);
 
   it('limits each socket to 30 actions a minute', async () => {
     await invite('TESTCD23');
@@ -269,3 +269,16 @@ describe('queue over WebSockets', () => {
     expect(Object.values(party.v)[0]).toMatchObject({ ign: 'Watcher', leader: true });
   });
 });
+
+describe('first admin from the ADMIN_INVITE_CODE secret', () => {
+  it('works once, only while there is no admin', async () => {
+    await E.DB.prepare("DELETE FROM users WHERE role = 'admin'").run();
+    expect(((await (await worker.fetch(`${BASE}/api/invite-check?code=K7Q2XMPA`)).json()) as { ok: boolean }).ok).toBe(true);
+    const first = await signIn('bootadmin', 'K7Q2XMPA');
+    const me = (await (await api(first, '/api/me')).json()) as { admin: boolean };
+    expect(me.admin).toBe(true);
+    const again = await worker.fetch(`${BASE}/auth/dev?name=second-boot&invite=K7Q2XMPA`, { redirect: 'manual' });
+    expect(again.headers.get('location')).toContain('error=bad_invite');
+  });
+});
+

@@ -9,7 +9,9 @@
     "e2e": "node e2e/flow.mjs",
     "deploy": "pnpm --filter @tq/web build && pnpm --filter @tq/worker deploy",
     "overlay:build": "pnpm --filter @tq/overlay build",
-    "typecheck": "pnpm -r --if-present typecheck"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "cf:build": "pnpm --filter @tq/web build",
+    "cf:deploy": "cd apps/worker && npx wrangler d1 migrations apply DB --remote && npx wrangler deploy"
   },
   "packageManager": "pnpm@9.15.0"
 }

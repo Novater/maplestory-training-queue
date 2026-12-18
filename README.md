@@ -55,7 +55,26 @@ The end-to-end run signs in a leader and three players, and covers 19 checks:
 - reloading to the current state;
 - closing the queue.
 
-## Deploy (Cloudflare, from GitHub)
+## Deploy (Cloudflare Workers Builds, recommended)
+
+Cloudflare pulls the code from GitHub and deploys on every push to `main`. No GitHub Actions are needed.
+
+1. **Connect the repo.** In the Cloudflare dashboard, go to Workers & Pages → **Create** → **Import a repository** and choose this repo. Use these settings:
+   - Project name: `training-queue`
+   - Build command: `pnpm cf:build`
+   - Deploy command: `pnpm cf:deploy`
+   - Root directory: `/`
+
+   The D1 database id is already in `apps/worker/wrangler.jsonc`. If you create a new database, put its id there.
+2. **Add secrets.** In the Worker, open **Settings → Variables and Secrets** and add these as type *Secret*:
+   - `SESSION_SECRET`: any long random string.
+   - `ADMIN_INVITE_CODE`: 8 characters you choose, from 2–9 and A–Z but without 0, O, 1, I or L. The first person to sign in with it becomes admin. It stops working once an admin exists.
+   - Google and/or Discord keys (below).
+3. **Find the address.** The app runs at `https://training-queue.<your-subdomain>.workers.dev`. `APP_URL` can stay empty: the app uses the address it's reached on. Set `APP_URL` only for a custom domain.
+
+## Deploy (Cloudflare, from GitHub Actions)
+
+GitHub Actions works too (`.github/workflows/deploy.yml`), as long as the GitHub account's billing is in order.
 
 Every push to `main` tests and deploys the app (`.github/workflows/deploy.yml`). The first deploy creates the D1 database and uses your free `workers.dev` address.
 

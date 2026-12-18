@@ -95,8 +95,17 @@ export function providers(env: Env) {
 
 const redirectUri = (env: Env, p: Provider) => `${env.APP_URL}/auth/${p}/callback`;
 
-async function inviteUsable(env: Env, code: string) {
-  return env.DB.prepare('SELECT code FROM invites WHERE code = ? AND uses_left > 0 AND expires_at > ?').bind(code, Date.now()).first();
+/** The ADMIN_INVITE_CODE secret works as an admin invite until the first admin exists. */
+export async function bootstrapAdminCode(env: Env, code: string): Promise<boolean> {
+  const boot = env.ADMIN_INVITE_CODE ? normalizeInvite(env.ADMIN_INVITE_CODE) : null;
+  if (!boot || boot !== code) return false;
+  const admin = await env.DB.prepare("SELECT 1 AS x FROM users WHERE role = 'admin' LIMIT 1").first();
+  return !admin;
+}
+
+export async function inviteUsable(env: Env, code: string) {
+  if (await bootstrapAdminCode(env, code)) return true;
+  return !!(await env.DB.prepare('SELECT code FROM invites WHERE code = ? AND uses_left > 0 AND expires_at > ?').bind(code, Date.now()).first());
 }
 
 function readStartParams(url: URL) {
@@ -198,8 +207,10 @@ async function completeSignIn(env: Env, provider: string, accountId: string, st:
   if (!userId) {
     if (!st.invite) return backToApp(env, st.client, st.port, { error: 'invite_required' });
     // Spend one use of the invite; fails if someone used the last one meanwhile.
-    const used = await env.DB.prepare('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ? AND uses_left > 0 AND expires_at > ? RETURNING grants_admin')
-      .bind(st.invite, now).first<{ grants_admin: number }>();
+    const used = (await bootstrapAdminCode(env, st.invite))
+      ? { grants_admin: 1 }
+      : await env.DB.prepare('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ? AND uses_left > 0 AND expires_at > ? RETURNING grants_admin')
+          .bind(st.invite, now).first<{ grants_admin: number }>();
     if (!used) return backToApp(env, st.client, st.port, { error: 'bad_invite' });
     userId = randomId(14);
     await env.DB.batch([

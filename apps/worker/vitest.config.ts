@@ -12,6 +12,7 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             SESSION_SECRET: 'test-secret-0123456789abcdef',
             DEV_LOGIN: '1',
+            ADMIN_INVITE_CODE: 'k7q2-xmpa',
           },
         },
       }),

@@ -10,6 +10,8 @@ export interface Env {
   APP_URL: string;
   SESSION_SECRET: string;
   DEV_LOGIN?: string;
+  /** A code you choose that makes its first user an admin, while there is no admin yet. */
+  ADMIN_INVITE_CODE?: string;
   /** Where players download the desktop overlay installer, e.g. a GitHub release. */
   OVERLAY_DOWNLOAD_URL?: string;
   GOOGLE_CLIENT_ID?: string;

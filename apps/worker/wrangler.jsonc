@@ -11,7 +11,7 @@
     "run_worker_first": ["/api/*", "/auth/*", "/ws/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "training-queue", "database_id": "REPLACE_WITH_YOUR_D1_ID", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "training-queue", "database_id": "e9d169b2-55c6-4a67-86c0-b6d2a9447b63", "migrations_dir": "migrations" }
   ],
   "durable_objects": {
     "bindings": [
@@ -25,12 +25,13 @@
   ],
   "vars": {
     "WORLD": "Classic",
-    // Public URL of the app, used for OAuth redirects. Change after deploying.
-    "APP_URL": "http://localhost:8787",
+    // Public URL of the app, used for sign-in redirects. Leave empty to use the address
+    // the request came in on (works for workers.dev and local dev); set it for a custom domain.
+    "APP_URL": "",
     // Link to the desktop overlay installer (e.g. your GitHub release). Leave empty to
     // offer only the no-install browser overlay.
     "OVERLAY_DOWNLOAD_URL": ""
   }
-  // Secrets (wrangler secret put): SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+  // Secrets (wrangler secret put, or the dashboard): SESSION_SECRET, ADMIN_INVITE_CODE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
   // DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET. Local dev reads them from .dev.vars.
 }
