@@ -3,7 +3,7 @@
 A fair, live waiting line for MapleStory Classic training spots, with a game overlay.
 It implements the PRD and engineering design in the "MapleStory Classic training queue PRD" Google Doc.
 
-- **Web app**: sign in with an invite code (Google or Discord), lobby, queue page for the leader and members, admin page. Works on a phone.
+- **Web app**: sign in with a code (an invite code the first time, then the same code or a personal key on any device; Google or Discord optional), lobby, queue page for the leader and members, admin page. Works on a phone.
 - **Overlay**, two ways. Players choose from the **Overlay** button in the web app:
   - **In the browser, no install:** `/overlay.html` in a small window. In Chrome or Edge, **Pop out** keeps it on top of the game (Document Picture-in-Picture).
   - **Desktop app for Windows (Tauri 2):** see-through over the game, with global hotkeys, click-through, and alerts while hidden.
@@ -69,8 +69,19 @@ Cloudflare pulls the code from GitHub and deploys on every push to `main`. No Gi
 2. **Add secrets.** In the Worker, open **Settings → Variables and Secrets** and add these as type *Secret*:
    - `SESSION_SECRET`: any long random string.
    - `ADMIN_INVITE_CODE`: 8 characters you choose, from 2–9 and A–Z but without 0, O, 1, I or L. The first person to sign in with it becomes admin. It stops working once an admin exists.
-   - Google and/or Discord keys (below).
+   - Optional: Google and/or Discord keys (below). Without them, players sign in with codes only.
 3. **Find the address.** The app runs at `https://training-queue.<your-subdomain>.workers.dev`. `APP_URL` can stay empty: the app uses the address it's reached on. Set `APP_URL` only for a custom domain.
+
+## Signing in with codes
+
+- **One-use invite (the default):** the player types the code once to join. From then on, the same code is their sign-in key on any device, including the overlay app.
+- **Shared invite (more than one use):** each player who joins with it gets their own new key, shown once to save.
+- **Lost keys:**
+  - Admins: on the **Admin** page, *Lost sign-in key* makes a new key for a player and signs them out everywhere.
+  - Players: their profile page has *Make a new sign-in key*.
+- **What's stored:** keys are stored only as SHA-256 hashes. After 20 wrong codes from one network address, sign-in pauses for 15 minutes.
+
+Codes are simple but weaker than Google or Discord sign-in: anyone who learns a player's code can sign in as them. Add the Google or Discord keys whenever you want; both kinds of sign-in work together.
 
 ## Deploy (Cloudflare, from GitHub Actions)
 

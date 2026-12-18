@@ -2,7 +2,7 @@
 
 import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
-import { ERRORS, api, getProviders, signInUrl, type MeInfo } from '../lib/api';
+import { ERRORS, api, codeSignIn, getProviders, signInUrl, type MeInfo } from '../lib/api';
 import { errText, loadMe, me, toast } from '../lib/store';
 import { Button, JOBS, Select, TextField } from '../ui/kit';
 
@@ -11,54 +11,72 @@ export function SignIn() {
   const [code, setCode] = useState(params.get('invite') ?? '');
   const [providers, setProviders] = useState<MeInfo['providers'] | null>(null);
   const [devName, setDevName] = useState('');
-  const [codeOk, setCodeOk] = useState<boolean | null>(null);
-  const error = params.get('error');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(params.get('error') ? ERRORS[params.get('error')!] ?? 'Sign-in didn’t work.' : null);
+  const [newKey, setNewKey] = useState<string | null>(null);
 
   useEffect(() => { void getProviders().then(setProviders).catch(() => setProviders({ google: false, discord: false, dev: false })); }, []);
   const norm = normalizeInvite(code);
-  useEffect(() => {
-    setCodeOk(null);
+  const codeError = code && code.replace(/[\s-]/g, '').length >= INVITE_LEN && !norm ? 'Codes use letters and digits, without 0, O, 1, I or L.' : null;
+
+  const submit = async () => {
     if (!norm) return;
-    let live = true;
-    void api<{ ok: boolean }>(`/api/invite-check?code=${norm}`).then((r) => live && setCodeOk(r.ok)).catch(() => undefined);
-    return () => { live = false; };
-  }, [norm]);
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await codeSignIn(norm, 'web');
+      if (r.newKey) setNewKey(r.newKey);
+      else await loadMe();
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  const invite = norm ?? '';
-  const codeError = code && code.replace(/[\s-]/g, '').length >= INVITE_LEN && !norm ? 'Codes use letters and digits, without 0, O, 1, I or L.' : codeOk === false ? ERRORS.bad_invite : null;
+  if (newKey) return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
 
+  const oauth = providers && (providers.google || providers.discord);
+  return (
+    <div class="signin">
+      <form class="card card__pad stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <div>
+          <h1 class="card__title">Sign in with your code</h1>
+          <p class="muted" style={{ marginTop: '4px' }}>New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.</p>
+        </div>
+        {err && <div class="banner banner--warn" role="alert">{err}</div>}
+        <TextField class="code-input" label="Code" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} autoFocus help="8 characters, e.g. K7Q2XMPA" error={codeError} />
+        <Button type="submit" full disabled={!norm || busy}>Sign in</Button>
+        {oauth && (
+          <>
+            <div class="divider" />
+            {providers!.google && <Button full kind="outlined" href={signInUrl('google', norm ?? '')}>Continue with Google</Button>}
+            {providers!.discord && <Button full kind="outlined" href={signInUrl('discord', norm ?? '')}>Continue with Discord</Button>}
+          </>
+        )}
+        <p class="small muted">Keep your code private: anyone with it can sign in as you. Lost it? Ask an admin for a new one.</p>
+      </form>
+      {providers?.dev && (
+        <form class="card card__pad stack" style={{ marginTop: '16px' }} onSubmit={(e) => { e.preventDefault(); if (devName) location.href = `/auth/dev?name=${encodeURIComponent(devName)}${norm ? `&invite=${norm}` : ''}`; }}>
+          <TextField label="Test account name (local dev only)" value={devName} onInput={setDevName} maxLength={20} />
+          <Button kind="outlined" type="submit" full>Dev sign-in</Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** Shown once when a new personal key is made: the server keeps only a hash of it. */
+export function SaveKey({ keyText, onDone, first }: { keyText: string; onDone: () => void; first?: boolean }) {
+  const [copied, setCopied] = useState(false);
   return (
     <div class="signin">
       <div class="card card__pad stack">
-        <div>
-          <h1 class="card__title">Join with your invite code</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>The code is for the app, not a queue. It links your Google or Discord account the first time; after that you just sign in.</p>
-        </div>
-        {error && <div class="banner banner--warn" role="alert">{ERRORS[error] ?? 'Sign-in didn’t work.'}</div>}
-        <TextField
-          class="code-input"
-          label="Invite code"
-          value={code}
-          onInput={(v) => setCode(v.toUpperCase())}
-          maxLength={11}
-          help={codeOk ? 'Code works. Choose how to sign in.' : '8 characters, e.g. K7Q2XMPA'}
-          error={codeError}
-        />
-        {providers?.google && <Button full href={signInUrl('google', invite)}>Continue with Google</Button>}
-        {providers?.discord && <Button full kind="outlined" href={signInUrl('discord', invite)}>Continue with Discord</Button>}
-        {providers && !providers.google && !providers.discord && !providers.dev && (
-          <p class="muted">No sign-in method is set up yet. The admin needs to add Google or Discord keys.</p>
-        )}
-        <p class="small muted">Already joined? Leave the code empty and continue with the account you used before. We keep only your account id, never your email.</p>
-        {providers?.dev && (
-          <>
-            <div class="divider" />
-            <form class="stack" onSubmit={(e) => { e.preventDefault(); if (devName) location.href = `/auth/dev?name=${encodeURIComponent(devName)}${invite ? `&invite=${invite}` : ''}`; }}>
-              <TextField label="Test account name (local dev only)" value={devName} onInput={setDevName} maxLength={20} />
-              <Button kind="outlined" type="submit" full>Dev sign-in</Button>
-            </form>
-          </>
-        )}
+        <h1 class="card__title">{first ? 'Save your sign-in key' : 'Your new sign-in key'}</h1>
+        <p class="muted">Use it to sign in on any device. It’s shown only now, so copy it somewhere safe.{first ? '' : ' Your old key no longer works.'}</p>
+        <div class="keybox mono">{keyText}</div>
+        <Button kind="outlined" onClick={() => { void navigator.clipboard?.writeText(keyText).then(() => setCopied(true)); }}>{copied ? 'Copied' : 'Copy key'}</Button>
+        <Button onClick={onDone}>I’ve saved it</Button>
       </div>
     </div>
   );
@@ -98,15 +116,27 @@ export function ProfileForm({ first }: { first?: boolean }) {
         <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Counts toward each queue’s guild spot limit" />
         {err && <p class="field__error" role="alert">{err}</p>}
         <Button type="submit" disabled={busy || !ign || !level}>{first ? 'Save and continue' : 'Save'}</Button>
-        {!first && me.value && (
+        {!first && <NewKeyButton />}
+        {!first && me.value && (me.value.providers.google || me.value.providers.discord) && (
           <p class="small muted">
-            Signed in with {me.value.linked.join(' and ')}.{' '}
+            Signed in with {me.value.linked.map((l) => (l === 'key' ? 'your code' : l)).join(' and ')}.{' '}
             {me.value.providers.google && !me.value.linked.includes('google') && <a href="/auth/google/start?link=1">Link Google</a>}{' '}
             {me.value.providers.discord && !me.value.linked.includes('discord') && <a href="/auth/discord/start?link=1">Link Discord</a>}
           </p>
         )}
       </form>
     </div>
+  );
+}
+
+function NewKeyButton() {
+  const [key, setKey] = useState<string | null>(null);
+  if (key) return <><div class="keybox mono">{key}</div><p class="small muted">Your new sign-in key. Save it now; the old one no longer works.</p></>;
+  return (
+    <Button kind="text" onClick={async () => {
+      if (!confirm('Make a new sign-in key? Your current key will stop working.')) return;
+      try { setKey((await api<{ key: string }>('/api/key', { method: 'POST' })).key); } catch (e) { toast(errText(e)); }
+    }}>Make a new sign-in key</Button>
   );
 }
 

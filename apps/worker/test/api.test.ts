@@ -108,6 +108,53 @@ describe('sign-in and invites', () => {
   });
 });
 
+describe('code-only sign-in', () => {
+  const post = (code: string, extra: Record<string, string> = {}, headers: Record<string, string> = {}) =>
+    worker.fetch(`${BASE}/auth/code`, { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': extra.ip ?? '1.1.1.1', ...headers }, body: JSON.stringify({ code, ...extra }) });
+  const cookieOf = (r: Response) => (r.headers.get('set-cookie') ?? '').match(/sid=[^;]+/)?.[0] ?? '';
+
+  it('a one-use invite becomes the player\'s key on every device', async () => {
+    await invite('PQ2R3STU', 1);
+    const first = await post('pq2r-3stu');
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as { newKey: string | null }).newKey).toBeNull();
+    const meA = (await (await api(cookieOf(first), '/api/me')).json()) as { userId: string };
+    // Same code on a second device signs in to the same account.
+    const second = await post('PQ2R3STU');
+    const meB = (await (await api(cookieOf(second), '/api/me')).json()) as { userId: string };
+    expect(meB.userId).toBe(meA.userId);
+  });
+
+  it('a shared invite gives each player their own new key', async () => {
+    await invite('VWXY2345', 3);
+    const r = (await (await post('VWXY2345')).json()) as { newKey: string };
+    expect(r.newKey).toMatch(/^[2-9A-HJKMNP-Z]{8}$/);
+    const back = await post(r.newKey);
+    expect(back.status).toBe(200);
+  });
+
+  it('wrong codes are refused and slowed down', async () => {
+    let last: Response | null = null;
+    for (let i = 0; i < 21; i++) last = await post('ZZZZZZZZ', { ip: '9.9.9.9' });
+    expect(last!.status).toBe(429);
+    expect((await post('ZZZZZZZZ', { ip: '8.8.8.8' })).status).toBe(401);
+  });
+
+  it('gives the overlay app its token, and an admin can reset a lost key', async () => {
+    await invite('ABCD2345', 1, true);
+    const adm = (await (await post('ABCD2345', { client: 'overlay' })).json()) as { token: string };
+    const auth = { authorization: `Bearer ${adm.token}`, 'content-type': 'application/json' };
+    await worker.fetch(`${BASE}/api/profile`, { method: 'PUT', headers: auth, body: JSON.stringify({ ign: 'Keymaster', job: 'Bishop', level: 90 }) });
+    await invite('EFGH2345', 1);
+    const p = await post('EFGH2345');
+    await api(cookieOf(p), '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'Forgetful', job: 'Page', level: 30 }) });
+    const reset = (await (await worker.fetch(`${BASE}/api/admin/reset-key`, { method: 'POST', headers: auth, body: JSON.stringify({ ign: 'forgetful' }) })).json()) as { key: string };
+    expect((await post('EFGH2345')).status).toBe(401); // old key stops working
+    expect((await api(cookieOf(p), '/api/me')).status).toBe(401); // and old sessions end
+    expect((await post(reset.key)).status).toBe(200);
+  });
+});
+
 describe('overlay app access', () => {
   it('answers CORS preflight for the app origin and accepts bearer tokens', async () => {
     const pre = await worker.fetch(`${BASE}/api/me`, { method: 'OPTIONS', headers: { origin: 'http://tauri.localhost', 'access-control-request-headers': 'authorization' } });

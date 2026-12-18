@@ -1,7 +1,7 @@
 // Sign-in with Google (openid) or Discord (identify), invite redemption and sessions.
 // Sessions are HMAC-signed tokens: an HTTP-only cookie on the web, a bearer token in the overlay.
 
-import { normalizeInvite } from '@tq/protocol';
+import { makeInviteCode, normalizeInvite } from '@tq/protocol';
 import { type Env, type UserRow, errorJson, json, randomId } from './env';
 
 const SESSION_DAYS = 30;
@@ -87,6 +87,7 @@ interface OAuthState { k: 'oauth'; exp: number; p: Provider | 'dev'; n: string; 
 
 export function providers(env: Env) {
   return {
+    code: true,
     google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
     discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
     dev: env.DEV_LOGIN === '1',
@@ -250,4 +251,93 @@ export function signOutResponse(env: Env): Response {
 /** A one-minute ticket for opening a WebSocket (the overlay can't send headers on a socket). */
 export async function wsTicket(env: Env, u: UserRow) {
   return sign(env, { k: 'ticket', u: u.id, g: u.session_gen, exp: Date.now() + 60_000 });
+}
+
+// ---------- code-only sign-in ----------
+
+/** Wrong codes allowed per network address in 15 minutes. */
+const ATTEMPTS = 20;
+const WINDOW_MS = 15 * 60_000;
+
+async function sha256(text: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', enc.encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A new personal key that is neither an invite nor someone else's key. */
+async function freshKey(env: Env): Promise<string> {
+  for (;;) {
+    const k = makeInviteCode((n) => crypto.getRandomValues(new Uint8Array(n)));
+    const taken = await env.DB.batch([
+      env.DB.prepare('SELECT 1 AS x FROM invites WHERE code = ?').bind(k),
+      env.DB.prepare("SELECT 1 AS x FROM accounts WHERE provider = 'key' AND provider_id = ?").bind(await sha256(k)),
+    ]);
+    if (!taken.some((r) => r.results.length)) return k;
+  }
+}
+
+/** Replaces a player's sign-in key; returns the new key (shown once). */
+export async function issueKey(env: Env, userId: string): Promise<string> {
+  const key = await freshKey(env);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM accounts WHERE provider = 'key' AND user_id = ?").bind(userId),
+    env.DB.prepare("INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES ('key', ?, ?, ?)").bind(await sha256(key), userId, Date.now()),
+  ]);
+  return key;
+}
+
+/**
+ * POST /auth/code { code, client } — sign in with a personal key, or join with an invite.
+ * A one-use invite becomes the player's key; a shared invite gets them a new key to save.
+ * The web gets a session cookie; the overlay app gets the token in the response.
+ */
+export async function codeSignIn(env: Env, req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as { code?: string; client?: string } | null;
+  const code = normalizeInvite(String(body?.code ?? ''));
+  const overlay = body?.client === 'overlay';
+  const ip = req.headers.get('cf-connecting-ip') ?? 'local';
+  const now = Date.now();
+
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_attempts WHERE ip = ? AND at > ?').bind(ip, now - WINDOW_MS).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= ATTEMPTS) return errorJson(429, 'too_many_attempts');
+  const wrong = async () => {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO auth_attempts (ip, at) VALUES (?, ?)').bind(ip, now),
+      env.DB.prepare('DELETE FROM auth_attempts WHERE at < ?').bind(now - WINDOW_MS),
+    ]);
+    return errorJson(401, 'bad_code');
+  };
+  if (!code) return wrong();
+
+  const hash = await sha256(code);
+  let userId = (await env.DB.prepare("SELECT user_id FROM accounts WHERE provider = 'key' AND provider_id = ?").bind(hash).first<{ user_id: string }>())?.user_id ?? null;
+  let newKey: string | null = null;
+
+  if (!userId) {
+    // Not a key: try it as an invite.
+    const boot = await bootstrapAdminCode(env, code);
+    const inv = boot
+      ? { grants_admin: 1, uses_left: 0 }
+      : await env.DB.prepare('UPDATE invites SET uses_left = uses_left - 1 WHERE code = ? AND uses_left > 0 AND expires_at > ? RETURNING grants_admin, uses_left')
+          .bind(code, now).first<{ grants_admin: number; uses_left: number }>();
+    if (!inv) return wrong();
+    userId = randomId(14);
+    // The last (or only) use of a code makes it this player's key; a code others will
+    // still use can't be anyone's key, so they get a fresh one instead.
+    const keyIsCode = inv.uses_left === 0;
+    const key = keyIsCode ? code : await freshKey(env);
+    if (!keyIsCode) newKey = key;
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO users (id, role, world, created_at) VALUES (?, ?, ?, ?)').bind(userId, inv.grants_admin ? 'admin' : 'member', env.WORLD, now),
+      env.DB.prepare("INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES ('key', ?, ?, ?)").bind(await sha256(key), userId, now),
+    ]);
+  }
+
+  const u = await env.DB.prepare('SELECT id, session_gen FROM users WHERE id = ?').bind(userId).first<{ id: string; session_gen: number }>();
+  if (!u) return errorJson(500, 'sign_in_failed');
+  const token = await sessionToken(env, u);
+  if (overlay) return json({ ok: true, token, newKey });
+  return json({ ok: true, newKey }, 200, {
+    'set-cookie': `sid=${token}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`,
+  });
 }

@@ -4,7 +4,7 @@ import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { calledEntries, freeSlots, partyEntries, slotHolder, sortedSlots, waitingLine } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { getProviders, type MeInfo } from '../lib/api';
+import { codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
@@ -113,45 +113,64 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
 function OverlaySignIn() {
   const [code, setCode] = useState('');
   const [prov, setProv] = useState<MeInfo['providers'] | null>(null);
-  const [devName, setDevName] = useState('');
   const [busy, setBusy] = useState(false);
   const [api, setApi] = useState(loadSettings().apiBase);
-  useEffect(() => { void getProviders().then(setProv).catch(() => setProv(null)); }, [api]);
-  if (!isTauri) return <p>Sign in on the web app first, then reload this window. <a href="/" target="_blank" rel="noreferrer">Open the app</a></p>;
-  const go = async (p: 'google' | 'discord' | 'dev') => {
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const [needServer, setNeedServer] = useState(false);
+  useEffect(() => {
+    void getProviders().then((p) => { setProv(p); setNeedServer(false); }).catch(() => setNeedServer(isTauri));
+  }, [api]);
+  const done = async () => { await loadMe(); void releaseFocus(); };
+  const withCode = async () => {
     setBusy(true);
     try {
-      const token = await overlaySignIn(p, code.trim(), devName);
-      await setToken(token);
-      await loadMe();
+      const r = await codeSignIn(code.trim(), isTauri ? 'overlay' : 'web');
+      if (r.token) await setToken(r.token);
+      if (r.newKey) setNewKey(r.newKey);
+      else await done();
+    } catch (e) {
+      toast(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const withProvider = async (p: 'google' | 'discord') => {
+    setBusy(true);
+    try {
+      await setToken(await overlaySignIn(p, code.trim()));
+      await done();
     } catch (e) {
       toast(typeof e === 'string' ? e : errText(e));
     } finally {
       setBusy(false);
-      void releaseFocus();
     }
   };
+  if (newKey) {
+    return (
+      <div class="signin">
+        <p>Your sign-in key. Save it now; it’s shown only once:</p>
+        <p class="pos-big"><b style={{ fontSize: '24px', letterSpacing: '3px' }}>{newKey}</b></p>
+        <button class="b b--acc" type="button" onClick={() => void done()}>I’ve saved it</button>
+      </div>
+    );
+  }
+  if (needServer) {
+    return (
+      <div class="signin">
+        <p class="small muted">Server address</p>
+        <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://training-queue.example.workers.dev" />
+        <button class="b b--acc" type="button" onClick={() => { saveSettings({ ...loadSettings(), apiBase: api }); setApi(api + ''); }}>Connect</button>
+      </div>
+    );
+  }
   return (
-    <div class="signin">
-      {!prov && (
-        <>
-          <p class="small muted">Server address</p>
-          <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://queue.example.com" />
-          <button class="b b--acc" type="button" onClick={() => { saveSettings({ ...loadSettings(), apiBase: api }); setApi(api + ''); }}>Connect</button>
-        </>
-      )}
-      {prov && (
-        <>
-          <TextField label="Invite code (first time only)" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} grabsFocus />
-          {prov.google && <button class="b b--acc" type="button" disabled={busy} onClick={() => void go('google')}>Continue with Google</button>}
-          {prov.discord && <button class="b b--out" type="button" disabled={busy} onClick={() => void go('discord')}>Continue with Discord</button>}
-          {prov.dev && (
-            <div class="row"><div class="grow"><TextField label="Dev account" value={devName} onInput={setDevName} grabsFocus /></div><button class="b b--out" type="button" disabled={busy || !devName} onClick={() => void go('dev')}>Dev</button></div>
-          )}
-          <p class="small muted">Your browser opens to sign in, then hands back to the overlay.</p>
-        </>
-      )}
-    </div>
+    <form class="signin" onSubmit={(e) => { e.preventDefault(); void withCode(); }}>
+      <TextField label="Your code" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} grabsFocus />
+      <button class="b b--acc" type="submit" disabled={busy || code.replace(/[\s-]/g, '').length !== 8}>Sign in</button>
+      {isTauri && prov?.google && <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('google')}>Continue with Google</button>}
+      {isTauri && prov?.discord && <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('discord')}>Continue with Discord</button>}
+      <p class="small muted">New? Use your invite code. After that, the same code (or the key you were given) signs you in.</p>
+    </form>
   );
 }
 

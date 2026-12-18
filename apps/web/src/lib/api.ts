@@ -9,7 +9,7 @@ export interface MeInfo {
   currentQueueId: string | null;
   subscriptions: string[];
   linked: string[];
-  providers: { google: boolean; discord: boolean; dev: boolean };
+  providers: { code?: boolean; google: boolean; discord: boolean; dev: boolean };
   overlayDownloadUrl: string | null;
 }
 
@@ -39,6 +39,10 @@ export const getMe = () => api<MeInfo>('/api/me');
 export const getMaps = () => api<MapPreset[]>('/api/maps');
 export const getProviders = () => api<MeInfo['providers']>('/auth/providers');
 
+/** Sign in with a personal key, or join with an invite code. */
+export const codeSignIn = (code: string, client: 'web' | 'overlay') =>
+  api<{ ok: true; token?: string; newKey: string | null }>('/auth/code', { method: 'POST', json: { code, client } });
+
 /** Socket URL for a path, with a one-minute ticket when there is no cookie (overlay). */
 export async function socketUrl(path: string): Promise<string> {
   const base = apiBase() || location.origin;
@@ -67,4 +71,7 @@ export const ERRORS: Record<string, string> = {
   in_another_queue: 'Leave your current queue before opening a new one.',
   no_profile: 'Set up your profile first.',
   signed_out: 'You’re signed out.',
+  bad_code: 'That code doesn’t work. Check it and try again.',
+  too_many_attempts: 'Too many wrong codes. Wait 15 minutes and try again.',
+  no_player: 'No player with that IGN.',
 };

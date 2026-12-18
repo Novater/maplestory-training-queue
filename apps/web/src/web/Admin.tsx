@@ -43,7 +43,10 @@ export function Admin() {
             </tbody>
           </table>
         </div>
-        <MapEditor />
+        <div class="stack">
+          <ResetKey />
+          <MapEditor />
+        </div>
       </div>
     </div>
   );
@@ -76,6 +79,26 @@ function MapEditor() {
           <textarea id="tags" class="select" style={{ height: '180px', padding: '12px', resize: 'vertical' }} value={tags} onInput={(e) => setTags((e.target as HTMLTextAreaElement).value)} />
         </div>
         <Button type="submit" disabled={!name.trim() || !tags.trim()}>Save map</Button>
+      </form>
+    </div>
+  );
+}
+
+function ResetKey() {
+  const [ign, setIgn] = useState('');
+  const [res, setRes] = useState<{ ign: string; key: string } | null>(null);
+  const go = async () => {
+    try { setRes(await api<{ ign: string; key: string }>('/api/admin/reset-key', { method: 'POST', json: { ign } })); setIgn(''); }
+    catch (e) { toast(errText(e)); }
+  };
+  return (
+    <div class="card">
+      <div class="card__head"><h2>Lost sign-in key</h2></div>
+      <form class="card__pad stack" style={{ paddingTop: 0 }} onSubmit={(e) => { e.preventDefault(); void go(); }}>
+        <p class="small muted">Makes a new key for a player and signs them out everywhere. Give them the new key privately.</p>
+        <TextField label="Player IGN" value={ign} onInput={setIgn} maxLength={12} />
+        <Button type="submit" disabled={!ign.trim()}>Make new key</Button>
+        {res && <p>New key for <b>{res.ign}</b>: <span class="keybox mono" style={{ display: 'inline-block', padding: '4px 10px', fontSize: '18px' }}>{res.key}</span></p>}
       </form>
     </div>
   );

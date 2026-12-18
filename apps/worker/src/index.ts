@@ -2,7 +2,7 @@
 // WebSocket to its queue object, the lobby or the player's inbox.
 
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
-import { currentUser, devSignIn, inviteUsable, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, devSignIn, inviteUsable, issueKey, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
 export { QueueObject } from './queue';
@@ -79,6 +79,10 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
 async function authRoutes(env: Env, req: Request, path: string): Promise<Response> {
   if (path === '/auth/providers') return json(providers(env));
   if (path === '/auth/dev') return devSignIn(env, req);
+  if (path === '/auth/code' && req.method === 'POST') {
+    if (!sameOrigin(env, req) && !APP_ORIGINS.has(req.headers.get('origin') ?? '')) return errorJson(403, 'bad_origin');
+    return codeSignIn(env, req);
+  }
   if (path === '/auth/logout' && req.method === 'POST') return signOutResponse(env);
   const m = path.match(/^\/auth\/(google|discord)\/(start|callback)$/);
   if (m) {
@@ -105,6 +109,11 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   if (path === '/api/logout-everywhere' && req.method === 'POST') {
     await env.DB.prepare('UPDATE users SET session_gen = session_gen + 1 WHERE id = ?').bind(me.id).run();
     return signOutResponse(env);
+  }
+
+  if (path === '/api/key' && req.method === 'POST') {
+    // A new personal sign-in key; the old one stops working.
+    return json({ key: await issueKey(env, me.id) });
   }
 
   if (path === '/api/profile' && req.method === 'PUT') {
@@ -177,6 +186,19 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
         env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'invite', JSON.stringify({ code, uses, days, admin: !!b?.admin }), now),
       ]);
       return json({ code, usesLeft: uses, expiresAt: now + days * 86_400_000 });
+    }
+    if (path === '/api/admin/reset-key' && req.method === 'POST') {
+      const b = await body<{ ign: string }>(req);
+      const ign = clean(b?.ign, LIMITS.ignMax).toLowerCase();
+      const u = await env.DB.prepare('SELECT id, ign FROM users WHERE world = ? AND ign_lower = ?').bind(me.world, ign).first<{ id: string; ign: string }>();
+      if (!u) return errorJson(404, 'no_player');
+      const key = await issueKey(env, u.id);
+      // Sign the player out everywhere, so only the new key works.
+      await env.DB.batch([
+        env.DB.prepare('UPDATE users SET session_gen = session_gen + 1 WHERE id = ?').bind(u.id),
+        env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'reset_key', JSON.stringify({ user: u.id, ign: u.ign }), Date.now()),
+      ]);
+      return json({ ign: u.ign, key });
     }
     if (path === '/api/admin/maps' && req.method === 'PUT') {
       const b = await body<{ id?: string; name: string; slots: { tag: string }[] }>(req);
