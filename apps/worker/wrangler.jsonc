@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "training-queue",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+  // The web app and the overlay UI are served from the same origin as the API.
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/auth/*", "/ws/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "training-queue", "database_id": "REPLACE_WITH_YOUR_D1_ID", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "QUEUE", "class_name": "QueueObject" },
+      { "name": "LOBBY", "class_name": "LobbyObject" },
+      { "name": "INBOX", "class_name": "InboxObject" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["QueueObject", "LobbyObject", "InboxObject"] }
+  ],
+  "vars": {
+    "WORLD": "Classic",
+    // Public URL of the app, used for OAuth redirects. Change after deploying.
+    "APP_URL": "http://localhost:8787"
+  }
+  // Secrets (wrangler secret put): SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+  // DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET. Local dev reads them from .dev.vars.
+}

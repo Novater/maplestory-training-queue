@@ -1,0 +1,331 @@
+// One Durable Object per queue. It handles one message at a time, so ordering and
+// slot rules need no locks. State is held in memory, saved to the object's own SQLite
+// storage in the same step as each change, and sent out as small per-viewer deltas.
+
+import { DurableObject } from 'cloudflare:workers';
+import {
+  type Action,
+  type ClientMsg,
+  type Effect,
+  type InboxNote,
+  LIMITS,
+  type MapPreset,
+  type Profile,
+  type QueueState,
+  type ServerMsg,
+  VIEW_DIFF_DEPTH,
+  apply,
+  createQueue,
+  diff,
+  guildSeatCounts,
+  projectFor,
+  summary,
+} from '@tq/protocol';
+import type { Env, Viewer } from './env';
+import { randomId } from './env';
+
+interface Attachment extends Viewer {
+  watchParty: boolean;
+  isSubscriber: boolean;
+  /** Last version this socket was sent; deltas say which version they build on. */
+  sentV: number;
+  role: 'leader' | 'member';
+}
+
+const CLOSED_KEEP_MS = 7 * 86_400_000;
+
+export class QueueObject extends DurableObject<Env> {
+  private state: QueueState | null = null;
+  private v = 0;
+  private subscribers = 0;
+  /** Who got the current fill ping, so they can be told when it's over. */
+  private pingTargets: string[] = [];
+  private rate = new Map<WebSocket, number[]>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    // Heartbeats are answered without waking the object (WebSocket hibernation).
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
+    ctx.blockConcurrencyWhile(async () => {
+      const sql = ctx.storage.sql;
+      sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+      sql.exec('CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, v TEXT NOT NULL)');
+      this.load();
+    });
+  }
+
+  // ---------- storage ----------
+
+  private load() {
+    const meta: Record<string, unknown> = {};
+    for (const row of this.ctx.storage.sql.exec<{ k: string; v: string }>('SELECT k, v FROM meta')) meta[row.k] = JSON.parse(row.v);
+    if (!meta.id) return;
+    const entries: QueueState['entries'] = {};
+    for (const row of this.ctx.storage.sql.exec<{ id: string; v: string }>('SELECT id, v FROM entries')) entries[row.id] = JSON.parse(row.v);
+    const { _v, _subs, _pingTargets, ...rest } = meta;
+    this.state = { ...(rest as Omit<QueueState, 'entries'>), entries } as QueueState;
+    this.v = (_v as number) ?? 0;
+    this.subscribers = (_subs as number) ?? 0;
+    this.pingTargets = (_pingTargets as string[]) ?? [];
+  }
+
+  /** Save only what changed: one row per changed entry, one per changed top-level field. */
+  private save(prev: QueueState | null, next: QueueState) {
+    const sql = this.ctx.storage.sql;
+    const put = (k: string, v: unknown) => sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', k, JSON.stringify(v));
+    for (const op of diff(prev ?? {}, next, 2)) {
+      const [top, key] = op.p;
+      if (top === 'entries' && key) {
+        if ('d' in op) sql.exec('DELETE FROM entries WHERE id = ?', key);
+        else sql.exec('INSERT OR REPLACE INTO entries (id, v) VALUES (?, ?)', key, JSON.stringify(next.entries[key]));
+      } else if (top === 'entries') {
+        sql.exec('DELETE FROM entries');
+        for (const [id, e] of Object.entries(next.entries)) sql.exec('INSERT INTO entries (id, v) VALUES (?, ?)', id, JSON.stringify(e));
+      } else {
+        put(top, (next as unknown as Record<string, unknown>)[top]);
+      }
+    }
+    put('_v', this.v);
+    put('_pingTargets', this.pingTargets);
+  }
+
+  // ---------- HTTP from the Worker ----------
+
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === '/init' && req.method === 'POST') {
+      if (this.state) return new Response('exists', { status: 409 });
+      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string };
+      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note }, { now: Date.now(), newId: () => randomId(8) });
+      this.v = 1;
+      this.save(null, s);
+      this.state = s;
+      await this.afterChange(null, s);
+      return Response.json(summary(s));
+    }
+    if (url.pathname === '/subscribers' && req.method === 'POST') {
+      const b = (await req.json()) as { userId: string; on: boolean; count: number };
+      this.subscribers = b.count;
+      this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_subs', JSON.stringify(b.count));
+      for (const ws of this.ctx.getWebSockets()) {
+        const att = ws.deserializeAttachment() as Attachment;
+        if (att.userId === b.userId) { att.isSubscriber = b.on; ws.serializeAttachment(att); }
+      }
+      if (this.state) this.broadcast(this.state, this.state, Date.now());
+      return new Response('ok');
+    }
+    if (url.pathname === '/summary') {
+      return this.state ? Response.json(summary(this.state)) : new Response('not found', { status: 404 });
+    }
+    if (url.pathname === '/ws') {
+      if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      if (!this.state) return new Response('not found', { status: 404 });
+      const viewer = JSON.parse(req.headers.get('x-viewer')!) as Viewer;
+      const isSubscriber = req.headers.get('x-subscriber') === '1';
+      const pair = new WebSocketPair();
+      const att: Attachment = { ...viewer, watchParty: false, isSubscriber, sentV: 0, role: 'member' };
+      this.ctx.acceptWebSocket(pair[1]);
+      this.sendSnap(pair[1], att, Date.now());
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+    return new Response('not found', { status: 404 });
+  }
+
+  // ---------- sockets ----------
+
+  private send(ws: WebSocket, msg: ServerMsg) {
+    try { ws.send(JSON.stringify(msg)); } catch { /* socket closing */ }
+  }
+
+  private sendSnap(ws: WebSocket, att: Attachment, now: number) {
+    const s = this.state!;
+    const proj = projectFor(s, { userId: att.userId, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now }, this.subscribers);
+    att.role = proj.role;
+    att.sentV = this.v;
+    ws.serializeAttachment(att);
+    this.send(ws, proj.role === 'leader'
+      ? { t: 'snap', v: this.v, now, role: 'leader', state: proj.state, subscribers: this.subscribers }
+      : { t: 'snap', v: this.v, now, role: 'member', state: proj.state });
+  }
+
+  /** Send each socket the diff of what it can see. Members only get their own slice. */
+  private broadcast(prev: QueueState, next: QueueState, now: number) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as Attachment | null;
+      if (!att) continue;
+      const vc = { userId: att.userId, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now };
+      const before = projectFor(prev, vc, this.subscribers);
+      const after = projectFor(next, vc, this.subscribers);
+      if (before.role !== after.role || att.role !== after.role) { this.sendSnap(ws, att, now); continue; }
+      const ops = diff(before, after, VIEW_DIFF_DEPTH);
+      if (!ops.length) continue;
+      this.send(ws, { t: 'delta', from: att.sentV, v: this.v, ops });
+      att.sentV = this.v;
+      ws.serializeAttachment(att);
+    }
+  }
+
+  private limited(ws: WebSocket, now: number): boolean {
+    const times = (this.rate.get(ws) ?? []).filter((t) => now - t < 60_000);
+    times.push(now);
+    this.rate.set(ws, times);
+    return times.length > LIMITS.actionsPerMinute;
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (typeof raw !== 'string' || raw.length > 4096) return;
+    let msg: ClientMsg;
+    try { msg = JSON.parse(raw); } catch { return; }
+    const att = ws.deserializeAttachment() as Attachment;
+    const now = Date.now();
+    if (!this.state) { this.send(ws, { t: 'gone' }); return; }
+
+    switch (msg.t) {
+      case 'ping': this.send(ws, { t: 'pong', now }); return;
+      case 'sync': this.sendSnap(ws, att, now); return;
+      case 'watch_party': {
+        const prevProj = projectFor(this.state, { ...att, now }, this.subscribers);
+        att.watchParty = !!msg.on;
+        const nextProj = projectFor(this.state, { ...att, now }, this.subscribers);
+        const ops = diff(prevProj, nextProj, VIEW_DIFF_DEPTH);
+        if (ops.length) { this.send(ws, { t: 'delta', from: att.sentV, v: this.v, ops }); }
+        att.sentV = this.v;
+        ws.serializeAttachment(att);
+        return;
+      }
+      case 'act': {
+        if (this.limited(ws, now)) { this.send(ws, { t: 'nack', seq: msg.seq, error: 'rate_limited' }); return; }
+        await this.act(ws, att, msg.seq, msg.act, now);
+        return;
+      }
+    }
+  }
+
+  private async act(ws: WebSocket, att: Attachment, seq: number, act: Action, now: number) {
+    // Look up the facts the rules need before running them.
+    let elsewhere: Record<string, number> = {};
+    if (act?.a === 'seat') elsewhere = await this.guildSeatsElsewhere();
+    let isSubscriber = att.isSubscriber;
+    if (act?.a === 'accept_fill') isSubscriber = await this.isSubscriber(att.userId);
+    // Re-read: another message may have changed the queue while we waited on the database.
+    const base = this.state!;
+    const r = apply(base, { userId: att.userId, profile: att.profile }, act, {
+      now,
+      newId: () => randomId(8),
+      guildSeatsElsewhere: (g) => elsewhere[g.toLowerCase()] ?? 0,
+      isSubscriber,
+    });
+    if (!r.ok) { this.send(ws, { t: 'nack', seq, error: r.error }); return; }
+    this.v += 1;
+    const effects = r.effects;
+    this.save(base, r.state);
+    this.state = r.state;
+    this.broadcast(base, r.state, now);
+    this.send(ws, { t: 'ack', seq });
+    await this.runEffects(effects);
+    await this.afterChange(base, r.state);
+  }
+
+  async webSocketClose(ws: WebSocket) { this.rate.delete(ws); }
+  async webSocketError(ws: WebSocket) { this.rate.delete(ws); }
+
+  // ---------- side effects ----------
+
+  private async guildSeatsElsewhere(): Promise<Record<string, number>> {
+    const s = this.state!;
+    const rows = await this.env.DB.prepare('SELECT guild, SUM(n) AS n FROM guild_seats WHERE world = ? AND channel = ? AND queue_id != ? GROUP BY guild')
+      .bind(s.settings.world, s.settings.channel, s.id).all<{ guild: string; n: number }>();
+    return Object.fromEntries(rows.results.map((r) => [r.guild, r.n]));
+  }
+
+  private async isSubscriber(userId: string): Promise<boolean> {
+    const r = await this.env.DB.prepare('SELECT 1 AS x FROM subscriptions WHERE user_id = ? AND queue_id = ?').bind(userId, this.state!.id).first();
+    return !!r;
+  }
+
+  private async notify(userIds: string[], note: InboxNote) {
+    const ids = [...new Set(userIds)];
+    await Promise.all(ids.map((u) =>
+      this.env.INBOX.get(this.env.INBOX.idFromName(u)).fetch('https://inbox/note', { method: 'POST', body: JSON.stringify(note) }).catch(() => undefined),
+    ));
+  }
+
+  private async runEffects(effects: Effect[]) {
+    for (const ef of effects) {
+      if (ef.e === 'notify') {
+        if (ef.note.k === 'ping_over') {
+          // Tell everyone who got the ping that the spot is taken or the ping was cancelled.
+          await this.notify(this.pingTargets, ef.note);
+          this.pingTargets = [];
+          this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_pingTargets', '[]');
+        }
+        else await this.notify(ef.userIds, ef.note);
+      } else if (ef.e === 'fill_ping') {
+        let targets = [...ef.lineUserIds];
+        if (ef.audience !== 'line') {
+          const subs = await this.env.DB.prepare('SELECT user_id FROM subscriptions WHERE queue_id = ?').bind(this.state!.id).all<{ user_id: string }>();
+          const inQueue = new Set(Object.values(this.state!.entries).map((e) => e.userId));
+          targets.push(...subs.results.map((r) => r.user_id).filter((u) => !inQueue.has(u)));
+        }
+        targets = [...new Set(targets)];
+        this.pingTargets = targets;
+        this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_pingTargets', JSON.stringify(targets));
+        await this.notify(targets, ef.note);
+      }
+    }
+  }
+
+  /** Keep the queue index, guild seats and lobby in step with the queue. */
+  private async afterChange(prev: QueueState | null, s: QueueState) {
+    const sum = summary(s);
+    const db = this.env.DB;
+    const stmts: D1PreparedStatement[] = [];
+    const leaderIgn = sum.leaderIgn;
+    if (!prev) {
+      stmts.push(db.prepare(`INSERT INTO queues (id, world, channel, map_id, map_name, leader_id, leader_ign, status, slots, party, waiting, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`)
+        .bind(s.id, s.settings.world, s.settings.channel, s.settings.mapId, s.settings.mapName, s.leaderId, leaderIgn, s.status, sum.slots, sum.party, sum.waiting, s.createdAt, s.updatedAt));
+    } else {
+      stmts.push(db.prepare(`UPDATE queues SET channel = ?, leader_id = ?, leader_ign = ?, status = ?, slots = ?, party = ?, waiting = ?, updated_at = ?,
+        closed_at = CASE WHEN ? = 'closed' THEN COALESCE(closed_at, ?) ELSE NULL END WHERE id = ?`)
+        .bind(s.settings.channel, s.leaderId, leaderIgn, s.status, sum.slots, sum.party, sum.waiting, s.updatedAt, s.status, s.updatedAt, s.id));
+    }
+    // Guild seats for this queue (the channel-wide guild limit).
+    const before = prev ? JSON.stringify(guildSeatCounts(prev)) + prev.settings.channel : '';
+    const seats = guildSeatCounts(s);
+    if (JSON.stringify(seats) + s.settings.channel !== before) {
+      stmts.push(db.prepare('DELETE FROM guild_seats WHERE queue_id = ?').bind(s.id));
+      for (const [g, n] of Object.entries(seats))
+        stmts.push(db.prepare('INSERT INTO guild_seats (queue_id, world, channel, guild, n) VALUES (?, ?, ?, ?, ?)').bind(s.id, s.settings.world, s.settings.channel, g, n));
+    }
+    // Who is in the queue, so a client can find "my queue" when it starts.
+    const members = (q: QueueState | null) => (q && q.status !== 'closed' ? Object.values(q.entries).map((e) => e.userId).filter(Boolean).sort().join(',') : '');
+    if (members(prev) !== members(s)) {
+      stmts.push(db.prepare('DELETE FROM queue_members WHERE queue_id = ?').bind(s.id));
+      if (s.status !== 'closed')
+        for (const e of Object.values(s.entries)) if (e.userId) stmts.push(db.prepare('INSERT OR IGNORE INTO queue_members (queue_id, user_id) VALUES (?, ?)').bind(s.id, e.userId));
+    }
+    if (s.status === 'closed' && prev?.status !== 'closed') {
+      stmts.push(db.prepare('DELETE FROM subscriptions WHERE queue_id = ?').bind(s.id));
+      await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
+    }
+    await db.batch(stmts);
+    // Lobby: only when the card would look different.
+    const prevSum = prev ? summary(prev) : null;
+    const { updatedAt: _a, ...cmpA } = sum;
+    const cmpB = prevSum ? (({ updatedAt: _b, ...r }) => r)(prevSum) : null;
+    if (!cmpB || JSON.stringify(cmpA) !== JSON.stringify(cmpB)) {
+      await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/put', { method: 'POST', body: JSON.stringify(sum) }).catch(() => undefined);
+    }
+  }
+
+  /** Seven days after closing, the queue's storage is deleted. */
+  async alarm() {
+    if (this.state?.status === 'closed') {
+      for (const ws of this.ctx.getWebSockets()) { this.send(ws, { t: 'gone' }); ws.close(1000, 'gone'); }
+      await this.ctx.storage.deleteAll();
+      this.state = null;
+    }
+  }
+}

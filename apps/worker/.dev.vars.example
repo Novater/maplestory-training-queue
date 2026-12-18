@@ -1,0 +1,7 @@
+SESSION_SECRET=change-me-to-a-long-random-string
+# Turns on /auth/dev sign-in for local testing. Never set this in production.
+DEV_LOGIN=1
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=

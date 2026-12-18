@@ -54,7 +54,7 @@ export type ServerMsg =
   | { t: 'delta'; from: number; v: number; ops: Op[] }
   | { t: 'ack'; seq: number }
   | { t: 'nack'; seq: number; error: ErrorCode }
-  | { t: 'pong'; now: number }
+  | { t: 'pong'; now?: number }
   | { t: 'gone' };
 
 /** Lobby object → client. */
@@ -72,7 +72,7 @@ export type InboxNote =
   | { k: 'closed'; queueId: string; mapName: string; channel: number }
   | { k: 'removed'; queueId: string; mapName: string; channel: number };
 
-export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now: number };
+export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number };
 
 export type ErrorCode =
   | 'not_open'

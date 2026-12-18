@@ -1,0 +1,215 @@
+// Edge Worker: sign-in, profiles, invites, maps, creating queues, and routing each
+// WebSocket to its queue object, the lobby or the player's inbox.
+
+import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
+import { currentUser, devSignIn, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
+
+export { QueueObject } from './queue';
+export { LobbyObject } from './lobby';
+export { InboxObject } from './inbox';
+
+const clean = (t: unknown, max: number) =>
+  typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '';
+
+async function body<T>(req: Request): Promise<T | null> {
+  try { return (await req.json()) as T; } catch { return null; }
+}
+
+/** Mutating API calls from the web must come from our own pages. */
+function sameOrigin(env: Env, req: Request): boolean {
+  if (req.method === 'GET' || req.headers.get('authorization')) return true;
+  const origin = req.headers.get('origin');
+  return !origin || origin === new URL(env.APP_URL).origin || origin === new URL(req.url).origin;
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    const path = url.pathname;
+    try {
+      if (path.startsWith('/auth/')) return await authRoutes(env, req, path);
+      if (path.startsWith('/api/')) {
+        if (!sameOrigin(env, req)) return errorJson(403, 'bad_origin');
+        return await apiRoutes(env, req, path, url);
+      }
+      if (path.startsWith('/ws/')) return await wsRoutes(env, req, path);
+      return env.ASSETS ? env.ASSETS.fetch(req) : new Response('not found', { status: 404 });
+    } catch (e) {
+      console.error(e);
+      return errorJson(500, 'server_error');
+    }
+  },
+} satisfies ExportedHandler<Env>;
+
+// ---------- /auth ----------
+
+async function authRoutes(env: Env, req: Request, path: string): Promise<Response> {
+  if (path === '/auth/providers') return json(providers(env));
+  if (path === '/auth/dev') return devSignIn(env, req);
+  if (path === '/auth/logout' && req.method === 'POST') return signOutResponse(env);
+  const m = path.match(/^\/auth\/(google|discord)\/(start|callback)$/);
+  if (m) {
+    const p = m[1] as 'google' | 'discord';
+    return m[2] === 'start' ? startOAuth(env, req, p) : finishOAuth(env, req, p);
+  }
+  return errorJson(404, 'not_found');
+}
+
+// ---------- /api ----------
+
+async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promise<Response> {
+  if (path === '/api/invite-check') {
+    const code = normalizeInvite(url.searchParams.get('code') ?? '');
+    if (!code) return json({ ok: false });
+    const r = await env.DB.prepare('SELECT 1 AS x FROM invites WHERE code = ? AND uses_left > 0 AND expires_at > ?').bind(code, Date.now()).first();
+    return json({ ok: !!r, code });
+  }
+
+  const me = await currentUser(env, req);
+  if (!me) return errorJson(401, 'signed_out');
+
+  if (path === '/api/me' && req.method === 'GET') return json(await meInfo(env, me));
+  if (path === '/api/ticket' && req.method === 'POST') return json({ ticket: await wsTicket(env, me) });
+  if (path === '/api/logout-everywhere' && req.method === 'POST') {
+    await env.DB.prepare('UPDATE users SET session_gen = session_gen + 1 WHERE id = ?').bind(me.id).run();
+    return signOutResponse(env);
+  }
+
+  if (path === '/api/profile' && req.method === 'PUT') {
+    const b = await body<{ ign: string; job: string; level: number; guild?: string }>(req);
+    const ign = clean(b?.ign, LIMITS.ignMax);
+    const job = clean(b?.job, LIMITS.jobMax);
+    const level = Math.floor(Number(b?.level));
+    const guild = clean(b?.guild ?? '', LIMITS.guildMax) || null;
+    if (!IGN_RE.test(ign)) return errorJson(400, 'bad_ign');
+    if (!job || !(level >= 1 && level <= 200)) return errorJson(400, 'bad_input');
+    const taken = await env.DB.prepare('SELECT id FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(me.world, ign.toLowerCase(), me.id).first();
+    if (taken) return errorJson(409, 'ign_taken');
+    await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, job = ?, level = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), job, level, guild, me.id).run();
+    return json(await meInfo(env, { ...me, ign, job, level, guild }));
+  }
+
+  if (path === '/api/maps' && req.method === 'GET') return json(await mapList(env));
+
+  if (path === '/api/queues' && req.method === 'POST') {
+    const profile = profileOf(me);
+    if (!profile) return errorJson(400, 'no_profile');
+    const b = await body<{ mapId: string; channel: number; note?: string }>(req);
+    const channel = Math.floor(Number(b?.channel));
+    if (!(channel >= 1 && channel <= LIMITS.channelMax)) return errorJson(400, 'bad_channel');
+    const map = (await mapList(env)).find((m) => m.id === b?.mapId);
+    if (!map) return errorJson(400, 'bad_map');
+    const leads = await env.DB.prepare("SELECT id FROM queues WHERE leader_id = ? AND status != 'closed'").bind(me.id).first<{ id: string }>();
+    if (leads) return errorJson(409, 'already_leading', { queueId: leads.id });
+    const inQueue = await env.DB.prepare("SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed'").bind(me.id).first<{ id: string }>();
+    if (inQueue) return errorJson(409, 'in_another_queue', { queueId: inQueue.id });
+    const id = randomId(10);
+    const stub = env.QUEUE.get(env.QUEUE.idFromName(id));
+    const r = await stub.fetch('https://queue/init', {
+      method: 'POST',
+      body: JSON.stringify({ id, leader: profile, preset: map, world: me.world, channel, note: clean(b?.note ?? '', LIMITS.noteMax) }),
+    });
+    if (!r.ok) return errorJson(500, 'create_failed');
+    return json({ id, summary: await r.json() });
+  }
+
+  const sub = path.match(/^\/api\/queues\/([a-z0-9]{6,16})\/subscribe$/);
+  if (sub) {
+    const queueId = sub[1];
+    const q = await env.DB.prepare('SELECT status FROM queues WHERE id = ?').bind(queueId).first<{ status: string }>();
+    if (!q || q.status === 'closed') return errorJson(404, 'no_queue');
+    const on = req.method === 'PUT';
+    if (!on && req.method !== 'DELETE') return errorJson(405, 'method');
+    await env.DB.prepare(on ? 'INSERT OR IGNORE INTO subscriptions (user_id, queue_id, created_at) VALUES (?, ?, ?)' : 'DELETE FROM subscriptions WHERE user_id = ? AND queue_id = ?')
+      .bind(...(on ? [me.id, queueId, Date.now()] : [me.id, queueId])).run();
+    const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM subscriptions WHERE queue_id = ?').bind(queueId).first<{ n: number }>();
+    await env.QUEUE.get(env.QUEUE.idFromName(queueId)).fetch('https://queue/subscribers', { method: 'POST', body: JSON.stringify({ userId: me.id, on, count: c?.n ?? 0 }) });
+    return json({ ok: true, subscribed: on });
+  }
+
+  // ----- admin -----
+  if (path.startsWith('/api/admin/')) {
+    if (me.role !== 'admin') return errorJson(403, 'admin_only');
+    if (path === '/api/admin/invites' && req.method === 'GET') {
+      const rows = await env.DB.prepare('SELECT code, uses_left AS usesLeft, expires_at AS expiresAt, grants_admin AS grantsAdmin, created_at AS createdAt FROM invites WHERE expires_at > ? ORDER BY created_at DESC LIMIT 100').bind(Date.now()).all();
+      return json(rows.results);
+    }
+    if (path === '/api/admin/invites' && req.method === 'POST') {
+      const b = await body<{ uses?: number; days?: number; admin?: boolean }>(req);
+      const uses = Math.min(100, Math.max(1, Math.floor(Number(b?.uses ?? 1))));
+      const days = Math.min(90, Math.max(1, Math.floor(Number(b?.days ?? 7))));
+      const code = makeInviteCode((n) => crypto.getRandomValues(new Uint8Array(n)));
+      const now = Date.now();
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO invites (code, created_by, uses_left, expires_at, grants_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(code, me.id, uses, now + days * 86_400_000, b?.admin ? 1 : 0, now),
+        env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'invite', JSON.stringify({ code, uses, days, admin: !!b?.admin }), now),
+      ]);
+      return json({ code, usesLeft: uses, expiresAt: now + days * 86_400_000 });
+    }
+    if (path === '/api/admin/maps' && req.method === 'PUT') {
+      const b = await body<{ id?: string; name: string; slots: { tag: string }[] }>(req);
+      const name = clean(b?.name, 40);
+      const slots = (Array.isArray(b?.slots) ? b!.slots : []).map((s) => ({ tag: clean(s?.tag, LIMITS.tagMax) })).filter((s) => s.tag).slice(0, LIMITS.slotsMax);
+      if (!name || !slots.length) return errorJson(400, 'bad_input');
+      const id = clean(b?.id ?? '', 40) || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const now = Date.now();
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO maps (id, name, slots, sort, updated_at) VALUES (?, ?, ?, 100, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, slots = excluded.slots, updated_at = excluded.updated_at').bind(id, name, JSON.stringify(slots), now),
+        env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'map', JSON.stringify({ id, name, slots }), now),
+      ]);
+      return json({ id, name, slots });
+    }
+  }
+
+  return errorJson(404, 'not_found');
+}
+
+async function mapList(env: Env): Promise<MapPreset[]> {
+  const rows = await env.DB.prepare('SELECT id, name, slots FROM maps ORDER BY sort, name').all<{ id: string; name: string; slots: string }>();
+  return rows.results.map((r) => ({ id: r.id, name: r.name, slots: JSON.parse(r.slots) }));
+}
+
+async function meInfo(env: Env, me: UserRow) {
+  const [current, subs, accounts] = await Promise.all([
+    env.DB.prepare("SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1").bind(me.id).first<{ id: string }>(),
+    env.DB.prepare("SELECT s.queue_id AS id FROM subscriptions s JOIN queues q ON q.id = s.queue_id WHERE s.user_id = ? AND q.status != 'closed'").bind(me.id).all<{ id: string }>(),
+    env.DB.prepare('SELECT provider FROM accounts WHERE user_id = ?').bind(me.id).all<{ provider: string }>(),
+  ]);
+  return {
+    userId: me.id,
+    admin: me.role === 'admin',
+    world: me.world,
+    profile: profileOf(me),
+    currentQueueId: current?.id ?? null,
+    subscriptions: subs.results.map((r) => r.id),
+    linked: accounts.results.map((r) => r.provider),
+    providers: providers(env),
+  };
+}
+
+// ---------- /ws ----------
+
+async function wsRoutes(env: Env, req: Request, path: string): Promise<Response> {
+  if (req.headers.get('upgrade') !== 'websocket') return errorJson(426, 'expected_websocket');
+  const me = await currentUser(env, req, { allowTicket: true });
+  if (!me) return errorJson(401, 'signed_out');
+  const viewer: Viewer = { userId: me.id, admin: me.role === 'admin', profile: profileOf(me) };
+  const fwd = (stub: DurableObjectStub, extra: Record<string, string> = {}) => {
+    const h = new Headers(req.headers);
+    h.set('x-viewer', JSON.stringify(viewer));
+    for (const [k, v] of Object.entries(extra)) h.set(k, v);
+    return stub.fetch(new Request('https://do/ws', { headers: h }));
+  };
+  if (path === '/ws/lobby') return fwd(env.LOBBY.get(env.LOBBY.idFromName('lobby')));
+  if (path === '/ws/inbox') return fwd(env.INBOX.get(env.INBOX.idFromName(me.id)));
+  const m = path.match(/^\/ws\/queue\/([a-z0-9]{6,16})$/);
+  if (m) {
+    const queueId = m[1];
+    const known = await env.DB.prepare('SELECT 1 AS x FROM queues WHERE id = ?').bind(queueId).first();
+    if (!known) return errorJson(404, 'no_queue');
+    const sub = await env.DB.prepare('SELECT 1 AS x FROM subscriptions WHERE user_id = ? AND queue_id = ?').bind(me.id, queueId).first();
+    return fwd(env.QUEUE.get(env.QUEUE.idFromName(queueId)), { 'x-subscriber': sub ? '1' : '0' });
+  }
+  return errorJson(404, 'not_found');
+}
