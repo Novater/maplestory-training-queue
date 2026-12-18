@@ -64,9 +64,12 @@ Every push to `main` tests and deploys the app (`.github/workflows/deploy.yml`).
 3. **GitHub secrets.** In the repo: Settings → Secrets and variables → Actions → New repository secret:
    - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
    - `SESSION_SECRET`: any long random string, kept the same between deploys
-4. **Deploy.** Actions → Deploy → Run workflow, and tick **Also create a one-use admin invite code**. The run summary shows the app URL and the admin code.
+   - `ADMIN_INVITE_CODE`: an 8-character code you make up (digits 2–9 and letters A–Z, but no 0, O, 1, I or L), e.g. `K7Q2XMPA`. The first person to use it becomes admin. It's never printed, so this is safe in a public repo.
+4. **Deploy.** Actions → Deploy → Run workflow (or just push to `main`). The run summary shows the app URL.
 5. **Sign-in.** Add Google and/or Discord (below) as more secrets, then run Deploy again. Until one is set up, nobody can sign in.
-6. Sign in with the admin code, then create invites for players on the **Admin** page.
+6. Sign in with your `ADMIN_INVITE_CODE`, then create invites for players on the **Admin** page.
+
+GitHub Actions needs working billing for **private** repos (even inside the free minutes). If runs fail with "recent account payments have failed or your spending limit needs to be increased", fix it under Settings → Billing, or make the repo public. Public repos run Actions free, and no keys live in the code.
 
 Optional repository **variables** (same settings page, Variables tab):
 - `APP_URL` for a custom domain;

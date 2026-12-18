@@ -4,6 +4,8 @@
 #   CLOUDFLARE_API_TOKEN   required: token with Workers Scripts Edit + D1 Edit + Account Settings Read
 #   CLOUDFLARE_ACCOUNT_ID  required
 #   SESSION_SECRET         required: any long random string; keep it the same between deploys
+#   ADMIN_INVITE_CODE      optional: an 8-character code you choose (2-9, A-Z, no 0 O 1 I L) that makes
+#                          its first user an admin. Never printed, so it's safe in a public repo.
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET     optional: Google sign-in
 #   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET   optional: Discord sign-in
 # Repository variables (same page → Variables), all optional:
@@ -15,11 +17,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      admin_invite:
-        description: "Also create a one-use admin invite code (shown in the run summary)"
-        type: boolean
-        default: false
 
 concurrency: deploy
 
@@ -83,13 +80,13 @@ jobs:
           npx wrangler secret bulk secrets.json
           rm secrets.json
 
-      - name: Create an admin invite
-        if: ${{ inputs.admin_invite }}
+      - name: Make sure the admin invite exists
         working-directory: apps/worker
+        env:
+          ADMIN_INVITE_CODE: ${{ secrets.ADMIN_INVITE_CODE }}
         run: |
-          code=$(node scripts/invite.mjs --admin --remote | grep -o 'Invite code: [2-9A-Z]\{8\}' | cut -d' ' -f3)
-          echo "::add-mask::$code"
-          echo "### Admin invite: \`$code\` (one use, 7 days)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$ADMIN_INVITE_CODE" ]; then echo "No ADMIN_INVITE_CODE secret; skipping."; exit 0; fi
+          node scripts/invite.mjs --admin --remote --uses 1 --days 30 --code "$ADMIN_INVITE_CODE"
 
       - name: Summary
         run: |
