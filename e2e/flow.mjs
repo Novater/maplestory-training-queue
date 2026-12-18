@@ -37,7 +37,7 @@ async function player(name, invite, ign, job, level, guild, viewport = { width: 
 const lead = await player('ashwind', adminCode, 'Ashwind', 'Bishop', 74, 'Brightvane');
 check('leader signs in with invite and sets up profile', true);
 await lead.page.getByRole('button', { name: 'New queue' }).click();
-await lead.page.getByLabel('Channel', { exact: true }).fill('7');
+await lead.page.getByLabel('Channel', { exact: true }).selectOption('7');
 await lead.page.getByLabel('Rules note (optional)').fill('Level 50+. No leech. Call grace 3 min.');
 await lead.page.getByRole('button', { name: 'Open queue' }).click();
 await lead.page.waitForURL(/\/q\/[a-z0-9]+$/);

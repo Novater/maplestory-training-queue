@@ -206,6 +206,15 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       ]);
       return json({ ign: u.ign, key });
     }
+    const delMap = path.match(/^\/api\/admin\/maps\/([a-z0-9-]{1,40})$/);
+    if (delMap && req.method === 'DELETE') {
+      // Open queues keep their slots; the map just can't be picked for new queues.
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM maps WHERE id = ?').bind(delMap[1]),
+        env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'delete_map', delMap[1], Date.now()),
+      ]);
+      return json({ ok: true });
+    }
     if (path === '/api/admin/maps' && req.method === 'PUT') {
       const b = await body<{ id?: string; name: string; slots: { tag: string }[] }>(req);
       const name = clean(b?.name, 40);

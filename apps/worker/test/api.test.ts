@@ -62,7 +62,7 @@ async function socket<T = ServerMsg>(cookie: string, path: string) {
   return { ws, msgs, next, act, send: (o: object) => ws.send(JSON.stringify(o)) };
 }
 
-async function createQueue(cookie: string, channel = 7, mapId = 'perilous-descent') {
+async function createQueue(cookie: string, channel = 7, mapId = 'perilous-descent-iii') {
   const r = await api(cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId, channel, note: 'no leech' }) });
   expect(r.status).toBe(200);
   return ((await r.json()) as { id: string }).id;
@@ -162,6 +162,22 @@ describe('code-only sign-in', () => {
   });
 });
 
+describe('maps', () => {
+  it('starts with Perilous Descent III, and admins can add and delete maps', async () => {
+    await invite('ADMN2345', 1, true);
+    const adm = await signIn('mapadmin', 'ADMN2345');
+    const list = (await (await api(adm, '/api/maps')).json()) as Array<{ id: string; name: string; slots: { tag: string }[] }>;
+    expect(list.map((m) => m.name)).toEqual(['Perilous Descent III']);
+    expect(list[0].slots.map((s) => s.tag)).toEqual(['Octo spot 1', 'Octo spot 2', 'Duskmander spot 1', 'Duskmander spot 2', 'Duskmander spot 3']);
+    const put = await api(adm, '/api/admin/maps', { method: 'PUT', body: JSON.stringify({ name: 'Wolf Territory', slots: [{ tag: 'Top' }, { tag: 'Bottom' }] }) });
+    const created = (await put.json()) as { id: string };
+    expect(created.id).toBe('wolf-territory');
+    expect(((await (await api(adm, '/api/maps')).json()) as unknown[]).length).toBe(2);
+    expect((await api(adm, `/api/admin/maps/${created.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(((await (await api(adm, '/api/maps')).json()) as unknown[]).length).toBe(1);
+  });
+});
+
 describe('overlay app access', () => {
   it('answers CORS preflight for the app origin and accepts bearer tokens', async () => {
     const pre = await worker.fetch(`${BASE}/api/me`, { method: 'OPTIONS', headers: { origin: 'http://tauri.localhost', 'access-control-request-headers': 'authorization' } });
@@ -236,8 +252,8 @@ describe('queue over WebSockets', () => {
     const a = await player('leada', 'Lanternfall');
     const b = await player('leadb', 'Saltmarsh');
     const m = await player('memb', 'Lanternfall');
-    const qa = await createQueue(a.cookie, 12, 'wild-boar-land');
-    const qb = await createQueue(b.cookie, 12, 'drake-cave');
+    const qa = await createQueue(a.cookie, 12);
+    const qb = await createQueue(b.cookie, 12);
     void qa;
     const B = await socket(b.cookie, `/ws/queue/${qb}`);
     const M = await socket(m.cookie, `/ws/queue/${qb}`);
@@ -305,7 +321,7 @@ describe('queue over WebSockets', () => {
     await invite('TESTCD23');
     const lead = await player('greedy');
     await createQueue(lead.cookie, 1);
-    const r = await api(lead.cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId: 'drake-cave', channel: 2 }) });
+    const r = await api(lead.cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId: 'perilous-descent-iii', channel: 2 }) });
     expect(r.status).toBe(409);
   });
 

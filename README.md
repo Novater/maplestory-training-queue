@@ -181,7 +181,7 @@ Change any of these easily:
 | Channels | 1 to 40 | `LIMITS.channelMax` in `packages/protocol/src/messages.ts` |
 | Who makes invites | Admins only; the first admin comes from a seeded invite | `/api/admin/invites` |
 | Guild spot limit | Counted across the whole channel, all queues; default 1 per queue, leader can change it | `guild_seats` table, engine `seat` |
-| Map presets | 5 example maps with tagged slots; edit them on the Admin page | `migrations/0002_seed_maps.sql` |
+| Map presets | One map, Perilous Descent III (Octo spot 1–2, Duskmander spot 1–3); admins add, edit and delete maps on the Admin page | `migrations/0004_perilous_descent_iii.sql` |
 | No-show | Sends the player to the back and calls the next player (as in the PRD flow) | engine `no_show` |
 | Fill ping | Lasts 2 minutes, one open ping per queue | `LIMITS.pingTtlMs` |
 | One queue per player | A player is in at most one queue; a leader leads at most one | `/api/queues` |

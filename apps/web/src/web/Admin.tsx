@@ -2,7 +2,7 @@ import type { MapPreset } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api, getMaps } from '../lib/api';
 import { errText, maps, toast } from '../lib/store';
-import { Button, Select, TextField, clockTime } from '../ui/kit';
+import { Button, IconButton, Select, TextField, clockTime } from '../ui/kit';
 
 interface Invite { code: string; usesLeft: number; expiresAt: number; grantsAdmin: number }
 
@@ -53,32 +53,53 @@ export function Admin() {
 }
 
 function MapEditor() {
-  const [sel, setSel] = useState<string>('new');
+  const [sel, setSel] = useState<string>(maps.value[0]?.id ?? 'new');
   const current = maps.value.find((m) => m.id === sel);
   const [name, setName] = useState('');
-  const [tags, setTags] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   useEffect(() => {
     setName(current?.name ?? '');
-    setTags(current ? current.slots.map((s) => s.tag).join('\n') : '');
+    setTags(current ? current.slots.map((s) => s.tag) : ['Spot 1', 'Spot 2', 'Spot 3']);
   }, [sel]);
+  const reload = async () => { maps.value = await getMaps(); };
   const save = async () => {
     try {
-      await api<MapPreset>('/api/admin/maps', { method: 'PUT', json: { id: current?.id, name, slots: tags.split('\n').map((t) => ({ tag: t.trim() })).filter((t) => t.tag) } });
-      maps.value = await getMaps();
-      toast('Map saved.');
+      const r = await api<MapPreset>('/api/admin/maps', { method: 'PUT', json: { id: current?.id, name, slots: tags.map((t) => ({ tag: t.trim() })).filter((t) => t.tag) } });
+      await reload();
+      setSel(r.id);
+      toast(current ? 'Map saved.' : 'Map added.');
+    } catch (e) { toast(errText(e)); }
+  };
+  const remove = async () => {
+    if (!current || !confirm(`Delete ${current.name}? Open queues on it keep running; it just can’t be picked for new queues.`)) return;
+    try {
+      await api(`/api/admin/maps/${current.id}`, { method: 'DELETE' });
+      await reload();
+      setSel(maps.value[0]?.id ?? 'new');
+      toast('Map deleted.');
     } catch (e) { toast(errText(e)); }
   };
   return (
     <div class="card">
-      <div class="card__head"><h2>Map presets</h2></div>
+      <div class="card__head"><h2>Maps and slot presets</h2></div>
       <form class="card__pad stack" style={{ paddingTop: 0 }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Select label="Map" value={sel} onChange={setSel} options={[{ value: 'new', label: 'New map…' }, ...maps.value.map((m) => ({ value: m.id, label: m.name }))]} />
-        <TextField label="Name" value={name} onInput={setName} maxLength={40} />
-        <div class="field">
-          <label class="select-label" for="tags">Slots, one tag per line (up to 8)</label>
-          <textarea id="tags" class="select" style={{ height: '180px', padding: '12px', resize: 'vertical' }} value={tags} onInput={(e) => setTags((e.target as HTMLTextAreaElement).value)} />
+        <Select label="Map" value={sel} onChange={setSel} options={[...maps.value.map((m) => ({ value: m.id, label: m.name })), { value: 'new', label: '+ Add a new map' }]} />
+        <TextField label="Map name" value={name} onInput={setName} maxLength={40} />
+        <div class="stack" style={{ gap: '8px' }}>
+          <span class="select-label">Slots in the preset ({tags.length} of 8)</span>
+          {tags.map((t, i) => (
+            <div class="row">
+              <div class="grow"><TextField label={`Slot ${i + 1}`} value={t} maxLength={24} onInput={(v) => setTags(tags.map((x, j) => (j === i ? v : x)))} /></div>
+              <IconButton small icon="close" label={`Remove slot ${i + 1}`} disabled={tags.length <= 1} onClick={() => setTags(tags.filter((_, j) => j !== i))} />
+            </div>
+          ))}
+          {tags.length < 8 && <Button kind="text" icon="plus" onClick={() => setTags([...tags, `Spot ${tags.length + 1}`])}>Add slot</Button>}
         </div>
-        <Button type="submit" disabled={!name.trim() || !tags.trim()}>Save map</Button>
+        <div class="row">
+          <Button type="submit" disabled={!name.trim() || !tags.some((t) => t.trim())}>{current ? 'Save map' : 'Add map'}</Button>
+          {current && <Button kind="text" danger onClick={() => void remove()}>Delete map</Button>}
+        </div>
+        <p class="small muted">Leaders start from this preset and can still change the slots for their own queue.</p>
       </form>
     </div>
   );

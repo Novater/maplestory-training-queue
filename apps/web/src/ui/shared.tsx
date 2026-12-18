@@ -6,9 +6,12 @@ import { useState } from 'preact/hooks';
 import { act, createQueue, maps } from '../lib/store';
 import { Button, Dialog, Select, TextField } from './kit';
 
+/** Channels 1–40, for the channel dropdowns. */
+const CHANNELS = Array.from({ length: LIMITS.channelMax }, (_, i) => ({ value: String(i + 1), label: `Ch ${i + 1}` }));
+
 export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose: () => void; onCreated: (id: string) => void; overlay?: boolean; lobby: QueueSummary[] }) {
   const [mapId, setMapId] = useState(maps.value[0]?.id ?? '');
-  const [channel, setChannel] = useState('');
+  const [channel, setChannel] = useState('1');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const ch = Number(channel);
@@ -35,7 +38,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
     >
       <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />
       {map && <p class="small muted">Slots from the preset: {map.slots.map((s) => s.tag).join(' · ')}. You can change them after opening.</p>}
-      <TextField label="Channel" type="number" inputMode="numeric" value={channel} onInput={setChannel} min={1} max={LIMITS.channelMax} autoFocus grabsFocus={overlay} error={channel && !chOk ? `1 to ${LIMITS.channelMax}` : null} />
+      <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
       {dupe && <p class="field__error">{dupe.leaderIgn} already has an open queue for this map on Ch {ch}.</p>}
       <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. level 50+, no leech, rotate every 30 min" grabsFocus={overlay} />
     </Dialog>
@@ -154,7 +157,8 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
       <Button kind="text" onClick={onClose}>Cancel</Button>
       <Button type="submit" disabled={!ok}>Save</Button>
     </>}>
-      <TextField label="Channel" type="number" value={channel} onInput={setChannel} min={1} max={LIMITS.channelMax} help={ch !== st.channel ? 'Everyone in the queue gets an alert' : undefined} grabsFocus={overlay} />
+      <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
+      {ch !== st.channel && <p class="field__help">Everyone in the queue gets an alert.</p>}
       <TextField label="Call grace (minutes)" type="number" value={grace} onInput={setGrace} min={1} max={10} grabsFocus={overlay} />
       <Select label="Guild spot limit on this channel" value={limit} onChange={setLimit} options={[{ value: '1', label: 'One spot per guild' }, { value: '2', label: 'Two spots per guild' }, { value: '3', label: 'Three spots per guild' }, { value: 'none', label: 'No limit' }]} />
       <TextField label="Rules note" value={note} onInput={setNote} maxLength={LIMITS.noteMax} grabsFocus={overlay} />
