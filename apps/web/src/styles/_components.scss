@@ -1,0 +1,6 @@
+// The GM2 components the app uses from Material Components for the Web, compiled to
+// static CSS: buttons and outlined text fields. Cards, dialogs, lists and the snackbar
+// are small hand-written GM2 styles in _app.scss / _overlay-app.scss.
+@use "@material/button/styles" as button-styles;
+@use "@material/textfield";
+@include textfield.core-styles;

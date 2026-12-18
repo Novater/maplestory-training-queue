@@ -1,0 +1,115 @@
+// What differs between the browser and the Tauri overlay app: where the API is,
+// how the session is kept, notifications, sound, click-through and focus.
+
+type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+
+interface TauriGlobal {
+  core: { invoke: Invoke };
+  event: { listen: (name: string, cb: (e: { payload: unknown }) => void) => Promise<() => void> };
+}
+
+const w = window as unknown as { __TAURI__?: TauriGlobal };
+export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
+export const isTauri = !!tauri;
+
+const SETTINGS_KEY = 'tq.settings';
+export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; sound: boolean }
+
+export function loadSettings(): LocalSettings {
+  const d: LocalSettings = { apiBase: import.meta.env.VITE_API_BASE ?? '', opacity: 0.5, expanded: false, sound: true };
+  try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }; } catch { return d; }
+}
+export function saveSettings(s: LocalSettings) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* private mode */ }
+}
+
+/** Origin of the API. Same origin on the web; configured in the overlay app. */
+export function apiBase(): string {
+  return isTauri ? loadSettings().apiBase.replace(/\/$/, '') : '';
+}
+
+// ---------- session token (overlay only; the web uses an HTTP-only cookie) ----------
+
+let tokenCache: string | null | undefined;
+export async function getToken(): Promise<string | null> {
+  if (!isTauri) return null;
+  if (tokenCache === undefined) tokenCache = await tauri!.core.invoke<string | null>('get_token').catch(() => null);
+  return tokenCache;
+}
+export async function setToken(t: string | null) {
+  tokenCache = t;
+  if (isTauri) await tauri!.core.invoke('set_token', { token: t }).catch(() => undefined);
+}
+
+/** Overlay sign-in: the app opens the system browser and waits for the token on a loopback port. */
+export async function overlaySignIn(provider: 'google' | 'discord' | 'dev', invite: string, devName = ''): Promise<string> {
+  return tauri!.core.invoke<string>('sign_in', { apiBase: apiBase(), provider, invite, devName });
+}
+
+// ---------- alerts ----------
+
+let audio: AudioContext | null = null;
+/** A short two-tone chime, generated so no audio file ships with the app. */
+export function chime() {
+  if (!loadSettings().sound) return;
+  try {
+    audio ??= new AudioContext();
+    const t = audio.currentTime;
+    for (const [f, at] of [[880, 0], [1320, 0.14]] as const) {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(0.25, t + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.25);
+      o.connect(g).connect(audio.destination);
+      o.start(t + at);
+      o.stop(t + at + 0.3);
+    }
+  } catch { /* no audio */ }
+}
+
+export async function systemNotify(title: string, body: string) {
+  if (isTauri) {
+    await tauri!.core.invoke('notify', { title, body }).catch(() => undefined);
+    return;
+  }
+  if (typeof Notification === 'undefined') return;
+  if (Notification.permission === 'default') await Notification.requestPermission().catch(() => undefined);
+  if (Notification.permission === 'granted' && document.visibilityState !== 'visible') new Notification(title, { body });
+}
+
+/** Flash the tab title until the page is looked at (V5). */
+let flashTimer: number | null = null;
+export function flashTitle(text: string) {
+  if (isTauri || flashTimer !== null) return;
+  const original = document.title;
+  let on = false;
+  flashTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible' && document.hasFocus()) {
+      window.clearInterval(flashTimer!);
+      flashTimer = null;
+      document.title = original;
+      return;
+    }
+    on = !on;
+    document.title = on ? text : original;
+  }, 1000);
+}
+
+// ---------- overlay window ----------
+
+/** Take keyboard focus for a text field, remembering the game window (O10). */
+export async function grabFocus() {
+  if (isTauri) await tauri!.core.invoke('grab_focus').catch(() => undefined);
+}
+/** Give focus back to the window that had it before (the game). */
+export async function releaseFocus() {
+  if (isTauri) await tauri!.core.invoke('release_focus').catch(() => undefined);
+}
+export async function hideOverlay() {
+  if (isTauri) await tauri!.core.invoke('hide_overlay').catch(() => undefined);
+}
+export function onTauriEvent(name: string, cb: (payload: unknown) => void) {
+  if (isTauri) void tauri!.event.listen(name, (e) => cb(e.payload));
+}

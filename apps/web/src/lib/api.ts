@@ -1,0 +1,69 @@
+import type { MapPreset, Profile } from '@tq/protocol';
+import { apiBase, getToken, isTauri } from './platform';
+
+export interface MeInfo {
+  userId: string;
+  admin: boolean;
+  world: string;
+  profile: Profile | null;
+  currentQueueId: string | null;
+  subscriptions: string[];
+  linked: string[];
+  providers: { google: boolean; discord: boolean; dev: boolean };
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, public extra: Record<string, unknown> = {}) {
+    super(code);
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.json !== undefined) headers.set('content-type', 'application/json');
+  const token = await getToken();
+  if (token) headers.set('authorization', `Bearer ${token}`);
+  const r = await fetch(`${apiBase()}${path}`, {
+    ...init,
+    body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
+    headers,
+    credentials: isTauri ? 'omit' : 'same-origin',
+  });
+  const data = (await r.json().catch(() => ({}))) as { error?: string } & Record<string, unknown>;
+  if (!r.ok) throw new ApiError(r.status, data.error ?? 'error', data);
+  return data as T;
+}
+
+export const getMe = () => api<MeInfo>('/api/me');
+export const getMaps = () => api<MapPreset[]>('/api/maps');
+export const getProviders = () => api<MeInfo['providers']>('/auth/providers');
+
+/** Socket URL for a path, with a one-minute ticket when there is no cookie (overlay). */
+export async function socketUrl(path: string): Promise<string> {
+  const base = apiBase() || location.origin;
+  const wsBase = base.replace(/^http/, 'ws');
+  if (!isTauri) return `${wsBase}${path}`;
+  const { ticket } = await api<{ ticket: string }>('/api/ticket', { method: 'POST' });
+  return `${wsBase}${path}?ticket=${encodeURIComponent(ticket)}`;
+}
+
+/** Sign-in link for the web (the overlay uses platform.overlaySignIn). */
+export function signInUrl(provider: 'google' | 'discord', invite: string) {
+  const q = new URLSearchParams();
+  if (invite) q.set('invite', invite);
+  return `/auth/${provider}/start?${q}`;
+}
+
+export const ERRORS: Record<string, string> = {
+  invite_required: 'That account hasn’t joined yet. Enter your invite code first.',
+  bad_invite: 'That invite code isn’t valid or has been used up.',
+  sign_in_expired: 'Sign-in took too long. Try again.',
+  sign_in_cancelled: 'Sign-in was cancelled.',
+  sign_in_failed: 'Sign-in didn’t work. Try again.',
+  ign_taken: 'Someone already uses that IGN.',
+  bad_ign: 'IGN must be 2–12 letters or digits.',
+  already_leading: 'You already lead an open queue.',
+  in_another_queue: 'Leave your current queue before opening a new one.',
+  no_profile: 'Set up your profile first.',
+  signed_out: 'You’re signed out.',
+};

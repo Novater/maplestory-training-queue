@@ -1,0 +1,510 @@
+// The game overlay: every key flow in a small see-through panel (O1–O12).
+
+import type { Entry, MemberView, QueueState } from '@tq/protocol';
+import { calledEntries, freeSlots, partyEntries, slotHolder, sortedSlots, waitingLine } from '@tq/protocol';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { getProviders, type MeInfo } from '../lib/api';
+import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
+import {
+  type Alert, acceptFill, act, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
+  serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
+} from '../lib/store';
+import { Icon, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, RemoveDialog, SeatDialog } from '../ui/shared';
+
+type Dlg = null | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
+
+export function Overlay() {
+  const [settings, setSettings] = useState(loadSettings);
+  const [dlg, setDlg] = useState<Dlg>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const update = (p: Partial<typeof settings>) => { const n = { ...settings, ...p }; setSettings(n); saveSettings(n); };
+
+  // Follow "my queue": the overlay keeps at most two sockets, the inbox and this queue.
+  const m = me.value;
+  const cur = m?.currentQueueId ?? null;
+  useEffect(() => {
+    if (cur && queueId.value !== cur) openQueue(cur);
+    if (!cur && queueId.value && shown.value?.role !== 'leader') {
+      const v = shown.value;
+      if (!v || (v.role === 'member' && !v.state.me)) closeQueue();
+    }
+  }, [cur]);
+
+  // Fit the native window to the panel.
+  useEffect(() => {
+    if (!isTauri || !panel.current) return;
+    const ro = new ResizeObserver(() => {
+      const r = panel.current!.getBoundingClientRect();
+      void tauri!.core.invoke('fit_height', { height: Math.ceil(r.height) + 2 }).catch(() => undefined);
+    });
+    ro.observe(panel.current);
+    return () => ro.disconnect();
+  }, []);
+
+  // Stop rendering work while hidden; reconnect quickly when shown.
+  useEffect(() => {
+    onTauriEvent('overlay-shown', () => queueConn.value?.kick());
+    onTauriEvent('signed-in', () => void loadMe());
+  }, []);
+
+  const v = shown.value;
+  const leader = v?.role === 'leader' ? v : null;
+  useHotkeys(leader?.state ?? null, dlg, setDlg);
+
+  const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? ' · leader' : ''}` : m ? 'Training queue' : 'Training queue · sign in';
+  return (
+    <div ref={panel} class={`ov${isTauri ? '' : ' browser'}`} style={{ '--alpha': String(settings.opacity) }}>
+      <div class="ov__bar" data-tauri-drag-region>
+        <Icon name="grip" small />
+        <span class="ov__title" data-tauri-drag-region>{title}</span>
+        {m && <button class="ib" type="button" aria-label={settings.expanded ? 'Compact view' : 'Expanded view'} title={settings.expanded ? 'Compact view' : 'Expanded view'} onClick={() => update({ expanded: !settings.expanded })}><Icon name={settings.expanded ? 'collapse' : 'expand'} small /></button>}
+        <button class="ib" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
+        {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
+      </div>
+      <Stale />
+      <div class="ov__body">
+        <Body m={m} expanded={settings.expanded} setDlg={setDlg} />
+      </div>
+      <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
+      {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
+      {snack.value && <div class="snack" role="status">{snack.value.text}</div>}
+    </div>
+  );
+}
+
+function Stale() {
+  const c = queueConn.value;
+  useTick(!!c?.downSince.value, 2000);
+  const since = c?.downSince.value;
+  if (!since || Date.now() - since < 10_000) return null;
+  return <div class="ov__stale" role="status">May be out of date · reconnecting…</div>;
+}
+
+function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded: boolean; setDlg: (d: Dlg) => void }) {
+  if (m === undefined) return <p class="muted">Loading…</p>;
+  if (m === null) return <OverlaySignIn />;
+  if (!m.profile) return <p>Set up your profile once in the web app, then come back. <a href={`${loadSettings().apiBase || ''}/profile`} target="_blank" rel="noreferrer">Open profile</a></p>;
+  const v = shown.value;
+  const otherAlerts = alerts.value.filter((a) => a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() : a.note.k === 'called' && a.note.queueId !== queueId.value);
+  return (
+    <>
+      {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
+      {!m.currentQueueId || !v ? (
+        m.currentQueueId ? <p class="muted">Loading your queue…</p> : <Picker expanded={expanded} setDlg={setDlg} />
+      ) : v.role === 'leader' ? (
+        <LeaderPanel s={v.state} subscribers={v.subscribers} expanded={expanded} setDlg={setDlg} />
+      ) : (
+        <MemberPanel v={v.state} />
+      )}
+    </>
+  );
+}
+
+// ---------- sign-in from the overlay ----------
+
+function OverlaySignIn() {
+  const [code, setCode] = useState('');
+  const [prov, setProv] = useState<MeInfo['providers'] | null>(null);
+  const [devName, setDevName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [api, setApi] = useState(loadSettings().apiBase);
+  useEffect(() => { void getProviders().then(setProv).catch(() => setProv(null)); }, [api]);
+  if (!isTauri) return <p>Sign in on the web app first, then reload this window. <a href="/" target="_blank" rel="noreferrer">Open the app</a></p>;
+  const go = async (p: 'google' | 'discord' | 'dev') => {
+    setBusy(true);
+    try {
+      const token = await overlaySignIn(p, code.trim(), devName);
+      await setToken(token);
+      await loadMe();
+    } catch (e) {
+      toast(typeof e === 'string' ? e : errText(e));
+    } finally {
+      setBusy(false);
+      void releaseFocus();
+    }
+  };
+  return (
+    <div class="signin">
+      {!prov && (
+        <>
+          <p class="small muted">Server address</p>
+          <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://queue.example.com" />
+          <button class="b b--acc" type="button" onClick={() => { saveSettings({ ...loadSettings(), apiBase: api }); setApi(api + ''); }}>Connect</button>
+        </>
+      )}
+      {prov && (
+        <>
+          <TextField label="Invite code (first time only)" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} grabsFocus />
+          {prov.google && <button class="b b--acc" type="button" disabled={busy} onClick={() => void go('google')}>Continue with Google</button>}
+          {prov.discord && <button class="b b--out" type="button" disabled={busy} onClick={() => void go('discord')}>Continue with Discord</button>}
+          {prov.dev && (
+            <div class="row"><div class="grow"><TextField label="Dev account" value={devName} onInput={setDevName} grabsFocus /></div><button class="b b--out" type="button" disabled={busy || !devName} onClick={() => void go('dev')}>Dev</button></div>
+          )}
+          <p class="small muted">Your browser opens to sign in, then hands back to the overlay.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- not in a queue: pick one (O8) ----------
+
+function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => void }) {
+  useEffect(() => useLobbyFeed(), []);
+  const [q, setQ] = useState('');
+  const subs = me.value!.subscriptions;
+  const needle = q.trim().toLowerCase();
+  const list = [...lobby.value.values()]
+    .filter((x) => x.status === 'open')
+    .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || String(x.channel) === needle || x.leaderIgn.toLowerCase().includes(needle))
+    .sort((a, b) => Number(subs.includes(b.id)) - Number(subs.includes(a.id)) || a.channel - b.channel)
+    .slice(0, expanded ? 12 : 4);
+  return (
+    <>
+      <div class="ov__sec"><span>Not in a queue</span><span>{lobby.value.size} open</span></div>
+      {expanded && <TextField label="Search map, channel or leader" value={q} onInput={setQ} grabsFocus />}
+      {list.length === 0 && <p class="small muted">No open queues{needle ? ' match' : ''}.</p>}
+      {list.map((x) => {
+        const sub = subs.includes(x.id);
+        return (
+          <div class="r" key={x.id}>
+            <span class="r__edge r__edge--open" />
+            <div class="r__main">
+              <div class="r__name">Ch {x.channel} · {x.mapName}</div>
+              <div class="r__meta">{x.leaderIgn} · {x.party}/{x.slots} · {x.waiting} waiting</div>
+            </div>
+            <button class="ib" type="button" aria-label={sub ? 'Unsubscribe' : 'Subscribe for fill pings'} title={sub ? 'Subscribed' : 'Subscribe for fill pings'} onClick={() => void setSubscribed(x.id, !sub)}><Icon name={sub ? 'bell-on' : 'bell'} small /></button>
+            <button class="b b--acc" type="button" onClick={() => { openQueue(x.id); joinWhenReady(x.id); }}>Join</button>
+          </div>
+        );
+      })}
+      <button class="b b--out" type="button" onClick={() => setDlg({ k: 'new' })}>New queue</button>
+    </>
+  );
+}
+
+/** The socket opens asynchronously; send the join once the snapshot is in. */
+function joinWhenReady(id: string) {
+  let n = 0;
+  const t = window.setInterval(() => {
+    n += 1;
+    const v = shown.value;
+    if (queueId.value !== id || n > 40) return window.clearInterval(t);
+    if (v && v.role === 'member') {
+      window.clearInterval(t);
+      if (!v.state.me) act({ a: 'join' });
+    }
+  }, 50);
+}
+
+// ---------- member (O1): your place, and nothing else unless asked ----------
+
+function MemberPanel({ v }: { v: MemberView }) {
+  const e = v.me;
+  const st = v.settings;
+  if (!e) {
+    return (
+      <>
+        <p class="small muted">You’re not in this queue{v.status !== 'open' ? ` (${v.status})` : ''}.</p>
+        <div class="brow">
+          {v.status === 'open' && <button class="b b--acc" type="button" onClick={() => act({ a: 'join' })}>Join</button>}
+          <button class="b b--out" type="button" onClick={() => { closeQueue(); me.value = { ...me.value!, currentQueueId: null }; }}>Back</button>
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {v.ping && e.state === 'waiting' && (
+        <div class="banner banner--fill" role="alert">
+          <div class="banner__eyebrow">Spot open · fill needed</div>
+          <div class="banner__title">Ch {st.channel} · {v.ping.slotTag}</div>
+          <div class="brow"><button class="b b--dark" type="button" onClick={() => act({ a: 'accept_fill', pingId: v.ping!.id })}>Accept</button></div>
+        </div>
+      )}
+      {e.state === 'called' && <CalledBanner e={e} v={v} />}
+      {e.state === 'waiting' && (
+        <div class="row">
+          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line</span></div>
+          <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
+        </div>
+      )}
+      {e.state === 'party' && (
+        <div class="row">
+          <div class="grow"><b style={{ fontWeight: 500 }}>In the party</b>{e.fill ? ' (fill)' : ''}<div class="small muted">{e.seatedAt ? duration(serverNow() - e.seatedAt) : ''}{e.trainingMin ? ` of ${plannedLabel(e.trainingMin)}` : ''}</div></div>
+          <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave party</button>
+        </div>
+      )}
+      <PartyList v={v} />
+    </>
+  );
+}
+
+function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
+  useTick(true);
+  const left = (e.calledAt ?? 0) + v.settings.graceSec * 1000 - serverNow();
+  return (
+    <div class="banner banner--you" role="alert">
+      <div class="banner__eyebrow">You’re up{e.fill ? ' · fill' : ''}</div>
+      <div class="banner__title">Go to Ch {v.settings.channel} · {v.myCalledTag}</div>
+      <div class="small">{v.leaderIgn} will invite you. Arrive within the timer.</div>
+      <div class="row">
+        <span class="cd">{left > 0 ? mmss(left) : 'Late'}</span>
+        <span class="grow" />
+        {e.ack ? <button class="b b--dark" type="button" disabled>On my way ✓</button> : <button class="b b--dark" type="button" onClick={() => act({ a: 'ack' })}>On my way</button>}
+        <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
+      </div>
+    </div>
+  );
+}
+
+/** O13: the party, each member's time in, and planned time if set. Open by default here. */
+function PartyList({ v }: { v: MemberView }) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => { setWatchParty(open); return () => setWatchParty(false); }, [open]);
+  useTick(open, 60_000);
+  const now = serverNow();
+  const rows = v.party ? Object.values(v.party).sort((a, b) => Number(b.leader) - Number(a.leader) || (a.seatedAt ?? Infinity) - (b.seatedAt ?? Infinity)) : [];
+  return (
+    <section aria-label="Who’s training">
+      <button class="toggle-row" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called}</span>
+        <Icon name={open ? 'up' : 'down'} small />
+      </button>
+      {open && rows.map((p) => (
+        <div class="party-row">
+          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{p.ign}</b><span class="muted"> · {p.slotTag}{p.leader ? ' · leader' : ''}{p.fill ? ' · fill' : ''}</span></span>
+          <span class="mono">{p.seatedAt ? duration(now - p.seatedAt).replace(' min', ' min') : 'on the way'}{p.seatedAt && p.trainingMin ? <span class="muted"> / {plannedLabel(p.trainingMin)}</span> : null}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// ---------- leader (O3) ----------
+
+function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subscribers: number; expanded: boolean; setDlg: (d: Dlg) => void }) {
+  const slots = sortedSlots(s);
+  const line = waitingLine(s);
+  const party = partyEntries(s).length;
+  const called = calledEntries(s);
+  const free = freeSlots(s);
+  useTick(called.length > 0);
+  const now = serverNow();
+  const canCall = free.length > 0 && line.length > 0;
+  if (!expanded) {
+    return (
+      <>
+        <div class="ov__sec"><span>{party}/{slots.length} seated · {line.length} waiting</span><span>{s.status !== 'open' ? s.status : ''}</span></div>
+        {called.map((e) => <CalledRow key={e.id} e={e} s={s} now={now} />)}
+        <div class="brow">
+          <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next <kbd>· N</kbd></button>
+          {free[0] && <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: free[0].id })}>Ping fill <kbd>· P</kbd></button>}
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      <div class="ov__sec"><span>Slots</span><span>{party} seated · {called.length} called · {free.length} open</span></div>
+      {slots.map((sl) => {
+        const h = slotHolder(s, sl.id);
+        if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
+        if (!h) {
+          const pinging = s.ping && s.ping.slotId === sl.id && s.ping.expiresAt > now;
+          return (
+            <div class="r" key={sl.id}>
+              <span class="r__edge r__edge--open" />
+              <div class="r__main"><div class="r__name">{sl.tag} · open</div><div class="r__meta">{pinging ? `Fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Line has ${line.length} · ${subscribers} subscribed`}</div></div>
+              {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
+                : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill · P</button>}
+            </div>
+          );
+        }
+        const isMe = h.userId === s.leaderId;
+        const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
+        return (
+          <div class="r" key={sl.id}>
+            <span class="r__edge" />
+            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : ''}</div><div class="r__meta">{sl.tag} · {h.job} {h.level}</div></div>
+            {h.fill ? (
+              <>
+                <span class="pill">Fill · {inFor}</span>
+                <button class="b b--you" type="button" onClick={() => act({ a: 'promote_fill', entryId: h.id })}>Keep</button>
+                <button class="b b--out" type="button" onClick={() => act({ a: 'release_fill', entryId: h.id })}>Release</button>
+              </>
+            ) : (
+              <span class="r__right">{isMe ? `Leader · ${inFor}` : <>{inFor}{h.trainingMin ? <span class="muted"> / {plannedLabel(h.trainingMin)}</span> : null}</>}</span>
+            )}
+            {!isMe && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party" onClick={() => setDlg({ k: 'remove', e: h })}><Icon name="person-remove" small /></button>}
+          </div>
+        );
+      })}
+      <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line</span><span>{line.length} waiting</span></div>
+      {line.length === 0 && <p class="small muted">Nobody waiting.</p>}
+      {line.slice(0, 8).map((e, i) => (
+        <div class="list-row" key={e.id}>
+          <span class="list-row__n">{i + 1}</span>
+          <span class="grow ellipsis">{e.ign}</span>
+          <span class="muted small">{e.job} {e.level} · {shortDur(now - e.joinedAt)}</span>
+          <button class="ib" type="button" aria-label={`Move ${e.ign} up`} disabled={i === 0} onClick={() => act({ a: 'move', entryId: e.id, toIndex: i - 1 })}><Icon name="up" small /></button>
+          <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
+        </div>
+      ))}
+      {line.length > 8 && <p class="small muted">+{line.length - 8} more</p>}
+      <div class="brow">
+        <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next · N</button>
+        <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player · A</button>
+      </div>
+      <div class="brow">
+        <button class="b b--out" type="button" onClick={() => setDlg({ k: 'edit' })}>Channel & settings</button>
+        {s.status === 'open' ? <button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'paused' })}>Pause</button>
+          : <button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'open' })}>Resume</button>}
+        <button class="b b--err" type="button" onClick={() => { if (confirm('Close the queue? Everyone in it is told.')) act({ a: 'set_status', status: 'closed' }); }}>Close</button>
+      </div>
+      <HandOff s={s} />
+    </>
+  );
+}
+
+function HandOff({ s }: { s: QueueState }) {
+  const members = partyEntries(s).filter((e) => e.userId && e.userId !== s.leaderId);
+  const [pick, setPick] = useState('');
+  if (!members.length) return null;
+  return (
+    <div class="row">
+      <select class="select grow" style={{ height: '28px' }} aria-label="Make leader" value={pick} onChange={(e) => setPick((e.target as HTMLSelectElement).value)}>
+        <option value="">Make leader…</option>
+        {members.map((e) => <option value={e.id}>{e.ign}</option>)}
+      </select>
+      <button class="b b--out" type="button" disabled={!pick} onClick={() => { act({ a: 'transfer_leader', entryId: pick }); setPick(''); }}>Hand off</button>
+    </div>
+  );
+}
+
+function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
+  const left = (e.calledAt ?? 0) + s.settings.graceSec * 1000 - now;
+  const tag = e.calledSlot ? s.slots[e.calledSlot]?.tag : '';
+  return (
+    <div class={`called${left <= 0 ? ' late' : ''}`}>
+      <div class="row">
+        <div class="grow"><div class="r__name">{e.ign} · {e.job} {e.level}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
+        <span class={`mono${left <= 0 ? ' late' : ''}`}>{left > 0 ? mmss(left) : 'Late'}</span>
+      </div>
+      <div class="brow">
+        <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat · S</button>
+        <button class="b b--out" type="button" onClick={() => act({ a: 'no_show', entryId: e.id })}>No-show · X</button>
+      </div>
+    </div>
+  );
+}
+
+const shortDur = (ms: number) => duration(ms).replace(' min', 'm').replace(' h ', 'h ');
+
+// ---------- alerts from other queues ----------
+
+function AlertBanner({ a }: { a: Alert }) {
+  const n = a.note;
+  useTick(n.k === 'fill_ping');
+  if (n.k === 'fill_ping') {
+    return (
+      <div class="banner banner--fill" role="alert">
+        <div class="banner__eyebrow">Spot open · fill needed · {mmss(n.expiresAt - Date.now())}</div>
+        <div class="banner__title">Ch {n.channel} · {n.slotTag}</div>
+        <div class="small">{n.leaderIgn} is asking the line and subscribers. First to accept gets it.</div>
+        <div class="brow">
+          <button class="b b--dark" type="button" onClick={() => acceptFill(a)}>Accept</button>
+          <button class="b b--out" type="button" onClick={() => dismissAlert(a.id)}>Pass</button>
+        </div>
+      </div>
+    );
+  }
+  if (n.k !== 'called') return null;
+  return (
+    <div class="banner banner--you" role="alert">
+      <div class="banner__eyebrow">You’re up</div>
+      <div class="banner__title">Ch {n.channel} · {n.slotTag}</div>
+      <div class="brow"><button class="b b--dark" type="button" onClick={() => { dismissAlert(a.id); openQueue(n.queueId); me.value = { ...me.value!, currentQueueId: n.queueId }; }}>Show</button></div>
+    </div>
+  );
+}
+
+// ---------- dialogs and settings ----------
+
+function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; setDlg: (d: Dlg) => void; settings: ReturnType<typeof loadSettings>; update: (p: Partial<ReturnType<typeof loadSettings>>) => void }) {
+  const close = () => setDlg(null);
+  const v = shown.value;
+  const s = v?.role === 'leader' ? v.state : null;
+  switch (dlg.k) {
+    case 'new': return <NewQueueDialog overlay lobby={[...lobby.value.values()]} onClose={close} onCreated={(id) => { close(); openQueue(id); }} />;
+    case 'add': return <AddPlayerDialog overlay onClose={close} />;
+    case 'edit': return s ? <EditQueueDialog overlay state={s} onClose={close} /> : null;
+    case 'remove': return s ? <RemoveDialog overlay entry={dlg.e} state={s} now={serverNow()} onClose={close} /> : null;
+    case 'ping': return s ? <PingDialog overlay slotId={dlg.slotId} state={s} subscribers={v?.role === 'leader' ? v.subscribers : 0} onClose={close} /> : null;
+    case 'seat': return s ? <SeatDialog overlay entry={dlg.e} state={s} onClose={close} /> : null;
+    case 'settings': return <SettingsDialog settings={settings} update={update} onClose={close} />;
+  }
+}
+
+function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<typeof loadSettings>; update: (p: Partial<ReturnType<typeof loadSettings>>) => void; onClose: () => void }) {
+  const [api, setApi] = useState(settings.apiBase);
+  const pip = 'documentPictureInPicture' in window && !isTauri;
+  return (
+    <div class="dlg-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div class="dlg" role="dialog" aria-label="Overlay settings">
+        <h2 class="dlg__title">Overlay settings</h2>
+        <div class="dlg__body">
+          <label class="select-label" for="op">Background {Math.round(settings.opacity * 100)}%</label>
+          <input id="op" type="range" min={20} max={100} step={5} value={Math.round(settings.opacity * 100)} onInput={(e) => update({ opacity: Number((e.target as HTMLInputElement).value) / 100 })} />
+          <label class="radio-row"><input type="checkbox" checked={settings.sound} onChange={() => update({ sound: !settings.sound })} /><span>Sound on alerts</span></label>
+          {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
+          {pip && <button class="b b--out" type="button" onClick={() => void popOut()}>Pop out on top of other windows</button>}
+          {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}
+          <p class="small muted">Use the game in windowed or borderless mode; no overlay can draw over exclusive fullscreen. The overlay never reads or touches the game.</p>
+        </div>
+        <div class="dlg__actions">
+          <button class="b b--acc" type="button" onClick={() => { if (isTauri && api !== settings.apiBase) { update({ apiBase: api }); location.reload(); } onClose(); void releaseFocus(); }}>Done</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** O6 browser fallback: move the panel into a Document Picture-in-Picture window. */
+async function popOut() {
+  const dpip = (window as unknown as { documentPictureInPicture: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
+  const win = await dpip.requestWindow({ width: 360, height: 420 });
+  for (const sheet of [...document.styleSheets]) {
+    try {
+      const style = win.document.createElement('style');
+      style.textContent = [...sheet.cssRules].map((r) => r.cssText).join('\n');
+      win.document.head.appendChild(style);
+    } catch { /* cross-origin sheet */ }
+  }
+  win.document.body.append(document.getElementById('app')!);
+  win.addEventListener('pagehide', () => document.body.append(win.document.getElementById('app')!));
+}
+
+// ---------- keyboard shortcuts while the overlay has focus (O12) ----------
+
+function useHotkeys(s: QueueState | null, dlg: Dlg, setDlg: (d: Dlg) => void) {
+  useEffect(() => {
+    if (!s || dlg) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
+      const called = calledEntries(s)[0];
+      const k = e.key.toLowerCase();
+      if (k === 'n') act({ a: 'call_next' });
+      else if (k === 's' && called) act({ a: 'seat', entryId: called.id });
+      else if (k === 'x' && called) act({ a: 'no_show', entryId: called.id });
+      else if (k === 'p') { const f = freeSlots(s)[0]; if (f) setDlg({ k: 'ping', slotId: f.id }); }
+      else if (k === 'a') setDlg({ k: 'add' });
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [s, dlg]);
+}
+

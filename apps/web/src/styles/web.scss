@@ -1,0 +1,13 @@
+// Web app: GM2 light theme, 48 dp touch targets.
+@use "@material/theme" with (
+  $primary: #b84d00,
+  $secondary: #1a73e8,
+  $on-primary: #ffffff,
+  $on-secondary: #ffffff,
+  $surface: #ffffff,
+  $background: #f5f5f5,
+  $error: #b00020,
+);
+@use "fonts";
+@use "components";
+@use "app";

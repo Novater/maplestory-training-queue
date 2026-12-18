@@ -1,0 +1,331 @@
+import type { Entry, MemberView, QueueState } from '@tq/protocol';
+import { calledEntries, partyEntries, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
+import { memo } from 'preact/compat';
+import { useEffect, useState } from 'preact/hooks';
+import { act, closeQueue, me, openQueue, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
+import { Button, Countdown, Icon, IconButton, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
+import { AddPlayerDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog } from '../ui/shared';
+import { go } from './router';
+
+export function QueuePage({ id }: { id: string }) {
+  const autoJoin = new URLSearchParams(location.search).get('join') === '1';
+  useEffect(() => {
+    openQueue(id);
+    return () => closeQueue();
+  }, [id]);
+  const v = shown.value;
+  const [joined, setJoined] = useState(false);
+  useEffect(() => {
+    // One-tap join from the lobby: join as soon as the queue loads.
+    if (autoJoin && !joined && v && v.role === 'member' && !v.state.me && v.state.status === 'open' && !me.value?.currentQueueId) {
+      setJoined(true);
+      act({ a: 'join' });
+      history.replaceState(null, '', `/q/${id}`);
+    }
+  }, [v, autoJoin, joined]);
+
+  if (queueGone.value) return <div class="page"><div class="card empty">This queue no longer exists. <a href="/">Back to the lobby</a></div></div>;
+  if (!v) return <div class="page"><div class="card empty">Loading queue…</div></div>;
+  return v.role === 'leader' ? <LeaderView s={v.state} subscribers={v.subscribers} /> : <MemberPage v={v.state} />;
+}
+
+export function QueueHeader({ title, sub, children }: { title: string; sub: string; children?: preact.ComponentChildren }) {
+  return (
+    <header class="appbar">
+      <IconButton icon="back" label="Back to the lobby" onClick={() => go('/')} />
+      <div class="grow">
+        <div class="appbar__title ellipsis">{title}</div>
+        <div class="appbar__sub ellipsis">{sub}</div>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+export function StaleNotice() {
+  const c = queueConn.value;
+  useTick(!!c?.downSince.value, 2000);
+  const since = c?.downSince.value;
+  if (!since || Date.now() - since < 10_000) return null;
+  return <div class="stale" role="status">Connection lost. This may be out of date; reconnecting…</div>;
+}
+
+// ---------------- leader ----------------
+
+function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) {
+  const [dlg, setDlg] = useState<null | { k: 'add' } | { k: 'edit' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry }>(null);
+  const [menu, setMenu] = useState(false);
+  const slots = sortedSlots(s);
+  const party = partyEntries(s).length;
+  const called = calledEntries(s).length;
+  const line = waitingLine(s);
+  const free = slots.length - party - called;
+  const st = s.settings;
+  const logItems = Object.entries(s.log).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 10);
+  const now = serverNow();
+  return (
+    <>
+      <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`You lead this queue · ${s.status[0].toUpperCase()}${s.status.slice(1)} · ${subscribers} subscribed`}>
+        <div style={{ position: 'relative' }}>
+          <IconButton icon="more" label="Queue actions" onClick={() => setMenu(!menu)} />
+          {menu && (
+            <div class="card" role="menu" style={{ position: 'absolute', right: 0, top: '52px', minWidth: '220px', color: 'rgba(0,0,0,.87)', padding: '8px 0', zIndex: 5 }} onClick={() => setMenu(false)}>
+              <MenuItem onClick={() => setDlg({ k: 'edit' })}>Queue settings…</MenuItem>
+              {s.status === 'open' && <MenuItem onClick={() => act({ a: 'set_status', status: 'paused' })}>Pause (no new joins)</MenuItem>}
+              {s.status === 'paused' && <MenuItem onClick={() => act({ a: 'set_status', status: 'open' })}>Resume</MenuItem>}
+              <MenuItem onClick={() => { if (confirm('Close the queue? Everyone in it is told.')) { act({ a: 'set_status', status: 'closed' }); } }}>Close queue</MenuItem>
+            </div>
+          )}
+        </div>
+      </QueueHeader>
+      <StaleNotice />
+      <div class="page">
+        {s.status === 'closed' && <div class="banner banner--warn">This queue is closed. <a href="/">Back to the lobby</a></div>}
+        <div class="queue-grid">
+          <div class="stack">
+            <div class="row" style={{ flexWrap: 'wrap' }}>
+              <h2 class="section-title grow">Slots · {party} seated, {called} called, {free} open</h2>
+              <Button icon="arrow" onClick={() => act({ a: 'call_next' })} disabled={!free || !line.length} title="N in the overlay">Call next</Button>
+              <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
+            </div>
+            <div class="slots">
+              {slots.map((sl) => (
+                <SlotCard key={sl.id} s={s} slotId={sl.id} holder={slotHolder(s, sl.id) ?? null} now={now}
+                  onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} canCall={!!line.length} />
+              ))}
+            </div>
+            <div class="card">
+              <div class="card__head"><h2>Activity</h2></div>
+              {logItems.map(([k, it]) => <div class="log-row" key={k}><span class="log-row__t">{clockTime(it.at)}</span><span>{it.text}</span></div>)}
+            </div>
+          </div>
+          <div class="stack">
+            <div class="card">
+              <div class="card__head"><h2>Waiting line</h2><span class="small muted">{line.length} waiting</span></div>
+              {line.length === 0 && <div class="empty small">Nobody waiting. Ping subscribers to fill an open spot.</div>}
+              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} />)}
+            </div>
+            <div class="card card__pad stack" style={{ gap: '8px' }}>
+              <h2 style={{ fontSize: '16px', fontWeight: 500 }}>Rules</h2>
+              <p class="small">{st.note || <span class="muted">No rules note.</span>}</p>
+              <div class="row" style={{ flexWrap: 'wrap' }}>
+                <span class="chip">Grace {Math.round(st.graceSec / 60)} min</span>
+                <span class="chip">Guild limit {st.guildLimit ?? 'none'}</span>
+                <span class="chip">Auto-call {st.autoCall ? 'on' : 'off'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {dlg?.k === 'add' && <AddPlayerDialog onClose={() => setDlg(null)} />}
+      {dlg?.k === 'edit' && <EditQueueDialog state={s} onClose={() => setDlg(null)} />}
+      {dlg?.k === 'remove' && <RemoveDialog entry={dlg.e} state={s} now={now} onClose={() => setDlg(null)} />}
+      {dlg?.k === 'ping' && <PingDialog slotId={dlg.slotId} state={s} subscribers={subscribers} onClose={() => setDlg(null)} />}
+      {dlg?.k === 'seat' && <SeatDialog entry={dlg.e} state={s} onClose={() => setDlg(null)} />}
+    </>
+  );
+}
+
+function MenuItem({ children, onClick }: { children: preact.ComponentChildren; onClick: () => void }) {
+  return <button type="button" role="menuitem" onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', height: '48px', padding: '0 16px', border: 0, background: 'transparent', font: 'inherit', fontSize: '16px', cursor: 'pointer' }}>{children}</button>;
+}
+
+const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPing, onSeatElsewhere, canCall }: {
+  s: QueueState; slotId: string; holder: Entry | null; now: number; canCall: boolean;
+  onRemove: (e: Entry) => void; onPing: () => void; onSeatElsewhere: (e: Entry) => void;
+}) {
+  const sl = s.slots[slotId];
+  const isLeader = holder?.userId === s.leaderId;
+  const pinging = s.ping && s.ping.slotId === slotId && s.ping.expiresAt > now ? s.ping : null;
+  if (!holder) {
+    return (
+      <div class="card slot slot--open">
+        <div class="slot__head"><span class="chip">{sl.tag}</span>{sl.reservedGuild && <span class="chip">{sl.reservedGuild} only</span>}</div>
+        <div class="slot__name">Open</div>
+        {pinging ? <div class="slot__note slot__note--you">Fill ping out · <Countdown until={pinging.expiresAt} now={serverNow} /></div> : <div class="slot__note">Call next, or ping the line and subscribers</div>}
+        <div class="slot__actions">
+          {canCall && <Button kind="outlined" onClick={() => act({ a: 'call_next', slotId })}>Call next</Button>}
+          {pinging ? <Button kind="text" onClick={() => act({ a: 'cancel_ping' })}>Cancel ping</Button> : <Button kind="outlined" you onClick={onPing}>Ping for fill</Button>}
+        </div>
+      </div>
+    );
+  }
+  if (holder.state === 'called') {
+    const until = (holder.calledAt ?? 0) + s.settings.graceSec * 1000;
+    const late = serverNow() > until;
+    return (
+      <div class={`card slot slot--called${late ? ' slot--late' : ''}`}>
+        <div class="slot__head"><span class="chip chip--fill">{sl.tag}</span>{holder.fill && <span class="chip chip--fill">Fill</span>}</div>
+        <div class="slot__name">{holder.ign}</div>
+        <div class="slot__meta">{holder.job} {holder.level}{holder.guild ? ` · ${holder.guild}` : ''}</div>
+        <div class={`slot__note ${late ? 'slot__note--late' : 'slot__note--you'}`}>Called · <Countdown until={until} now={serverNow} />{holder.ack ? ' · on the way' : ''}{holder.skips ? ` · ${holder.skips} skip` : ''}</div>
+        <div class="slot__actions">
+          <Button onClick={() => act({ a: 'seat', entryId: holder.id })} title="S in the overlay">Seat</Button>
+          <Button kind="outlined" danger onClick={() => act({ a: 'no_show', entryId: holder.id })} title="X in the overlay">No-show</Button>
+        </div>
+        {holder.skips >= 2 && <Button kind="text" danger onClick={() => act({ a: 'remove', entryId: holder.id })}>Second no-show: remove?</Button>}
+        <Button kind="text" onClick={() => onSeatElsewhere(holder)}>Seat in another spot…</Button>
+      </div>
+    );
+  }
+  const inFor = holder.seatedAt ? duration(now - holder.seatedAt) : '';
+  return (
+    <div class="card slot">
+      <div class="slot__head">
+        <span class="chip chip--tag">{sl.tag}</span>
+        {holder.fill && <span class="chip chip--fill">Fill</span>}
+        <span class="grow" />
+        {!isLeader && <IconButton small icon="person-remove" label={`Remove ${holder.ign} from party`} onClick={() => onRemove(holder)} />}
+      </div>
+      <div class="slot__name">{holder.ign}{isLeader ? ' (you)' : ''}</div>
+      <div class="slot__meta">{holder.job} {holder.level}{holder.guild ? ` · ${holder.guild}` : ''}</div>
+      <div class="slot__note">{isLeader ? `Leader · ${inFor}` : holder.fill ? `Filling for ${inFor}` : `In for ${inFor}${holder.trainingMin ? ` of ${plannedLabel(holder.trainingMin)}` : ''}`}</div>
+      {holder.fill && (
+        <div class="slot__actions">
+          <Button you onClick={() => act({ a: 'promote_fill', entryId: holder.id })}>Keep</Button>
+          <Button kind="outlined" you onClick={() => act({ a: 'release_fill', entryId: holder.id })}>Release</Button>
+        </div>
+      )}
+      {!isLeader && !holder.fill && holder.userId && (
+        <Button kind="text" onClick={() => { if (confirm(`Make ${holder.ign} the leader? You lose the leader controls.`)) act({ a: 'transfer_leader', entryId: holder.id }); }}>Make leader</Button>
+      )}
+    </div>
+  );
+});
+
+const LineRow = memo(function LineRow({ e, pos, last, now }: { e: Entry; pos: number; last: boolean; now: number }) {
+  return (
+    <div class="lrow">
+      <span class="pos">{pos}</span>
+      <div class="grow">
+        <div class="lrow__name ellipsis">{e.ign}{e.addedBy ? <span class="muted small"> · added</span> : ''}</div>
+        <div class="lrow__meta ellipsis">{e.job} {e.level}{e.guild ? ` · ${e.guild}` : ''} · {duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
+      </div>
+      <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
+      <IconButton small icon="down" label={`Move ${e.ign} down`} disabled={last} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos })} />
+      <IconButton small icon="close" label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })} />
+    </div>
+  );
+});
+
+// ---------------- member / spectator ----------------
+
+function MemberPage({ v }: { v: MemberView }) {
+  const st = v.settings;
+  const subscribed = !!me.value?.subscriptions.includes(v.id);
+  return (
+    <>
+      <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`Led by ${v.leaderIgn} · ${v.status[0].toUpperCase()}${v.status.slice(1)} · ${v.counts.party}/${v.counts.slots} slots filled`} />
+      <StaleNotice />
+      <div class="page page--narrow">
+        <MemberBody v={v} subscribed={subscribed} />
+      </div>
+    </>
+  );
+}
+
+export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boolean }) {
+  const [training, setTraining] = useState('');
+  const e = v.me;
+  const st = v.settings;
+  const otherQueue = me.value?.currentQueueId && me.value.currentQueueId !== v.id;
+  return (
+    <div class="stack">
+      {v.ping && !e && <FillPingBanner v={v} />}
+      {v.ping && e?.state === 'waiting' && <FillPingBanner v={v} />}
+      {e?.state === 'called' && (
+        <div class="banner banner--called" role="alert">
+          <div class="grow">
+            <div class="banner__eyebrow">You’re up{e.fill ? ' · fill' : ''}</div>
+            <div class="banner__title">Go to Ch {st.channel} · {v.myCalledTag}</div>
+            <div class="small muted">{v.leaderIgn} will invite you. Arrive within the timer.</div>
+          </div>
+          <Countdown class="countdown" until={(e.calledAt ?? 0) + st.graceSec * 1000} now={serverNow} />
+          <div class="btn-row" style={{ width: '100%' }}>
+            {e.ack ? <Button you kind="outlined" disabled>On my way ✓</Button> : <Button you onClick={() => act({ a: 'ack' })}>On my way</Button>}
+            <Button kind="outlined" danger onClick={() => act({ a: 'leave' })}>Leave</Button>
+          </div>
+        </div>
+      )}
+      <div class="card">
+        {e?.state === 'waiting' && (
+          <div class="member-hero">
+            <div class="member-hero__label">Your place in line</div>
+            <div class="bigpos" aria-live="polite">#{v.myPos}</div>
+            <p class="muted">We’ll alert you here and in the overlay when you’re called.</p>
+          </div>
+        )}
+        {e?.state === 'party' && (
+          <div class="member-hero">
+            <div class="member-hero__label">You’re in the party{e.fill ? ' (fill)' : ''}</div>
+            <div class="bigpos" style={{ fontSize: '48px', lineHeight: '56px' }}>In</div>
+            <p class="muted">Seated {e.seatedAt ? duration(serverNow() - e.seatedAt) : ''} ago{e.trainingMin ? ` · plan ${plannedLabel(e.trainingMin)}` : ''}</p>
+          </div>
+        )}
+        {!e && (
+          <div class="member-hero">
+            <div class="member-hero__label">{v.counts.waiting} waiting · {v.counts.slots - v.counts.party - v.counts.called} open</div>
+            {st.note && <p>{st.note}</p>}
+            {v.status !== 'open' ? <p class="muted">{v.status === 'paused' ? 'Paused: the leader isn’t taking new players right now.' : 'This queue is closed.'}</p>
+              : otherQueue ? <p class="muted">You’re in another queue. <a href={`/q/${me.value!.currentQueueId}`}>Open it</a></p>
+              : (
+                <form class="stack" style={{ width: '100%', maxWidth: '320px' }} onSubmit={(ev) => { ev.preventDefault(); act({ a: 'join', trainingMin: training ? Number(training) : null }); }}>
+                  <TextField label="Planned training time, minutes (optional)" type="number" inputMode="numeric" value={training} onInput={setTraining} min={1} max={600} />
+                  <Button type="submit" full>Join the line</Button>
+                </form>
+              )}
+            <Button kind="text" icon={subscribed ? 'bell-on' : 'bell'} onClick={() => void setSubscribed(v.id, !subscribed)}>{subscribed ? 'Subscribed to fill pings' : 'Subscribe instead (fill pings)'}</Button>
+          </div>
+        )}
+        {e && e.state !== 'called' && (
+          <div style={{ padding: '0 16px 16px' }}>
+            <Button kind="outlined" danger full onClick={() => act({ a: 'leave' })}>{e.state === 'party' ? 'Leave party' : 'Leave line'}</Button>
+          </div>
+        )}
+      </div>
+      <WhosTraining v={v} />
+    </div>
+  );
+}
+
+function FillPingBanner({ v }: { v: MemberView }) {
+  const p = v.ping!;
+  return (
+    <div class="banner banner--ping" role="alert">
+      <div class="grow">
+        <div class="banner__eyebrow">Spot open · fill needed</div>
+        <div class="banner__title">Ch {v.settings.channel} · {p.slotTag}</div>
+        <div class="small muted">{v.leaderIgn} is asking. The first to accept gets it · <Countdown until={p.expiresAt} now={serverNow} /></div>
+      </div>
+      <div class="btn-row" style={{ width: '100%' }}>
+        <Button onClick={() => act({ a: 'accept_fill', pingId: p.id })}>Accept</Button>
+      </div>
+    </div>
+  );
+}
+
+/** V9: closed by default on the web; the party list is only sent while it's open. */
+export function WhosTraining({ v, openByDefault = false }: { v: MemberView; openByDefault?: boolean }) {
+  const [open, setOpen] = useState(openByDefault);
+  useEffect(() => {
+    setWatchParty(open);
+    return () => setWatchParty(false);
+  }, [open]);
+  useTick(open, 30_000);
+  const now = serverNow();
+  const rows = v.party ? Object.values(v.party).sort((a, b) => Number(b.leader) - Number(a.leader) || (a.seatedAt ?? Infinity) - (b.seatedAt ?? Infinity)) : [];
+  return (
+    <section class="card" aria-label="Who’s training">
+      <button type="button" class="collapse-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called}</span>
+        <Icon name={open ? 'up' : 'down'} small />
+      </button>
+      {open && rows.map((m) => (
+        <div class="party-row">
+          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{m.ign}</b><span class="muted"> · {m.slotTag}{m.leader ? ' · leader' : ''}{m.fill ? ' · fill' : ''}</span></span>
+          <span class="muted mono">{m.seatedAt ? duration(now - m.seatedAt) : 'on the way'}{m.seatedAt && m.trainingMin ? ` of ${plannedLabel(m.trainingMin)}` : ''}</span>
+        </div>
+      ))}
+    </section>
+  );
+}

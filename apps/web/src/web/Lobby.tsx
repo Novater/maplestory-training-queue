@@ -1,0 +1,98 @@
+import type { QueueSummary } from '@tq/protocol';
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { lobby, me, setSubscribed, useLobbyFeed } from '../lib/store';
+import { Button, IconButton, TextField } from '../ui/kit';
+import { NewQueueDialog } from '../ui/shared';
+import { go } from './router';
+
+type Filter = 'all' | 'open-slot' | 'subscribed';
+
+export function Lobby() {
+  useEffect(() => useLobbyFeed(), []);
+  const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [q, setQ] = useState('');
+  const m = me.value!;
+  const all = [...lobby.value.values()];
+  const list = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return all
+      .filter((x) => x.status !== 'closed')
+      .filter((x) => filter !== 'open-slot' || x.party < x.slots)
+      .filter((x) => filter !== 'subscribed' || m.subscriptions.includes(x.id))
+      .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || x.leaderIgn.toLowerCase().includes(needle) || `ch ${x.channel}` === needle || String(x.channel) === needle)
+      .sort((a, b) => a.channel - b.channel || a.mapName.localeCompare(b.mapName));
+  }, [lobby.value, filter, q, m.subscriptions]);
+  const mine = m.currentQueueId ? lobby.value.get(m.currentQueueId) : undefined;
+  const subscribed = all.filter((x) => m.subscriptions.includes(x.id));
+
+  return (
+    <div class="page">
+      {m.currentQueueId && (
+        <div class="your-queue">
+          <div class="grow">
+            <div style={{ fontWeight: 500 }}>Your queue{mine ? `: ${mine.mapName} · Ch ${mine.channel}` : ''}</div>
+            <div class="small muted">You can be in one queue at a time.</div>
+          </div>
+          <Button you href={`/q/${m.currentQueueId}`}>Open</Button>
+        </div>
+      )}
+      <div class="lobby-grid">
+        <div class="stack">
+          <div class="card card__pad stack" style={{ gap: '12px' }}>
+            <div>
+              <h2 class="section-title">Hold a spot?</h2>
+              <p class="small muted">Pick a map and channel. Slots come from the map’s preset.</p>
+            </div>
+            <Button icon="plus" onClick={() => setCreating(true)} disabled={!!m.currentQueueId} title={m.currentQueueId ? 'Leave your current queue first' : undefined}>New queue</Button>
+          </div>
+          <div class="card">
+            <div class="card__head"><h2>Subscribed</h2></div>
+            <p class="small muted" style={{ padding: '0 16px 8px' }}>You get a ping when these leaders need someone to fill a spot.</p>
+            {subscribed.length === 0 && <p class="small muted" style={{ padding: '0 16px 16px' }}>Tap the bell on a queue to follow it without joining.</p>}
+            {subscribed.map((x) => (
+              <div class="row" style={{ padding: '4px 4px 4px 16px', borderTop: '1px solid rgba(0,0,0,.08)' }}>
+                <span class="grow ellipsis">{x.mapName} · Ch {x.channel}</span>
+                <Button kind="text" onClick={() => void setSubscribed(x.id, false)}>Stop</Button>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card__head" style={{ flexWrap: 'wrap' }}>
+            <h2>Open queues</h2>
+            {(['all', 'open-slot', 'subscribed'] as const).map((f) => (
+              <button type="button" class={`filter${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {f === 'all' ? 'All' : f === 'open-slot' ? 'Has open slot' : 'Subscribed'}
+              </button>
+            ))}
+          </div>
+          <div style={{ padding: '0 16px 8px' }}><TextField label="Search map, channel or leader" value={q} onInput={setQ} /></div>
+          {list.length === 0 && <div class="empty">{all.length ? 'No queues match.' : 'No open queues yet. Open one!'}</div>}
+          {list.map((x) => <QueueRow key={x.id} q={x} subscribed={m.subscriptions.includes(x.id)} mine={m.currentQueueId === x.id} />)}
+        </div>
+      </div>
+      <p class="small muted" style={{ marginTop: '8px' }}>The list updates live. Queues with no activity for 2 hours drop off.</p>
+      {creating && <NewQueueDialog lobby={all} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); go(`/q/${id}`); }} />}
+    </div>
+  );
+}
+
+function QueueRow({ q, subscribed, mine }: { q: QueueSummary; subscribed: boolean; mine: boolean }) {
+  return (
+    <div class="qrow">
+      <span class="qrow__ch">Ch {q.channel}</span>
+      <a class="qrow__main" href={`/q/${q.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+        <div class="qrow__name ellipsis">{q.mapName}{q.status === 'paused' && <span class="chip chip--status-paused" style={{ marginLeft: '8px' }}>Paused</span>}</div>
+        <div class="qrow__meta ellipsis">Led by {q.leaderIgn}</div>
+      </a>
+      <div class="qrow__slots">
+        {q.party}/{q.slots} slots filled
+        <div class="bar"><span style={{ width: `${(100 * q.party) / Math.max(1, q.slots)}%` }} /></div>
+      </div>
+      <div class="qrow__wait">{q.waiting} waiting</div>
+      <Button kind={mine ? 'outlined' : 'contained'} href={`/q/${q.id}${mine ? '' : '?join=1'}`}>{mine ? 'Open' : 'Join'}</Button>
+      <IconButton icon={subscribed ? 'bell-on' : 'bell'} on={subscribed} label={subscribed ? `Unsubscribe from ${q.mapName} Ch ${q.channel}` : `Subscribe to ${q.mapName} Ch ${q.channel} for fill pings`} onClick={() => void setSubscribed(q.id, !subscribed)} />
+    </div>
+  );
+}

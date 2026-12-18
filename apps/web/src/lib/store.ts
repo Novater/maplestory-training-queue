@@ -1,0 +1,262 @@
+// App state as signals. Components read only the signals they need, so a delta for one
+// queue entry re-renders that entry's row and nothing else.
+
+import { batch, computed, signal } from '@preact/signals';
+import {
+  type Action,
+  ERROR_TEXT,
+  type ErrorCode,
+  type InboxMsg,
+  type InboxNote,
+  type LobbyMsg,
+  type MapPreset,
+  type QueueSummary,
+  QueueSync,
+  type ServerMsg,
+  type Shown,
+} from '@tq/protocol';
+import { ApiError, ERRORS, type MeInfo, api, getMaps, getMe } from './api';
+import { chime, flashTitle, isTauri, setToken, systemNotify } from './platform';
+import { Live } from './socket';
+
+// ---------- account ----------
+
+/** undefined while loading, null when signed out. */
+export const me = signal<MeInfo | null | undefined>(undefined);
+export const maps = signal<MapPreset[]>([]);
+
+export async function loadMe() {
+  try {
+    const m = await getMe();
+    me.value = m;
+    if (!maps.value.length) maps.value = await getMaps().catch(() => []);
+    startInbox();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) me.value = null;
+    else { me.value = null; toast('Can’t reach the server.'); }
+  }
+}
+
+export async function signOut() {
+  await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
+  await setToken(null);
+  closeQueue();
+  stopLobby();
+  inbox?.close();
+  inbox = null;
+  me.value = null;
+}
+
+// ---------- snackbar ----------
+
+export const snack = signal<{ id: number; text: string } | null>(null);
+let snackTimer: number | null = null;
+export function toast(text: string) {
+  snack.value = { id: Date.now(), text };
+  if (snackTimer !== null) window.clearTimeout(snackTimer);
+  snackTimer = window.setTimeout(() => (snack.value = null), 4000);
+}
+export const errText = (e: unknown) =>
+  e instanceof ApiError ? ERRORS[e.code] ?? `Something went wrong (${e.code}).` : 'Can’t reach the server.';
+
+// ---------- lobby ----------
+
+export const lobby = signal<Map<string, QueueSummary>>(new Map());
+let lobbySock: Live<LobbyMsg> | null = null;
+let lobbyUsers = 0;
+
+/** Start the lobby feed; returns a function to stop using it. */
+export function useLobbyFeed(): () => void {
+  lobbyUsers += 1;
+  if (!lobbySock) {
+    lobbySock = new Live<LobbyMsg>('/ws/lobby', (m) => {
+      if (m.t === 'lobby') lobby.value = new Map(m.queues.map((q) => [q.id, q]));
+      else if (m.t === 'put') lobby.value = new Map(lobby.value).set(m.q.id, m.q);
+      else if (m.t === 'del') { const n = new Map(lobby.value); n.delete(m.id); lobby.value = n; }
+    });
+  }
+  return () => {
+    lobbyUsers -= 1;
+    if (lobbyUsers <= 0) stopLobby();
+  };
+}
+function stopLobby() {
+  lobbyUsers = 0;
+  lobbySock?.close();
+  lobbySock = null;
+}
+
+export async function setSubscribed(queueId: string, on: boolean) {
+  const m = me.value;
+  if (!m) return;
+  const before = m.subscriptions;
+  me.value = { ...m, subscriptions: on ? [...before, queueId] : before.filter((x) => x !== queueId) };
+  try {
+    await api(`/api/queues/${queueId}/subscribe`, { method: on ? 'PUT' : 'DELETE' });
+    if (on) toast('Subscribed. You’ll get a ping when the leader needs a fill.');
+  } catch (e) {
+    me.value = { ...me.value!, subscriptions: before };
+    toast(errText(e));
+  }
+}
+
+export async function createQueue(mapId: string, channel: number, note: string): Promise<string | null> {
+  try {
+    const r = await api<{ id: string }>('/api/queues', { method: 'POST', json: { mapId, channel, note } });
+    me.value = { ...me.value!, currentQueueId: r.id };
+    return r.id;
+  } catch (e) {
+    toast(errText(e));
+    return null;
+  }
+}
+
+// ---------- the queue on screen ----------
+
+export const queueId = signal<string | null>(null);
+/** The queue as shown: the server's state plus our own actions not yet confirmed. */
+export const shown = signal<Shown | null>(null);
+export const queueConn = signal<Live<ServerMsg> | null>(null);
+export const queueGone = signal(false);
+let sync: QueueSync | null = null;
+let watchingParty = false;
+
+export const isLeader = computed(() => shown.value?.role === 'leader');
+
+export function openQueue(id: string) {
+  if (queueId.value === id && queueConn.value) return;
+  closeQueue();
+  const m = me.value;
+  if (!m) return;
+  const s = new QueueSync({ userId: m.userId, profile: m.profile });
+  sync = s;
+  batch(() => { queueId.value = id; shown.value = null; queueGone.value = false; });
+  const live: Live<ServerMsg> = new Live<ServerMsg>(
+    `/ws/queue/${id}`,
+    (msg) => {
+      if (sync !== s) return;
+      if (msg.t === 'gone') { queueGone.value = true; return; }
+      const r = s.receive(msg);
+      if (r.resync) { live.send({ t: 'sync' }); return; }
+      if (r.rejected) toast(ERROR_TEXT[r.rejected as ErrorCode] ?? 'That didn’t work.');
+      if (r.changed) shown.value = s.shown();
+      if (msg.t === 'snap') afterSnap();
+    },
+    () => {
+      // Fresh socket: the server never saw unsent actions; it sends a snapshot.
+      s.clearPending();
+      if (watchingParty) live.send({ t: 'watch_party', on: true });
+    },
+  );
+  queueConn.value = live;
+}
+
+function afterSnap() {
+  const v = shown.value;
+  if (!v || !me.value) return;
+  const inQueue = v.role === 'leader' || !!v.state.me;
+  const cur = me.value.currentQueueId;
+  if (inQueue && cur !== v.state.id) me.value = { ...me.value, currentQueueId: v.state.id };
+  if (!inQueue && cur === v.state.id) me.value = { ...me.value, currentQueueId: null };
+  if (v.state.status === 'closed' && cur === v.state.id) me.value = { ...me.value, currentQueueId: null };
+}
+
+export function closeQueue() {
+  queueConn.value?.close();
+  batch(() => { queueConn.value = null; queueId.value = null; shown.value = null; });
+  sync = null;
+  watchingParty = false;
+}
+
+/** Send an action; it shows at once and rolls back if the queue rejects it. */
+export function act(a: Action) {
+  const live = queueConn.value;
+  if (!sync || !live) return;
+  const seq = sync.act(a);
+  if (!live.send({ t: 'act', seq, act: a })) {
+    sync.clearPending();
+    toast('Not connected. Try again in a moment.');
+  }
+  shown.value = sync.shown();
+  // Joining or leaving changes "my queue" for the overlay and the lobby.
+  const m = me.value;
+  if (m && queueId.value) {
+    if (a.a === 'join' || a.a === 'accept_fill') me.value = { ...m, currentQueueId: queueId.value };
+    if (a.a === 'leave') me.value = { ...m, currentQueueId: null };
+  }
+}
+
+export function setWatchParty(on: boolean) {
+  watchingParty = on;
+  queueConn.value?.send({ t: 'watch_party', on });
+}
+
+export const serverNow = () => (sync ? sync.serverNow() : Date.now());
+
+// ---------- inbox: calls and fill pings from any queue ----------
+
+export interface Alert { id: string; at: number; note: InboxNote }
+export const alerts = signal<Alert[]>([]);
+let inbox: Live<InboxMsg> | null = null;
+const seen = new Set<string>();
+
+function startInbox() {
+  if (inbox) return;
+  inbox = new Live<InboxMsg>('/ws/inbox', (m) => {
+    if (m.t !== 'note' || seen.has(m.id)) return;
+    seen.add(m.id);
+    onNote({ id: m.id, at: m.at, note: m.note });
+  });
+}
+
+function onNote(a: Alert) {
+  const n = a.note;
+  if (n.k === 'ping_over') {
+    alerts.value = alerts.value.filter((x) => !(x.note.k === 'fill_ping' && x.note.pingId === n.pingId));
+    return;
+  }
+  // A newer alert from the same queue replaces the older one.
+  alerts.value = [...alerts.value.filter((x) => x.note.queueId !== n.queueId || x.note.k !== n.k), a];
+  const where = `Ch ${'channel' in n ? n.channel : ''}, ${'mapName' in n ? n.mapName : ''}`;
+  switch (n.k) {
+    case 'called':
+      chime();
+      flashTitle('You’re up!');
+      void systemNotify(`You’re up in ${where}`, `${n.slotTag} · ${Math.round(n.graceSec / 60)} min to arrive`);
+      break;
+    case 'fill_ping':
+      chime();
+      flashTitle('Fill needed');
+      void systemNotify(`Fill needed in ${where}`, `${n.slotTag} · Accept in the ${isTauri ? 'overlay' : 'app'}`);
+      break;
+    case 'channel':
+      chime();
+      void systemNotify('Queue moved', `Now on Ch ${n.channel}, ${n.mapName}`);
+      break;
+    case 'closed':
+      void systemNotify('Queue closed', `${n.mapName} on Ch ${n.channel} was closed by the leader`);
+      if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
+      break;
+    case 'removed':
+      if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
+      break;
+  }
+}
+
+export function dismissAlert(id: string) {
+  alerts.value = alerts.value.filter((x) => x.id !== id);
+}
+
+/** Accept a fill ping: open that queue's socket if needed, then send accept_fill. */
+export function acceptFill(alert: Alert) {
+  const n = alert.note;
+  if (n.k !== 'fill_ping') return;
+  dismissAlert(alert.id);
+  if (queueId.value !== n.queueId) openQueue(n.queueId);
+  const trySend = (left: number) => {
+    if (sync && queueConn.value?.state.value === 'open' && shown.value) act({ a: 'accept_fill', pingId: n.pingId });
+    else if (left > 0) window.setTimeout(() => trySend(left - 1), 100);
+    else toast('Couldn’t reach that queue in time.');
+  };
+  trySend(30);
+}

@@ -1,0 +1,193 @@
+// Pieces used by both the web app and the overlay.
+
+import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/protocol';
+import { freeSlots, LIMITS, sortedSlots } from '@tq/protocol';
+import { useState } from 'preact/hooks';
+import { act, createQueue, maps } from '../lib/store';
+import { Button, Dialog, Select, TextField } from './kit';
+
+export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose: () => void; onCreated: (id: string) => void; overlay?: boolean; lobby: QueueSummary[] }) {
+  const [mapId, setMapId] = useState(maps.value[0]?.id ?? '');
+  const [channel, setChannel] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ch = Number(channel);
+  const chOk = Number.isInteger(ch) && ch >= 1 && ch <= LIMITS.channelMax;
+  const map = maps.value.find((m) => m.id === mapId);
+  const dupe = chOk && lobby.find((q) => q.mapId === mapId && q.channel === ch);
+  const submit = async () => {
+    if (!chOk || !mapId) return;
+    setBusy(true);
+    const id = await createQueue(mapId, ch, note);
+    setBusy(false);
+    if (id) onCreated(id);
+  };
+  return (
+    <Dialog
+      title="New queue"
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      releaseOnClose={overlay}
+      actions={<>
+        <Button kind="text" onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={!chOk || busy || !mapId}>Open queue</Button>
+      </>}
+    >
+      <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />
+      {map && <p class="small muted">Slots from the preset: {map.slots.map((s) => s.tag).join(' · ')}. You can change them after opening.</p>}
+      <TextField label="Channel" type="number" inputMode="numeric" value={channel} onInput={setChannel} min={1} max={LIMITS.channelMax} autoFocus grabsFocus={overlay} error={channel && !chOk ? `1 to ${LIMITS.channelMax}` : null} />
+      {dupe && <p class="field__error">{dupe.leaderIgn} already has an open queue for this map on Ch {ch}.</p>}
+      <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. level 50+, no leech, rotate every 30 min" grabsFocus={overlay} />
+    </Dialog>
+  );
+}
+
+export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; overlay?: boolean }) {
+  const [ign, setIgn] = useState('');
+  const [job, setJob] = useState('');
+  const [level, setLevel] = useState('');
+  const [guild, setGuild] = useState('');
+  const ok = /^[A-Za-z0-9]{2,12}$/.test(ign) && job.trim() && Number(level) >= 1 && Number(level) <= 200;
+  const submit = () => {
+    if (!ok) return;
+    act({ a: 'add_player', ign, job: job.trim(), level: Number(level), guild: guild.trim() || null });
+    onClose();
+  };
+  return (
+    <Dialog title="Add a player by hand" onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
+      <Button kind="text" onClick={onClose}>Cancel</Button>
+      <Button type="submit" disabled={!ok}>Add to line</Button>
+    </>}>
+      <p class="small muted">For someone who whispered you in game and isn’t using the app.</p>
+      <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus={overlay} />
+      <TextField label="Job" value={job} onInput={setJob} maxLength={24} grabsFocus={overlay} />
+      <TextField label="Level" type="number" inputMode="numeric" value={level} onInput={setLevel} min={1} max={200} grabsFocus={overlay} />
+      <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
+    </Dialog>
+  );
+}
+
+const REASONS: Array<{ id: PartyRemoveReason; label: string; help: string }> = [
+  { id: 'done', label: 'Done', help: 'Finished training; leaves the queue' },
+  { id: 'swap', label: 'Swap out', help: 'Back to the end of the line' },
+  { id: 'removed', label: 'Remove', help: 'Kicked; noted in the activity log' },
+];
+
+/** M19: remove from party with a reason, then fill the spot. */
+export function RemoveDialog({ entry, state, now, onClose, overlay }: { entry: Entry; state: QueueState; now: number; onClose: () => void; overlay?: boolean }) {
+  const [reason, setReason] = useState<PartyRemoveReason>('done');
+  const slot = entry.slotId ? state.slots[entry.slotId] : null;
+  const waiting = Object.values(state.entries).some((e) => e.state === 'waiting' && e.id !== entry.id);
+  const go = (then: 'call' | 'ping' | null) => {
+    act({ a: 'remove_from_party', entryId: entry.id, reason });
+    if (then === 'call' && waiting) act({ a: 'call_next', slotId: entry.slotId ?? undefined });
+    if (then === 'ping' && entry.slotId) act({ a: 'ping_fill', slotId: entry.slotId, audience: 'both' });
+    onClose();
+  };
+  const mins = entry.seatedAt ? Math.floor((now - entry.seatedAt) / 60000) : 0;
+  return (
+    <Dialog title={`Remove ${entry.ign} from the party?`} onClose={onClose} releaseOnClose={overlay} actions={<>
+      <Button kind="text" onClick={onClose}>Cancel</Button>
+      <Button kind="text" onClick={() => go(null)}>Remove only</Button>
+      <Button kind="text" you onClick={() => go('ping')}>Remove, ping fill</Button>
+      <Button onClick={() => go('call')} disabled={!waiting}>Remove, call next</Button>
+    </>}>
+      <p class="muted">{slot?.tag ?? 'Their spot'} opens. In for {mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}.</p>
+      <div role="radiogroup" aria-label="Reason">
+        {REASONS.map((r) => (
+          <label class="radio-row">
+            <input type="radio" name="why" checked={reason === r.id} onChange={() => setReason(r.id)} />
+            <span><span style={{ display: 'block', fontSize: '16px' }}>{r.label}</span><span class="small muted">{r.help}</span></span>
+          </label>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
+/** M17: choose who gets the fill ping. */
+export function PingDialog({ slotId, state, onClose, overlay, subscribers }: { slotId: string; state: QueueState; onClose: () => void; overlay?: boolean; subscribers: number }) {
+  const waiting = Object.values(state.entries).filter((e) => e.state === 'waiting' && e.userId).length;
+  const [aud, setAud] = useState<'line' | 'subscribers' | 'both'>(waiting ? 'both' : 'subscribers');
+  const tag = state.slots[slotId]?.tag ?? '';
+  return (
+    <Dialog title={`Ping for a fill: ${tag}`} onClose={onClose} releaseOnClose={overlay} onSubmit={() => { act({ a: 'ping_fill', slotId, audience: aud }); onClose(); }} actions={<>
+      <Button kind="text" onClick={onClose}>Cancel</Button>
+      <Button type="submit" you disabled={(aud === 'line' && !waiting) || (aud === 'subscribers' && !subscribers)}>Send ping</Button>
+    </>}>
+      <p class="small muted">The first to accept is called to this spot with the normal grace timer. The ping lasts 2 minutes.</p>
+      <div role="radiogroup" aria-label="Send to">
+        {([['both', `The line and subscribers (${waiting + subscribers})`], ['line', `The line (${waiting})`], ['subscribers', `Subscribers (${subscribers})`]] as const).map(([id, label]) => (
+          <label class="radio-row"><input type="radio" name="aud" checked={aud === id} onChange={() => setAud(id)} /><span>{label}</span></label>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
+export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState; onClose: () => void; overlay?: boolean }) {
+  const st = state.settings;
+  const [channel, setChannel] = useState(String(st.channel));
+  const [grace, setGrace] = useState(String(Math.round(st.graceSec / 60)));
+  const [limit, setLimit] = useState(st.guildLimit === null ? 'none' : String(st.guildLimit));
+  const [note, setNote] = useState(st.note);
+  const [auto, setAuto] = useState(st.autoCall);
+  const [slots, setSlots] = useState(sortedSlots(state).map((s) => ({ id: s.id as string | undefined, tag: s.tag, reservedGuild: s.reservedGuild ?? '' })));
+  const ch = Number(channel);
+  const g = Number(grace);
+  const ok = ch >= 1 && ch <= LIMITS.channelMax && g >= 1 && g <= 10 && slots.length >= 1 && slots.every((s) => s.tag.trim());
+  const save = () => {
+    if (!ok) return;
+    act({
+      a: 'update',
+      ...(ch !== st.channel ? { channel: ch } : {}),
+      graceSec: g * 60,
+      guildLimit: limit === 'none' ? null : Number(limit),
+      note,
+      autoCall: auto,
+      slots: slots.map((s) => ({ id: s.id, tag: s.tag.trim(), reservedGuild: s.reservedGuild.trim() || null })),
+    });
+    onClose();
+  };
+  return (
+    <Dialog title="Queue settings" onClose={onClose} onSubmit={save} releaseOnClose={overlay} actions={<>
+      <Button kind="text" onClick={onClose}>Cancel</Button>
+      <Button type="submit" disabled={!ok}>Save</Button>
+    </>}>
+      <TextField label="Channel" type="number" value={channel} onInput={setChannel} min={1} max={LIMITS.channelMax} help={ch !== st.channel ? 'Everyone in the queue gets an alert' : undefined} grabsFocus={overlay} />
+      <TextField label="Call grace (minutes)" type="number" value={grace} onInput={setGrace} min={1} max={10} grabsFocus={overlay} />
+      <Select label="Guild spot limit on this channel" value={limit} onChange={setLimit} options={[{ value: '1', label: 'One spot per guild' }, { value: '2', label: 'Two spots per guild' }, { value: '3', label: 'Three spots per guild' }, { value: 'none', label: 'No limit' }]} />
+      <TextField label="Rules note" value={note} onInput={setNote} maxLength={LIMITS.noteMax} grabsFocus={overlay} />
+      <label class="radio-row"><input type="checkbox" checked={auto} onChange={() => setAuto(!auto)} /><span><span style={{ display: 'block' }}>Auto-call</span><span class="small muted">When a spot frees up, call the next player without a click</span></span></label>
+      <div class="stack" style={{ gap: '8px' }}>
+        <span class="select-label">Slots</span>
+        {slots.map((s, i) => (
+          <div class="row">
+            <div class="grow"><TextField label={`Slot ${i + 1}`} value={s.tag} maxLength={LIMITS.tagMax} onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, tag: v } : x)))} grabsFocus={overlay} /></div>
+            <div style={{ width: '130px' }}><TextField label="Reserved for" value={s.reservedGuild} maxLength={24} placeholder="Any guild" onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, reservedGuild: v } : x)))} grabsFocus={overlay} /></div>
+            <button type="button" class="icon-btn icon-btn--sm" aria-label="Remove slot" disabled={slots.length <= 1} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+        {slots.length < LIMITS.slotsMax && <Button kind="text" icon="plus" onClick={() => setSlots([...slots, { id: undefined, tag: `Spot ${slots.length + 1}`, reservedGuild: '' }])}>Add slot</Button>}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Seat a called player in a different free slot than the one they were called to. */
+export function SeatDialog({ entry, state, onClose, overlay }: { entry: Entry; state: QueueState; onClose: () => void; overlay?: boolean }) {
+  const options = [entry.calledSlot, ...freeSlots(state).map((s) => s.id)].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
+  const [slotId, setSlotId] = useState(options[0] ?? '');
+  return (
+    <Dialog title={`Seat ${entry.ign}`} onClose={onClose} releaseOnClose={overlay} onSubmit={() => { act({ a: 'seat', entryId: entry.id, slotId }); onClose(); }} actions={<>
+      <Button kind="text" onClick={onClose}>Cancel</Button>
+      <Button type="submit">Seat</Button>
+    </>}>
+      <div role="radiogroup" aria-label="Spot">
+        {options.map((id) => (
+          <label class="radio-row"><input type="radio" name="slot" checked={slotId === id} onChange={() => setSlotId(id)} /><span>{state.slots[id]?.tag}{id === entry.calledSlot ? ' (called to)' : ''}</span></label>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
