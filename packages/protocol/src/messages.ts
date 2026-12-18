@@ -1,0 +1,151 @@
+import type {
+  FillAudience,
+  MemberView,
+  PartyRemoveReason,
+  QueueState,
+  QueueStatus,
+  QueueSummary,
+  Slot,
+} from './types';
+import type { Op } from './diff';
+
+/** Actions a client sends to its queue object. */
+export type Action =
+  | { a: 'join'; trainingMin?: number | null }
+  | { a: 'leave' }
+  | { a: 'call_next'; slotId?: string }
+  | { a: 'ack' }
+  | { a: 'seat'; entryId: string; slotId?: string }
+  | { a: 'no_show'; entryId: string }
+  | { a: 'remove'; entryId: string }
+  | { a: 'move'; entryId: string; toIndex: number }
+  | { a: 'add_player'; ign: string; job: string; level: number; guild?: string | null }
+  | { a: 'set_status'; status: QueueStatus }
+  | {
+      a: 'update';
+      channel?: number;
+      graceSec?: number;
+      guildLimit?: number | null;
+      note?: string;
+      autoCall?: boolean;
+      slots?: Array<Pick<Slot, 'tag' | 'reservedGuild'> & { id?: string }>;
+    }
+  | { a: 'transfer_leader'; entryId: string }
+  | { a: 'ping_fill'; slotId: string; audience: FillAudience }
+  | { a: 'cancel_ping' }
+  | { a: 'accept_fill'; pingId: string }
+  | { a: 'remove_from_party'; entryId: string; reason: PartyRemoveReason }
+  | { a: 'promote_fill'; entryId: string }
+  | { a: 'release_fill'; entryId: string };
+
+export type ActionName = Action['a'];
+
+/** Client → queue object. */
+export type ClientMsg =
+  | { t: 'act'; seq: number; act: Action }
+  | { t: 'sync' }
+  | { t: 'watch_party'; on: boolean }
+  | { t: 'ping' };
+
+/** Queue object → client. */
+export type ServerMsg =
+  | { t: 'snap'; v: number; now: number; role: 'leader'; state: QueueState; subscribers: number }
+  | { t: 'snap'; v: number; now: number; role: 'member'; state: MemberView }
+  | { t: 'delta'; from: number; v: number; ops: Op[] }
+  | { t: 'ack'; seq: number }
+  | { t: 'nack'; seq: number; error: ErrorCode }
+  | { t: 'pong'; now: number }
+  | { t: 'gone' };
+
+/** Lobby object → client. */
+export type LobbyMsg =
+  | { t: 'lobby'; queues: QueueSummary[] }
+  | { t: 'put'; q: QueueSummary }
+  | { t: 'del'; id: string };
+
+/** Notifications that reach a player through their inbox, from any queue. */
+export type InboxNote =
+  | { k: 'called'; queueId: string; mapName: string; channel: number; slotTag: string; calledAt: number; graceSec: number; leaderIgn: string; fill: boolean }
+  | { k: 'fill_ping'; queueId: string; pingId: string; mapName: string; channel: number; slotTag: string; expiresAt: number; leaderIgn: string }
+  | { k: 'ping_over'; queueId: string; pingId: string }
+  | { k: 'channel'; queueId: string; mapName: string; channel: number }
+  | { k: 'closed'; queueId: string; mapName: string; channel: number }
+  | { k: 'removed'; queueId: string; mapName: string; channel: number };
+
+export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now: number };
+
+export type ErrorCode =
+  | 'not_open'
+  | 'closed'
+  | 'already_in'
+  | 'not_in'
+  | 'not_leader'
+  | 'not_called'
+  | 'no_free_slot'
+  | 'no_waiting'
+  | 'slot_taken'
+  | 'slot_reserved'
+  | 'guild_limit'
+  | 'bad_slot'
+  | 'bad_entry'
+  | 'not_waiting'
+  | 'not_party'
+  | 'ign_taken'
+  | 'bad_input'
+  | 'slot_held'
+  | 'leader_cannot_leave'
+  | 'no_account'
+  | 'no_ping'
+  | 'ping_expired'
+  | 'not_eligible'
+  | 'not_fill'
+  | 'rate_limited'
+  | 'no_profile';
+
+export const ERROR_TEXT: Record<ErrorCode, string> = {
+  not_open: 'The queue isn’t taking new players right now.',
+  closed: 'This queue is closed.',
+  already_in: 'You’re already in this queue.',
+  not_in: 'You’re not in this queue.',
+  not_leader: 'Only the leader can do that.',
+  not_called: 'That player hasn’t been called.',
+  no_free_slot: 'Every slot is taken or has someone on the way.',
+  no_waiting: 'Nobody is waiting.',
+  slot_taken: 'That slot is taken.',
+  slot_reserved: 'That slot is reserved for another guild.',
+  guild_limit: 'That guild is at its spot limit on this channel.',
+  bad_slot: 'That slot doesn’t exist.',
+  bad_entry: 'That player isn’t in the queue any more.',
+  not_waiting: 'That player isn’t waiting.',
+  not_party: 'That player isn’t in the party.',
+  ign_taken: 'Someone with that IGN is already in this queue.',
+  bad_input: 'Check the values and try again.',
+  slot_held: 'Someone is in that slot; free it first.',
+  leader_cannot_leave: 'Hand leadership to someone or close the queue first.',
+  no_account: 'That player added by hand has no account to lead with.',
+  no_ping: 'That fill ping is over.',
+  ping_expired: 'That fill ping has expired.',
+  not_eligible: 'That ping wasn’t sent to you.',
+  not_fill: 'That player isn’t a fill.',
+  rate_limited: 'Too many actions; wait a moment.',
+  no_profile: 'Set up your profile first.',
+};
+
+export const LIMITS = {
+  noteMax: 200,
+  ignMax: 12,
+  jobMax: 24,
+  guildMax: 24,
+  logMax: 30,
+  channelMax: 40,
+  graceMinSec: 60,
+  graceMaxSec: 600,
+  pingTtlMs: 120_000,
+  slotsMax: 8,
+  tagMax: 24,
+  trainingMaxMin: 600,
+  actionsPerMinute: 30,
+};
+
+/** Game-style IGN: letters and digits only, 2–12 characters. */
+export const IGN_RE = /^[A-Za-z0-9]{2,12}$/;

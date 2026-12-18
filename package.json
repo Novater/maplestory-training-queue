@@ -1,0 +1,12 @@
+{
+  "name": "training-queue",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm --filter @tq/web build",
+    "dev": "pnpm --filter @tq/web build && pnpm --filter @tq/worker dev",
+    "typecheck": "pnpm -r --if-present typecheck"
+  },
+  "packageManager": "pnpm@9.15.0"
+}

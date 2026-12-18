@@ -1,0 +1,145 @@
+// Shared data shapes for the queue, used by the server (queue object) and both clients.
+
+export type QueueStatus = 'open' | 'paused' | 'closed';
+export type EntryState = 'waiting' | 'called' | 'party';
+export type FillAudience = 'line' | 'subscribers' | 'both';
+export type PartyRemoveReason = 'done' | 'swap' | 'removed';
+
+/** A player's profile, copied into an entry when they join. */
+export interface Profile {
+  userId: string;
+  ign: string;
+  job: string;
+  level: number;
+  guild: string | null;
+}
+
+export interface Slot {
+  id: string;
+  /** Position on the map, used for ordering slots. */
+  idx: number;
+  /** e.g. "Octo spot 1". */
+  tag: string;
+  /** Only this guild may sit here, or null. */
+  reservedGuild: string | null;
+}
+
+export interface Entry {
+  id: string;
+  /** Account id if the player joined themselves; null if the leader added them by hand. */
+  userId: string | null;
+  ign: string;
+  job: string;
+  level: number;
+  guild: string | null;
+  state: EntryState;
+  /** Sort key for the waiting line. Fractional so a move changes one entry only. */
+  order: number;
+  joinedAt: number;
+  calledAt: number | null;
+  /** Slot this entry was called to, while called. */
+  calledSlot: string | null;
+  seatedAt: number | null;
+  /** Slot held while in the party. */
+  slotId: string | null;
+  ack: boolean;
+  skips: number;
+  addedBy: string | null;
+  trainingMin: number | null;
+  /** Seated or called from a fill ping. */
+  fill: boolean;
+  fillOrigin: 'line' | 'subscribers' | null;
+}
+
+export interface QueueSettings {
+  world: string;
+  channel: number;
+  mapId: string;
+  mapName: string;
+  note: string;
+  graceSec: number;
+  /** Max seats per guild on this channel; null means no limit. */
+  guildLimit: number | null;
+  autoCall: boolean;
+}
+
+export interface FillPing {
+  id: string;
+  slotId: string;
+  audience: FillAudience;
+  sentAt: number;
+  expiresAt: number;
+}
+
+export interface LogItem {
+  at: number;
+  text: string;
+}
+
+/** Full state of one queue. Held by the queue object; the leader's client sees all of it. */
+export interface QueueState {
+  id: string;
+  status: QueueStatus;
+  leaderId: string;
+  settings: QueueSettings;
+  slots: Record<string, Slot>;
+  entries: Record<string, Entry>;
+  /** Last 30 events, keyed by sequence number so a delta adds and drops one key. */
+  log: Record<string, LogItem>;
+  logSeq: number;
+  ping: FillPing | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** One row of the "Who's training" list. */
+export interface PartyMember {
+  ign: string;
+  job: string;
+  level: number;
+  slotTag: string;
+  seatedAt: number | null;
+  trainingMin: number | null;
+  fill: boolean;
+  leader: boolean;
+}
+
+/** What a member or spectator receives: their own position and little else (V3). */
+export interface MemberView {
+  id: string;
+  status: QueueStatus;
+  settings: QueueSettings;
+  leaderIgn: string;
+  counts: { slots: number; party: number; called: number; waiting: number };
+  me: Entry | null;
+  /** 1-based place in the waiting line, or null. */
+  myPos: number | null;
+  /** Called-to slot tag, when the player is called. */
+  myCalledTag: string | null;
+  /** An open fill ping this viewer may accept. */
+  ping: (FillPing & { slotTag: string }) | null;
+  /** Only present while the viewer has "Who's training" open (V9). */
+  party: Record<string, PartyMember> | null;
+  updatedAt: number;
+}
+
+/** Lobby card for one open queue. */
+export interface QueueSummary {
+  id: string;
+  world: string;
+  channel: number;
+  mapId: string;
+  mapName: string;
+  leaderIgn: string;
+  status: QueueStatus;
+  slots: number;
+  party: number;
+  waiting: number;
+  updatedAt: number;
+}
+
+export interface MapPreset {
+  id: string;
+  name: string;
+  slots: { tag: string }[];
+}

@@ -1,0 +1,332 @@
+import { describe, expect, it } from 'vitest';
+import {
+  apply,
+  applyOps,
+  createQueue,
+  diff,
+  freeSlots,
+  memberView,
+  projectFor,
+  QueueSync,
+  VIEW_DIFF_DEPTH,
+  waitingLine,
+  type Action,
+  type EngineCtx,
+  type MapPreset,
+  type Profile,
+  type QueueState,
+} from '../src';
+
+const preset: MapPreset = { id: 'pd', name: 'Perilous Descent', slots: [{ tag: 'Octo 1' }, { tag: 'Octo 2' }, { tag: 'Dusk 1' }] };
+const prof = (id: string, guild: string | null = null): Profile => ({ userId: id, ign: `P${id}`, job: 'Cleric', level: 50, guild });
+let t = 1_000_000;
+let n = 0;
+const ctx = (extra: Partial<EngineCtx> = {}): EngineCtx => ({ now: (t += 1000), newId: () => `id${++n}`, ...extra });
+
+function q(): QueueState {
+  return createQueue('q1', prof('lead', 'Brightvane'), preset, { world: 'Classic', channel: 7 }, ctx());
+}
+function run(s: QueueState, who: string, act: Action, extra: Partial<EngineCtx> = {}, guild: string | null = null) {
+  const r = apply(s, { userId: who, profile: prof(who, guild) }, act, ctx(extra));
+  if (!r.ok) throw new Error(`${act.a} failed: ${r.error}`);
+  return r;
+}
+function err(s: QueueState, who: string, act: Action, extra: Partial<EngineCtx> = {}) {
+  const r = apply(s, { userId: who, profile: prof(who) }, act, ctx(extra));
+  return r.ok ? 'ok' : r.error;
+}
+const e = (s: QueueState, who: string) => s.entries[`u:${who}`];
+
+describe('create', () => {
+  it('builds slots from the preset and seats the leader in slot 1', () => {
+    const s = q();
+    expect(Object.keys(s.slots)).toEqual(['s1', 's2', 's3']);
+    expect(e(s, 'lead').state).toBe('party');
+    expect(e(s, 'lead').slotId).toBe('s1');
+    expect(s.settings.guildLimit).toBe(1);
+    expect(s.status).toBe('open');
+  });
+});
+
+describe('join / leave', () => {
+  it('adds to the end, one entry per person', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join', trainingMin: 90 }).state;
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['a', 'b']);
+    expect(e(s, 'b').trainingMin).toBe(90);
+    expect(err(s, 'a', { a: 'join' })).toBe('already_in');
+  });
+  it('rejects joins while paused, and leader leaving', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'set_status', status: 'paused' }).state;
+    expect(err(s, 'a', { a: 'join' })).toBe('not_open');
+    expect(err(s, 'lead', { a: 'leave' })).toBe('leader_cannot_leave');
+  });
+  it('member can leave', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    s = run(s, 'a', { a: 'leave' }).state;
+    expect(e(s, 'a')).toBeUndefined();
+    expect(err(s, 'a', { a: 'leave' })).toBe('not_in');
+  });
+});
+
+describe('call, seat, no-show', () => {
+  it('calls the first waiting player to the first free slot and notifies them', () => {
+    let s = run(run(q(), 'a', { a: 'join' }).state, 'b', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'call_next' });
+    s = r.state;
+    expect(e(s, 'a').state).toBe('called');
+    expect(e(s, 'a').calledSlot).toBe('s2');
+    expect(r.effects[0]).toMatchObject({ e: 'notify', userIds: ['a'], note: { k: 'called', slotTag: 'Octo 2' } });
+  });
+  it('only the leader can call', () => {
+    const s = run(q(), 'a', { a: 'join' }).state;
+    expect(err(s, 'a', { a: 'call_next' })).toBe('not_leader');
+  });
+  it('never calls more people than there are free slots', () => {
+    let s = q();
+    for (const p of ['a', 'b', 'c']) s = run(s, p, { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect(freeSlots(s)).toHaveLength(0);
+    expect(err(s, 'lead', { a: 'call_next' })).toBe('no_free_slot');
+  });
+  it('seat moves a called player into the slot', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'a', { a: 'ack' }).state;
+    expect(e(s, 'a').ack).toBe(true);
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
+    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: 's2' });
+    expect(e(s, 'a').seatedAt).not.toBeNull();
+  });
+  it('no-show sends the player to the back, counts the skip and calls the next', () => {
+    let s = q();
+    for (const p of ['a', 'b']) s = run(s, p, { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    const r = run(s, 'lead', { a: 'no_show', entryId: 'u:a' });
+    s = r.state;
+    expect(e(s, 'a')).toMatchObject({ state: 'waiting', skips: 1 });
+    expect(e(s, 'b')).toMatchObject({ state: 'called', calledSlot: 's2' });
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['a']);
+  });
+  it('no-show with nobody else waiting does not re-call the same player', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'no_show', entryId: 'u:a' }).state;
+    expect(e(s, 'a').state).toBe('waiting');
+  });
+});
+
+describe('guild rules', () => {
+  it('blocks seating when the guild is at its limit in this queue', () => {
+    let s = q(); // leader is in Brightvane, limit 1
+    s = run(s, 'a', { a: 'join' }, {}, 'Brightvane').state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect(err(s, 'lead', { a: 'seat', entryId: 'u:a' })).toBe('guild_limit');
+    s = run(s, 'lead', { a: 'update', guildLimit: 2 }).state;
+    expect(run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state.entries['u:a'].state).toBe('party');
+  });
+  it('counts seats in other queues on the same channel', () => {
+    let s = run(q(), 'a', { a: 'join' }, {}, 'Oakhollow').state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    const r = apply(s, { userId: 'lead', profile: prof('lead') }, { a: 'seat', entryId: 'u:a' }, ctx({ guildSeatsElsewhere: (g) => (g === 'Oakhollow' ? 1 : 0) }));
+    expect(r.ok ? 'ok' : r.error).toBe('guild_limit');
+  });
+  it('respects a reserved slot', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: 'Lanternfall' }] }).state;
+    s = run(s, 'a', { a: 'join' }, {}, 'Oakhollow').state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect(err(s, 'lead', { a: 'seat', entryId: 'u:a' })).toBe('slot_reserved');
+  });
+});
+
+describe('leader tools', () => {
+  it('moves a waiting player by changing only that entry', () => {
+    let s = q();
+    for (const p of ['a', 'b', 'c']) s = run(s, p, { a: 'join' }).state;
+    const before = s;
+    s = run(s, 'lead', { a: 'move', entryId: 'u:c', toIndex: 0 }).state;
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['c', 'a', 'b']);
+    const changed = diff(before.entries, s.entries, 1);
+    expect(changed).toHaveLength(1);
+  });
+  it('adds a player by hand, unique IGN', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'add_player', ign: 'Sunnet', job: 'Page', level: 52 }).state;
+    expect(waitingLine(s)[0]).toMatchObject({ ign: 'Sunnet', userId: null });
+    expect(err(s, 'lead', { a: 'add_player', ign: 'sunnet', job: 'Page', level: 52 })).toBe('ign_taken');
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Bad Name!', job: 'Page', level: 52 })).toBe('bad_input');
+  });
+  it('changing channel notifies everyone else', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'update', channel: 9 });
+    expect(r.state.settings.channel).toBe(9);
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['a'], note: expect.objectContaining({ k: 'channel', channel: 9 }) }));
+  });
+  it('cannot remove a slot someone holds', () => {
+    const s = q();
+    expect(err(s, 'lead', { a: 'update', slots: [{ tag: 'Only' }] as never })).toBe('slot_held');
+  });
+  it('hands leadership to a party member only', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    expect(err(s, 'lead', { a: 'transfer_leader', entryId: 'u:a' })).toBe('not_party');
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
+    s = run(s, 'lead', { a: 'transfer_leader', entryId: 'u:a' }).state;
+    expect(s.leaderId).toBe('a');
+    expect(err(s, 'lead', { a: 'call_next' })).toBe('not_leader');
+  });
+  it('closing notifies everyone and blocks further actions', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'set_status', status: 'closed' });
+    expect(r.effects[0]).toMatchObject({ note: { k: 'closed' }, userIds: ['a'] });
+    expect(err(r.state, 'b', { a: 'join' })).toBe('closed');
+  });
+  it('keeps only the last 30 log items', () => {
+    let s = q();
+    for (let i = 0; i < 40; i++) s = run(s, 'lead', { a: 'set_status', status: i % 2 ? 'open' : 'paused' }).state;
+    expect(Object.keys(s.log)).toHaveLength(30);
+  });
+  it('auto-call fills a freed slot in the same step', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'update', autoCall: true }).state;
+    for (const p of ['a', 'b', 'c']) s = run(s, p, { a: 'join' }).state;
+    // Auto-call runs on the next change that can free a slot or on enabling; call manually first.
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
+    s = run(s, 'lead', { a: 'remove_from_party', entryId: 'u:a', reason: 'done' }).state;
+    expect(e(s, 'c').state).toBe('called');
+  });
+});
+
+describe('fill pings', () => {
+  function withOpenSlot() {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    return s;
+  }
+  it('line member accepts; first accept wins', () => {
+    let s = run(withOpenSlot(), 'b', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'ping_fill', slotId: 's3', audience: 'line' });
+    expect(r.effects[0]).toMatchObject({ e: 'fill_ping', lineUserIds: ['a', 'b'] });
+    s = r.state;
+    const pingId = s.ping!.id;
+    s = run(s, 'b', { a: 'accept_fill', pingId }).state;
+    expect(e(s, 'b')).toMatchObject({ state: 'called', calledSlot: 's3', fill: true, fillOrigin: 'line', ack: true });
+    expect(s.ping).toBeNull();
+    expect(err(s, 'a', { a: 'accept_fill', pingId })).toBe('no_ping');
+  });
+  it('subscriber accepts and gets an entry; non-subscriber cannot', () => {
+    let s = run(withOpenSlot(), 'lead', { a: 'ping_fill', slotId: 's3', audience: 'subscribers' }).state;
+    const pingId = s.ping!.id;
+    expect(err(s, 'x', { a: 'accept_fill', pingId }, { isSubscriber: false })).toBe('not_eligible');
+    expect(err(s, 'a', { a: 'accept_fill', pingId })).toBe('not_eligible'); // in the line, ping is for subscribers
+    s = run(s, 'x', { a: 'accept_fill', pingId }, { isSubscriber: true }).state;
+    expect(e(s, 'x')).toMatchObject({ state: 'called', fill: true, fillOrigin: 'subscribers' });
+  });
+  it('expires after 2 minutes', () => {
+    let s = run(withOpenSlot(), 'lead', { a: 'ping_fill', slotId: 's3', audience: 'both' }).state;
+    const pingId = s.ping!.id;
+    t += 121_000;
+    expect(err(s, 'a', { a: 'accept_fill', pingId })).toBe('ping_expired');
+  });
+  it('cannot ping a slot that is held', () => {
+    expect(err(q(), 'lead', { a: 'ping_fill', slotId: 's1', audience: 'line' })).toBe('slot_taken');
+  });
+});
+
+describe('party changes', () => {
+  function seated() {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    return run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
+  }
+  it('done removes the entry', () => {
+    const s = run(seated(), 'lead', { a: 'remove_from_party', entryId: 'u:a', reason: 'done' }).state;
+    expect(e(s, 'a')).toBeUndefined();
+  });
+  it('swap sends them to the end of the line', () => {
+    const s = run(seated(), 'lead', { a: 'remove_from_party', entryId: 'u:a', reason: 'swap' }).state;
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['b', 'a']);
+  });
+  it('removed notifies the player', () => {
+    const r = run(seated(), 'lead', { a: 'remove_from_party', entryId: 'u:a', reason: 'removed' });
+    expect(r.effects[0]).toMatchObject({ userIds: ['a'], note: { k: 'removed' } });
+  });
+  it('keep and release a fill', () => {
+    let s = run(q(), 'x', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'ping_fill', slotId: 's2', audience: 'line' }).state;
+    s = run(s, 'x', { a: 'accept_fill', pingId: s.ping!.id }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:x' }).state;
+    const kept = run(s, 'lead', { a: 'promote_fill', entryId: 'u:x' }).state;
+    expect(e(kept, 'x').fill).toBe(false);
+    const released = run(s, 'lead', { a: 'release_fill', entryId: 'u:x' }).state;
+    expect(e(released, 'x').state).toBe('waiting');
+  });
+});
+
+describe('views and deltas', () => {
+  it('member sees only their own position, and the party only when watching', () => {
+    let s = q();
+    for (const p of ['a', 'b', 'c']) s = run(s, p, { a: 'join' }).state;
+    const v = memberView(s, { userId: 'b', watchParty: false, isSubscriber: false, now: t });
+    expect(v.myPos).toBe(2);
+    expect(v.party).toBeNull();
+    expect(JSON.stringify(v)).not.toContain('Pa"'); // other players' IGNs are not sent
+    const w = memberView(s, { userId: 'b', watchParty: true, isSubscriber: false, now: t });
+    expect(Object.values(w.party!)[0]).toMatchObject({ ign: 'Plead', leader: true, slotTag: 'Octo 1' });
+  });
+  it('a typical delta is small and round-trips', () => {
+    let s = q();
+    for (let i = 0; i < 25; i++) s = run(s, `p${i}`, { a: 'join' }).state;
+    const viewer = { userId: 'lead', watchParty: false, isSubscriber: false, now: t };
+    const before = projectFor(s, viewer, 3);
+    const s2 = run(s, 'lead', { a: 'call_next' }).state;
+    const after = projectFor(s2, viewer, 3);
+    const ops = diff(before, after, VIEW_DIFF_DEPTH);
+    expect(JSON.stringify(ops).length).toBeLessThan(1024);
+    expect(applyOps(before, ops)).toEqual(after);
+    const snap = JSON.stringify(after);
+    expect(snap.length).toBeLessThan(16_000);
+  });
+  it('member snapshot is under 5 KB with a full queue', () => {
+    let s = q();
+    for (let i = 0; i < 30; i++) s = run(s, `p${i}`, { a: 'join' }).state;
+    const v = projectFor(s, { userId: 'p3', watchParty: true, isSubscriber: false, now: t }, 0);
+    expect(JSON.stringify(v).length).toBeLessThan(5000);
+  });
+});
+
+describe('client sync', () => {
+  it('shows the leader’s action before the server confirms, and rolls back a reject', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    const sync = new QueueSync({ userId: 'lead', profile: prof('lead') }, () => t);
+    sync.receive({ t: 'snap', v: 1, now: t, role: 'leader', state: s, subscribers: 0 });
+    const seq = sync.act({ a: 'call_next' });
+    const shown = sync.shown()!;
+    expect(shown.role === 'leader' && shown.state.entries['u:a'].state).toBe('called');
+    sync.receive({ t: 'nack', seq, error: 'no_free_slot' });
+    const back = sync.shown()!;
+    expect(back.role === 'leader' && back.state.entries['u:a'].state).toBe('waiting');
+  });
+  it('asks for a snapshot when it sees a gap', () => {
+    const s = q();
+    const sync = new QueueSync({ userId: 'lead', profile: prof('lead') });
+    sync.receive({ t: 'snap', v: 5, now: t, role: 'leader', state: s, subscribers: 0 });
+    expect(sync.receive({ t: 'delta', from: 6, v: 7, ops: [] }).resync).toBe(true);
+    expect(sync.receive({ t: 'delta', from: 5, v: 6, ops: [] }).resync).toBeUndefined();
+  });
+  it('member join shows a position at once', () => {
+    const s = q();
+    const sync = new QueueSync({ userId: 'm', profile: prof('m') });
+    sync.receive({ t: 'snap', v: 1, now: t, role: 'member', state: memberView(s, { userId: 'm', watchParty: false, isSubscriber: false, now: t }) });
+    sync.act({ a: 'join' });
+    const shown = sync.shown()!;
+    expect(shown.role === 'member' && shown.state.myPos).toBe(1);
+  });
+});

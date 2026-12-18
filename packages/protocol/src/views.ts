@@ -1,0 +1,109 @@
+import { activePing, calledEntries, entryOfUser, leaderIgnOf, partyEntries, waitingLine } from './engine';
+import type { MemberView, PartyMember, QueueState, QueueSummary } from './types';
+
+export interface ViewerCtx {
+  userId: string;
+  /** "Who's training" open on this socket. */
+  watchParty: boolean;
+  isSubscriber: boolean;
+  now: number;
+}
+
+/** The party list for "Who's training". */
+export function partyList(s: QueueState): Record<string, PartyMember> {
+  const out: Record<string, PartyMember> = {};
+  for (const e of partyEntries(s)) {
+    out[e.id] = {
+      ign: e.ign,
+      job: e.job,
+      level: e.level,
+      slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : '',
+      seatedAt: e.seatedAt,
+      trainingMin: e.trainingMin,
+      fill: e.fill,
+      leader: e.userId === s.leaderId,
+    };
+  }
+  for (const e of calledEntries(s)) {
+    out[e.id] = {
+      ign: e.ign,
+      job: e.job,
+      level: e.level,
+      slotTag: e.calledSlot && s.slots[e.calledSlot] ? s.slots[e.calledSlot].tag : '',
+      seatedAt: null, // on the way
+      trainingMin: e.trainingMin,
+      fill: e.fill,
+      leader: false,
+    };
+  }
+  return out;
+}
+
+/** What a member or spectator sees: their own place, not the whole line (V3). */
+export function memberView(s: QueueState, v: ViewerCtx): MemberView {
+  const me = entryOfUser(s, v.userId) ?? null;
+  const line = waitingLine(s);
+  const party = partyEntries(s).length;
+  const called = calledEntries(s).length;
+  const ping = activePing(s, v.now);
+  let pingFor: MemberView['ping'] = null;
+  if (ping) {
+    const eligible =
+      (me && me.state === 'waiting' && ping.audience !== 'subscribers') ||
+      (!me && v.isSubscriber && ping.audience !== 'line');
+    if (eligible) pingFor = { ...ping, slotTag: s.slots[ping.slotId]?.tag ?? '' };
+  }
+  return {
+    id: s.id,
+    status: s.status,
+    settings: s.settings,
+    leaderIgn: leaderIgnOf(s),
+    counts: { slots: Object.keys(s.slots).length, party, called, waiting: line.length },
+    me,
+    myPos: me && me.state === 'waiting' ? line.findIndex((e) => e.id === me.id) + 1 : null,
+    myCalledTag: me && me.state === 'called' && me.calledSlot ? s.slots[me.calledSlot]?.tag ?? null : null,
+    ping: pingFor,
+    party: v.watchParty ? partyList(s) : null,
+    updatedAt: s.updatedAt,
+  };
+}
+
+export function summary(s: QueueState): QueueSummary {
+  return {
+    id: s.id,
+    world: s.settings.world,
+    channel: s.settings.channel,
+    mapId: s.settings.mapId,
+    mapName: s.settings.mapName,
+    leaderIgn: leaderIgnOf(s),
+    status: s.status,
+    slots: Object.keys(s.slots).length,
+    party: partyEntries(s).length,
+    waiting: waitingLine(s).length,
+    updatedAt: s.updatedAt,
+  };
+}
+
+/** Guild → seats held, for the channel-wide guild limit. */
+export function guildSeatCounts(s: QueueState): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (s.status === 'closed') return out;
+  for (const e of partyEntries(s)) {
+    if (!e.guild) continue;
+    const g = e.guild.toLowerCase();
+    out[g] = (out[g] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** What one socket sees, as one tree. Deltas are diffs of this tree (depth 3). */
+export function projectFor(
+  s: QueueState,
+  v: ViewerCtx,
+  subscribers: number,
+): { role: 'leader'; state: QueueState; subscribers: number } | { role: 'member'; state: MemberView } {
+  if (v.userId === s.leaderId) return { role: 'leader', state: s, subscribers };
+  return { role: 'member', state: memberView(s, v) };
+}
+
+export const VIEW_DIFF_DEPTH = 3;

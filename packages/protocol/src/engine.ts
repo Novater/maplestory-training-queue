@@ -1,0 +1,562 @@
+// The queue rules, as a pure function. The queue object runs it for every message;
+
+// Available in browsers, Node 17+ and Workers.
+declare function structuredClone<T>(value: T): T;
+// the leader's client runs the same code to show its own action before the server confirms.
+
+import type { Action, ErrorCode, InboxNote } from './messages';
+import { IGN_RE, LIMITS } from './messages';
+import type {
+  Entry,
+  FillAudience,
+  MapPreset,
+  Profile,
+  QueueSettings,
+  QueueState,
+  Slot,
+} from './types';
+
+export interface Actor {
+  userId: string;
+  /** Null when the account has no profile yet. */
+  profile: Profile | null;
+}
+
+/** Facts the engine can't know by itself; the queue object looks them up first. */
+export interface EngineCtx {
+  now: number;
+  newId: () => string;
+  /** Seats held by this guild in other queues on the same world and channel. */
+  guildSeatsElsewhere?: (guild: string) => number;
+  /** Whether the actor follows this queue (for fill pings to subscribers). */
+  isSubscriber?: boolean;
+}
+
+/** Side effects the queue object carries out after a change is saved. */
+export type Effect =
+  | { e: 'notify'; userIds: string[]; note: InboxNote }
+  /** Send the ping to these audiences; the object resolves subscribers itself. */
+  | { e: 'fill_ping'; audience: FillAudience; lineUserIds: string[]; note: Extract<InboxNote, { k: 'fill_ping' }> }
+  | { e: 'unsubscribe'; userId: string };
+
+export type Result =
+  | { ok: true; state: QueueState; effects: Effect[] }
+  | { ok: false; error: ErrorCode };
+
+const fail = (error: ErrorCode): Result => ({ ok: false, error });
+
+// ---------- helpers ----------
+
+export const sortedSlots = (s: QueueState): Slot[] =>
+  Object.values(s.slots).sort((a, b) => a.idx - b.idx);
+
+export const waitingLine = (s: QueueState): Entry[] =>
+  Object.values(s.entries)
+    .filter((e) => e.state === 'waiting')
+    .sort((a, b) => a.order - b.order || a.joinedAt - b.joinedAt);
+
+export const partyEntries = (s: QueueState): Entry[] =>
+  Object.values(s.entries).filter((e) => e.state === 'party');
+
+export const calledEntries = (s: QueueState): Entry[] =>
+  Object.values(s.entries).filter((e) => e.state === 'called');
+
+export const entryOfUser = (s: QueueState, userId: string): Entry | undefined =>
+  Object.values(s.entries).find((e) => e.userId === userId);
+
+/** Who holds a slot: the seated entry, or the entry called to it. */
+export function slotHolder(s: QueueState, slotId: string): Entry | undefined {
+  return Object.values(s.entries).find(
+    (e) => (e.state === 'party' && e.slotId === slotId) || (e.state === 'called' && e.calledSlot === slotId),
+  );
+}
+
+export const freeSlots = (s: QueueState): Slot[] => sortedSlots(s).filter((sl) => !slotHolder(s, sl.id));
+
+export const activePing = (s: QueueState, now: number) =>
+  s.ping && s.ping.expiresAt > now ? s.ping : null;
+
+const lastOrder = (s: QueueState) =>
+  Object.values(s.entries).reduce((m, e) => Math.max(m, e.order), 0);
+
+export const pubUserIds = (s: QueueState, except?: string | null): string[] =>
+  Object.values(s.entries)
+    .map((e) => e.userId)
+    .filter((u): u is string => !!u && u !== except);
+
+function log(s: QueueState, now: number, text: string) {
+  s.logSeq += 1;
+  s.log[String(s.logSeq)] = { at: now, text };
+  const drop = s.logSeq - LIMITS.logMax;
+  if (drop > 0) delete s.log[String(drop)];
+}
+
+const clean = (t: unknown, max: number) =>
+  typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '';
+
+function blankEntry(id: string, p: Omit<Profile, 'userId'> & { userId: string | null }, now: number, order: number): Entry {
+  return {
+    id,
+    userId: p.userId,
+    ign: p.ign,
+    job: p.job,
+    level: p.level,
+    guild: p.guild,
+    state: 'waiting',
+    order,
+    joinedAt: now,
+    calledAt: null,
+    calledSlot: null,
+    seatedAt: null,
+    slotId: null,
+    ack: false,
+    skips: 0,
+    addedBy: null,
+    trainingMin: null,
+    fill: false,
+    fillOrigin: null,
+  };
+}
+
+function toBack(s: QueueState, e: Entry) {
+  e.state = 'waiting';
+  e.order = lastOrder(s) + 1;
+  e.calledAt = null;
+  e.calledSlot = null;
+  e.seatedAt = null;
+  e.slotId = null;
+  e.ack = false;
+  e.fill = false;
+  e.fillOrigin = null;
+}
+
+function calledNote(s: QueueState, e: Entry, slot: Slot, leaderIgn: string): Effect[] {
+  if (!e.userId) return [];
+  return [
+    {
+      e: 'notify',
+      userIds: [e.userId],
+      note: {
+        k: 'called',
+        queueId: s.id,
+        mapName: s.settings.mapName,
+        channel: s.settings.channel,
+        slotTag: slot.tag,
+        calledAt: e.calledAt!,
+        graceSec: s.settings.graceSec,
+        leaderIgn,
+        fill: e.fill,
+      },
+    },
+  ];
+}
+
+export function leaderIgnOf(s: QueueState): string {
+  const l = entryOfUser(s, s.leaderId);
+  return l ? l.ign : '';
+}
+
+/** Calls the first waiting entry (optionally skipping one) to a free slot. */
+function callNext(s: QueueState, now: number, slotId?: string, skipEntryId?: string): { called: Entry; slot: Slot } | ErrorCode {
+  const free = freeSlots(s);
+  if (!free.length) return 'no_free_slot';
+  const slot = slotId ? free.find((x) => x.id === slotId) : free[0];
+  if (!slot) return s.slots[slotId!] ? 'slot_taken' : 'bad_slot';
+  const next = waitingLine(s).find((e) => e.id !== skipEntryId);
+  if (!next) return 'no_waiting';
+  next.state = 'called';
+  next.calledAt = now;
+  next.calledSlot = slot.id;
+  next.ack = false;
+  log(s, now, `${leaderIgnOf(s)} called ${next.ign} to ${slot.tag}`);
+  return { called: next, slot };
+}
+
+function autoCall(s: QueueState, now: number, effects: Effect[]) {
+  if (!s.settings.autoCall || s.status !== 'open') return;
+  while (freeSlots(s).length && waitingLine(s).length) {
+    const r = callNext(s, now);
+    if (typeof r === 'string') break;
+    effects.push(...calledNote(s, r.called, r.slot, leaderIgnOf(s)));
+  }
+}
+
+/** Seats in this queue plus other queues on the channel, for one guild. */
+function guildSeats(s: QueueState, guild: string, ctx: EngineCtx, excludeEntry?: string) {
+  const here = partyEntries(s).filter(
+    (e) => e.id !== excludeEntry && e.guild && e.guild.toLowerCase() === guild.toLowerCase(),
+  ).length;
+  return here + (ctx.guildSeatsElsewhere ? ctx.guildSeatsElsewhere(guild) : 0);
+}
+
+// ---------- creating a queue ----------
+
+export function createQueue(
+  id: string,
+  leader: Profile,
+  preset: MapPreset,
+  opts: { world: string; channel: number; note?: string; graceSec?: number; guildLimit?: number | null },
+  ctx: EngineCtx,
+): QueueState {
+  const now = ctx.now;
+  const slots: Record<string, Slot> = {};
+  preset.slots.slice(0, LIMITS.slotsMax).forEach((p, idx) => {
+    const sid = `s${idx + 1}`;
+    slots[sid] = { id: sid, idx, tag: clean(p.tag, LIMITS.tagMax) || `Spot ${idx + 1}`, reservedGuild: null };
+  });
+  if (!Object.keys(slots).length) slots.s1 = { id: 's1', idx: 0, tag: 'Spot 1', reservedGuild: null };
+  const settings: QueueSettings = {
+    world: opts.world,
+    channel: opts.channel,
+    mapId: preset.id,
+    mapName: preset.name,
+    note: clean(opts.note ?? '', LIMITS.noteMax),
+    graceSec: opts.graceSec ?? 180,
+    guildLimit: opts.guildLimit === undefined ? 1 : opts.guildLimit,
+    autoCall: false,
+  };
+  const leaderEntry = blankEntry(`u:${leader.userId}`, leader, now, 0);
+  leaderEntry.state = 'party';
+  leaderEntry.slotId = 's1';
+  leaderEntry.seatedAt = now;
+  const s: QueueState = {
+    id,
+    status: 'open',
+    leaderId: leader.userId,
+    settings,
+    slots,
+    entries: { [leaderEntry.id]: leaderEntry },
+    log: {},
+    logSeq: 0,
+    ping: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  log(s, now, `${leader.ign} opened the queue on Ch ${opts.channel}`);
+  return s;
+}
+
+// ---------- applying an action ----------
+
+const LEADER_ONLY = new Set<Action['a']>([
+  'call_next', 'seat', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
+  'transfer_leader', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
+]);
+
+export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCtx): Result {
+  const now = ctx.now;
+  const isLeader = actor.userId === prev.leaderId;
+  if (LEADER_ONLY.has(act.a) && !isLeader) return fail('not_leader');
+  if (prev.status === 'closed') return fail('closed');
+
+  const s: QueueState = structuredClone(prev);
+  // Drop an expired ping as part of any change.
+  if (s.ping && s.ping.expiresAt <= now) s.ping = null;
+  const effects: Effect[] = [];
+  const lIgn = leaderIgnOf(s);
+  const ent = (id: string) => s.entries[id];
+
+  switch (act.a) {
+    case 'join': {
+      if (s.status !== 'open') return fail('not_open');
+      if (!actor.profile) return fail('no_profile');
+      if (entryOfUser(s, actor.userId)) return fail('already_in');
+      const lower = actor.profile.ign.toLowerCase();
+      if (Object.values(s.entries).some((e) => e.ign.toLowerCase() === lower)) return fail('ign_taken');
+      const e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
+      const tm = act.trainingMin;
+      if (tm != null) {
+        if (!Number.isInteger(tm) || tm < 1 || tm > LIMITS.trainingMaxMin) return fail('bad_input');
+        e.trainingMin = tm;
+      }
+      s.entries[e.id] = e;
+      log(s, now, `${e.ign} joined the line`);
+      break;
+    }
+
+    case 'leave': {
+      const e = entryOfUser(s, actor.userId);
+      if (!e) return fail('not_in');
+      if (isLeader) return fail('leader_cannot_leave');
+      delete s.entries[e.id];
+      log(s, now, e.state === 'party' ? `${e.ign} left the party` : `${e.ign} left the line`);
+      autoCall(s, now, effects);
+      break;
+    }
+
+    case 'call_next': {
+      if (s.status !== 'open' && s.status !== 'paused') return fail('not_open');
+      const r = callNext(s, now, act.slotId);
+      if (typeof r === 'string') return fail(r);
+      effects.push(...calledNote(s, r.called, r.slot, lIgn));
+      break;
+    }
+
+    case 'ack': {
+      const e = entryOfUser(s, actor.userId);
+      if (!e) return fail('not_in');
+      if (e.state !== 'called') return fail('not_called');
+      e.ack = true;
+      log(s, now, `${e.ign} is on the way`);
+      break;
+    }
+
+    case 'seat': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (e.state !== 'called') return fail('not_called');
+      const slotId = act.slotId ?? e.calledSlot;
+      const slot = slotId ? s.slots[slotId] : undefined;
+      if (!slot) return fail('bad_slot');
+      const holder = slotHolder(s, slot.id);
+      if (holder && holder.id !== e.id) return fail('slot_taken');
+      if (slot.reservedGuild && (!e.guild || e.guild.toLowerCase() !== slot.reservedGuild.toLowerCase()))
+        return fail('slot_reserved');
+      if (e.guild && s.settings.guildLimit != null && guildSeats(s, e.guild, ctx, e.id) >= s.settings.guildLimit)
+        return fail('guild_limit');
+      e.state = 'party';
+      e.slotId = slot.id;
+      e.seatedAt = now;
+      e.calledSlot = null;
+      log(s, now, `${lIgn} seated ${e.ign} in ${slot.tag}${e.fill ? ' (fill)' : ''}`);
+      break;
+    }
+
+    case 'no_show': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (e.state !== 'called') return fail('not_called');
+      const slotId = e.calledSlot;
+      const wasFill = e.fill && e.fillOrigin === 'subscribers';
+      e.skips += 1;
+      const skips = e.skips;
+      if (wasFill) {
+        // A subscriber who accepted a fill and didn't come goes back to just following.
+        delete s.entries[e.id];
+        log(s, now, `${e.ign} didn’t show for the fill`);
+      } else {
+        toBack(s, e);
+        log(s, now, `${e.ign} didn’t show (skip ${skips}), back of the line`);
+      }
+      // The flow: the skipped player goes to the back and the next player is called.
+      const r = callNext(s, now, slotId ?? undefined, e.id);
+      if (typeof r !== 'string') effects.push(...calledNote(s, r.called, r.slot, lIgn));
+      break;
+    }
+
+    case 'remove': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (e.userId === s.leaderId) return fail('leader_cannot_leave');
+      delete s.entries[e.id];
+      log(s, now, `${lIgn} removed ${e.ign}`);
+      if (e.userId) effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel } });
+      autoCall(s, now, effects);
+      break;
+    }
+
+    case 'move': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (e.state !== 'waiting') return fail('not_waiting');
+      const line = waitingLine(s).filter((x) => x.id !== e.id);
+      const to = Math.max(0, Math.min(line.length, Math.floor(act.toIndex)));
+      if (!Number.isFinite(to)) return fail('bad_input');
+      const before = line[to - 1];
+      const after = line[to];
+      e.order =
+        before && after ? (before.order + after.order) / 2
+        : before ? before.order + 1
+        : after ? after.order - 1
+        : e.order;
+      log(s, now, `${lIgn} moved ${e.ign} to #${to + 1}`);
+      break;
+    }
+
+    case 'add_player': {
+      const ign = clean(act.ign, LIMITS.ignMax);
+      const job = clean(act.job, LIMITS.jobMax);
+      const level = Math.floor(Number(act.level));
+      if (!IGN_RE.test(ign) || !job || !(level >= 1 && level <= 200)) return fail('bad_input');
+      const lower = ign.toLowerCase();
+      if (Object.values(s.entries).some((e) => e.ign.toLowerCase() === lower)) return fail('ign_taken');
+      const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
+      const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, job, level, guild }, now, lastOrder(s) + 1);
+      e.addedBy = actor.userId;
+      s.entries[e.id] = e;
+      log(s, now, `${lIgn} added ${ign} by hand`);
+      break;
+    }
+
+    case 'set_status': {
+      if (!['open', 'paused', 'closed'].includes(act.status)) return fail('bad_input');
+      if (act.status === s.status) break;
+      s.status = act.status;
+      log(s, now, act.status === 'closed' ? `${lIgn} closed the queue` : act.status === 'paused' ? `${lIgn} paused the queue` : `${lIgn} reopened the queue`);
+      if (act.status === 'closed') {
+        s.ping = null;
+        effects.push({ e: 'notify', userIds: pubUserIds(s, actor.userId), note: { k: 'closed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel } });
+      }
+      if (act.status === 'open') autoCall(s, now, effects);
+      break;
+    }
+
+    case 'update': {
+      const st = s.settings;
+      if (act.channel !== undefined) {
+        const ch = Math.floor(Number(act.channel));
+        if (!(ch >= 1 && ch <= LIMITS.channelMax)) return fail('bad_input');
+        if (ch !== st.channel) {
+          st.channel = ch;
+          log(s, now, `${lIgn} moved the queue to Ch ${ch}`);
+          effects.push({ e: 'notify', userIds: pubUserIds(s, actor.userId), note: { k: 'channel', queueId: s.id, mapName: st.mapName, channel: ch } });
+        }
+      }
+      if (act.graceSec !== undefined) {
+        const g = Math.floor(Number(act.graceSec));
+        if (!(g >= LIMITS.graceMinSec && g <= LIMITS.graceMaxSec)) return fail('bad_input');
+        st.graceSec = g;
+      }
+      if (act.guildLimit !== undefined) {
+        if (act.guildLimit !== null && !(Number.isInteger(act.guildLimit) && act.guildLimit >= 1 && act.guildLimit <= LIMITS.slotsMax)) return fail('bad_input');
+        st.guildLimit = act.guildLimit;
+      }
+      if (act.note !== undefined) st.note = clean(act.note, LIMITS.noteMax);
+      if (act.autoCall !== undefined) st.autoCall = !!act.autoCall;
+      if (act.slots !== undefined) {
+        if (!Array.isArray(act.slots) || act.slots.length < 1 || act.slots.length > LIMITS.slotsMax) return fail('bad_input');
+        const next: Record<string, Slot> = {};
+        let k = Object.keys(s.slots).reduce((m, id) => Math.max(m, Number(id.slice(1)) || 0), 0);
+        act.slots.forEach((x, idx) => {
+          const id = x.id && s.slots[x.id] && !next[x.id] ? x.id : `s${++k}`;
+          next[id] = { id, idx, tag: clean(x.tag, LIMITS.tagMax) || `Spot ${idx + 1}`, reservedGuild: clean(x.reservedGuild ?? '', LIMITS.guildMax) || null };
+        });
+        for (const old of Object.keys(s.slots)) if (!next[old] && slotHolder(s, old)) return fail('slot_held');
+        if (s.ping && !next[s.ping.slotId]) s.ping = null;
+        s.slots = next;
+      }
+      if (Object.keys(act).some((k) => k !== 'a' && k !== 'channel')) log(s, now, `${lIgn} changed the queue settings`);
+      autoCall(s, now, effects);
+      break;
+    }
+
+    case 'transfer_leader': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (e.state !== 'party') return fail('not_party');
+      if (!e.userId) return fail('no_account');
+      if (e.userId === s.leaderId) break;
+      s.leaderId = e.userId;
+      log(s, now, `${lIgn} handed leadership to ${e.ign}`);
+      break;
+    }
+
+    case 'ping_fill': {
+      const slot = s.slots[act.slotId];
+      if (!slot) return fail('bad_slot');
+      if (slotHolder(s, slot.id)) return fail('slot_taken');
+      if (!['line', 'subscribers', 'both'].includes(act.audience)) return fail('bad_input');
+      const ping = { id: ctx.newId(), slotId: slot.id, audience: act.audience, sentAt: now, expiresAt: now + LIMITS.pingTtlMs };
+      s.ping = ping;
+      const who = act.audience === 'both' ? 'the line and subscribers' : act.audience === 'line' ? 'the line' : 'subscribers';
+      log(s, now, `${lIgn} pinged ${who} to fill ${slot.tag}`);
+      const lineUserIds = act.audience === 'subscribers' ? [] : waitingLine(s).map((e) => e.userId).filter((u): u is string => !!u);
+      effects.push({
+        e: 'fill_ping',
+        audience: act.audience,
+        lineUserIds,
+        note: { k: 'fill_ping', queueId: s.id, pingId: ping.id, mapName: s.settings.mapName, channel: s.settings.channel, slotTag: slot.tag, expiresAt: ping.expiresAt, leaderIgn: lIgn },
+      });
+      break;
+    }
+
+    case 'cancel_ping': {
+      if (!s.ping) return fail('no_ping');
+      const id = s.ping.id;
+      s.ping = null;
+      effects.push({ e: 'notify', userIds: [], note: { k: 'ping_over', queueId: s.id, pingId: id } });
+      break;
+    }
+
+    case 'accept_fill': {
+      const ping = prev.ping;
+      if (!ping || ping.id !== act.pingId) return fail('no_ping');
+      if (ping.expiresAt <= now) return fail('ping_expired');
+      if (slotHolder(s, ping.slotId)) return fail('slot_taken');
+      const slot = s.slots[ping.slotId];
+      let e = entryOfUser(s, actor.userId);
+      if (e) {
+        if (e.state !== 'waiting' || ping.audience === 'subscribers') return fail('not_eligible');
+        e.fillOrigin = 'line';
+      } else {
+        if (ping.audience === 'line' || !ctx.isSubscriber) return fail('not_eligible');
+        if (!actor.profile) return fail('no_profile');
+        const lower = actor.profile.ign.toLowerCase();
+        if (Object.values(s.entries).some((x) => x.ign.toLowerCase() === lower)) return fail('ign_taken');
+        e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
+        e.fillOrigin = 'subscribers';
+        s.entries[e.id] = e;
+      }
+      e.state = 'called';
+      e.calledAt = now;
+      e.calledSlot = slot.id;
+      e.fill = true;
+      e.ack = true; // Accepting is the same as "On my way".
+      s.ping = null;
+      log(s, now, `${e.ign} took the fill for ${slot.tag}`);
+      effects.push(...calledNote(s, e, slot, lIgn));
+      effects.push({ e: 'notify', userIds: [], note: { k: 'ping_over', queueId: s.id, pingId: ping.id } });
+      break;
+    }
+
+    case 'remove_from_party': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (e.state !== 'party') return fail('not_party');
+      if (e.userId === s.leaderId) return fail('leader_cannot_leave');
+      const tag = e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : 'their spot';
+      if (act.reason === 'swap') {
+        toBack(s, e);
+        log(s, now, `${lIgn} swapped ${e.ign} out of ${tag}, back of the line`);
+      } else if (act.reason === 'done' || act.reason === 'removed') {
+        delete s.entries[e.id];
+        log(s, now, act.reason === 'done' ? `${e.ign} finished in ${tag}` : `${lIgn} removed ${e.ign} from the party`);
+        if (act.reason === 'removed' && e.userId)
+          effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel } });
+      } else return fail('bad_input');
+      autoCall(s, now, effects);
+      break;
+    }
+
+    case 'promote_fill': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (!e.fill) return fail('not_fill');
+      e.fill = false;
+      e.fillOrigin = null;
+      log(s, now, `${lIgn} kept ${e.ign} in the party`);
+      break;
+    }
+
+    case 'release_fill': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (!e.fill) return fail('not_fill');
+      if (e.fillOrigin === 'subscribers') {
+        delete s.entries[e.id];
+        log(s, now, `${lIgn} released ${e.ign} (fill)`);
+      } else {
+        toBack(s, e);
+        log(s, now, `${lIgn} released ${e.ign} (fill), back of the line`);
+      }
+      autoCall(s, now, effects);
+      break;
+    }
+
+    default:
+      return fail('bad_input');
+  }
+
+  s.updatedAt = now;
+  return { ok: true, state: s, effects };
+}
