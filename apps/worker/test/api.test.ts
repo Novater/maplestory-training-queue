@@ -125,6 +125,13 @@ describe('code-only sign-in', () => {
     expect(meB.userId).toBe(meA.userId);
   });
 
+  it('opening the app renews the sign-in cookie', async () => {
+    await invite('RSTU2345', 1);
+    const c = cookieOf(await post('RSTU2345'));
+    const me = await api(c, '/api/me');
+    expect(me.headers.get('set-cookie')).toMatch(/sid=.+Max-Age=2592000/);
+  });
+
   it('a shared invite gives each player their own new key', async () => {
     await invite('VWXY2345', 3);
     const r = (await (await post('VWXY2345')).json()) as { newKey: string };

@@ -2,7 +2,7 @@
 // WebSocket to its queue object, the lobby or the player's inbox.
 
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
-import { codeSignIn, currentUser, devSignIn, inviteUsable, issueKey, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
 export { QueueObject } from './queue';
@@ -104,7 +104,13 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   const me = await currentUser(env, req);
   if (!me) return errorJson(401, 'signed_out');
 
-  if (path === '/api/me' && req.method === 'GET') return json(await meInfo(env, me));
+  if (path === '/api/me' && req.method === 'GET') {
+    // Opening the app renews a cookie session for another 30 days, so regular players stay signed in.
+    const renew = !req.headers.get('authorization')
+      ? { 'set-cookie': `sid=${await sessionToken(env, me)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${env.APP_URL.startsWith('https://') ? '; Secure' : ''}` }
+      : undefined;
+    return json(await meInfo(env, me), 200, renew);
+  }
   if (path === '/api/ticket' && req.method === 'POST') return json({ ticket: await wsTicket(env, me) });
   if (path === '/api/logout-everywhere' && req.method === 'POST') {
     await env.DB.prepare('UPDATE users SET session_gen = session_gen + 1 WHERE id = ?').bind(me.id).run();
