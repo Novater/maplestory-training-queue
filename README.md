@@ -4,7 +4,9 @@ A fair, live waiting line for MapleStory Classic training spots, with a game ove
 It implements the PRD and engineering design in the "MapleStory Classic training queue PRD" Google Doc.
 
 - **Web app**: sign in with an invite code (Google or Discord), lobby, queue page for the leader and members, admin page. Works on a phone.
-- **Overlay**: a small see-through, always-on-top window for Windows (Tauri 2) with every key flow, hotkeys, click-through and alerts. The same overlay also runs in a browser at `/overlay.html`.
+- **Overlay**, two ways. Players choose from the **Overlay** button in the web app:
+  - **In the browser, no install:** `/overlay.html` in a small window. In Chrome or Edge, **Pop out** keeps it on top of the game (Document Picture-in-Picture).
+  - **Desktop app for Windows (Tauri 2):** see-through over the game, with global hotkeys, click-through, and alerts while hidden.
 - **Backend**: one Cloudflare Worker, plus a Durable Object for each queue, a lobby object and an inbox object for each player. Account data is in D1.
 
 ## What's in the repo
@@ -75,9 +77,24 @@ The end-to-end run signs in a leader and three players, and covers 19 checks:
 - Add the redirect `<APP_URL>/auth/discord/callback`.
 - Scope used: `identify`.
 
-## The overlay app (Windows)
+## The overlay: browser or desktop app
 
-The overlay is a Tauri 2 app that loads `overlay.html` from the build. Players install it once.
+Both show the same overlay UI and cover every key flow (join, subscribe, accept a fill, On my way, leave, and every leader control with the N/S/X/P/A keys).
+
+| | Browser (no install) | Desktop app (Windows) |
+|---|---|---|
+| Get it | **Overlay → Open browser overlay** in the web app, or open `/overlay.html` | Install once; set `OVERLAY_DOWNLOAD_URL` so the web app links to the installer |
+| On top of the game | Chrome or Edge: press **Pop out** (Document Picture-in-Picture). Other browsers: keep the window beside the game | Always on top |
+| See-through | No: a solid dark window | Yes: 50% background by default, 20–100% |
+| Global hotkeys, click-through | No (leader keys work while it has focus) | Alt+Shift+Q show or hide, Alt+Shift+C click-through |
+| Alerts | Chime and browser notification while the page is open | Chime and system notification, even while hidden |
+| Sign-in | Uses the web app's session | Opens the browser once; token kept in Windows Credential Manager |
+
+To offer the desktop app, set `OVERLAY_DOWNLOAD_URL` in `apps/worker/wrangler.jsonc` to the installer link, e.g. your GitHub release, and redeploy. Leave it empty to offer only the browser overlay.
+
+### Building the desktop app
+
+The desktop overlay is a Tauri 2 app that loads `overlay.html` from the build.
 
 **Easiest: build on GitHub.** Push this repo to GitHub, open **Actions → Overlay (Windows) → Run workflow**, and enter your deployed `APP_URL`. A few minutes later the run has `Training Queue Overlay_0.1.0_x64-setup.exe` and an `.msi` to download. Pushing a tag like `v0.1.0` also attaches them to a GitHub release.
 
@@ -105,7 +122,6 @@ The overlay is a Tauri 2 app that loads `overlay.html` from the build. Players i
 - **Alerts:** "You're up" and fill pings arrive as system notifications with a chime, even while the overlay is hidden.
 - **The game:** the overlay never reads, captures or injects into the game. Use windowed or borderless mode, because nothing can draw over exclusive fullscreen.
 
-**Without installing:** `/overlay.html` in Chrome has a "Pop out" option in Settings that keeps it on top of other windows (Document Picture-in-Picture). It has no global hotkeys or click-through.
 
 ## Decisions I made where the PRD left questions open
 

@@ -26,7 +26,10 @@
   "vars": {
     "WORLD": "Classic",
     // Public URL of the app, used for OAuth redirects. Change after deploying.
-    "APP_URL": "http://localhost:8787"
+    "APP_URL": "http://localhost:8787",
+    // Link to the desktop overlay installer (e.g. your GitHub release). Leave empty to
+    // offer only the no-install browser overlay.
+    "OVERLAY_DOWNLOAD_URL": ""
   }
   // Secrets (wrangler secret put): SESSION_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
   // DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET. Local dev reads them from .dev.vars.

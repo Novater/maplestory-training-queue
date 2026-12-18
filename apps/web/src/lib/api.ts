@@ -10,6 +10,7 @@ export interface MeInfo {
   subscriptions: string[];
   linked: string[];
   providers: { google: boolean; discord: boolean; dev: boolean };
+  overlayDownloadUrl: string | null;
 }
 
 export class ApiError extends Error {

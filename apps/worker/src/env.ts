@@ -10,6 +10,8 @@ export interface Env {
   APP_URL: string;
   SESSION_SECRET: string;
   DEV_LOGIN?: string;
+  /** Where players download the desktop overlay installer, e.g. a GitHub release. */
+  OVERLAY_DOWNLOAD_URL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   DISCORD_CLIENT_ID?: string;

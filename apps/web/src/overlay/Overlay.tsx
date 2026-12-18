@@ -2,6 +2,7 @@
 
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { calledEntries, freeSlots, partyEntries, slotHolder, sortedSlots, waitingLine } from '@tq/protocol';
+import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getProviders, type MeInfo } from '../lib/api';
 import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
@@ -11,6 +12,10 @@ import {
 } from '../lib/store';
 import { Icon, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, RemoveDialog, SeatDialog } from '../ui/shared';
+
+/** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
+const hostWin = signal<Window>(window);
+const canPopOut = !isTauri && 'documentPictureInPicture' in window;
 
 type Dlg = null | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
 
@@ -63,10 +68,12 @@ export function Overlay() {
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
       <Stale />
+      {!isTauri && m && hostWin.value === window && <BrowserBar />}
       <div class="ov__body">
         <Body m={m} expanded={settings.expanded} setDlg={setDlg} />
       </div>
-      <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
+      {isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
+        : <div class="ov__foot"><span>Browser overlay</span><span>Leader keys: N S X P A</span></div>}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status">{snack.value.text}</div>}
     </div>
@@ -449,7 +456,6 @@ function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; set
 
 function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<typeof loadSettings>; update: (p: Partial<ReturnType<typeof loadSettings>>) => void; onClose: () => void }) {
   const [api, setApi] = useState(settings.apiBase);
-  const pip = 'documentPictureInPicture' in window && !isTauri;
   return (
     <div class="dlg-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div class="dlg" role="dialog" aria-label="Overlay settings">
@@ -459,7 +465,6 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
           <input id="op" type="range" min={20} max={100} step={5} value={Math.round(settings.opacity * 100)} onInput={(e) => update({ opacity: Number((e.target as HTMLInputElement).value) / 100 })} />
           <label class="radio-row"><input type="checkbox" checked={settings.sound} onChange={() => update({ sound: !settings.sound })} /><span>Sound on alerts</span></label>
           {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
-          {pip && <button class="b b--out" type="button" onClick={() => void popOut()}>Pop out on top of other windows</button>}
           {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}
           <p class="small muted">Use the game in windowed or borderless mode; no overlay can draw over exclusive fullscreen. The overlay never reads or touches the game.</p>
         </div>
@@ -471,19 +476,46 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
   );
 }
 
-/** O6 browser fallback: move the panel into a Document Picture-in-Picture window. */
+/** No-install option: keep the overlay on top of the game in a small always-on-top
+ *  browser window (Document Picture-in-Picture, Chrome and Edge). */
+function BrowserBar() {
+  return (
+    <div class="ov__browserbar">
+      {canPopOut ? (
+        <>
+          <span class="grow">Keep this on top of the game</span>
+          <button class="b b--acc" type="button" onClick={() => void popOut()}>Pop out</button>
+        </>
+      ) : (
+        <span class="grow">To keep this on top of the game, open it in Chrome or Edge, or use the desktop app.</span>
+      )}
+    </div>
+  );
+}
+
 async function popOut() {
   const dpip = (window as unknown as { documentPictureInPicture: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
-  const win = await dpip.requestWindow({ width: 360, height: 420 });
-  for (const sheet of [...document.styleSheets]) {
-    try {
-      const style = win.document.createElement('style');
-      style.textContent = [...sheet.cssRules].map((r) => r.cssText).join('\n');
-      win.document.head.appendChild(style);
-    } catch { /* cross-origin sheet */ }
+  const app = document.getElementById('app')!;
+  const height = Math.min(720, Math.max(220, Math.ceil(app.getBoundingClientRect().height) + 4));
+  const win = await dpip.requestWindow({ width: 380, height });
+  // Same stylesheets (absolute URLs, so the fonts load) and a dark backdrop: a
+  // picture-in-picture window can't be see-through like the desktop app.
+  for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"], style')) {
+    const copy = link.cloneNode(true) as HTMLLinkElement;
+    if (link instanceof HTMLLinkElement) copy.href = link.href;
+    win.document.head.appendChild(copy);
   }
-  win.document.body.append(document.getElementById('app')!);
-  win.addEventListener('pagehide', () => document.body.append(win.document.getElementById('app')!));
+  win.document.body.classList.add('pip');
+  win.document.title = 'Training queue';
+  win.document.body.append(app);
+  hostWin.value = win;
+  const placeholder = document.getElementById('popped');
+  if (placeholder) placeholder.hidden = false;
+  win.addEventListener('pagehide', () => {
+    document.body.prepend(app);
+    hostWin.value = window;
+    if (placeholder) placeholder.hidden = true;
+  });
 }
 
 // ---------- keyboard shortcuts while the overlay has focus (O12) ----------
@@ -503,8 +535,9 @@ function useHotkeys(s: QueueState | null, dlg: Dlg, setDlg: (d: Dlg) => void) {
       else return;
       e.preventDefault();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [s, dlg]);
+    const host = hostWin.value;
+    host.addEventListener('keydown', onKey);
+    return () => host.removeEventListener('keydown', onKey);
+  }, [s, dlg, hostWin.value]);
 }
 

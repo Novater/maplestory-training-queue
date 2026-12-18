@@ -1,6 +1,6 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { acceptFill, alerts, dismissAlert, me, queueId, snack, type Alert } from '../lib/store';
-import { Button, Countdown } from '../ui/kit';
+import { Button, Countdown, Dialog } from '../ui/kit';
 import { ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
 import { Lobby } from './Lobby';
@@ -29,12 +29,14 @@ export function App() {
 
 function TopBar() {
   const m = me.value!;
+  const [choose, setChoose] = useState(false);
   return (
+    <>
     <header class="appbar">
       <a href="/" class="appbar__title" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}>Training queue</a>
       <span class="grow" />
       {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
-      <Button kind="text" class="on-bar" href="/overlay.html" title="Opens the compact overlay view in its own window">Overlay</Button>
+      <Button kind="text" class="on-bar" onClick={() => setChoose(true)} title="Show the queue on top of the game">Overlay</Button>
       {m.profile && (
         <a class="appbar__me" href="/profile" title="Your profile">
           <span class="avatar">{m.profile.ign[0]}</span>
@@ -42,6 +44,8 @@ function TopBar() {
         </a>
       )}
     </header>
+    {choose && <OverlayChoice onClose={() => setChoose(false)} />}
+    </>
   );
 }
 
@@ -86,5 +90,29 @@ function AlertCard({ a }: { a: Alert }) {
         <Button kind="outlined" onClick={() => dismissAlert(a.id)}>OK</Button>
       </div>
     </div>
+  );
+}
+
+/** Two ways to see the queue over the game: in the browser (no install) or the desktop app. */
+function OverlayChoice({ onClose }: { onClose: () => void }) {
+  const url = me.value?.overlayDownloadUrl;
+  const openBrowser = () => {
+    window.open('/overlay.html', 'tq-overlay', 'popup,width=400,height=560');
+    onClose();
+  };
+  return (
+    <Dialog title="Show the queue over the game" onClose={onClose} actions={<Button kind="text" onClick={onClose}>Close</Button>}>
+      <div class="choice">
+        <div class="choice__head"><b>In your browser</b><span class="chip">No install</span></div>
+        <p class="small muted">Opens a small overlay window. In Chrome or Edge, press <b>Pop out</b> to keep it on top of the game. It’s a solid window, not see-through, and has no global hotkeys.</p>
+        <Button onClick={openBrowser}>Open browser overlay</Button>
+      </div>
+      <div class="choice">
+        <div class="choice__head"><b>Desktop app (Windows)</b><span class="chip chip--tag">Best over the game</span></div>
+        <p class="small muted">See-through over the game, global hotkeys (Alt+Shift+Q to show or hide, Alt+Shift+C for click-through), and alerts even when hidden. Installs once.</p>
+        {url ? <Button kind="outlined" href={url}>Download for Windows</Button> : <p class="small muted">The download link isn’t set up yet. Ask your admin.</p>}
+      </div>
+      <p class="small muted">Either way, play the game in windowed or borderless mode. The overlay never reads or touches the game.</p>
+    </Dialog>
   );
 }

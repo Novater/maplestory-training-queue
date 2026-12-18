@@ -215,6 +215,7 @@ async function meInfo(env: Env, me: UserRow) {
     subscriptions: subs.results.map((r) => r.id),
     linked: accounts.results.map((r) => r.provider),
     providers: providers(env),
+    overlayDownloadUrl: env.OVERLAY_DOWNLOAD_URL || null,
   };
 }
 

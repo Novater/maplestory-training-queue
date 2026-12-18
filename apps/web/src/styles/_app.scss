@@ -173,3 +173,7 @@ button { font-family: inherit; }
 
 // The floated label sits in the outline's notch at 75% scale; let it use the notch's full width.
 .mdc-notched-outline__notch .mdc-floating-label--float-above { max-width: none; overflow: visible; }
+
+.choice { display: flex; flex-direction: column; gap: 8px; padding: 16px; border: 1px solid $line; border-radius: 4px; }
+.choice__head { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 16px; }
+.choice .mdc-button { align-self: flex-start; }
