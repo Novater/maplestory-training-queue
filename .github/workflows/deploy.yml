@@ -1,0 +1,97 @@
+# Deploys the app to Cloudflare on every push to main, or on demand from the Actions tab.
+#
+# Repository secrets (Settings → Secrets and variables → Actions → Secrets):
+#   CLOUDFLARE_API_TOKEN   required: token with Workers Scripts Edit + D1 Edit + Account Settings Read
+#   CLOUDFLARE_ACCOUNT_ID  required
+#   SESSION_SECRET         required: any long random string; keep it the same between deploys
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET     optional: Google sign-in
+#   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET   optional: Discord sign-in
+# Repository variables (same page → Variables), all optional:
+#   APP_URL                a custom domain; defaults to https://training-queue.<your-subdomain>.workers.dev
+#   OVERLAY_DOWNLOAD_URL   link to the desktop overlay installer
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      admin_invite:
+        description: "Also create a one-use admin invite code (shown in the run summary)"
+        type: boolean
+        default: false
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the required secrets
+        env:
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+        run: |
+          missing=""
+          [ -z "$CLOUDFLARE_API_TOKEN" ] && missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -z "$SESSION_SECRET" ] && missing="$missing SESSION_SECRET"
+          if [ -n "$missing" ]; then echo "::error::Add these repository secrets first:$missing (see the README, Deploy section)"; exit 1; fi
+
+      - name: Test
+        run: pnpm --filter @tq/protocol test && pnpm --filter @tq/web build && pnpm --filter @tq/worker test
+
+      - name: Find or create the database, set the app URL
+        id: setup
+        working-directory: apps/worker
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          OVERLAY_DOWNLOAD_URL: ${{ vars.OVERLAY_DOWNLOAD_URL }}
+        run: node scripts/ci-setup.mjs
+
+      - name: Apply database migrations
+        working-directory: apps/worker
+        run: npx wrangler d1 migrations apply DB --remote
+
+      - name: Deploy
+        working-directory: apps/worker
+        run: npx wrangler deploy
+
+      - name: Set secrets
+        working-directory: apps/worker
+        env:
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+        run: |
+          node -e '
+            const keys = ["SESSION_SECRET","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","DISCORD_CLIENT_ID","DISCORD_CLIENT_SECRET"];
+            const out = Object.fromEntries(keys.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+            require("fs").writeFileSync("secrets.json", JSON.stringify(out));
+          '
+          npx wrangler secret bulk secrets.json
+          rm secrets.json
+
+      - name: Create an admin invite
+        if: ${{ inputs.admin_invite }}
+        working-directory: apps/worker
+        run: |
+          code=$(node scripts/invite.mjs --admin --remote | grep -o 'Invite code: [2-9A-Z]\{8\}' | cut -d' ' -f3)
+          echo "::add-mask::$code"
+          echo "### Admin invite: \`$code\` (one use, 7 days)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summary
+        run: |
+          echo "### Deployed to ${{ steps.setup.outputs.app_url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Sign-in redirect URLs: \`${{ steps.setup.outputs.app_url }}/auth/google/callback\` and \`${{ steps.setup.outputs.app_url }}/auth/discord/callback\`" >> "$GITHUB_STEP_SUMMARY"

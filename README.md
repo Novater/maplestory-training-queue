@@ -55,27 +55,42 @@ The end-to-end run signs in a leader and three players, and covers 19 checks:
 - reloading to the current state;
 - closing the queue.
 
-## Deploy (Cloudflare)
+## Deploy (Cloudflare, from GitHub)
 
-1. `npx wrangler login`, then `npx wrangler d1 create training-queue`. Put the printed `database_id` in `apps/worker/wrangler.jsonc`.
-2. Set `APP_URL` in `wrangler.jsonc` to your public URL, e.g. `https://training-queue.<you>.workers.dev`, or a custom domain.
-3. Secrets (run in `apps/worker`):
-   ```sh
-   npx wrangler secret put SESSION_SECRET        # any long random string
-   npx wrangler secret put GOOGLE_CLIENT_ID      # and GOOGLE_CLIENT_SECRET
-   npx wrangler secret put DISCORD_CLIENT_ID     # and DISCORD_CLIENT_SECRET
-   ```
-   You need at least one of Google or Discord. Never set `DEV_LOGIN` in production.
-4. `pnpm deploy`. This builds the UI, applies the D1 migrations and deploys.
-5. Make the first admin: `pnpm --filter @tq/worker invite -- --admin --remote`. Sign in with that code, then create more invites on the **Admin** page.
+Every push to `main` tests and deploys the app (`.github/workflows/deploy.yml`). The first deploy creates the D1 database and uses your free `workers.dev` address.
+
+1. **Cloudflare account.** Sign up at dash.cloudflare.com (free plan is fine). Under Workers & Pages, pick a `workers.dev` subdomain if asked.
+2. **API token.** My Profile → API Tokens → Create Token → "Edit Cloudflare Workers" template, then add **Account → D1 → Edit**. Copy the token, and your **Account ID** (on the Workers & Pages overview page).
+3. **GitHub secrets.** In the repo: Settings → Secrets and variables → Actions → New repository secret:
+   - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
+   - `SESSION_SECRET`: any long random string, kept the same between deploys
+4. **Deploy.** Actions → Deploy → Run workflow, and tick **Also create a one-use admin invite code**. The run summary shows the app URL and the admin code.
+5. **Sign-in.** Add Google and/or Discord (below) as more secrets, then run Deploy again. Until one is set up, nobody can sign in.
+6. Sign in with the admin code, then create invites for players on the **Admin** page.
+
+Optional repository **variables** (same settings page, Variables tab):
+- `APP_URL` for a custom domain;
+- `OVERLAY_DOWNLOAD_URL` for the desktop installer link.
 
 **Google sign-in.** In Google Cloud Console, go to APIs & Services, then Credentials, and create an OAuth client ID of type Web application.
-- Authorized redirect URI: `<APP_URL>/auth/google/callback`.
+- Authorized redirect URI: `<app URL>/auth/google/callback`.
+- Add the secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - Scope used: `openid` only. The app stores the account id, never the email address.
+- The consent screen can stay in "Testing" with your players added as test users, or be published. `openid` alone needs no Google verification.
 
-**Discord sign-in.** In the Discord Developer Portal, open your application and go to OAuth2.
-- Add the redirect `<APP_URL>/auth/discord/callback`.
+**Discord sign-in.** In the Discord Developer Portal, create a New Application, then go to OAuth2.
+- Add the redirect `<app URL>/auth/discord/callback`.
+- Add the secrets `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`.
 - Scope used: `identify`.
+
+**Deploying from your own computer instead.**
+1. Run `npx wrangler login`, then `npx wrangler d1 create training-queue`.
+2. In `apps/worker/wrangler.jsonc`, put the printed id in `database_id` and set `APP_URL`.
+3. Set the secrets with `npx wrangler secret put <NAME>` (in `apps/worker`).
+4. Run `pnpm deploy`.
+5. Run `pnpm --filter @tq/worker invite -- --admin --remote` for the first admin code.
+
+**Cost.** At this scale (dozens of queues, hundreds of players) it should fit Cloudflare's free tier: Workers, Durable Objects with SQLite storage, and D1 all have free allowances. Check Cloudflare's current pricing page before inviting a large group.
 
 ## The overlay: browser or desktop app
 
