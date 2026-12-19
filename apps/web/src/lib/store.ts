@@ -38,10 +38,23 @@ export async function loadMe() {
     if (!maps.value.length) maps.value = await getMaps().catch(() => []);
     startInbox();
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) me.value = null;
-    else { me.value = null; toast('Can’t reach the server.'); }
+    if (e instanceof ApiError && e.status === 401) { me.value = null; return; }
+    // Anything else (offline, waking from sleep, the server restarting for an update) doesn't
+    // mean signed out: keep the sign-in, show "Reconnecting…" and try again shortly.
+    if (me.value === null) me.value = undefined;
+    reconnecting.value = true;
+    window.clearTimeout(retryTimer);
+    retryTimer = window.setTimeout(() => void loadMe(), Math.min(15_000, 1500 * 2 ** retries++));
+    return;
   }
+  reconnecting.value = false;
+  retries = 0;
 }
+/** True while the first "who am I" check keeps failing for reasons other than being signed out. */
+export const reconnecting = signal(false);
+let retryTimer = 0;
+let retries = 0;
+window.addEventListener('online', () => { if (reconnecting.value) { retries = 0; void loadMe(); } });
 
 export async function signOut() {
   await api('/auth/logout', { method: 'POST' }).catch(() => undefined);

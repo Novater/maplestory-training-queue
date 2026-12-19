@@ -44,6 +44,7 @@ const VI: Record<string, string> = {
   'Expand overlay': 'Mở rộng overlay', 'Collapse overlay': 'Thu nhỏ overlay', 'Collapse to a small bar': 'Thu nhỏ thành một thanh',
   'Not in line': 'Chưa vào hàng', 'You’re called!': 'Bạn được gọi!',
   'Lost their spot while away: back at the front of the line': 'Mất chỗ khi vắng mặt: quay lại đầu hàng',
+  'Reconnecting… you’re still signed in.': 'Đang kết nối lại… bạn vẫn đang đăng nhập.',
   'Waiting line': 'Hàng chờ',
   'Drag up or down to reorder, or onto a spot to seat or swap them in.': 'Kéo lên hoặc xuống để sắp xếp, hoặc kéo vào một vị trí để xếp chỗ hoặc đổi người.',
   'Tip: click a name to copy “/w Name” for a whisper.': 'Mẹo: bấm vào tên để sao chép “/w Tên” và nhắn mật.', 'Waiting line · drag to reorder': 'Hàng chờ · kéo để sắp xếp', 'Nobody waiting.': 'Không ai đang chờ.',

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { acceptFill, alerts, dismissAlert, me, queueId, snack, type Alert } from '../lib/store';
+import { acceptFill, alerts, dismissAlert, me, queueId, reconnecting, snack, type Alert } from '../lib/store';
 import { Button, Countdown, Dialog, LangToggle } from '../ui/kit';
 import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
@@ -20,7 +20,7 @@ export function App() {
   const m = me.value;
   // A signed-in player who opens a group link just lands in the lobby.
   useEffect(() => { if (m && path.value.startsWith('/join/')) { history.replaceState(null, '', '/'); path.value = '/'; } }, [m, path.value]);
-  if (m === undefined) return <div class="empty">Loading…</div>;
+  if (m === undefined) return <div class="empty">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</div>;
   const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
   if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn />}<Snack /></>;
   if (!m.profile) return <><TopBar /><ProfileForm first /><Snack /></>;

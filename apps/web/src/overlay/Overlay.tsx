@@ -10,7 +10,7 @@ import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
-  offlineCount, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
+  offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
@@ -111,7 +111,7 @@ export function Overlay() {
     }, 30);
   };
 
-  const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m ? 'Training queue' : 'Training queue · sign in';
+  const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m !== null ? 'Training queue' : 'Training queue · sign in';
   return (
     <div ref={panel} class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}`} style={{ '--alpha': String(settings.opacity) }}>
       <div class="ov__bar" data-tauri-drag-region>
@@ -173,7 +173,7 @@ function Stale() {
 }
 
 function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded: boolean; setDlg: (d: Dlg) => void }) {
-  if (m === undefined) return <p class="muted">Loading…</p>;
+  if (m === undefined) return <p class="muted">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</p>;
   if (m === null) return <OverlaySignIn />;
   if (!m.profile) return <OverlayProfile />;
   const v = shown.value;
