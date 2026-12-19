@@ -74,4 +74,5 @@ export const ERRORS: Record<string, string> = {
   bad_code: 'That code doesn’t work. Check it and try again.',
   too_many_attempts: 'Too many wrong codes. Wait 15 minutes and try again.',
   no_player: 'No player with that IGN.',
+  own_role: 'You can’t change your own admin role. Ask another admin.',
 };

@@ -2,8 +2,9 @@
 
 import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/protocol';
 import { freeSlots, LIMITS, sortedSlots } from '@tq/protocol';
-import { useState } from 'preact/hooks';
-import { act, createQueue, maps } from '../lib/store';
+import { useEffect, useState } from 'preact/hooks';
+import { api } from '../lib/api';
+import { act, createQueue, maps, shown } from '../lib/store';
 import { Button, Dialog, JOBS, Select, TextField } from './kit';
 
 /** Channels 1–40, for the channel dropdowns. */
@@ -50,27 +51,72 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   );
 }
 
+interface Registered { userId: string; ign: string; job: string; level: number; guild: string | null }
+
+/** Add a player to the line: someone registered in the app, or someone who isn't (by hand). */
 export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; overlay?: boolean }) {
+  const [mode, setMode] = useState<'app' | 'hand'>('app');
+  const [players, setPlayers] = useState<Registered[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [q, setQ] = useState('');
+  const [pick, setPick] = useState<string | null>(null);
   const [ign, setIgn] = useState('');
   const [job, setJob] = useState('');
   const [level, setLevel] = useState('');
   const [guild, setGuild] = useState('');
-  const ok = /^[A-Za-z0-9]{2,12}$/.test(ign) && job.trim() && Number(level) >= 1 && Number(level) <= 200;
+  useEffect(() => {
+    api<Registered[]>('/api/players').then(setPlayers).catch(() => { setPlayers([]); setFailed(true); });
+  }, []);
+  const st = shown.value?.role === 'leader' ? shown.value.state : null;
+  const inQueue = new Set(st ? Object.values(st.entries).map((e) => e.userId).filter(Boolean) : []);
+  const needle = q.trim().toLowerCase();
+  const list = (players ?? []).filter((p) => !needle || p.ign.toLowerCase().includes(needle) || (p.guild ?? '').toLowerCase().includes(needle));
+  const handOk = /^[A-Za-z0-9]{2,12}$/.test(ign) && job.trim() && Number(level) >= 1 && Number(level) <= 200;
+  const ok = mode === 'app' ? !!pick && !inQueue.has(pick) : !!handOk;
   const submit = () => {
     if (!ok) return;
-    act({ a: 'add_player', ign, job: job.trim(), level: Number(level), guild: guild.trim() || null });
+    if (mode === 'app') act({ a: 'add_member', userId: pick! });
+    else act({ a: 'add_player', ign, job: job.trim(), level: Number(level), guild: guild.trim() || null });
     onClose();
   };
   return (
-    <Dialog title="Add a player by hand" onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
+    <Dialog title="Add a player to the line" onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
       <Button kind="text" onClick={onClose}>Cancel</Button>
       <Button type="submit" disabled={!ok}>Add to line</Button>
     </>}>
-      <p class="small muted">For someone who whispered you in game and isn’t using the app.</p>
-      <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus={overlay} />
-      <Select label="Job" value={job} onChange={setJob} options={[{ value: '', label: 'Choose a job…' }, ...JOBS.map((j) => ({ value: j, label: j }))]} />
-      <TextField label="Level" type="number" inputMode="numeric" value={level} onInput={setLevel} min={1} max={200} grabsFocus={overlay} />
-      <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
+      <div class="seg" role="radiogroup" aria-label="Who are you adding?">
+        <button type="button" role="radio" aria-checked={mode === 'app'} class={mode === 'app' ? 'seg__b seg__b--on' : 'seg__b'} onClick={() => setMode('app')}>Registered player</button>
+        <button type="button" role="radio" aria-checked={mode === 'hand'} class={mode === 'hand' ? 'seg__b seg__b--on' : 'seg__b'} onClick={() => setMode('hand')}>Not on the app</button>
+      </div>
+      {mode === 'app' ? (
+        <>
+          <p class="small muted">They go to the end of the line as themselves, get a notice, and are alerted when called.</p>
+          <TextField label="Search by IGN or guild" value={q} onInput={setQ} maxLength={24} autoFocus grabsFocus={overlay} />
+          <div class="pick-list" role="listbox" aria-label="Registered players">
+            {players === null ? <div class="small muted pick-list__empty">Loading players…</div>
+              : failed ? <div class="small muted pick-list__empty">Couldn’t load players. Use “Not on the app” instead.</div>
+              : !list.length ? <div class="small muted pick-list__empty">No player matches “{q}”.</div>
+              : list.map((p) => {
+                const there = inQueue.has(p.userId);
+                return (
+                  <button type="button" role="option" aria-selected={pick === p.userId} disabled={there}
+                    class={pick === p.userId ? 'pick pick--on' : 'pick'} onClick={() => setPick(p.userId)} onDblClick={() => { if (!there) { act({ a: 'add_member', userId: p.userId }); onClose(); } }}>
+                    <span class="pick__name">{p.ign}</span>
+                    <span class="pick__meta">{p.job} {p.level}{p.guild ? ` · ${p.guild}` : ''}{there ? ' · already in this queue' : ''}</span>
+                  </button>
+                );
+              })}
+          </div>
+        </>
+      ) : (
+        <>
+          <p class="small muted">For someone who whispered you in game and isn’t using the app. They get no alerts.</p>
+          <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus={overlay} />
+          <Select label="Job" value={job} onChange={setJob} options={[{ value: '', label: 'Choose a job…' }, ...JOBS.map((j) => ({ value: j, label: j }))]} />
+          <TextField label="Level" type="number" inputMode="numeric" value={level} onInput={setLevel} min={1} max={200} grabsFocus={overlay} />
+          <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
+        </>
+      )}
     </Dialog>
   );
 }

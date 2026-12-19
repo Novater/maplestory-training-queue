@@ -26,6 +26,8 @@ export type Action =
   | { a: 'remove'; entryId: string }
   | { a: 'move'; entryId: string; toIndex: number }
   | { a: 'add_player'; ign: string; job: string; level: number; guild?: string | null }
+  /** Add a registered player: the queue object looks up their profile; the client's copy is ignored. */
+  | { a: 'add_member'; userId: string }
   | { a: 'set_status'; status: QueueStatus }
   | {
       a: 'update';
@@ -76,7 +78,8 @@ export type InboxNote =
   | { k: 'ping_over'; queueId: string; pingId: string }
   | { k: 'channel'; queueId: string; mapName: string; channel: number }
   | { k: 'closed'; queueId: string; mapName: string; channel: number }
-  | { k: 'removed'; queueId: string; mapName: string; channel: number };
+  | { k: 'removed'; queueId: string; mapName: string; channel: number }
+  | { k: 'added'; queueId: string; mapName: string; channel: number; leaderIgn: string };
 
 export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number };
 
@@ -98,6 +101,8 @@ export type ErrorCode =
   | 'not_party'
   | 'ign_taken'
   | 'bad_input'
+  | 'no_player'
+  | 'player_in'
   | 'slot_held'
   | 'leader_cannot_leave'
   | 'no_account'
@@ -112,6 +117,8 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   not_open: 'The queue isn’t taking new players right now.',
   closed: 'This queue is closed.',
   already_in: 'You’re already in this queue.',
+  no_player: 'That player isn’t registered on this world.',
+  player_in: 'That player is already in this queue.',
   not_in: 'You’re not in this queue.',
   not_leader: 'Only the leader can do that.',
   not_called: 'That player hasn’t been called.',

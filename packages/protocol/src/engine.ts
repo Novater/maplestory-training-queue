@@ -30,6 +30,8 @@ export interface EngineCtx {
   guildSeatsElsewhere?: (guild: string) => number;
   /** Whether the actor follows this queue (for fill pings to subscribers). */
   isSubscriber?: boolean;
+  /** For add_member: the registered player's profile, looked up by the queue object (null if not found). */
+  memberProfile?: Profile | null;
 }
 
 /** Side effects the queue object carries out after a change is saved. */
@@ -251,7 +253,7 @@ export function createQueue(
 // ---------- applying an action ----------
 
 const LEADER_ONLY = new Set<Action['a']>([
-  'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
+  'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
   'transfer_leader', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
@@ -471,6 +473,27 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       e.addedBy = actor.userId;
       s.entries[e.id] = e;
       log(s, now, `${lIgn} added ${ign} by hand`);
+      break;
+    }
+
+    case 'add_member': {
+      const p = ctx.memberProfile;
+      if (!p || p.userId !== act.userId) return fail('no_player');
+      if (entryOfUser(s, p.userId)) return fail('player_in');
+      const pinfo = { userId: p.userId, ign: p.ign, job: p.job, level: p.level, guild: p.guild };
+      // Already added by hand under the same IGN: link that entry to their account, keeping its place.
+      const hand = handAddedEntry(s, p.ign);
+      if (hand) {
+        Object.assign(hand, pinfo);
+        log(s, now, `${lIgn} linked ${p.ign} to their account`);
+      } else {
+        if (ignInUse(s, p.ign)) return fail('ign_taken');
+        const e = blankEntry(`u:${p.userId}`, pinfo, now, lastOrder(s) + 1);
+        e.addedBy = actor.userId;
+        s.entries[e.id] = e;
+        log(s, now, `${lIgn} added ${p.ign} to the line`);
+      }
+      effects.push({ e: 'notify', userIds: [p.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn } });
       break;
     }
 

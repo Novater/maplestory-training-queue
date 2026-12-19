@@ -208,6 +208,10 @@ export class QueueObject extends DurableObject<Env> {
     if (act?.a === 'seat') elsewhere = await this.guildSeatsElsewhere();
     let isSubscriber = att.isSubscriber;
     if (act?.a === 'accept_fill') isSubscriber = await this.isSubscriber(att.userId);
+    let memberProfile: Profile | null = null;
+    if (act?.a === 'add_member' && typeof act.userId === 'string')
+      memberProfile = await this.env.DB.prepare('SELECT id AS userId, ign, job, level, guild FROM users WHERE id = ? AND world = ? AND ign IS NOT NULL')
+        .bind(act.userId, this.state!.settings.world).first<Profile>();
     // Re-read: another message may have changed the queue while we waited on the database.
     const base = this.state!;
     const r = apply(base, { userId: att.userId, profile: att.profile }, act, {
@@ -215,6 +219,7 @@ export class QueueObject extends DurableObject<Env> {
       newId: () => randomId(8),
       guildSeatsElsewhere: (g) => elsewhere[g.toLowerCase()] ?? 0,
       isSubscriber,
+      memberProfile,
     });
     if (!r.ok) { this.send(ws, { t: 'nack', seq, error: r.error }); return; }
     this.v += 1;

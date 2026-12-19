@@ -119,6 +119,14 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return signOutResponse(env);
   }
 
+  if (path === '/api/players' && req.method === 'GET') {
+    // Registered players on this world, for a leader's "Add player" picker. Profile fields only.
+    const rows = await env.DB.prepare(
+      'SELECT id AS userId, ign, job, level, guild FROM users WHERE world = ? AND ign IS NOT NULL ORDER BY ign_lower LIMIT 2000',
+    ).bind(me.world).all();
+    return json(rows.results);
+  }
+
   if (path === '/api/key' && req.method === 'POST') {
     // A new personal sign-in key; the old one stops working.
     return json({ key: await issueKey(env, me.id) });
@@ -209,6 +217,19 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
         env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'reset_key', JSON.stringify({ user: u.id, ign: u.ign }), Date.now()),
       ]);
       return json({ ign: u.ign, key });
+    }
+    if (path === '/api/admin/role' && req.method === 'POST') {
+      const b = await body<{ userId?: string; role?: string }>(req);
+      if (!b?.userId || (b.role !== 'admin' && b.role !== 'member')) return errorJson(400, 'bad_input');
+      // You can't remove your own admin role, so there is always at least one admin.
+      if (b.userId === me.id) return errorJson(400, 'own_role');
+      const u = await env.DB.prepare('SELECT id, ign FROM users WHERE world = ? AND id = ?').bind(me.world, b.userId).first<{ id: string; ign: string | null }>();
+      if (!u) return errorJson(404, 'no_player');
+      await env.DB.batch([
+        env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(b.role, u.id),
+        env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'set_role', JSON.stringify({ user: u.id, ign: u.ign, role: b.role }), Date.now()),
+      ]);
+      return json({ ok: true, role: b.role });
     }
     if (path === '/api/admin/players' && req.method === 'GET') {
       const rows = await env.DB.prepare(

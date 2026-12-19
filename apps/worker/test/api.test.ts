@@ -180,6 +180,34 @@ describe('admin player list', () => {
   });
 });
 
+describe('admin roles and the player picker', () => {
+  it('admins can promote and demote others, not themselves; members cannot', async () => {
+    await invite('RWAD2345', 1, true);
+    const adm = await signIn('roleadmin', 'RWAD2345');
+    await api(adm, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'RoleBoss', job: 'Bishop', level: 80 }) });
+    await invite('TESTCD23');
+    const p = await player('promo');
+    const rows = (await (await api(adm, '/api/admin/players')).json()) as Array<{ id: string; ign: string; role: string }>;
+    const them = rows.find((r) => r.ign === 'Promo')!;
+    const self = rows.find((r) => r.ign === 'RoleBoss')!;
+    const setRole = (c: string, userId: string, role: string) => api(c, '/api/admin/role', { method: 'POST', body: JSON.stringify({ userId, role }) });
+    expect((await setRole(p.cookie, them.id, 'admin')).status).toBe(403);
+    expect((await setRole(adm, self.id, 'member')).status).toBe(400);
+    expect((await setRole(adm, them.id, 'admin')).status).toBe(200);
+    expect(((await (await api(p.cookie, '/api/me')).json()) as { admin: boolean }).admin).toBe(true);
+    expect((await api(p.cookie, '/api/admin/players')).status).toBe(200);
+    expect((await setRole(p.cookie, self.id, 'member')).status).toBe(200); // the new admin can change others too
+    expect(((await (await api(adm, '/api/me')).json()) as { admin: boolean }).admin).toBe(false);
+  });
+  it('any signed-in player can list registered players (profile fields only)', async () => {
+    await invite('TESTCD23');
+    const p = await player('picker', 'Glade');
+    const rows = (await (await api(p.cookie, '/api/players')).json()) as Array<Record<string, unknown>>;
+    const mine = rows.find((r) => r.ign === 'Picker')!;
+    expect(Object.keys(mine).sort()).toEqual(['guild', 'ign', 'job', 'level', 'userId']);
+  });
+});
+
 describe('maps', () => {
   it('starts with Perilous Descent III, and admins can add and delete maps', async () => {
     await invite('ADMN2345', 1, true);

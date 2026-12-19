@@ -431,3 +431,36 @@ describe('client sync', () => {
     expect(shown.role === 'member' && shown.state.myPos).toBe(1);
   });
 });
+
+describe('add a registered player', () => {
+  it('adds them to the end of the line as themselves and tells them', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'add_member', userId: 'b' }, { memberProfile: prof('b', 'Moonlit') });
+    s = r.state;
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['a', 'b']);
+    expect(e(s, 'b').guild).toBe('Moonlit');
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['b'], note: expect.objectContaining({ k: 'added' }) }));
+    // They can leave on their own, like anyone who joined.
+    s = run(s, 'b', { a: 'leave' }).state;
+    expect(e(s, 'b')).toBeUndefined();
+  });
+  it('checks the profile, duplicates and leader rights', () => {
+    let s = q();
+    expect(err(s, 'lead', { a: 'add_member', userId: 'b' }, { memberProfile: null })).toBe('no_player');
+    expect(err(s, 'lead', { a: 'add_member', userId: 'b' }, { memberProfile: prof('c') })).toBe('no_player');
+    s = run(s, 'b', { a: 'join' }).state;
+    expect(err(s, 'lead', { a: 'add_member', userId: 'b' }, { memberProfile: prof('b') })).toBe('player_in');
+    expect(err(s, 'b', { a: 'add_member', userId: 'c' }, { memberProfile: prof('c') })).toBe('not_leader');
+  });
+  it('links a hand-added entry with the same IGN, keeping its place', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'add_player', ign: 'Pb', job: 'Page', level: 30 }).state;
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'add_member', userId: 'b' }, { memberProfile: prof('b') }).state;
+    const line = waitingLine(s);
+    expect(line.map((x) => x.ign)).toEqual(['Pb', 'Pa']);
+    expect(line[0].userId).toBe('b');
+    expect(line[0].job).toBe('Cleric');
+  });
+});

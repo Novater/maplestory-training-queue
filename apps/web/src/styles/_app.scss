@@ -201,3 +201,17 @@ button { font-family: inherit; }
 .lrow--drop { outline: 2px dashed $you; outline-offset: -2px; background: $you-tint; }
 .slot__random { align-self: flex-start; margin-left: -8px; }
 .slot--random { border-top-color: rgba(0,0,0,.38); }
+
+/* Add player: segmented choice and player picker */
+.seg { display: flex; border: 1px solid rgba(0,0,0,.2); border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
+.seg__b { flex: 1; padding: 8px 12px; background: none; border: 0; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; color: inherit; }
+.seg__b + .seg__b { border-left: 1px solid rgba(0,0,0,.2); }
+.seg__b--on { background: rgba(26,115,232,.12); color: #1a73e8; }
+.pick-list { max-height: 240px; overflow-y: auto; border: 1px solid rgba(0,0,0,.12); border-radius: 4px; margin-top: 4px; }
+.pick { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 8px 12px; background: none; border: 0; border-bottom: 1px solid rgba(0,0,0,.06); font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.pick:hover:not(:disabled) { background: rgba(0,0,0,.04); }
+.pick--on { background: rgba(26,115,232,.12) !important; }
+.pick:disabled { opacity: .5; cursor: default; }
+.pick__name { font-weight: 500; }
+.pick__meta { font-size: 12px; opacity: .7; }
+.pick-list__empty { padding: 12px; }

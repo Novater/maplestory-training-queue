@@ -60,7 +60,7 @@ function Snack() {
 
 /** Calls and fill pings from any queue, shown wherever the player is in the app. */
 function Alerts() {
-  const list = alerts.value.filter((a) => a.note.k === 'fill_ping' || a.note.k === 'channel' || a.note.k === 'closed' || a.note.k === 'removed' || (a.note.k === 'called' && queueId.value !== a.note.queueId));
+  const list = alerts.value.filter((a) => a.note.k === 'fill_ping' || a.note.k === 'channel' || a.note.k === 'closed' || a.note.k === 'removed' || (a.note.k === 'added' && queueId.value !== a.note.queueId) || (a.note.k === 'called' && queueId.value !== a.note.queueId));
   if (!list.length) return null;
   return <div class="alerts">{list.map((a) => <AlertCard key={a.id} a={a} />)}</div>;
 }
@@ -85,11 +85,13 @@ function AlertCard({ a }: { a: Alert }) {
     n.k === 'called' ? `You’re up: ${where} · ${n.slotTag}` :
     n.k === 'channel' ? `Your queue moved to Ch ${n.channel} (${n.mapName})` :
     n.k === 'closed' ? `${where} was closed by the leader` :
-    n.k === 'removed' ? `You were removed from ${where}` : '';
+    n.k === 'removed' ? `You were removed from ${where}` :
+    n.k === 'added' ? `${n.leaderIgn} added you to the line: ${where}` : '';
   return (
     <div class="alert" role="alert">
       <div style={{ fontSize: '16px', fontWeight: 500, marginBottom: '12px' }}>{text}</div>
       <div class="btn-row">
+        {n.k === 'added' && <Button onClick={() => { dismissAlert(a.id); go(`/q/${n.queueId}`); }}>Open</Button>}
         {n.k === 'called' && <Button you onClick={() => { dismissAlert(a.id); go(`/q/${n.queueId}`); }}>Open</Button>}
         <Button kind="outlined" onClick={() => dismissAlert(a.id)}>OK</Button>
       </div>

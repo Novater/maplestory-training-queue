@@ -1,7 +1,7 @@
 import type { MapPreset } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api, getMaps } from '../lib/api';
-import { errText, maps, toast } from '../lib/store';
+import { errText, maps, me, toast } from '../lib/store';
 import { Button, IconButton, Select, TextField, clockTime } from '../ui/kit';
 
 /** One-click invite: opening it signs the player in (and, for a one-use code, keeps working as their sign-in link). */
@@ -135,6 +135,19 @@ function Players() {
     try { setIssued(await api<{ ign: string; key: string }>('/api/admin/reset-key', { method: 'POST', json: { userId: r.id } })); }
     catch (e) { toast(errText(e)); }
   };
+  const setRole = async (r: PlayerRow, role: 'admin' | 'member') => {
+    const who = r.ign ?? 'this player';
+    const msg = role === 'admin'
+      ? `Make ${who} an admin? They can create invites, edit maps, see all players, make new keys and change admins.`
+      : `Remove admin from ${who}? They keep their account and stay in any queue.`;
+    if (!confirm(msg)) return;
+    try {
+      await api('/api/admin/role', { method: 'POST', json: { userId: r.id, role } });
+      setRows((rs) => rs && rs.map((x) => (x.id === r.id ? { ...x, role } : x)));
+      toast(role === 'admin' ? `${who} is now an admin.` : `${who} is no longer an admin.`);
+    } catch (e) { toast(errText(e)); }
+  };
+  const meId = me.value?.userId;
   const needle = q.trim().toLowerCase();
   const list = (rows ?? []).filter((r) => !needle || [r.ign, r.job, r.guild].some((x) => x?.toLowerCase().includes(needle)));
   return (
@@ -159,7 +172,12 @@ function Players() {
                 <td>{new Date(r.joinedAt).toLocaleDateString()}</td>
                 <td>{ago(r.lastSeen)}</td>
                 <td>{r.queueId ? <a href={`/q/${r.queueId}`}>{r.inQueue}</a> : '—'}</td>
-                <td><Button kind="text" onClick={() => void newKey(r)}>New key</Button></td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <Button kind="text" onClick={() => void newKey(r)}>New key</Button>
+                  {r.id !== meId && (r.role === 'admin'
+                    ? <Button kind="text" onClick={() => void setRole(r, 'member')}>Remove admin</Button>
+                    : <Button kind="text" onClick={() => void setRole(r, 'admin')}>Make admin</Button>)}
+                </td>
               </tr>
             ))}
             {rows && !list.length && <tr><td colSpan={7} class="muted">No players match.</td></tr>}

@@ -240,6 +240,11 @@ function onNote(a: Alert) {
     case 'removed':
       if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
       break;
+    case 'added':
+      chime();
+      void systemNotify(`${n.leaderIgn} added you to a queue`, `${where} · you'll be alerted when called`);
+      if (me.value && !me.value.currentQueueId) me.value = { ...me.value, currentQueueId: n.queueId };
+      break;
   }
 }
 
