@@ -161,6 +161,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
           {canCall && <Button kind="outlined" onClick={() => act({ a: 'call_next', slotId })}>Call next</Button>}
           {pinging ? <Button kind="text" onClick={() => act({ a: 'cancel_ping' })}>Cancel ping</Button> : <Button kind="outlined" you onClick={onPing}>Ping for fill</Button>}
         </div>
+        <Button kind="text" icon="plus" class="slot__random" onClick={() => act({ a: 'seat_random', slotId })} title="Someone not from the queue is in this spot">Random</Button>
       </div>
     );
   }
@@ -183,6 +184,21 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
     );
   }
   const inFor = holder.seatedAt ? duration(now - holder.seatedAt) : '';
+  if (holder.random) {
+    return (
+      <div class={`card slot slot--seated slot--random${dropCls}${dragId === holder.id ? ' slot--dragging' : ''}`} {...drop}
+        draggable onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', holder.id); setDragId(holder.id); }} onDragEnd={() => { setDragId(null); setOver(false); }}>
+        <div class="slot__head">
+          <span class="chip">{sl.tag}</span>
+          <span class="grow" />
+          <IconButton small icon="close" label={`Free ${sl.tag}`} onClick={() => act({ a: 'remove_from_party', entryId: holder.id, reason: 'done' })} />
+        </div>
+        <div class="slot__name">{holder.ign}</div>
+        <div class="slot__meta">Not from the queue · {inFor}</div>
+        <MoveTo s={s} holder={holder} />
+      </div>
+    );
+  }
   return (
     <div class={`card slot slot--seated${dropCls}${dragId === holder.id ? ' slot--dragging' : ''}`} {...drop}
       draggable onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', holder.id); setDragId(holder.id); }} onDragEnd={() => { setDragId(null); setOver(false); }}>

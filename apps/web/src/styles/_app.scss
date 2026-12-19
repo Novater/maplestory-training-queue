@@ -199,3 +199,5 @@ button { font-family: inherit; }
 .move-select { height: 36px; font-size: 14px; padding: 0 8px; margin-top: 4px; width: 100%; max-width: 100%; color: $ink2; }
 .lrow[draggable='true'] { cursor: grab; }
 .lrow--drop { outline: 2px dashed $you; outline-offset: -2px; background: $you-tint; }
+.slot__random { align-self: flex-start; margin-left: -8px; }
+.slot--random { border-top-color: rgba(0,0,0,.38); }

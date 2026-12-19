@@ -73,7 +73,11 @@ export function slotHolder(s: QueueState, slotId: string): Entry | undefined {
 
 /** An entry the leader added by hand with this IGN, not yet claimed by an account. */
 export const handAddedEntry = (s: QueueState, ign: string): Entry | undefined =>
-  Object.values(s.entries).find((e) => !e.userId && e.ign.toLowerCase() === ign.toLowerCase());
+  Object.values(s.entries).find((e) => !e.userId && !e.random && e.ign.toLowerCase() === ign.toLowerCase());
+
+/** IGN already used by a real player in this queue (randoms don't count). */
+const ignInUse = (s: QueueState, ign: string) =>
+  Object.values(s.entries).some((e) => !e.random && e.ign.toLowerCase() === ign.toLowerCase());
 
 export const freeSlots = (s: QueueState): Slot[] => sortedSlots(s).filter((sl) => !slotHolder(s, sl.id));
 
@@ -243,7 +247,7 @@ export function createQueue(
 // ---------- applying an action ----------
 
 const LEADER_ONLY = new Set<Action['a']>([
-  'call_next', 'seat', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
+  'call_next', 'seat', 'seat_random', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
   'transfer_leader', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
@@ -277,8 +281,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         log(s, now, `${mine.ign} claimed their place`);
         break;
       }
-      const lower = actor.profile.ign.toLowerCase();
-      if (Object.values(s.entries).some((e) => e.ign.toLowerCase() === lower)) return fail('ign_taken');
+      if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
       const e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
       const tm = act.trainingMin;
       if (tm != null) {
@@ -335,6 +338,26 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       e.seatedAt = now;
       e.calledSlot = null;
       log(s, now, `${lIgn} seated ${e.ign} in ${slot.tag}${e.fill ? ' (fill)' : ''}`);
+      break;
+    }
+
+    case 'seat_random': {
+      const slot = s.slots[act.slotId];
+      if (!slot) return fail('bad_slot');
+      if (slotHolder(s, slot.id)) return fail('slot_taken');
+      const taken = new Set(Object.values(s.entries).filter((x) => x.random).map((x) => x.ign));
+      let n = 1;
+      while (taken.has(n === 1 ? 'Random' : `Random ${n}`)) n++;
+      const ign = n === 1 ? 'Random' : `Random ${n}`;
+      const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, job: '', level: 0, guild: null }, now, 0);
+      e.state = 'party';
+      e.slotId = slot.id;
+      e.seatedAt = now;
+      e.addedBy = actor.userId;
+      e.random = true;
+      s.entries[e.id] = e;
+      if (s.ping && s.ping.slotId === slot.id) s.ping = null;
+      log(s, now, `${lIgn} marked ${slot.tag} as taken by a random`);
       break;
     }
 
@@ -417,8 +440,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const job = clean(act.job, LIMITS.jobMax);
       const level = Math.floor(Number(act.level));
       if (!IGN_RE.test(ign) || !job || !(level >= 1 && level <= 200)) return fail('bad_input');
-      const lower = ign.toLowerCase();
-      if (Object.values(s.entries).some((e) => e.ign.toLowerCase() === lower)) return fail('ign_taken');
+      if (ignInUse(s, ign)) return fail('ign_taken');
       const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
       const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, job, level, guild }, now, lastOrder(s) + 1);
       e.addedBy = actor.userId;
@@ -530,8 +552,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       } else {
         if (ping.audience === 'line' || !ctx.isSubscriber) return fail('not_eligible');
         if (!actor.profile) return fail('no_profile');
-        const lower = actor.profile.ign.toLowerCase();
-        if (Object.values(s.entries).some((x) => x.ign.toLowerCase() === lower)) return fail('ign_taken');
+        if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
         e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
         e.fillOrigin = 'subscribers';
         s.entries[e.id] = e;

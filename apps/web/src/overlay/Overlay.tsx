@@ -366,9 +366,20 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           return (
             <div key={sl.id} {...dropProps(sl.id, null, null)}>
               <span class="r__edge r__edge--open" />
-              <div class="r__main"><div class="r__name">{sl.tag} · open</div><div class="r__meta">{pinging ? `Fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Line has ${line.length} · ${subscribers} subscribed`}</div></div>
+              <div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Open · line ${line.length} · ${subscribers} subscribed`}</div></div>
+              <button class="b b--out" type="button" title="Someone not from the queue is in this spot" onClick={() => act({ a: 'seat_random', slotId: sl.id })}>+ Random</button>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
                 : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
+            </div>
+          );
+        }
+        if (h.random) {
+          return (
+            <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
+              onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
+              <span class="r__edge r__edge--open" />
+              <div class="r__main"><div class="r__name">{h.ign}</div><div class="r__meta">{sl.tag} · not from the queue</div></div>
+              <button class="ib" type="button" aria-label={`Free ${sl.tag}`} title="Free this spot" onClick={() => act({ a: 'remove_from_party', entryId: h.id, reason: 'done' })}><Icon name="close" small /></button>
             </div>
           );
         }

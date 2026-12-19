@@ -49,6 +49,8 @@ export interface Entry {
   /** Seated or called from a fill ping. */
   fill: boolean;
   fillOrigin: 'line' | 'subscribers' | null;
+  /** A "random": someone in the spot who isn't from the queue; a placeholder. */
+  random?: true;
 }
 
 export interface QueueSettings {

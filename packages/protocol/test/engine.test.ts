@@ -262,6 +262,30 @@ describe('claiming a hand-added entry', () => {
   });
 });
 
+describe('randoms', () => {
+  it('fills an open slot with a placeholder that blocks calls and can be removed', () => {
+    let s = run(q(), 'lead', { a: 'seat_random', slotId: 's2' }).state;
+    s = run(s, 'lead', { a: 'seat_random', slotId: 's3' }).state;
+    const rs = Object.values(s.entries).filter((x) => x.random);
+    expect(rs.map((x) => x.ign).sort()).toEqual(['Random', 'Random 2']);
+    expect(rs[0]).toMatchObject({ state: 'party', userId: null });
+    expect(err(s, 'lead', { a: 'seat_random', slotId: 's2' })).toBe('slot_taken');
+    s = run(s, 'a', { a: 'join' }).state;
+    expect(err(s, 'lead', { a: 'call_next' })).toBe('no_free_slot');
+    const r1 = rs.find((x) => x.slotId === 's2')!;
+    s = run(s, 'lead', { a: 'remove_from_party', entryId: r1.id, reason: 'done' }).state;
+    expect(run(s, 'lead', { a: 'call_next' }).state.entries['u:a'].calledSlot).toBe('s2');
+  });
+  it('a real player called Random can still join, and randoms are never claimable', () => {
+    let s = run(q(), 'lead', { a: 'seat_random', slotId: 's2' }).state;
+    const r = apply(s, { userId: 'rnd', profile: { userId: 'rnd', ign: 'Random', job: 'Page', level: 9, guild: null } }, { a: 'join' }, ctx());
+    expect(r.ok).toBe(true);
+    s = (r as { state: QueueState }).state;
+    expect(s.entries['u:rnd'].state).toBe('waiting');
+    expect(Object.values(s.entries).find((x) => x.random)!.userId).toBeNull();
+  });
+});
+
 describe('moving seated players between slots', () => {
   function two() {
     let s = run(q(), 'a', { a: 'join' }).state;
