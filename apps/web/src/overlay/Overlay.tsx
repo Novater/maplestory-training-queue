@@ -399,7 +399,6 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player · A</button>
       </div>
       <div class="brow">
-        <button class="b b--out" type="button" onClick={() => setDlg({ k: 'edit' })}>Channel & settings</button>
         {s.status === 'open' ? <button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'paused' })}>Pause</button>
           : <button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'open' })}>Resume</button>}
         <button class="b b--err" type="button" onClick={() => { if (confirm('Close the queue? Everyone in it is told.')) act({ a: 'set_status', status: 'closed' }); }}>Close</button>
