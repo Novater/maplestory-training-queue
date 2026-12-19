@@ -507,8 +507,12 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
       <div class="dlg" role="dialog" aria-label="Overlay settings">
         <h2 class="dlg__title">Overlay settings</h2>
         <div class="dlg__body">
-          <label class="select-label" for="op">Background {Math.round(settings.opacity * 100)}%</label>
-          <input id="op" type="range" min={20} max={100} step={5} value={Math.round(settings.opacity * 100)} onInput={(e) => update({ opacity: Number((e.target as HTMLInputElement).value) / 100 })} />
+          {isTauri && (
+            <>
+              <label class="select-label" for="op">How see-through: background {Math.round(settings.opacity * 100)}%</label>
+              <input id="op" type="range" min={20} max={100} step={5} value={Math.round(settings.opacity * 100)} onInput={(e) => update({ opacity: Number((e.target as HTMLInputElement).value) / 100 })} />
+            </>
+          )}
           <label class="radio-row"><input type="checkbox" checked={settings.sound} onChange={() => update({ sound: !settings.sound })} /><span>Sound on alerts</span></label>
           {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
           {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}

@@ -89,7 +89,9 @@ button { font-family: inherit; }
 .mdc-button--danger:not(.mdc-button--unelevated) { color: $err; }
 .mdc-button__icon { display: none; }
 .field { display: flex; flex-direction: column; gap: 2px; }
-.field .mdc-text-field { width: 100%; height: 44px; }
+.field .mdc-text-field { width: 100%; }
+// The floated label sits in the outline's notch; let it take its full width (the notch is sized to it).
+.mdc-notched-outline__notch .mdc-floating-label--float-above { max-width: none; overflow: visible; }
 .field__help { font-size: 11px; color: $ink2; padding: 0 12px; }
 .field__error { font-size: 11px; color: $err; padding: 0 12px; }
 .mdc-text-field--outlined .mdc-text-field__input { color: #fff; }
