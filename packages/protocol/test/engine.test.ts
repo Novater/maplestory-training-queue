@@ -648,6 +648,23 @@ describe('covers', () => {
   });
 });
 
+describe('nobody gets stuck invisible', () => {
+  it('if the cover is swapped out and the spot refilled, the away player goes to the front of the line', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's2' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'c', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'cover_start', entryId: 'u:a', minutes: 10, ign: 'Helper' }).state;
+    const helper = Object.values(s.entries).find((x) => x.ign === 'Helper')!;
+    s = run(s, 'lead', { a: 'swap', outEntryId: helper.id, inEntryId: 'u:c' }).state;
+    expect(e(s, 'c')).toMatchObject({ state: 'party', slotId: 's2' });
+    expect(e(s, 'a')).toMatchObject({ state: 'waiting' });
+    expect(e(s, 'a').away).toBeUndefined();
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['a', 'b']);
+  });
+});
+
 describe('swap', () => {
   it('swaps a seated player out for someone in line, in one action', () => {
     let s = q();

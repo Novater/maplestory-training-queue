@@ -350,6 +350,17 @@ function fixCovers(s: QueueState) {
       if (!h || !h.away || h.away.coverId !== e.id || e.state !== 'party') delete e.covering;
     }
   }
+  // Nobody is left "in the party" with no spot by accident (e.g. their cover left and the spot
+  // was refilled): only the leader and co-leaders sit in the party without a spot. Anyone else
+  // goes back to the front of the line, so they show up and keep their turn.
+  for (const e of Object.values(s.entries)) {
+    if (e.state !== 'party' || e.slotId || e.away || e.colead || e.random || e.userId === s.leaderId) continue;
+    if (e.userId && s.coLeads?.[e.userId]) continue;
+    const first = waitingLine(s)[0];
+    e.state = 'waiting'; e.seatedAt = null; e.calledAt = null; e.calledSlot = null; e.ack = false;
+    e.order = first ? first.order - 1 : 1;
+    log(s, s.updatedAt, `${e.ign} lost their spot while away: back at the front of the line`);
+  }
 }
 
 /** Actions only the leader (not a co-leader) can take. */

@@ -1,7 +1,7 @@
 // Pieces used by both the web app and the overlay.
 
 import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/protocol';
-import { freeSlots, LIMITS, sortedSlots, spotTypes } from '@tq/protocol';
+import { freeSlots, LIMITS, sortedSlots, spotTypes, waitingLine } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { act, createQueue, maps, me, shown } from '../lib/store';
@@ -67,6 +67,15 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { on
   }, []);
   const st = shown.value?.role === 'leader' ? shown.value.state : null;
   const inQueue = new Set(st ? Object.values(st.entries).map((e) => e.userId).filter(Boolean) : []);
+  /** Where a player already is in this queue, in a few words. */
+  const whereIs = (userId: string): string => {
+    const e = st && Object.values(st.entries).find((x) => x.userId === userId);
+    if (!e) return '';
+    if (e.state === 'waiting') return `#${waitingLine(st!).findIndex((x) => x.id === e.id) + 1} in line`;
+    if (e.state === 'called') return 'called';
+    if (e.away) return 'away (covered)';
+    return e.slotId && st!.slots[e.slotId] ? `in the party · ${st!.slots[e.slotId].tag}` : 'in the party';
+  };
   const needle = name.trim().toLowerCase();
   // Registered players matching what's typed: names starting with it first.
   const matches = needle
@@ -112,7 +121,7 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { on
               <button type="button" role="option" aria-selected={on} disabled={there}
                 class={on ? 'pick pick--on' : 'pick'} onClick={() => { setPick(p.userId); setName(p.ign); }} onDblClick={() => { if (!there) add(p.userId); }}>
                 <span class="pick__name">{p.ign}</span>
-                {(p.guild || there) && <span class="pick__meta">{[p.guild, there ? 'already in this queue' : null].filter(Boolean).join(' · ')}</span>}
+                {(p.guild || there) && <span class="pick__meta">{[p.guild, there ? `already here: ${whereIs(p.userId)}` : null].filter(Boolean).join(' · ')}</span>}
               </button>
             );
           })}
