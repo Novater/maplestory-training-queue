@@ -359,7 +359,7 @@ function fixCovers(s: QueueState) {
     const first = waitingLine(s)[0];
     e.state = 'waiting'; e.seatedAt = null; e.calledAt = null; e.calledSlot = null; e.ack = false;
     e.order = first ? first.order - 1 : 1;
-    log(s, s.updatedAt, `${e.ign} lost their spot while away: back at the front of the line`);
+    log(s, s.updatedAt, `${e.ign} had no spot in the party: back at the front of the line`);
   }
 }
 
@@ -770,7 +770,13 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         delete rest[uid];
         s.coLeads = rest;
         if (e) delete e.colead;
-        log(s, now, `${ign} is no longer a co-leader`);
+        if (e && e.state === 'party' && !e.slotId && !e.away) {
+          // They were in the party without a spot, which only leaders can do: back to the front of the line.
+          const first = waitingLine(s)[0];
+          e.state = 'waiting'; e.seatedAt = null; e.calledAt = null; e.calledSlot = null; e.ack = false;
+          e.order = first ? first.order - 1 : 1;
+          log(s, now, `${ign} is no longer a co-leader: back at the front of the line`);
+        } else log(s, now, `${ign} is no longer a co-leader`);
       }
       break;
     }

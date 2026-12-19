@@ -649,6 +649,16 @@ describe('covers', () => {
 });
 
 describe('nobody gets stuck invisible', () => {
+  it('a co-leader in the party without a spot goes to the front of the line when demoted', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
+    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: null });
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: false }).state;
+    expect(e(s, 'a')).toMatchObject({ state: 'waiting' });
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['a', 'b']);
+  });
   it('if the cover is swapped out and the spot refilled, the away player goes to the front of the line', () => {
     let s = q();
     s = run(s, 'a', { a: 'join' }).state;

@@ -220,7 +220,7 @@ const VI_RX: Array<[RegExp, string]> = [
   [/^#(\d+) in line(.*)$/, '#$1 trong hàng$2'],
   [/^already here: called$/, 'đã ở đây: đã được gọi'], [/^already here: #(\d+) in line$/, 'đã ở đây: #$1 trong hàng'],
   [/^already here: (.+)$/, 'đã ở đây: $1'], [/^in the party · (.+)$/, 'trong tổ đội · $1'], [/^away \(covered\)$/, 'vắng mặt (có người thay)'],
-  [/^(.+) lost their spot while away: back at the front of the line$/, '$1 mất chỗ khi vắng mặt: quay lại đầu hàng'],
+  [/^(.+) had no spot in the party: back at the front of the line$/, '$1 không có vị trí trong tổ đội: quay lại đầu hàng'], [/^(.+) is no longer a co-leader: back at the front of the line$/, '$1 không còn là phó đội trưởng: quay lại đầu hàng'],
   [/^Ch (\d+)$/, 'Kênh $1'], [/^#(\d+) in line$/, '#$1 trong hàng'],
   [/^(\d+(?:h(?: \d+m)?|m)) left$/, 'còn $1'], [/^over (\d.*)$/, 'quá $1'], [/^back in (.+)$/, 'quay lại sau $1'],
   [/^(~?)in (\d.*)$/, '$1sau $2'], [/^up (~?)in (\d.*)$/, 'đến lượt $1sau $2'], [/^up next$/, 'kế tiếp'],
