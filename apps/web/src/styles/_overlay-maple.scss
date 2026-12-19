@@ -213,3 +213,9 @@ body { font-size: 12px; line-height: 15px; }
 
 .ovdot { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 7px; background: #e3f5e6; color: #146c2e; border: 1px solid #a5d8b0; font-size: 8.5px; font-weight: 700; line-height: 11px; vertical-align: 1px; text-transform: uppercase; letter-spacing: 0.3px; }
 .ovdot::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #1e8e3e; margin-right: 3px; vertical-align: 1px; }
+.ovdot--app { background: #e1ecfb; color: #1c4f8c; border-color: #a9c6ec; }
+.ovdot--app::before { background: #2f80d8; }
+.ovdot--off { background: #ecebe7; color: #6b675e; border-color: #cfcabe; }
+.ovdot--off::before { background: #a19c90; }
+.ovdot--hand { background: #fff; color: #8a857b; border: 1px dashed #bdb7aa; }
+.ovdot--hand::before { display: none; }

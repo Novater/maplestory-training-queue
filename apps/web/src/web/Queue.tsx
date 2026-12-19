@@ -2,7 +2,7 @@ import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { calledEntries, entryOfUser, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
-import { act, closeQueue, me, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
+import { act, appUsers, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
 import { Button, Countdown, Icon, IconButton, OverlayDot, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
@@ -106,7 +106,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
           <div class="stack">
             <div class="row" style={{ flexWrap: 'wrap' }}>
               <h2 class="section-title grow">Party · {party} in, {called} called, {free} open</h2>
-              {overlayUsers.value.size > 0 && <span class="small muted" title="Players with the overlay open on this queue">{overlayUsers.value.size} using the overlay</span>}
+              <PresenceSummary />
               <Button icon="arrow" onClick={() => act({ a: 'call_next' })} disabled={!free || !line.length} title="N in the overlay">Call next</Button>
               <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
             </div>
@@ -205,7 +205,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
     return (
       <div class={`card slot slot--called${late ? ' slot--late' : ''}`} {...drop}>
         <div class="slot__head"><span class="chip chip--fill">{sl.tag}</span>{holder.fill && <span class="chip chip--fill">Fill</span>}</div>
-        <div class="slot__name">{holder.ign}<OverlayDot userId={holder.userId} /></div>
+        <div class="slot__name">{holder.ign}<OverlayDot userId={holder.userId} hand /></div>
         {holder.guild && <div class="slot__meta">{holder.guild}</div>}
         <div class={`slot__note ${late ? 'slot__note--late' : 'slot__note--you'}`}>Called · <Countdown until={until} now={serverNow} />{holder.ack ? ' · on the way' : ''}{holder.skips ? ` · ${holder.skips} skip` : ''}</div>
         <div class="slot__actions">
@@ -242,7 +242,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         <span class="grow" />
         {!isLeader && <IconButton small icon="person-remove" label={`Remove ${holder.ign} from party`} onClick={() => onRemove(holder)} />}
       </div>
-      <div class="slot__name">{holder.ign}{isLeader ? ' (you)' : ''}<OverlayDot userId={holder.userId} /></div>
+      <div class="slot__name">{holder.ign}{isLeader ? ' (you)' : <OverlayDot userId={holder.userId} hand />}</div>
       {holder.guild && <div class="slot__meta">{holder.guild}</div>}
       <div class="slot__note">{isLeader ? `Leader · ${inFor}` : holder.fill ? `Filling for ${inFor}` : `In for ${inFor}${holder.trainingMin ? ` of ${plannedLabel(holder.trainingMin)}` : ''}`}</div>
       {holder.fill && (
@@ -288,7 +288,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
       onDrop={(ev: DragEvent) => { ev.preventDefault(); setOver(false); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: pos - 1 }); setLineDrag(null); }}>
       <span class="pos">{pos}</span>
       <div class="grow">
-        <div class="lrow__name lrow__name--flex"><span class="ellipsis">{e.ign}</span><OverlayDot userId={e.userId} />{e.addedBy && !e.userId ? <span class="muted small" style={{ whiteSpace: 'nowrap' }}>&nbsp;· added</span> : ''}</div>
+        <div class="lrow__name lrow__name--flex"><span class="ellipsis">{e.ign}</span><OverlayDot userId={e.userId} hand /></div>
         <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
@@ -388,6 +388,14 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
       <WhosTraining v={v} />
     </div>
   );
+}
+
+/** For the leader: how many players can see alerts right now. */
+function PresenceSummary() {
+  const o = overlayUsers.value.size, a = appUsers.value.size, off = offlineCount.value;
+  if (!o && !a && !off) return null;
+  const parts = [o && `${o} on overlay`, a && `${a} on app`, off && `${off} offline`].filter(Boolean);
+  return <span class="small muted" title="Who can see alerts: overlay open, site open, or nothing open">{parts.join(' · ')}</span>;
 }
 
 /** Pick the spot type to wait for: one of this queue's types, or any spot. */

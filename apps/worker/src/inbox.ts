@@ -3,7 +3,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import type { InboxMsg, InboxNote } from '@tq/protocol';
-import type { Env } from './env';
+import type { Env, Viewer } from './env';
 import { randomId } from './env';
 
 /** Notes newer than this are replayed to a socket that connects late. */
@@ -38,10 +38,15 @@ export class InboxObject extends DurableObject<Env> {
       for (const ws of this.ctx.getWebSockets()) try { ws.send(msg); } catch { /* closing */ }
       return new Response('ok');
     }
+    if (url.pathname === '/online') return Response.json({ online: this.ctx.getWebSockets().length > 0 });
     if (url.pathname === '/ws') {
       if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      const uid = (JSON.parse(req.headers.get('x-viewer') ?? '{}') as Partial<Viewer>).userId ?? null;
       const pair = new WebSocketPair();
+      const first = this.ctx.getWebSockets().length === 0;
       this.ctx.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment({ uid });
+      if (first && uid) this.ctx.waitUntil(this.announce(uid, true));
       const now = Date.now();
       for (const n of await this.list()) if (now - n.at < REPLAY_MS) pair[1].send(JSON.stringify({ t: 'note', ...n } satisfies InboxMsg));
       return new Response(null, { status: 101, webSocket: pair[0] });
@@ -49,4 +54,16 @@ export class InboxObject extends DurableObject<Env> {
     return new Response('not found', { status: 404 });
   }
 
+  async webSocketClose(ws: WebSocket) {
+    const uid = (ws.deserializeAttachment() as { uid?: string } | null)?.uid;
+    if (uid && this.ctx.getWebSockets().filter((x) => x !== ws).length === 0) await this.announce(uid, false);
+  }
+
+  /** Tell the open queues this player is in whether they have the app open (for the leader's view). */
+  private async announce(userId: string, online: boolean) {
+    const rows = await this.env.DB.prepare("SELECT m.queue_id AS id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed'")
+      .bind(userId).all<{ id: string }>();
+    await Promise.all(rows.results.map((r) =>
+      this.env.QUEUE.get(this.env.QUEUE.idFromName(r.id)).fetch('https://queue/presence', { method: 'POST', body: JSON.stringify({ userId, online }) }).catch(() => undefined)));
+  }
 }

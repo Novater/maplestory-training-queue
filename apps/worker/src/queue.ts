@@ -5,6 +5,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   type Action,
+  type Presence,
   type ClientMsg,
   type Effect,
   type InboxNote,
@@ -40,6 +41,8 @@ export class QueueObject extends DurableObject<Env> {
   private state: QueueState | null = null;
   private v = 0;
   private subscribers = 0;
+  /** Players' app-open state from their alerts connection (refreshed when the leader connects). */
+  private appOpen = new Map<string, boolean>();
   /** Who got the current fill ping, so they can be told when it's over. */
   private pingTargets: string[] = [];
   private rate = new Map<WebSocket, number[]>();
@@ -105,6 +108,15 @@ export class QueueObject extends DurableObject<Env> {
       await this.afterChange(null, s);
       return Response.json(summary(s));
     }
+    if (url.pathname === '/presence' && req.method === 'POST') {
+      const b = (await req.json()) as { userId: string; online: boolean };
+      if (this.state) {
+        const prev = this.presence();
+        this.appOpen.set(b.userId, !!b.online);
+        this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
+      }
+      return new Response('ok');
+    }
     if (url.pathname === '/subscribers' && req.method === 'POST') {
       const b = (await req.json()) as { userId: string; on: boolean; count: number };
       const prevSubs = this.subscribers;
@@ -127,10 +139,12 @@ export class QueueObject extends DurableObject<Env> {
       const isSubscriber = req.headers.get('x-subscriber') === '1';
       const pair = new WebSocketPair();
       const att: Attachment = { ...viewer, watchParty: false, isSubscriber, sentV: 0, role: 'member', overlay: req.headers.get('x-client') === 'overlay' };
-      const prevOverlay = this.overlayUsers();
+      const prev = this.presence();
       this.ctx.acceptWebSocket(pair[1]);
       this.sendSnap(pair[1], att, Date.now());
-      if (att.overlay) this.broadcast(this.state, this.state, Date.now(), this.subscribers, prevOverlay);
+      this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
+      // The leader just connected: check who has the app open.
+      if (att.userId === this.state.leaderId) this.ctx.waitUntil(this.checkApps(Object.values(this.state.entries).map((e) => e.userId).filter((u): u is string => !!u)));
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     return new Response('not found', { status: 404 });
@@ -144,37 +158,60 @@ export class QueueObject extends DurableObject<Env> {
 
   private sendSnap(ws: WebSocket, att: Attachment, now: number) {
     const s = this.state!;
-    const proj = projectFor(s, { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now }, this.subscribers, this.overlayUsers());
+    const proj = projectFor(s, { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now }, this.subscribers, this.presence());
     att.role = proj.role;
     att.sentV = this.v;
     ws.serializeAttachment(att);
     this.send(ws, proj.role === 'leader'
-      ? { t: 'snap', v: this.v, now, role: 'leader', state: proj.state, subscribers: this.subscribers, overlay: proj.overlay }
+      ? { t: 'snap', v: this.v, now, role: 'leader', state: proj.state, subscribers: this.subscribers, presence: proj.presence }
       : { t: 'snap', v: this.v, now, role: 'member', state: proj.state });
   }
 
   /** Send each socket the diff of what it can see. Members only get their own slice. */
-  /** User ids with the overlay open on this queue (optionally ignoring a socket that is closing). */
-  private overlayUsers(except?: WebSocket): string[] {
-    const ids = new Set<string>();
+  /**
+   * Who can see alerts right now: overlay = the overlay open on this queue; app = the site open
+   * anywhere (this queue's page, or any tab via the alerts connection). Ignores a closing socket.
+   */
+  private presence(except?: WebSocket): Presence {
+    const overlay = new Set<string>();
+    const app = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
       const att = ws.deserializeAttachment() as Attachment | null;
-      if (att?.overlay) ids.add(att.userId);
+      if (!att) continue;
+      if (att.overlay) overlay.add(att.userId); else app.add(att.userId);
     }
-    return [...ids].sort();
+    for (const [u, on] of this.appOpen) if (on) app.add(u);
+    for (const u of overlay) app.delete(u);
+    return { overlay: [...overlay].sort(), app: [...app].sort() };
   }
 
-  private broadcast(prev: QueueState, next: QueueState, now: number, prevSubs = this.subscribers, prevOverlay?: string[], except?: WebSocket) {
-    const overlay = this.overlayUsers(except);
-    const before0 = prevOverlay ?? overlay;
+  /** Ask players' alerts connections whether they have the app open. */
+  private async checkApps(userIds: string[]) {
+    const todo = [...new Set(userIds)];
+    if (!todo.length || !this.state) return;
+    const res = await Promise.all(todo.map(async (u) => {
+      try {
+        const r = await this.env.INBOX.get(this.env.INBOX.idFromName(u)).fetch('https://inbox/online');
+        return [u, ((await r.json()) as { online: boolean }).online] as const;
+      } catch { return [u, false] as const; }
+    }));
+    if (!this.state) return;
+    const prev = this.presence();
+    for (const [u, on] of res) this.appOpen.set(u, on);
+    this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
+  }
+
+  private broadcast(prev: QueueState, next: QueueState, now: number, prevSubs = this.subscribers, prevPresence?: Presence, except?: WebSocket) {
+    const presence = this.presence(except);
+    const before0 = prevPresence ?? presence;
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
       const att = ws.deserializeAttachment() as Attachment | null;
       if (!att) continue;
       const vc = { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now };
       const before = projectFor(prev, vc, prevSubs, before0);
-      const after = projectFor(next, vc, this.subscribers, overlay);
+      const after = projectFor(next, vc, this.subscribers, presence);
       if (before.role !== after.role || att.role !== after.role) { this.sendSnap(ws, att, now); continue; }
       const ops = diff(before, after, VIEW_DIFF_DEPTH);
       if (!ops.length) continue;
@@ -203,7 +240,7 @@ export class QueueObject extends DurableObject<Env> {
       case 'ping': this.send(ws, { t: 'pong', now }); return;
       case 'sync': this.sendSnap(ws, att, now); return;
       case 'watch_party': {
-        const ov = this.overlayUsers();
+        const ov = this.presence();
         const prevProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers, ov);
         att.watchParty = !!msg.on;
         const nextProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers, ov);
@@ -249,15 +286,13 @@ export class QueueObject extends DurableObject<Env> {
     this.send(ws, { t: 'ack', seq });
     await this.runEffects(effects);
     await this.afterChange(base, r.state);
+    const joined = Object.values(r.state.entries).filter((e) => e.userId && !base.entries[e.id]).map((e) => e.userId!);
+    if (joined.length) this.ctx.waitUntil(this.checkApps(joined));
   }
 
   async webSocketClose(ws: WebSocket) {
     this.rate.delete(ws);
-    const att = ws.deserializeAttachment() as Attachment | null;
-    if (att?.overlay && this.state) {
-      const prevOverlay = this.overlayUsers();
-      this.broadcast(this.state, this.state, Date.now(), this.subscribers, prevOverlay, ws);
-    }
+    if (this.state) this.broadcast(this.state, this.state, Date.now(), this.subscribers, this.presence(), ws);
   }
   async webSocketError(ws: WebSocket) { this.rate.delete(ws); }
 

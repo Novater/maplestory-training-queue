@@ -226,9 +226,14 @@ export function Countdown({ until, now, class: cls }: { until: number; now: () =
 }
 
 
-import { overlayUsers } from '../lib/store';
-/** A small badge for players who have the overlay open (leader only). */
-export function OverlayDot({ userId }: { userId: string | null }) {
-  if (!userId || !overlayUsers.value.has(userId)) return null;
-  return <span class="ovdot" title="Using the overlay right now">overlay</span>;
+import { appUsers, overlayUsers } from '../lib/store';
+/**
+ * For the leader: can this player see alerts right now? overlay (green), app open (blue),
+ * offline (grey: whisper them), or added by hand (not on the app).
+ */
+export function OverlayDot({ userId, hand }: { userId: string | null; hand?: boolean }) {
+  if (!userId) return hand ? <span class="ovdot ovdot--hand" title="Added by hand: not on the app, so no alerts. Whisper them in game.">not on app</span> : null;
+  if (overlayUsers.value.has(userId)) return <span class="ovdot" title="Has the overlay open on this queue">overlay</span>;
+  if (appUsers.value.has(userId)) return <span class="ovdot ovdot--app" title="Has the site open, so they get alerts, but not the overlay">app</span>;
+  return <span class="ovdot ovdot--off" title="Nothing open right now: they won't see alerts. Whisper them in game.">offline</span>;
 }

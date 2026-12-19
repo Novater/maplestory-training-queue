@@ -252,3 +252,9 @@ button { font-family: inherit; }
 .lrow__name--flex { display: flex; align-items: center; min-width: 0; }
 .lrow__name--flex .ellipsis { min-width: 0; }
 .ovdot { flex: none; }
+.ovdot--app { background: #e8f0fe; color: #1967d2; }
+.ovdot--app::before { background: #1a73e8; }
+.ovdot--off { background: #f1f3f4; color: #5f6368; }
+.ovdot--off::before { background: #9aa0a6; }
+.ovdot--hand { background: #fff; color: #80868b; border: 1px dashed #bdc1c6; }
+.ovdot--hand::before { display: none; }

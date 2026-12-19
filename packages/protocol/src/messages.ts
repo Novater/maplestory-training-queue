@@ -1,4 +1,5 @@
 import type {
+  Presence,
   FillAudience,
   MemberView,
   PartyRemoveReason,
@@ -59,7 +60,7 @@ export type ClientMsg =
 
 /** Queue object → client. */
 export type ServerMsg =
-  | { t: 'snap'; v: number; now: number; role: 'leader'; state: QueueState; subscribers: number; overlay?: string[] }
+  | { t: 'snap'; v: number; now: number; role: 'leader'; state: QueueState; subscribers: number; presence?: Presence }
   | { t: 'snap'; v: number; now: number; role: 'member'; state: MemberView }
   | { t: 'delta'; from: number; v: number; ops: Op[] }
   | { t: 'ack'; seq: number }

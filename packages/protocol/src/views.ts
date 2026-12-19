@@ -1,5 +1,5 @@
 import { activePing, calledEntries, entryOfUser, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
-import type { MemberView, PartyMember, QueueState, QueueSummary } from './types';
+import type { MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
   userId: string;
@@ -106,10 +106,10 @@ export function projectFor(
   s: QueueState,
   v: ViewerCtx,
   subscribers: number,
-  overlay: string[] = [],
-): { role: 'leader'; state: QueueState; subscribers: number; overlay: string[] } | { role: 'member'; state: MemberView } {
-  // overlay: who has the overlay open on this queue right now (user ids), for the leader.
-  if (v.userId === s.leaderId) return { role: 'leader', state: s, subscribers, overlay };
+  presence: Presence = { overlay: [], app: [] },
+): { role: 'leader'; state: QueueState; subscribers: number; presence: Presence } | { role: 'member'; state: MemberView } {
+  // presence: who can see alerts right now (user ids), for the leader.
+  if (v.userId === s.leaderId) return { role: 'leader', state: s, subscribers, presence };
   return { role: 'member', state: memberView(s, v) };
 }
 

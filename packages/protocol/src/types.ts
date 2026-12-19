@@ -144,6 +144,9 @@ export interface QueueSummary {
   types?: string[];
 }
 
+/** For the leader: who has the overlay open on the queue, and who has the site open anywhere. */
+export interface Presence { overlay: string[]; app: string[] }
+
 export interface MapPreset {
   id: string;
   name: string;
