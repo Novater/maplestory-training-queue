@@ -324,6 +324,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   // Drag a seated row onto another spot's row to move them there, or to swap.
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const [lineDrag, setLineDrag] = useState<string | null>(null);
+  const [lineOver, setLineOver] = useState<number | null>(null);
   const dropProps = (slotId: string, holderId: string | null, holderState: string | null) => {
     const ok = !!dragId && dragId !== holderId && (!holderId || holderState === 'party');
     return {
@@ -382,14 +384,18 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           </div>
         );
       })}
-      <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line</span><span>{line.length} waiting</span></div>
+      <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line · drag to reorder</span><span>{line.length} waiting</span></div>
       {line.length === 0 && <p class="small muted">Nobody waiting.</p>}
       {line.slice(0, 8).map((e, i) => (
-        <div class="list-row" key={e.id}>
+        <div key={e.id} class={`list-row${lineOver === i ? ' list-row--drop' : ''}`} draggable title="Drag up or down to reorder"
+          onDragStart={(ev: DragEvent) => { ev.dataTransfer?.setData('text/plain', e.id); setLineDrag(e.id); }}
+          onDragEnd={() => { setLineDrag(null); setLineOver(null); }}
+          onDragOver={(ev: DragEvent) => { if (lineDrag && lineDrag !== e.id) { ev.preventDefault(); setLineOver(i); } }}
+          onDragLeave={() => setLineOver(null)}
+          onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}</span>
           <span class="muted small">{e.job} {e.level} · {shortDur(now - e.joinedAt)}</span>
-          <button class="ib" type="button" aria-label={`Move ${e.ign} up`} disabled={i === 0} onClick={() => act({ a: 'move', entryId: e.id, toIndex: i - 1 })}><Icon name="up" small /></button>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>
       ))}

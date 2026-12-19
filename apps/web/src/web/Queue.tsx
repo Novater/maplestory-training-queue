@@ -56,6 +56,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const [dlg, setDlg] = useState<null | { k: 'add' } | { k: 'edit' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry }>(null);
   const [menu, setMenu] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [lineDrag, setLineDrag] = useState<string | null>(null);
   const slots = sortedSlots(s);
   const party = partyEntries(s).length;
   const called = calledEntries(s).length;
@@ -106,7 +107,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
             <div class="card">
               <div class="card__head"><h2>Waiting line</h2><span class="small muted">{line.length} waiting</span></div>
               {line.length === 0 && <div class="empty small">Nobody waiting. Ping subscribers to fill an open spot.</div>}
-              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} />)}
+              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} />)}
             </div>
             <div class="card card__pad stack" style={{ gap: '8px' }}>
               <h2 style={{ fontSize: '16px', fontWeight: 500 }}>Rules</h2>
@@ -224,9 +225,16 @@ export function MoveTo({ s, holder, compact }: { s: QueueState; holder: Entry; c
   );
 }
 
-const LineRow = memo(function LineRow({ e, pos, last, now }: { e: Entry; pos: number; last: boolean; now: number }) {
+const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag }: { e: Entry; pos: number; last: boolean; now: number; lineDrag: string | null; setLineDrag: (id: string | null) => void }) {
+  // Drag rows to reorder the line (desktop); the arrows still work everywhere.
+  const [over, setOver] = useState(false);
   return (
-    <div class="lrow">
+    <div class={`lrow${over ? ' lrow--drop' : ''}`} draggable title="Drag to reorder"
+      onDragStart={(ev: DragEvent) => { ev.dataTransfer?.setData('text/plain', e.id); setLineDrag(e.id); }}
+      onDragEnd={() => { setLineDrag(null); setOver(false); }}
+      onDragOver={(ev: DragEvent) => { if (lineDrag && lineDrag !== e.id) { ev.preventDefault(); setOver(true); } }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(ev: DragEvent) => { ev.preventDefault(); setOver(false); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: pos - 1 }); setLineDrag(null); }}>
       <span class="pos">{pos}</span>
       <div class="grow">
         <div class="lrow__name ellipsis">{e.ign}{e.addedBy ? <span class="muted small"> · added</span> : ''}</div>

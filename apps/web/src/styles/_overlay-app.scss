@@ -117,3 +117,5 @@ body.pip .ov { border-radius: 0; border: 0; max-width: none; margin: 0; }
 
 .r[draggable='true'] { cursor: grab; }
 .r--drop { outline: 2px dashed #8ab4f8; outline-offset: 1px; border-radius: 4px; background: rgba(138, 180, 248, 0.15); }
+.list-row[draggable='true'] { cursor: grab; }
+.list-row--drop { outline: 2px dashed #8ab4f8; outline-offset: 1px; border-radius: 4px; background: rgba(138, 180, 248, 0.15); }
