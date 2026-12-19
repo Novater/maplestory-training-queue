@@ -300,3 +300,18 @@ button { font-family: inherit; }
 .guide-links__q { font-weight: 600; color: #7a3e00; }
 .guide-links__b { padding: 6px 14px; border-radius: 16px; background: #e8710a; color: #fff !important; text-decoration: none; font-weight: 500; font-size: 14px; }
 .guide-links__b:hover { background: #c55f05; }
+
+// Names: the name copies the default command; two distinct icons copy /w (bubble) and /invite (person +).
+.copyname { display: inline-flex; align-items: center; gap: 1px; background: none; cursor: default; }
+.copyname__t { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: copy; text-align: left; }
+.copyname__t:hover { text-decoration: underline dotted; }
+.copyname:hover { text-decoration: none; }
+.copyname__ic { flex: none; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 1px; margin: 0; cursor: copy; color: inherit; border-radius: 3px; line-height: 0; }
+.copyname__ic .copyname__icon { opacity: 0.5; }
+.copyname__ic:hover .copyname__icon { opacity: 1; }
+.copyname:hover .copyname__icon { opacity: 0.5; }
+.copyname .copyname__ic:hover .copyname__icon { opacity: 1; }
+.copyname__t:hover { color: #1a73e8; }
+.copyname__ic:hover { background: #e8f0fe; color: #1a73e8; }
+.copyname__ic--inv:hover { background: #e6f4ea; color: #137333; }
+.copyname__icon { width: 13px !important; height: 13px !important; }

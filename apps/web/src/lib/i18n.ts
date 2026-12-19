@@ -221,6 +221,8 @@ const VI_RX: Array<[RegExp, string]> = [
   [/^Open · fill ping out · (.+)$/, 'Mở · đang gọi người lấp chỗ · $1'],
   [/^ · up next$/, ' · kế tiếp'], [/^ · up (~?)in (.+)$/, ' · đến lượt $1sau $2'],
   [/^Click to copy “(.+)”$/, 'Bấm để sao chép “$1”'],
+  [/^Whisper: copy “(.+)”$/, 'Nhắn mật: sao chép “$1”'], [/^Party invite: copy “(.+)”$/, 'Mời vào tổ đội: sao chép “$1”'],
+  [/^Copy “\/invite (.+)” to invite to the party$/, 'Sao chép “/invite $1” để mời vào tổ đội'],
   [/^Copy “\/w (.+)” to whisper them$/, 'Sao chép “/w $1” để nhắn mật'],
   [/^Copy “\/invite (.+)” to invite them to the party$/, 'Sao chép “/invite $1” để mời vào tổ đội'],
   [/^\(shortcut: (.+)\)$/, '(phím tắt: $1)'],

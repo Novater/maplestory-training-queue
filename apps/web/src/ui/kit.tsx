@@ -24,6 +24,8 @@ const PATHS: Record<string, string> = {
   grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   check: 'M20 6L9 17l-5-5',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.2-2.5 3.6M12 17.2v.1',
+  whisper: 'M4 5h16v10H10l-4 4v-4H4z',
+  invite: 'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.5 3-5.5 7-5.5 1.6 0 3 .3 4.2.9M19 13v7M15.5 16.5h7',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   swap: 'M7 4l-4 4 4 4M3 8h14M17 20l4-4-4-4M21 16H7',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
@@ -271,8 +273,11 @@ export function WhisperInvite({ ign, web }: { ign: string; web?: boolean }) {
 }
 export function CopyName({ ign, children }: { ign: string; children?: preact.ComponentChildren }) {
   return (
-    <button type="button" class="copyname" title={`Click to copy “${copyCmd(ign)}”`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}
-      onMouseDown={(e) => e.stopPropagation()}><span class="copyname__t">{children ?? ign}</span><Icon name="copy" small class="copyname__icon" /></button>
+    <span class="copyname" onMouseDown={(e) => e.stopPropagation()}>
+      <button type="button" class="copyname__t" title={`Click to copy “${copyCmd(ign)}”`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}>{children ?? ign}</button>
+      <button type="button" class="copyname__ic" aria-label={`Copy “/w ${ign}” to whisper`} title={`Whisper: copy “/w ${ign}”`} onClick={(e) => { e.stopPropagation(); copyName(ign, 'w'); }}><Icon name="whisper" small class="copyname__icon" /></button>
+      <button type="button" class="copyname__ic copyname__ic--inv" aria-label={`Copy “/invite ${ign}” to invite to the party`} title={`Party invite: copy “/invite ${ign}”`} onClick={(e) => { e.stopPropagation(); copyName(ign, 'invite'); }}><Icon name="invite" small class="copyname__icon" /></button>
+    </span>
   );
 }
 
