@@ -6,6 +6,7 @@
 import { IGN_RE, LIMITS, type Profile } from '@tq/protocol';
 import { type Lang, botReady, langOf, row } from './discord';
 import { type Env, randomId } from './env';
+import { magicLink } from './auth';
 
 const EPHEMERAL = 64;
 const clean = (t: unknown, max: number) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
@@ -33,6 +34,7 @@ const B = {
     unfollowed: (ch: number) => `You stopped following Ch ${ch}.`,
     gotFill: (tag: string, ch: number) => `You got it! Head to Ch ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Whisper the leader in game:\n\`/w ${ign}\``,
+    overlay: 'Open the overlay', overlayNote: 'The button signs you in on the site (it works once, for 15 minutes). Then tap Open overlay to keep the queue on top of the game.',
     onTheWay: 'On your way ✓', noQueue: 'That queue isn’t open any more.', setupFirst: 'Create your character first with /join.',
     approx: (m: string) => ` · ${m}`, upNext: 'up next', inMin: (m: number) => (m < 60 ? `~in ${m}m` : `~in ${Math.floor(m / 60)}h ${m % 60}m`),
     leftMin: (m: number) => ` · ${m}m left`,
@@ -64,6 +66,7 @@ const B = {
     unfollowed: (ch: number) => `Bạn đã ngừng theo dõi Kênh ${ch}.`,
     gotFill: (tag: string, ch: number) => `Bạn đã nhận! Hãy tới Kênh ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Nhắn mật đội trưởng trong game:\n\`/w ${ign}\``,
+    overlay: 'Mở overlay', overlayNote: 'Nút này đăng nhập cho bạn trên web (dùng được một lần, trong 15 phút). Sau đó bấm Mở overlay để giữ hàng chờ nằm trên game.',
     onTheWay: 'Đang tới ✓', noQueue: 'Hàng chờ đó không còn mở.', setupFirst: 'Hãy tạo nhân vật trước bằng /join.',
     approx: (m: string) => ` · ${m}`, upNext: 'kế tiếp', inMin: (m: number) => (m < 60 ? `~sau ${m}m` : `~sau ${Math.floor(m / 60)}h ${m % 60}m`),
     leftMin: (m: number) => ` · còn ${m}m`,
@@ -178,6 +181,9 @@ function signupModal(l: Lang, pending: string) {
   });
 }
 
+/** A link button that signs them in on the site, where Open overlay is. */
+const overlayBtn = async (env: Env, l: Lang, u: BotUser) => ({ type: 2, style: 5, label: B[l].overlay, url: await magicLink(env, u) });
+
 // ---------- actions ----------
 
 async function doJoin(env: Env, l: Lang, u: BotUser, queueId: string, want: string | null): Promise<Response> {
@@ -192,7 +198,7 @@ async function doJoin(env: Env, l: Lang, u: BotUser, queueId: string, want: stri
   const r = await act(env, queueId, u, { a: 'join', want: want && want !== 'any' ? want : null });
   if (!r.ok && r.error !== 'already_in') return reply(t.err(r.error));
   const view = r.ok ? r.view : (await toQueue(env, queueId, '/status', { userId: u.id, profile: profileOf(u) })).view;
-  return reply(describe(l, view, q), [row(btn(t.leave, `leave|${queueId}`, 4), btn('↻', 'status'))]);
+  return reply(`${describe(l, view, q)}\n-# ${t.overlayNote}`, [row(btn(t.leave, `leave|${queueId}`, 4), btn('↻', 'status'), await overlayBtn(env, l, u))]);
 }
 
 async function doFollow(env: Env, l: Lang, u: BotUser, queueId: string): Promise<Response> {
@@ -244,7 +250,7 @@ async function statusReply(env: Env, l: Lang, u: BotUser | null): Promise<Respon
   if (!q) return reply(t.notIn);
   const r = await toQueue(env, cur.id, '/status', { userId: u.id, profile: profileOf(u) });
   const leading = r.view?.role === 'leader';
-  return reply(describe(l, r.view, q), leading ? [] : [row(btn(t.leave, `leave|${cur.id}`, 4), btn('↻', 'status'))]);
+  return reply(describe(l, r.view, q), [row(...(leading ? [] : [btn(t.leave, `leave|${cur.id}`, 4), btn('↻', 'status')]), await overlayBtn(env, l, u))]);
 }
 
 async function queueChoices(env: Env, typed: string) {

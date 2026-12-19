@@ -24,7 +24,8 @@ export function App() {
   if (m === undefined) return <div class="empty">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</div>;
   if (path.value === '/guide' || path.value.startsWith('/guide/')) return <>{m && <TopBar />}<GuidePage /><Snack /></>;
   const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
-  if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn />}<Snack /></>;
+  const expired = new URLSearchParams(location.search).get('link') === 'expired';
+  if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn note={expired ? 'That sign-in link has expired or was already used. In Discord, use /status to get a new one.' : undefined} />}<Snack /></>;
   if (choosing.value && accounts.value.length > 1) return <><TopBar /><div class="page"><AccountPicker /></div><Snack /></>;
   if (!m.profile) return <><TopBar /><ProfileForm first /><Snack /></>;
   if (guideOpen.value) return <><TopBar /><Guide /><Snack /></>;

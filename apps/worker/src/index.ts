@@ -4,7 +4,7 @@
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
 import { COMMANDS, interactions } from './bot';
 import { botReady, botSettings, discord, post } from './discord';
-import { codeSignIn, currentUser, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
 export { QueueObject } from './queue';
@@ -81,6 +81,7 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
 
 async function authRoutes(env: Env, req: Request, path: string): Promise<Response> {
   if (path === '/auth/providers') return json(providers(env));
+  if (path === '/auth/magic' && req.method === 'GET') return useMagicLink(env, req);
   if (path === '/auth/dev') return devSignIn(env, req);
   if (path === '/auth/code' && req.method === 'POST') {
     if (!sameOrigin(env, req) && !APP_ORIGINS.has(req.headers.get('origin') ?? '')) return errorJson(403, 'bad_origin');

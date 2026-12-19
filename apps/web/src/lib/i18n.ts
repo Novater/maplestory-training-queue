@@ -56,6 +56,7 @@ const VI: Record<string, string> = {
   'Resume queue': 'Mở lại hàng chờ',
  ' Everyone in it was told.': ' Mọi người trong hàng đã được báo.', 'Find or start another queue': 'Tìm hoặc tạo hàng chờ khác',
   "On Discord: the bot DMs them when they're called": 'Trên Discord: bot sẽ nhắn riêng khi họ được gọi',
+  'That sign-in link has expired or was already used. In Discord, use /status to get a new one.': 'Link đăng nhập đã hết hạn hoặc đã được dùng. Trong Discord, dùng /status để lấy link mới.',
   'Waiting line': 'Hàng chờ',
   'Drag up or down to reorder, or onto a spot to seat or swap them in.': 'Kéo lên hoặc xuống để sắp xếp, hoặc kéo vào một vị trí để xếp chỗ hoặc đổi người.',
   'Tip: click a name to copy “/w Name” for a whisper.': 'Mẹo: bấm vào tên để sao chép “/w Tên” và nhắn mật.', 'Waiting line · drag to reorder': 'Hàng chờ · kéo để sắp xếp', 'Nobody waiting.': 'Không ai đang chờ.',
