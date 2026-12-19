@@ -252,3 +252,5 @@ body { font-size: 12px; line-height: 15px; }
 @keyframes duepulse { 0%, 100% { box-shadow: inset 1px 1px 0 #f7f5f0, inset -1px -1px 0 #cfcabe; } 50% { box-shadow: 0 0 0 2px #e35a74; } }
 .r--due { animation: duepulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .r--due { animation: none; outline: 2px solid #e35a74; } }
+.ov__browserbar .ib { color: #6b5a1e; width: 20px; height: 20px; }
+.ov__browserbar .ib:hover { background: rgba(0, 0, 0, 0.08); }
