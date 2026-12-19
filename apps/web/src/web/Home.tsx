@@ -4,6 +4,7 @@ import { useEffect } from 'preact/hooks';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 import { lobby, me, useLobbyFeed } from '../lib/store';
 import { Button, Icon } from '../ui/kit';
+import { GuideLinks } from './GuidePage';
 
 export function Home() {
   useEffect(() => useLobbyFeed(), []);
@@ -35,6 +36,7 @@ export function Home() {
           {mine ? <>You’re in a queue: <b>{mine.mapName} · Ch {mine.channel}</b></> : m.currentQueueId ? 'You’re in a queue.' : `${openCount} open ${openCount === 1 ? 'queue' : 'queues'} right now`}
         </div>
       </div>
+      <GuideLinks />
       <p class="small muted home__alt">
         Can’t use the overlay? <a href="/queues">Browse queues in the browser</a>
         {m.currentQueueId && <> · <a href={`/q/${m.currentQueueId}`}>open your queue here</a></>}

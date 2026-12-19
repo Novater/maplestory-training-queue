@@ -288,3 +288,15 @@ button { font-family: inherit; }
 .acctpick__row--on { border-color: #e8710a; }
 .acctpick__add { background: none; border: 0; color: #1a73e8; font: inherit; cursor: pointer; padding: 4px 0; }
 .acctpick:not(.acctpick--ov) .avatar { width: 28px; height: 28px; border-radius: 50%; background: #e8710a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
+
+.guide-page { max-width: 1400px; margin: 0 auto; padding: 16px; }
+.guide-page__head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.guide-page__head h1 { margin: 0; font-size: 22px; }
+.guide-tabs { display: inline-flex; border: 1px solid #dadce0; border-radius: 20px; overflow: hidden; }
+.guide-tabs button { border: 0; background: #fff; padding: 8px 16px; font: inherit; font-weight: 500; cursor: pointer; color: #3c4043; }
+.guide-tabs button.on { background: #e8710a; color: #fff; }
+.guide-page__img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+.guide-links { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 16px auto 4px; padding: 12px 16px; max-width: 520px; background: #fff3e0; border: 1px solid #f6c48b; border-radius: 12px; }
+.guide-links__q { font-weight: 600; color: #7a3e00; }
+.guide-links__b { padding: 6px 14px; border-radius: 16px; background: #e8710a; color: #fff !important; text-decoration: none; font-weight: 500; font-size: 14px; }
+.guide-links__b:hover { background: #c55f05; }

@@ -67,6 +67,7 @@ export function SignIn({ note }: { note?: string } = {}) {
           </>
         )}
         <p class="small muted">Keep your code private: anyone with it can sign in as you. Lost it? Ask an admin for a new one.</p>
+        <p class="small"><a href="/guide">How it works: player and party leader guides</a></p>
       </form>
       {providers?.dev && (
         <form class="card card__pad stack" style={{ marginTop: '16px' }} onSubmit={(e) => { e.preventDefault(); if (devName) location.href = `/auth/dev?name=${encodeURIComponent(devName)}${norm ? `&invite=${norm}` : ''}`; }}>

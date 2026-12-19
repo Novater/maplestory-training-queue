@@ -8,6 +8,7 @@ import { Home } from './Home';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
 import { Guide, guideOpen, initGuide } from './Guide';
+import { GuidePage } from './GuidePage';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
   // A signed-in player who opens a group link just lands in the lobby.
   useEffect(() => { if (m && path.value.startsWith('/join/')) { history.replaceState(null, '', '/'); path.value = '/'; } }, [m, path.value]);
   if (m === undefined) return <div class="empty">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</div>;
+  if (path.value === '/guide' || path.value.startsWith('/guide/')) return <>{m && <TopBar />}<GuidePage /><Snack /></>;
   const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
   if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn />}<Snack /></>;
   if (choosing.value && accounts.value.length > 1) return <><TopBar /><div class="page"><AccountPicker /></div><Snack /></>;
@@ -47,6 +49,7 @@ function TopBar() {
       <a href="/" class="appbar__title" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}>Training queue</a>
       <span class="grow" />
       {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
+      <Button kind="text" class="on-bar" href="/guide">Guide</Button>
       {accounts.value.length > 1 && <Button kind="text" class="on-bar" onClick={switchCharacter}>Switch character</Button>}
       <LangToggle class="on-bar" />
       <OverlayButton onChoose={() => setChoose(true)} />

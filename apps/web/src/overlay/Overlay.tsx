@@ -119,6 +119,7 @@ export function Overlay() {
         <span class="ov__title" data-tauri-drag-region>{title}</span>
         {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
         {m && !settings.collapsed && <button class="ib" type="button" aria-label={settings.expanded ? 'Compact view' : 'Expanded view'} title={settings.expanded ? 'Compact view' : 'Expanded view'} onClick={() => update({ expanded: !settings.expanded })}><Icon name={settings.expanded ? 'collapse' : 'expand'} small /></button>}
+        <button class="ib" type="button" aria-label="How it works" title="How it works (opens the guide)" onClick={() => window.open(`${location.origin}/guide${leading ? '/leader' : ''}`, '_blank', 'noopener')}><Icon name="help" small /></button>
         <button class="ib" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
@@ -178,7 +179,7 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
   if (choosing.value && accounts.value.length > 1) return <AccountPicker overlay />;
   if (!m.profile) return <OverlayProfile />;
   const v = shown.value;
-  const otherAlerts = alerts.value.filter((a) => a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() : a.note.k === 'called' && a.note.queueId !== queueId.value);
+  const otherAlerts = alerts.value.filter((a) => a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() && a.note.queueId !== queueId.value /* the queue view shows its own */ : a.note.k === 'called' && a.note.queueId !== queueId.value);
   return (
     <>
       {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
@@ -332,6 +333,7 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
         );
       })}
       <button class="b b--out" type="button" onClick={() => setDlg({ k: 'new' })}>New queue</button>
+      <p class="small ov__guide">New here? <a href="/guide" target="_blank" rel="noopener">Player guide</a> · <a href="/guide/leader" target="_blank" rel="noopener">Party leader guide</a></p>
     </>
   );
 }
