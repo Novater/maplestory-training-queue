@@ -2,6 +2,7 @@
 // queues work, turns on alerts and finds the overlay before joining their first line.
 
 import { signal } from '@preact/signals';
+import { lang } from '../lib/i18n';
 import { useState } from 'preact/hooks';
 import { chime } from '../lib/platform';
 import { me } from '../lib/store';
@@ -33,20 +34,36 @@ export function Guide() {
   const [step, setStep] = useState(0);
   const [perm, setPerm] = useState(notifState());
   const ign = me.value?.profile?.ign ?? '';
+  const vi = lang.value === 'vi';
   const steps = [
     {
       icon: 'check',
       title: `Welcome, ${ign}!`,
       body: (
         <>
-          <p>Here’s how a training queue works:</p>
-          <ol class="guide__list">
-            <li>A <b>leader</b> holds a training spot and opens a queue for that map and channel.</li>
-            <li>You <b>join the line</b>. You see your place, like <b>#3</b>, and it updates live.</li>
-            <li>When a spot opens, the leader <b>calls you</b>. You get an alert and about <b>3 minutes</b> to get there.</li>
-            <li>Tap <b>On my way</b>, change to that channel, and the leader invites you in game.</li>
-          </ol>
-          <p style={{ marginTop: '8px' }}>You do all of this from the <b>overlay</b>, a small window on top of the game.</p>
+          {vi ? (
+            <>
+              <p>Hàng chờ luyện cấp hoạt động như sau:</p>
+              <ol class="guide__list">
+                <li>Một <b>đội trưởng</b> giữ vị trí luyện và mở hàng chờ cho bản đồ và kênh đó.</li>
+                <li>Bạn <b>vào hàng</b>. Bạn thấy thứ tự của mình, ví dụ <b>#3</b>, và nó tự cập nhật.</li>
+                <li>Khi có chỗ trống, đội trưởng <b>gọi bạn</b>. Bạn nhận thông báo và có khoảng <b>3 phút</b> để đến.</li>
+                <li>Bấm <b>Đang tới</b>, đổi sang kênh đó, và đội trưởng sẽ mời bạn trong game.</li>
+              </ol>
+              <p style={{ marginTop: '8px' }}>Bạn làm tất cả từ <b>overlay</b>, một cửa sổ nhỏ nằm trên game.</p>
+            </>
+          ) : (
+            <>
+              <p>Here’s how a training queue works:</p>
+              <ol class="guide__list">
+                <li>A <b>leader</b> holds a training spot and opens a queue for that map and channel.</li>
+                <li>You <b>join the line</b>. You see your place, like <b>#3</b>, and it updates live.</li>
+                <li>When a spot opens, the leader <b>calls you</b>. You get an alert and about <b>3 minutes</b> to get there.</li>
+                <li>Tap <b>On my way</b>, change to that channel, and the leader invites you in game.</li>
+              </ol>
+              <p style={{ marginTop: '8px' }}>You do all of this from the <b>overlay</b>, a small window on top of the game.</p>
+            </>
+          )}
         </>
       ),
     },
@@ -55,13 +72,19 @@ export function Guide() {
       title: 'Play from the overlay',
       body: (
         <>
-          <p>The overlay is a small window that stays <b>on top of the game</b>. From it you can join a queue, see your place, get called and tap <b>On my way</b>, without leaving the game.</p>
+          {vi
+            ? <p>Overlay là một cửa sổ nhỏ luôn <b>nằm trên game</b>. Từ đó bạn có thể vào hàng chờ, xem thứ tự, được gọi và bấm <b>Đang tới</b> mà không rời game.</p>
+            : <p>The overlay is a small window that stays <b>on top of the game</b>. From it you can join a queue, see your place, get called and tap <b>On my way</b>, without leaving the game.</p>}
           {overlaySupported() ? (
             <div class="btn-row" style={{ marginTop: '16px' }}><Button you icon="expand" onClick={() => void openOverlayWindow()}>Open the overlay</Button></div>
           ) : (
-            <p class="small muted" style={{ marginTop: '8px' }}>On your gaming PC, open this site in <b>Chrome or Edge</b>. Then use the <b>Open overlay</b> button at the top.</p>
+            vi
+              ? <p class="small muted" style={{ marginTop: '8px' }}>Trên máy chơi game, hãy mở trang này bằng <b>Chrome hoặc Edge</b>. Sau đó dùng nút <b>Mở overlay</b> ở trên cùng.</p>
+              : <p class="small muted" style={{ marginTop: '8px' }}>On your gaming PC, open this site in <b>Chrome or Edge</b>. Then use the <b>Open overlay</b> button at the top.</p>
           )}
-          <p class="small muted" style={{ marginTop: '12px' }}>Play the game in <b>windowed or borderless</b> mode: nothing can show on top of exclusive fullscreen. The overlay never reads or touches the game.</p>
+          {vi
+            ? <p class="small muted" style={{ marginTop: '12px' }}>Hãy chơi game ở chế độ <b>cửa sổ hoặc không viền</b>: không gì hiện được trên chế độ toàn màn hình độc quyền. Overlay không đọc hay can thiệp vào game.</p>
+            : <p class="small muted" style={{ marginTop: '12px' }}>Play the game in <b>windowed or borderless</b> mode: nothing can show on top of exclusive fullscreen. The overlay never reads or touches the game.</p>}
         </>
       ),
     },
@@ -91,12 +114,25 @@ export function Guide() {
       title: 'Join or subscribe',
       body: (
         <>
-          <ul class="guide__list">
-            <li><b>Join</b> a queue from the overlay. You can be in one queue at a time.</li>
-            <li>The <b>bell</b> next to a queue subscribes you without joining: you get a ping when the leader needs someone to fill a spot, and the first to accept gets it.</li>
-            <li>Holding a spot yourself? <b>New queue</b> in the overlay opens one; the map’s party spots are set up for you.</li>
-          </ul>
-          <p class="small muted" style={{ marginTop: '8px' }}>Your invite link is also your sign-in link. Keep it private, and use it to sign in on another device.</p>
+          {vi ? (
+            <>
+              <ul class="guide__list">
+                <li><b>Vào</b> hàng chờ từ overlay. Mỗi lúc bạn chỉ ở một hàng chờ.</li>
+                <li><b>Chuông</b> cạnh mỗi hàng chờ giúp bạn theo dõi mà không cần vào: bạn nhận thông báo khi đội trưởng cần người lấp chỗ, và ai nhận trước sẽ được chỗ.</li>
+                <li>Bạn tự giữ vị trí? <b>Hàng chờ mới</b> trong overlay sẽ mở một hàng; các vị trí của bản đồ được tạo sẵn.</li>
+              </ul>
+              <p class="small muted" style={{ marginTop: '8px' }}>Liên kết mời cũng là liên kết đăng nhập của bạn. Hãy giữ kín, và dùng nó để đăng nhập trên thiết bị khác.</p>
+            </>
+          ) : (
+            <>
+              <ul class="guide__list">
+                <li><b>Join</b> a queue from the overlay. You can be in one queue at a time.</li>
+                <li>The <b>bell</b> next to a queue subscribes you without joining: you get a ping when the leader needs someone to fill a spot, and the first to accept gets it.</li>
+                <li>Holding a spot yourself? <b>New queue</b> in the overlay opens one; the map’s party spots are set up for you.</li>
+              </ul>
+              <p class="small muted" style={{ marginTop: '8px' }}>Your invite link is also your sign-in link. Keep it private, and use it to sign in on another device.</p>
+            </>
+          )}
         </>
       ),
     },

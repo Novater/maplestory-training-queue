@@ -1,3 +1,4 @@
+import { t } from './i18n';
 // What differs between the browser and the Tauri overlay app: where the API is,
 // how the session is kept, notifications, sound, click-through and focus.
 
@@ -75,6 +76,7 @@ export function chime() {
 }
 
 export async function systemNotify(title: string, body: string) {
+  title = t(title); body = t(body);
   if (isTauri) {
     await tauri!.core.invoke('notify', { title, body }).catch(() => undefined);
     return;
@@ -87,6 +89,7 @@ export async function systemNotify(title: string, body: string) {
 /** Flash the tab title until the page is looked at (V5). */
 let flashTimer: number | null = null;
 export function flashTitle(text: string) {
+  text = t(text);
   if (isTauri || flashTimer !== null) return;
   const original = document.title;
   let on = false;

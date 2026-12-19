@@ -1,6 +1,7 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
+import { lang, setLang, t } from '../lib/i18n';
 import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
@@ -8,10 +9,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
-  type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyName, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
+  type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   offlineCount, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { CopyName, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -328,7 +329,7 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
       {e.state === 'called' && <CalledBanner e={e} v={v} />}
       {e.state === 'waiting' && (
         <div class="row">
-          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line{v.myEta ? <span class="small muted"> · up {etaLabel(v.myEta, serverNow())}</span> : null}</span></div>
+          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line{v.myEta ? <span class="small muted">{` · ${etaLabel(v.myEta, serverNow()) === 'up next' ? 'up next' : `up ${etaLabel(v.myEta, serverNow())}`}`}</span> : null}</span></div>
           {(v.types?.length ?? 0) > 1 && (
             <select class="select want-mini" aria-label="Spot you're waiting for" value={e.want ?? ''} onChange={(ev) => act({ a: 'set_want', want: (ev.target as HTMLSelectElement).value || null })}>
               <option value="">Any spot</option>
@@ -393,7 +394,7 @@ function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
         {e.ack ? <button class="b b--dark" type="button" disabled>On my way ✓</button> : <button class="b b--dark" type="button" onClick={() => act({ a: 'ack' })}>On my way</button>}
         <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
       </div>
-      <button class="b b--out" type="button" title="Copy the leader's name to whisper them" onClick={() => copyName(v.leaderIgn)}>Copy leader’s name ({v.leaderIgn})</button>
+      <button class="b b--out" type="button" title="Copy the leader's name to whisper them" onClick={() => copyName(v.leaderIgn, 'w')}>Copy leader’s name ({v.leaderIgn})</button>
     </div>
   );
 }
@@ -581,7 +582,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
               {owner && !isLead && h.userId && !h.fill && (
                 <>
                   <button class="b b--out" type="button" onClick={() => { setMenuFor(null); act({ a: 'set_colead', entryId: h.id, on: !isCoLeader(s, h.userId!) }); }}>{isCoLeader(s, h.userId) ? 'Stop co-lead' : 'Co-leader'}</button>
-                  <button class="b b--out" type="button" onClick={() => { if (confirm(`Make ${h.ign} the leader? You lose the leader controls.`)) { setMenuFor(null); act({ a: 'transfer_leader', entryId: h.id }); } }}>Make leader</button>
+                  <button class="b b--out" type="button" onClick={() => { if (confirm(t(`Make ${h.ign} the leader? You lose the leader controls.`))) { setMenuFor(null); act({ a: 'transfer_leader', entryId: h.id }); } }}>Make leader</button>
                 </>
               )}
             </div>
@@ -597,7 +598,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           </Fragment>
         );
       })}
-      <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line · drag to reorder</span><span>{line.length} waiting</span></div>
+      <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line</span><span>{line.length} waiting</span></div>
+      {line.length > 0 && <p class="small muted drag-hint">Drag up or down to reorder, or onto a spot to seat or swap them in.</p>}
       {line.length === 0 && <p class="small muted">Nobody waiting.</p>}
       {line.slice(0, 8).map((e, i) => (
         <div key={e.id} class={`list-row${lineOver === i ? ' list-row--drop' : ''}`} draggable title="Drag up or down to reorder"
@@ -606,6 +608,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDragOver={(ev: DragEvent) => { if (lineDrag && lineDrag !== e.id) { ev.preventDefault(); setLineOver(i); } }}
           onDragLeave={() => setLineOver(null)}
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
+          <Icon name="grip" small class="grip" />
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand />
           <span class="want-tag">{e.want ?? 'Any'}</span>
@@ -635,7 +638,7 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
       <div class="row">
         <div class="grow"><div class="r__name"><CopyName ign={e.ign} /><OverlayDot userId={e.userId} hand />{e.guild ? ` · ${e.guild}` : ''}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
         <span class={`mono${left <= 0 ? ' late' : ''}`}>{left > 0 ? mmss(left) : 'Late'}</span>
-        <button class="b b--you" type="button" title="Copy the name to whisper them" onClick={() => copyName(e.ign)}>Copy name</button>
+        <WhisperInvite ign={e.ign} />
       </div>
       <div class="brow">
         <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat<Key k="S" /></button>
@@ -759,6 +762,18 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
               <label class="select-label" for="op">How see-through: background {Math.round(settings.opacity * 100)}%</label>
               <input id="op" type="range" min={20} max={100} step={5} value={Math.round(settings.opacity * 100)} onInput={(e) => update({ opacity: Number((e.target as HTMLInputElement).value) / 100 })} />
             </>
+          )}
+          <label class="row" data-notranslate style={{ gap: '8px' }}><span class="small">Language / Ngôn ngữ</span>
+            <select class="select" style={{ width: 'auto', height: '24px' }} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value as 'en' | 'vi')}>
+              <option value="en">English</option><option value="vi">Tiếng Việt</option>
+            </select>
+          </label>
+          {shown.value?.role === 'leader' && (
+            <label class="row" style={{ gap: '8px' }}><span class="small">Click a name to copy</span>
+              <select class="select" style={{ width: 'auto', height: '24px' }} value={copyMode.value} onChange={(e) => setCopyMode((e.target as HTMLSelectElement).value as 'w' | 'invite')}>
+                <option value="w">/w Name (whisper)</option><option value="invite">/invite Name (party invite)</option>
+              </select>
+            </label>
           )}
           <label class="radio-row"><input type="checkbox" checked={settings.sound} onChange={() => update({ sound: !settings.sound })} /><span>Sound on alerts</span></label>
           {shown.value?.role === 'leader' && (

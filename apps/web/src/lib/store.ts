@@ -327,18 +327,29 @@ export function acceptFill(alert: Alert) {
   trySend(30);
 }
 
-/** Copy a player's name (to whisper them in game). Works in the overlay window too. */
-export function copyName(ign: string) {
-  // Ready to paste into chat: "/w Name " then type the message.
-  const text = `/w ${ign} `;
-  const done = () => toast(`Copied “/w ${ign}”: paste it in chat`);
+/** What clicking a name copies: a whisper ("/w Name ") or a party invite ("/invite Name"). Saved per device. */
+export type CopyMode = 'w' | 'invite';
+export const copyMode = signal<CopyMode>((() => { try { return localStorage.getItem('tq.copyMode') === 'invite' ? 'invite' : 'w'; } catch { return 'w'; } })());
+export function setCopyMode(m: CopyMode) {
+  copyMode.value = m;
+  try { localStorage.setItem('tq.copyMode', m); } catch { /* private mode */ }
+}
+export const copyCmd = (ign: string, mode: CopyMode = copyMode.value) => (mode === 'invite' ? `/invite ${ign}` : `/w ${ign}`);
+
+/** Copy a game chat command for a player: "/w Name " to whisper or "/invite Name" to invite to the party.
+ *  Defaults to the saved choice; the toast offers the other one. Works in the overlay window too. */
+export function copyName(ign: string, mode: CopyMode = copyMode.value) {
+  const cmd = copyCmd(ign, mode);
+  const text = mode === 'w' ? `${cmd} ` : cmd; // whisper: leave a space to type the message
+  const other: CopyMode = mode === 'w' ? 'invite' : 'w';
+  const done = () => toast(`Copied “${cmd}”: paste it in chat`, { label: other === 'invite' ? 'Copy /invite' : 'Copy /w', run: () => copyName(ign, other) }, 6000);
   const fallback = () => {
     try {
       const t = document.createElement('textarea');
       t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
       done();
-    } catch { toast(`Couldn’t copy. Type: /w ${ign}`); }
+    } catch { toast(`Couldn’t copy. Type: ${cmd}`); }
   };
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback);
   else fallback();

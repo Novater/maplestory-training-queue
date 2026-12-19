@@ -1,10 +1,11 @@
 // Joining the app with an invite code, signing in, and the profile.
 
 import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
+import { t } from '../lib/i18n';
 import { useEffect, useState } from 'preact/hooks';
 import { ERRORS, api, codeSignIn, getProviders, groupJoin, signInUrl, type MeInfo } from '../lib/api';
 import { errText, loadMe, me, toast } from '../lib/store';
-import { Button, TextField } from '../ui/kit';
+import { Button, LangToggle, TextField } from '../ui/kit';
 import { showGuideAgain } from './Guide';
 import { go } from './router';
 
@@ -48,6 +49,7 @@ export function SignIn({ note }: { note?: string } = {}) {
   const oauth = providers && (providers.google || providers.discord);
   return (
     <div class="signin">
+      <div style={{ textAlign: 'right' }}><LangToggle /></div>
       <form class="card card__pad stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <div>
           {note && <p class="small" style={{ marginBottom: '4px', color: '#1a73e8' }}>{note}</p>}
@@ -142,7 +144,7 @@ function NewKeyButton() {
   if (key) return <><div class="keybox mono">{key}</div><p class="small muted">Your new sign-in key. Save it now; the old one no longer works.</p></>;
   return (
     <Button kind="text" onClick={async () => {
-      if (!confirm('Make a new sign-in key? Your current key will stop working.')) return;
+      if (!confirm(t('Make a new sign-in key? Your current key will stop working.'))) return;
       try { setKey((await api<{ key: string }>('/api/key', { method: 'POST' })).key); } catch (e) { toast(errText(e)); }
     }}>Make a new sign-in key</Button>
   );
@@ -181,6 +183,7 @@ export function JoinWithLink({ token }: { token: string }) {
   }
   return (
     <div class="signin">
+      <div style={{ textAlign: 'right' }}><LangToggle /></div>
       <div class="card card__pad stack">
         <div>
           <h1 class="card__title">You’re invited to the training queue</h1>

@@ -269,3 +269,13 @@ button { font-family: inherit; }
 .copyname:hover { text-decoration: underline dotted; color: #1a73e8; }
 .snack { display: flex; align-items: center; gap: 16px; }
 .snack__act { background: none; border: 0; color: #8ab4f8; font: inherit; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; padding: 4px 8px; }
+.langtoggle { background: none; border: 1px solid rgba(0,0,0,.2); border-radius: 14px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; color: inherit; }
+.langtoggle.on-bar { border-color: rgba(255,255,255,.6); color: #fff; margin-right: 4px; }
+
+.copyname { display: inline-flex; align-items: center; gap: 4px; }
+.copyname__icon { width: 12px !important; height: 12px !important; opacity: 0.4; }
+.copyname:hover .copyname__icon { opacity: 1; color: #1a73e8; }
+.drag-hint { margin: 0 0 4px; font-size: 12px; }
+
+.wi--web { display: inline-flex; gap: 6px; margin: 2px 0; }
+.wi--web .b { font-family: ui-monospace, monospace; text-transform: none; }

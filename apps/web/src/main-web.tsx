@@ -2,6 +2,10 @@ import { render } from 'preact';
 import './styles/web.scss';
 import { loadMe } from './lib/store';
 import { App } from './web/App';
+import { lang, startTranslator } from './lib/i18n';
 
 void loadMe();
-render(<App />, document.getElementById('app')!);
+// Re-mount on a language change so text fields re-measure their labels.
+function Root() { return <App key={lang.value} />; }
+render(<Root />, document.getElementById('app')!);
+startTranslator();

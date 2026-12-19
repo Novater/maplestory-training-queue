@@ -23,13 +23,14 @@ const PATHS: Record<string, string> = {
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01',
   check: 'M20 6L9 17l-5-5',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   swap: 'M7 4l-4 4 4 4M3 8h14M17 20l4-4-4-4M21 16H7',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
 };
 
-export function Icon({ name, small, title }: { name: keyof typeof PATHS | string; small?: boolean; title?: string }) {
+export function Icon({ name, small, title, class: cls }: { name: keyof typeof PATHS | string; small?: boolean; title?: string; class?: string }) {
   return (
-    <svg class={`icon${small ? ' icon--sm' : ''}`} viewBox="0 0 24 24" aria-hidden={title ? undefined : 'true'} role={title ? 'img' : undefined}>
+    <svg class={`icon${small ? ' icon--sm' : ''}${cls ? ` ${cls}` : ''}`} viewBox="0 0 24 24" aria-hidden={title ? undefined : 'true'} role={title ? 'img' : undefined}>
       {title && <title>{title}</title>}
       <path d={PATHS[name] ?? ''} fill={name === 'bell-on' ? 'currentColor' : 'none'} />
     </svg>
@@ -228,7 +229,7 @@ export function Countdown({ until, now, class: cls }: { until: number; now: () =
 }
 
 
-import { appUsers, copyName, overlayUsers } from '../lib/store';
+import { appUsers, copyCmd, copyName, overlayUsers } from '../lib/store';
 /**
  * For the leader: can this player see alerts right now? overlay (green), app open (blue),
  * offline (grey: whisper them), or added by hand (not on the app).
@@ -256,10 +257,30 @@ export function etaLabel(eta: { at: number; approx: boolean } | undefined | null
   return `${eta.approx ? '~' : ''}in ${spanLabel(eta.at - now)}`;
 }
 
-/** A player's name that copies itself when clicked (to whisper them in game). */
+/** A player's name that copies "/w Name" or "/invite Name" when clicked. */
+
+/** Two buttons: copy "/w Name" or "/invite Name" for the game chat. */
+export function WhisperInvite({ ign, web }: { ign: string; web?: boolean }) {
+  return (
+    <span class={`wi${web ? ' wi--web' : ''}`}>
+      <button type="button" class="b b--you" title={`Copy “/w ${ign}” to whisper them`} onClick={(e) => { e.stopPropagation(); copyName(ign, 'w'); }}>/w</button>
+      <button type="button" class="b b--you" title={`Copy “/invite ${ign}” to invite them to the party`} onClick={(e) => { e.stopPropagation(); copyName(ign, 'invite'); }}>/invite</button>
+    </span>
+  );
+}
 export function CopyName({ ign, children }: { ign: string; children?: preact.ComponentChildren }) {
   return (
-    <button type="button" class="copyname" title={`Copy “/w ${ign}” to whisper`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}
-      onMouseDown={(e) => e.stopPropagation()}>{children ?? ign}</button>
+    <button type="button" class="copyname" title={`Click to copy “${copyCmd(ign)}”`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}
+      onMouseDown={(e) => e.stopPropagation()}>{children ?? ign}<Icon name="copy" small class="copyname__icon" /></button>
+  );
+}
+
+import { lang, setLang } from '../lib/i18n';
+/** English / Tiếng Việt switch. Its own labels are never translated. */
+export function LangToggle({ class: cls }: { class?: string }) {
+  const vi = lang.value === 'vi';
+  return (
+    <button type="button" data-notranslate class={`langtoggle${cls ? ` ${cls}` : ''}`} title={vi ? 'Ngôn ngữ / Language' : 'Language / Ngôn ngữ'}
+      onClick={() => setLang(vi ? 'en' : 'vi')}>{vi ? 'English' : 'Tiếng Việt'}</button>
   );
 }

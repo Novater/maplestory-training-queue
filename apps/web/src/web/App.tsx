@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { acceptFill, alerts, dismissAlert, me, queueId, snack, type Alert } from '../lib/store';
-import { Button, Countdown, Dialog } from '../ui/kit';
+import { Button, Countdown, Dialog, LangToggle } from '../ui/kit';
 import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
 import { Lobby } from './Lobby';
@@ -46,6 +46,7 @@ function TopBar() {
       <a href="/" class="appbar__title" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}>Training queue</a>
       <span class="grow" />
       {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
+      <LangToggle class="on-bar" />
       <OverlayButton onChoose={() => setChoose(true)} />
       {m.profile && (
         <a class="appbar__me" href="/profile" title="Your profile">

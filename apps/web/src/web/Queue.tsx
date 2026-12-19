@@ -1,9 +1,10 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
+import { t } from '../lib/i18n';
 import { calledEntries, entryOfUser, isCoLeader, lineEtas, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
-import { Button, CopyName, Countdown, Icon, IconButton, OverlayDot, etaLabel, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
+import { Button, CopyName, Countdown, WhisperInvite, Icon, IconButton, OverlayDot, etaLabel, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, CoverDialog, TrainingPick, leadersOffSpot, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
@@ -97,7 +98,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <MenuItem onClick={() => setDlg({ k: 'edit' })}>Queue settings…</MenuItem>
               {s.status === 'open' && <MenuItem onClick={() => act({ a: 'set_status', status: 'paused' })}>Pause (no new joins)</MenuItem>}
               {s.status === 'paused' && <MenuItem onClick={() => act({ a: 'set_status', status: 'open' })}>Resume</MenuItem>}
-              {owner && <MenuItem onClick={() => { if (confirm('Close the queue? Everyone in it is told.')) { act({ a: 'set_status', status: 'closed' }); } }}>Close queue</MenuItem>}
+              {owner && <MenuItem onClick={() => { if (confirm(t('Close the queue? Everyone in it is told.'))) { act({ a: 'set_status', status: 'closed' }); } }}>Close queue</MenuItem>}
             </div>
           )}
         </div>
@@ -148,6 +149,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
             <div class="card">
               <div class="card__head"><h2>Waiting line</h2><span class="small muted">{line.length} waiting</span></div>
               {line.length === 0 && <div class="empty small">Nobody waiting. Ping subscribers to fill an open spot.</div>}
+              {line.length > 0 && <p class="small muted drag-hint" style={{ padding: '0 16px' }}>Drag up or down to reorder, or onto a spot to seat or swap them in.</p>}
               {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} eta={etas[e.id]} />)}
             </div>
             <div class="card card__pad stack" style={{ gap: '8px' }}>
@@ -226,7 +228,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
       <div class={`card slot slot--called${late ? ' slot--late' : ''}`} {...drop}>
         <div class="slot__head"><span class="chip chip--fill">{sl.tag}</span>{holder.fill && <span class="chip chip--fill">Fill</span>}</div>
         <div class="slot__name"><CopyName ign={holder.ign} /><OverlayDot userId={holder.userId} hand /></div>
-        <Button kind="text" you onClick={() => copyName(holder.ign)}>Copy name</Button>
+        <WhisperInvite ign={holder.ign} web />
         {holder.guild && <div class="slot__meta">{holder.guild}</div>}
         <div class={`slot__note ${late ? 'slot__note--late' : 'slot__note--you'}`}>Called · <Countdown until={until} now={serverNow} />{holder.ack ? ' · on the way' : ''}{holder.skips ? ` · ${holder.skips} skip` : ''}</div>
         <div class="slot__actions">
@@ -287,7 +289,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
       {isLeader && me.value?.userId === s.leaderId && <Button kind="text" onClick={() => act({ a: 'leader_spot', slotId: null })} title="Stay in the party but free this spot for the queue">Step out of my spot</Button>}
       {!isLeader && !holder.fill && holder.userId && me.value?.userId === s.leaderId && (
         <div class="row" style={{ gap: '0', flexWrap: 'wrap' }}>
-          <Button kind="text" onClick={() => { if (confirm(`Make ${holder.ign} the leader? You lose the leader controls.`)) act({ a: 'transfer_leader', entryId: holder.id }); }}>Make leader</Button>
+          <Button kind="text" onClick={() => { if (confirm(t(`Make ${holder.ign} the leader? You lose the leader controls.`))) act({ a: 'transfer_leader', entryId: holder.id }); }}>Make leader</Button>
           <Button kind="text" onClick={() => act({ a: 'set_colead', entryId: holder.id, on: !isCoLeader(s, holder.userId!) })}>{isCoLeader(s, holder.userId!) ? 'Stop co-leading' : 'Make co-leader'}</Button>
         </div>
       )}
@@ -371,7 +373,7 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
           <div class="btn-row" style={{ width: '100%' }}>
             {e.ack ? <Button you kind="outlined" disabled>On my way ✓</Button> : <Button you onClick={() => act({ a: 'ack' })}>On my way</Button>}
             <Button kind="outlined" danger onClick={() => act({ a: 'leave' })}>Leave</Button>
-            <Button kind="text" onClick={() => copyName(v.leaderIgn)}>Copy leader’s name</Button>
+            <Button kind="text" onClick={() => copyName(v.leaderIgn, 'w')}>Copy leader’s name</Button>
           </div>
         </div>
       )}
