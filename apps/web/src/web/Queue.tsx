@@ -1,10 +1,10 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, entryOfUser, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, isCoLeader, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
 import { Button, Countdown, Icon, IconButton, OverlayDot, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, CoverDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
+import { AddPlayerDialog, CoverDialog, leadersOffSpot, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 
@@ -79,8 +79,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const called = calledEntries(s).length;
   const owner = me.value?.userId === s.leaderId; // the leader (co-leaders see this page too)
   const lead = entryOfUser(s, s.leaderId);
-  const noSpot = owner && lead?.state === 'party' && !lead.slotId;
-  const coleads = Object.values(s.entries).filter((e) => e.colead);
+
   const line = waitingLine(s);
   const free = slots.length - party - called;
   const st = s.settings;
@@ -113,24 +112,24 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <Button icon="arrow" onClick={() => act({ a: 'call_next' })} disabled={!free || !line.length} title="N in the overlay">Call next</Button>
               <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
             </div>
-            {noSpot && (
-              <div class="your-queue" style={{ marginBottom: 0 }}>
-                <div class="grow"><b style={{ fontWeight: 500 }}>You’re in the party without a spot</b><div class="small muted">All {slots.length} spots are free for the queue.</div></div>
-                <TakeSpot s={s} />
-              </div>
-            )}
-            {coleads.filter((c) => !c.slotId).map((c) => (
-              <div class="your-queue colead-row" style={{ marginBottom: 0 }} key={c.id}>
-                <div class="grow">
-                  <b style={{ fontWeight: 500 }}>{c.ign}{c.userId === me.value?.userId ? ' (you)' : ''}</b>
-                  <span class="chip chip--tag" style={{ marginLeft: '8px' }}>Co-leader</span>
-                  {c.userId !== me.value?.userId && <OverlayDot userId={c.userId} />}
-                  <div class="small muted">In the party without a spot · can run the queue</div>
+            {leadersOffSpot(s).map((l) => {
+              const you = l.userId === me.value?.userId;
+              return (
+                <div class="your-queue colead-row" style={{ marginBottom: 0 }} key={l.userId}>
+                  <div class="grow">
+                    <b style={{ fontWeight: 500 }}>{l.ign}{you ? ' (you)' : ''}</b>
+                    <span class="chip chip--tag" style={{ marginLeft: '8px' }}>{l.role}</span>
+                    {!you && <OverlayDot userId={l.userId} />}
+                    <div class="small muted">{l.entry ? 'In the party without a spot' : 'Not in the party'} · runs the queue</div>
+                  </div>
+                  {you && l.role === 'Leader' && l.entry && <TakeSpot s={s} />}
+                  {l.entry
+                    ? <Button kind="text" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })} title="Out of the party; still runs the queue">Out of party</Button>
+                    : <Button kind="text" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })} title="Into the party without a spot">Join party</Button>}
+                  {owner && l.role === 'Co-leader' && <Button kind="text" onClick={() => act({ a: 'set_colead', userId: l.userId, on: false })}>Stop co-leading</Button>}
                 </div>
-                {owner && <Button kind="text" onClick={() => act({ a: 'set_colead', entryId: c.id, on: false })}>Stop co-leading</Button>}
-                <Button kind="text" onClick={() => act({ a: 'remove_from_party', entryId: c.id, reason: 'done' })}>{c.userId === me.value?.userId ? 'Leave party' : 'Remove'}</Button>
-              </div>
-            ))}
+              );
+            })}
             <p class="small muted" style={{ marginTop: '-8px' }}>Drag someone from the waiting line onto an open spot to seat them, or onto a player to swap them out. Drag a seated player onto another spot to move them, or onto someone to swap.</p>
             <div class="slots">
               {slots.map((sl) => (
@@ -261,7 +260,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         <span class="grow" />
         {!isLeader && <IconButton small icon="person-remove" label={`Remove ${holder.ign} from party`} onClick={() => onRemove(holder)} />}
       </div>
-      <div class="slot__name">{holder.ign}{isLeader ? (me.value?.userId === s.leaderId ? ' (you)' : ' (leader)') : <>{holder.colead && <span class="chip chip--tag" style={{ marginLeft: '6px' }}>Co-leader</span>}<OverlayDot userId={holder.userId} hand /></>}</div>
+      <div class="slot__name">{holder.ign}{isLeader ? (me.value?.userId === s.leaderId ? ' (you)' : ' (leader)') : <>{holder.userId && isCoLeader(s, holder.userId) && <span class="chip chip--tag" style={{ marginLeft: '6px' }}>Co-leader</span>}<OverlayDot userId={holder.userId} hand /></>}</div>
       {holder.guild && <div class="slot__meta">{holder.guild}</div>}
       <div class="slot__note">{isLeader ? `Leader · ${inFor}` : holder.fill ? `Filling for ${inFor}` : `In for ${inFor}${holder.trainingMin ? ` of ${plannedLabel(holder.trainingMin)}` : ''}`}</div>
       {holder.fill && (
@@ -282,7 +281,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
       {!isLeader && !holder.fill && holder.userId && me.value?.userId === s.leaderId && (
         <div class="row" style={{ gap: '0', flexWrap: 'wrap' }}>
           <Button kind="text" onClick={() => { if (confirm(`Make ${holder.ign} the leader? You lose the leader controls.`)) act({ a: 'transfer_leader', entryId: holder.id }); }}>Make leader</Button>
-          <Button kind="text" onClick={() => act({ a: 'set_colead', entryId: holder.id, on: !holder.colead })}>{holder.colead ? 'Stop co-leading' : 'Make co-leader'}</Button>
+          <Button kind="text" onClick={() => act({ a: 'set_colead', entryId: holder.id, on: !isCoLeader(s, holder.userId!) })}>{isCoLeader(s, holder.userId!) ? 'Stop co-leading' : 'Make co-leader'}</Button>
         </div>
       )}
     </div>

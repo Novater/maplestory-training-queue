@@ -14,7 +14,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const [mapId, setMapId] = useState(maps.value[0]?.id ?? '');
   const [channel, setChannel] = useState('1');
   const [note, setNote] = useState('');
-  const [takesSpot, setTakesSpot] = useState(true);
+  const [mine, setMine] = useState<'spot' | 'nospot' | 'out'>('spot');
   const [busy, setBusy] = useState(false);
   const ch = Number(channel);
   const chOk = Number.isInteger(ch) && ch >= 1 && ch <= LIMITS.channelMax;
@@ -23,7 +23,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const submit = async () => {
     if (!chOk || !mapId) return;
     setBusy(true);
-    const id = await createQueue(mapId, ch, note, takesSpot);
+    const id = await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out');
     setBusy(false);
     if (id) onCreated(id);
   };
@@ -43,8 +43,9 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
       <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
       {dupe && <p class="field__error">{dupe.leaderIgn} already has an open queue for this map on Ch {ch}.</p>}
       <div role="radiogroup" aria-label="Your place in the party">
-        <label class="radio-row"><input type="radio" name="spot" checked={takesSpot} onChange={() => setTakesSpot(true)} /><span>I’m training in one of the spots</span></label>
-        <label class="radio-row"><input type="radio" name="spot" checked={!takesSpot} onChange={() => setTakesSpot(false)} /><span>I’m in the party but not in a spot <span class="small muted">(e.g. buffing)</span></span></label>
+        <label class="radio-row"><input type="radio" name="spot" checked={mine === 'spot'} onChange={() => setMine('spot')} /><span>I’m training in one of the spots</span></label>
+        <label class="radio-row"><input type="radio" name="spot" checked={mine === 'nospot'} onChange={() => setMine('nospot')} /><span>I’m in the party but not in a spot <span class="small muted">(e.g. buffing)</span></span></label>
+        <label class="radio-row"><input type="radio" name="spot" checked={mine === 'out'} onChange={() => setMine('out')} /><span>I’m just running the queue, not in the party</span></label>
       </div>
       <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. no leech, rotate every 30 min" grabsFocus={overlay} />
     </Dialog>
@@ -75,11 +76,11 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { on
   // Replacing someone: their spot counts as free (they leave first).
   const free = st ? [...(replace?.slotId && st.slots[replace.slotId] ? [st.slots[replace.slotId]] : []), ...freeSlots(st)] : [];
   const owner = !!st && me.value?.userId === st.leaderId;
-  const colead = mode === 'app' && owner && where === 'colead';
+  const colead = mode === 'app' && owner && (where === 'colead' || where === 'colead-out');
   const slotId = !colead && where && free.some((x) => x.id === where) ? where : undefined;
   const add = (userId?: string) => {
     if (replace && slotId === replace.slotId) act({ a: 'remove_from_party', entryId: replace.id, reason: 'done' });
-    if (userId) act({ a: 'add_member', userId, slotId, colead: colead || undefined });
+    if (userId) act({ a: 'add_member', userId, slotId, colead: colead || undefined, outOfParty: where === 'colead-out' || undefined });
     else act({ a: 'add_player', ign, guild: guild.trim() || null, slotId });
     onClose();
   };
@@ -120,11 +121,11 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { on
           <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
         </>
       )}
-      <Select label="Put them in" value={colead ? 'colead' : slotId ?? ''} onChange={setWhere}
+      <Select label="Put them in" value={colead ? where : slotId ?? ''} onChange={setWhere}
         options={[
           { value: '', label: 'End of the waiting line' },
           ...free.map((x) => ({ value: x.id, label: replace?.slotId === x.id ? `Party · ${x.tag} (instead of ${replace.ign})` : `Party · ${x.tag}` })),
-          ...(mode === 'app' && owner ? [{ value: 'colead', label: 'Party · co-leader (no spot, helps run the queue)' }] : []),
+          ...(mode === 'app' && owner ? [{ value: 'colead', label: 'Co-leader · in the party (no spot)' }, { value: 'colead-out', label: 'Co-leader · not in the party' }] : []),
         ]} />
     </Dialog>
   );
@@ -298,4 +299,18 @@ export function CoverDialog({ entry, state, onClose, overlay }: { entry: Entry; 
       {who && <p class="small muted">They go back to the front of the line when the cover ends.</p>}
     </Dialog>
   );
+}
+
+/** The leader and co-leaders who aren't sitting in a spot (in the party without one, or outside it). */
+export function leadersOffSpot(s: QueueState): Array<{ userId: string; ign: string; role: 'Leader' | 'Co-leader'; entry: Entry | undefined }> {
+  const out: Array<{ userId: string; ign: string; role: 'Leader' | 'Co-leader'; entry: Entry | undefined }> = [];
+  const add = (userId: string, ign: string, role: 'Leader' | 'Co-leader') => {
+    const entry = Object.values(s.entries).find((e) => e.userId === userId);
+    if (entry?.slotId) return; // shown in their spot
+    out.push({ userId, ign: entry?.ign ?? ign, role, entry });
+  };
+  add(s.leaderId, s.leaderIgn ?? '', 'Leader');
+  for (const [u, ign] of Object.entries(s.coLeads ?? {})) add(u, ign, 'Co-leader');
+  for (const e of Object.values(s.entries)) if (e.colead && e.userId && !s.coLeads?.[e.userId]) add(e.userId, e.ign, 'Co-leader');
+  return out;
 }

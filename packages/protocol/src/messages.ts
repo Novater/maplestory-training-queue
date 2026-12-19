@@ -30,9 +30,11 @@ export type Action =
   | { a: 'move'; entryId: string; toIndex: number }
   | { a: 'add_player'; ign: string; guild?: string | null; slotId?: string }
   /** Add a registered player: the queue object looks up their profile; the client's copy is ignored. */
-  | { a: 'add_member'; userId: string; slotId?: string; colead?: boolean }
+  | { a: 'add_member'; userId: string; slotId?: string; colead?: boolean; outOfParty?: boolean }
+  /** Put a leader or co-leader in the party (no spot) or take them out; they keep running the queue. */
+  | { a: 'leader_party'; userId: string; inParty: boolean }
   /** Make a player in the queue a co-leader, or stop. Only the leader. */
-  | { a: 'set_colead'; entryId: string; on: boolean }
+  | { a: 'set_colead'; entryId?: string; userId?: string; on: boolean }
   /** Someone covers a seated player's spot for a while: a waiting player (fromEntryId) or a name. */
   | { a: 'cover_start'; entryId: string; minutes: number; fromEntryId?: string; ign?: string }
   /** End a cover (pass either person's entry): the player gets their spot back. */

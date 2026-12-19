@@ -1,7 +1,7 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, entryOfUser, freeSlots, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, isCoLeader, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -12,7 +12,7 @@ import {
   offlineCount, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { Icon, OverlayDot, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog } from '../ui/shared';
+import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, leadersOffSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -369,8 +369,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const free = freeSlots(s);
   const owner = me.value?.userId === s.leaderId; // co-leaders see this panel too
   const lead = entryOfUser(s, s.leaderId);
-  const noSpot = owner && lead?.state === 'party' && !lead.slotId;
-  const coleads = Object.values(s.entries).filter((e) => e.colead && !e.slotId);
+
   useTick(called.length > 0 || Object.values(s.entries).some((e) => e.covering));
   const now = serverNow();
   const canCall = free.length > 0 && line.length > 0;
@@ -412,21 +411,20 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   return (
     <>
       <div class="ov__sec"><span>Party</span><span>{party} in · {called.length} called · {free.length} open{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
-      {noSpot && (
-        <div class="r">
-          <span class="r__edge" />
-          <div class="r__main"><div class="r__name">{lead!.ign} (you)</div><div class="r__meta">Leader · in the party, no spot</div></div>
-          <TakeSpot s={s} compact />
-        </div>
-      )}
-      {coleads.map((c) => (
-        <div class="r" key={c.id}>
-          <span class="r__edge r__edge--you" />
-          <div class="r__main"><div class="r__name">{c.ign}{c.userId === me.value?.userId ? ' (you)' : <OverlayDot userId={c.userId} />}</div><div class="r__meta">Co-leader · in the party, no spot</div></div>
-          {owner && <button class="b b--out" type="button" onClick={() => act({ a: 'set_colead', entryId: c.id, on: false })}>Stop</button>}
-          <button class="ib" type="button" aria-label={`Remove ${c.ign} from party`} title="Remove from party" onClick={() => act({ a: 'remove_from_party', entryId: c.id, reason: 'done' })}><Icon name="person-remove" small /></button>
-        </div>
-      ))}
+      {leadersOffSpot(s).map((l) => {
+        const you = l.userId === me.value?.userId;
+        return (
+          <div class="r" key={l.userId}>
+            <span class={`r__edge${l.role === 'Leader' ? '' : ' r__edge--you'}`} />
+            <div class="r__main"><div class="r__name">{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {l.entry ? 'in the party, no spot' : 'not in the party'}</div></div>
+            {you && l.role === 'Leader' && l.entry && <TakeSpot s={s} compact />}
+            {l.entry
+              ? <button class="b b--out" type="button" title="Out of the party; still runs the queue" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
+              : <button class="b b--out" type="button" title="Into the party without a spot" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })}>Join party</button>}
+            {owner && l.role === 'Co-leader' && <button class="b b--out" type="button" title="Stop co-leading" onClick={() => act({ a: 'set_colead', userId: l.userId, on: false })}>Stop</button>}
+          </div>
+        );
+      })}
       {slots.map((sl) => {
         const h = slotHolder(s, sl.id);
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
@@ -460,7 +458,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.colead ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
+            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
@@ -528,11 +526,11 @@ function HandOff({ s }: { s: QueueState }) {
     <div class="row">
       <select class="select grow" style={{ height: '22px' }} aria-label="Party member" value={pick} onChange={(e) => setPick((e.target as HTMLSelectElement).value)}>
         <option value="">Party member…</option>
-        {members.map((e) => <option value={e.id}>{e.ign}{e.colead ? ' (co-leader)' : ''}</option>)}
+        {members.map((e) => <option value={e.id}>{e.ign}{isCoLeader(s, e.userId!) ? ' (co-leader)' : ''}</option>)}
       </select>
       <button class="b b--you" type="button" disabled={!pick} title="Co-leaders get the leader controls"
-        onClick={() => { const m = members.find((m) => m.id === pick); if (m) act({ a: 'set_colead', entryId: m.id, on: !m.colead }); setPick(''); }}>
-        {members.find((m) => m.id === pick)?.colead ? 'Stop co-lead' : 'Co-leader'}
+        onClick={() => { const m = members.find((m) => m.id === pick); if (m) act({ a: 'set_colead', entryId: m.id, on: !isCoLeader(s, m.userId!) }); setPick(''); }}>
+        {(() => { const m = members.find((x) => x.id === pick); return m && isCoLeader(s, m.userId!) ? 'Stop co-lead' : 'Co-leader'; })()}
       </button>
       <button class="b b--out" type="button" disabled={!pick} onClick={() => { if (confirm('Hand off leadership? You lose the leader controls.')) act({ a: 'transfer_leader', entryId: pick }); setPick(''); }}>Make leader</button>
     </div>

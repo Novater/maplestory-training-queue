@@ -189,7 +189,7 @@ function calledNote(s: QueueState, e: Entry, slot: Slot, leaderIgn: string): Eff
 
 export function leaderIgnOf(s: QueueState): string {
   const l = entryOfUser(s, s.leaderId);
-  return l ? l.ign : '';
+  return l ? l.ign : s.leaderIgn ?? '';
 }
 
 /** Calls the first waiting entry (optionally skipping one) to a free slot. */
@@ -263,7 +263,7 @@ export function createQueue(
   id: string,
   leader: Profile,
   preset: MapPreset,
-  opts: { world: string; channel: number; note?: string; graceSec?: number; guildLimit?: number | null; leaderTakesSpot?: boolean },
+  opts: { world: string; channel: number; note?: string; graceSec?: number; guildLimit?: number | null; leaderTakesSpot?: boolean; leaderInParty?: boolean },
   ctx: EngineCtx,
 ): QueueState {
   const now = ctx.now;
@@ -291,9 +291,12 @@ export function createQueue(
     id,
     status: 'open',
     leaderId: leader.userId,
+    leaderIgn: leader.ign,
+    coLeads: {},
     settings,
     slots,
-    entries: { [leaderEntry.id]: leaderEntry },
+    // The leader can also just run the queue from outside the party.
+    entries: opts.leaderInParty === false ? {} : { [leaderEntry.id]: leaderEntry },
     log: {},
     logSeq: 0,
     ping: null,
@@ -308,7 +311,7 @@ export function createQueue(
 
 const LEADER_ONLY = new Set<Action['a']>([
   'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
-  'transfer_leader', 'set_colead', 'cover_start', 'cover_end', 'swap', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
+  'transfer_leader', 'set_colead', 'leader_party', 'cover_start', 'cover_end', 'swap', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
 /** End a cover: the away player gets their spot back; the cover goes back to the line or leaves. */
@@ -353,7 +356,7 @@ function fixCovers(s: QueueState) {
 const OWNER_ONLY = new Set<Action['a']>(['transfer_leader', 'set_colead']);
 
 /** Is this user a co-leader of the queue? */
-export const isCoLeader = (s: QueueState, userId: string): boolean => !!entryOfUser(s, userId)?.colead;
+export const isCoLeader = (s: QueueState, userId: string): boolean => !!s.coLeads?.[userId] || !!entryOfUser(s, userId)?.colead;
 
 export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCtx): Result {
   const now = ctx.now;
@@ -609,6 +612,14 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
     case 'add_member': {
       const p = ctx.memberProfile;
       if (!p || p.userId !== act.userId) return fail('no_player');
+      if (act.colead && act.outOfParty) {
+        // A co-leader who runs the queue from outside the party.
+        if (p.userId === s.leaderId) return fail('bad_input');
+        s.coLeads = { ...(s.coLeads ?? {}), [p.userId]: p.ign };
+        log(s, now, `${lIgn} made ${p.ign} a co-leader (not in the party)`);
+        effects.push({ e: 'notify', userIds: [p.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn, colead: true } });
+        break;
+      }
       if (entryOfUser(s, p.userId)) return fail('player_in');
       const pinfo = { userId: p.userId, ign: p.ign, guild: p.guild };
       // Already added by hand under the same IGN: link that entry to their account, keeping its place.
@@ -629,7 +640,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       }
       if (act.colead) {
         // A co-leader: in the party without taking a spot (so the party can be one bigger).
-        e.colead = true;
+        s.coLeads = { ...(s.coLeads ?? {}), [p.userId]: p.ign };
         if (e.state !== 'party') { e.state = 'party'; e.slotId = spot ? spot.id : null; e.seatedAt = now; e.calledSlot = null; }
         log(s, now, `${lIgn} made ${p.ign} a co-leader`);
         effects.push({ e: 'notify', userIds: [p.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn, colead: true } });
@@ -704,25 +715,63 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (!e.userId) return fail('no_account');
       if (e.userId === s.leaderId) break;
       s.leaderId = e.userId;
+      s.leaderIgn = e.ign;
+      if (s.coLeads?.[e.userId]) { const rest = { ...s.coLeads }; delete rest[e.userId]; s.coLeads = rest; }
       log(s, now, `${lIgn} handed leadership to ${e.ign}`);
       break;
     }
 
     case 'set_colead': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (!e.userId) return fail('no_account');
-      if (e.userId === s.leaderId) return fail('bad_input');
+      // By entry (someone in the queue) or by user id (a co-leader outside the party).
+      const e = act.entryId ? ent(act.entryId) : undefined;
+      if (act.entryId && !e) return fail('bad_entry');
+      const uid = e ? e.userId : act.userId ?? null;
+      if (!uid) return fail('no_account');
+      if (uid === s.leaderId) return fail('bad_input');
+      const ign = e?.ign ?? s.coLeads?.[uid];
+      if (!ign) return fail('bad_entry');
       if (act.on) {
-        if (e.colead) break;
-        e.colead = true;
-        if (e.state !== 'party') { e.state = 'party'; e.slotId = null; e.seatedAt = now; e.calledSlot = null; e.calledAt = null; }
-        log(s, now, `${lIgn} made ${e.ign} a co-leader`);
-        effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn, colead: true } });
+        if (isCoLeader(s, uid)) break;
+        s.coLeads = { ...(s.coLeads ?? {}), [uid]: ign };
+        // Waiting or called: they join the party without a spot.
+        if (e && e.state !== 'party') { e.state = 'party'; e.slotId = null; e.seatedAt = now; e.calledSlot = null; e.calledAt = null; }
+        log(s, now, `${lIgn} made ${ign} a co-leader`);
+        effects.push({ e: 'notify', userIds: [uid], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn, colead: true } });
       } else {
-        if (!e.colead) break;
-        delete e.colead;
-        log(s, now, `${e.ign} is no longer a co-leader`);
+        if (!isCoLeader(s, uid)) break;
+        const rest = { ...(s.coLeads ?? {}) };
+        delete rest[uid];
+        s.coLeads = rest;
+        if (e) delete e.colead;
+        log(s, now, `${ign} is no longer a co-leader`);
+      }
+      break;
+    }
+
+    case 'leader_party': {
+      const uid = act.userId;
+      const isLead = uid === s.leaderId;
+      if (!isLead && !isCoLeader(s, uid)) return fail('bad_input');
+      const e = entryOfUser(s, uid);
+      const ign = e?.ign ?? (isLead ? s.leaderIgn : s.coLeads?.[uid]) ?? '';
+      if (act.inParty) {
+        if (e) {
+          if (e.state === 'party') break;
+          e.state = 'party'; e.slotId = null; e.seatedAt = now; e.calledSlot = null; e.calledAt = null;
+        } else {
+          const guild = uid === actor.userId ? actor.profile?.guild ?? null : null;
+          const n = blankEntry(`u:${uid}`, { userId: uid, ign, guild }, now, 0);
+          n.state = 'party'; n.seatedAt = now;
+          s.entries[n.id] = n;
+        }
+        log(s, now, `${ign} joined the party (no spot)`);
+      } else {
+        if (!e) break;
+        if (isLead) s.leaderIgn = e.ign;
+        else s.coLeads = { ...(s.coLeads ?? {}), [uid]: e.ign };
+        delete s.entries[e.id];
+        log(s, now, `${ign} is out of the party and keeps running the queue`);
+        autoCall(s, now, effects);
       }
       break;
     }

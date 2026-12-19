@@ -152,7 +152,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   if (path === '/api/queues' && req.method === 'POST') {
     const profile = profileOf(me);
     if (!profile) return errorJson(400, 'no_profile');
-    const b = await body<{ mapId: string; channel: number; note?: string; leaderTakesSpot?: boolean }>(req);
+    const b = await body<{ mapId: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean }>(req);
     const channel = Math.floor(Number(b?.channel));
     if (!(channel >= 1 && channel <= LIMITS.channelMax)) return errorJson(400, 'bad_channel');
     const map = (await mapList(env)).find((m) => m.id === b?.mapId);
@@ -165,7 +165,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     const stub = env.QUEUE.get(env.QUEUE.idFromName(id));
     const r = await stub.fetch('https://queue/init', {
       method: 'POST',
-      body: JSON.stringify({ id, leader: profile, preset: map, world: me.world, channel, note: clean(b?.note ?? '', LIMITS.noteMax), leaderTakesSpot: b?.leaderTakesSpot !== false }),
+      body: JSON.stringify({ id, leader: profile, preset: map, world: me.world, channel, note: clean(b?.note ?? '', LIMITS.noteMax), leaderTakesSpot: b?.leaderTakesSpot !== false, leaderInParty: b?.leaderInParty !== false }),
     });
     if (!r.ok) return errorJson(500, 'create_failed');
     return json({ id, summary: await r.json() });

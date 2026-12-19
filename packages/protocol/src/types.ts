@@ -87,6 +87,10 @@ export interface QueueState {
   id: string;
   status: QueueStatus;
   leaderId: string;
+  /** The leader's IGN, kept here because the leader may be out of the party (no entry). */
+  leaderIgn?: string;
+  /** Co-leaders (user id → IGN). They may be in the party or not. */
+  coLeads?: Record<string, string>;
   settings: QueueSettings;
   slots: Record<string, Slot>;
   entries: Record<string, Entry>;

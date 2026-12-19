@@ -8,6 +8,7 @@ import {
   memberView,
   projectFor,
   QueueSync,
+  leaderIgnOf,
   spotType,
   spotTypes,
   VIEW_DIFF_DEPTH,
@@ -568,7 +569,8 @@ describe('co-leaders', () => {
     s = run(s, 'a', { a: 'join' }).state;
     const r = run(s, 'lead', { a: 'add_member', userId: 'c', colead: true }, { memberProfile: prof('c') });
     s = r.state;
-    expect(e(s, 'c')).toMatchObject({ state: 'party', slotId: null, colead: true });
+    expect(e(s, 'c')).toMatchObject({ state: 'party', slotId: null });
+    expect(s.coLeads).toEqual({ c: 'Pc' });
     expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['c'], note: expect.objectContaining({ k: 'added', colead: true }) }));
     // All spots but the leader's stay open: 3 slots, co-leader takes none.
     expect(freeSlots(s).length).toBe(2);
@@ -586,9 +588,10 @@ describe('co-leaders', () => {
     let s = q();
     s = run(s, 'a', { a: 'join' }).state;
     s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
-    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: null, colead: true });
+    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: null });
+    expect(s.coLeads?.a).toBe('Pa');
     s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: false }).state;
-    expect(e(s, 'a').colead).toBeUndefined();
+    expect(s.coLeads?.a).toBeUndefined();
     expect(err(s, 'a', { a: 'call_next' })).toBe('not_leader');
     s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
     s = run(s, 'a', { a: 'leave' }).state;
@@ -655,5 +658,40 @@ describe('swap', () => {
     expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['c'], note: expect.objectContaining({ k: 'called', slotTag: 'Octo 2' }) }));
     expect(err(s, 'lead', { a: 'swap', outEntryId: 'u:lead', inEntryId: 'u:b' })).toBe('leader_cannot_leave');
     expect(err(s, 'b', { a: 'swap', outEntryId: 'u:c', inEntryId: 'u:b' })).toBe('not_leader');
+  });
+});
+
+describe('leaders outside the party', () => {
+  it('a leader can run the queue from outside the party, and step back in', () => {
+    let s = createQueue('q2', prof('lead'), preset, { world: 'Classic', channel: 7, leaderInParty: false }, ctx());
+    expect(e(s, 'lead')).toBeUndefined();
+    expect(freeSlots(s).length).toBe(3);
+    expect(leaderIgnOf(s)).toBe('Plead');
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect(e(s, 'a').state).toBe('called');
+    s = run(s, 'lead', { a: 'leader_party', userId: 'lead', inParty: true }).state;
+    expect(e(s, 'lead')).toMatchObject({ state: 'party', slotId: null });
+    s = run(s, 'lead', { a: 'leader_party', userId: 'lead', inParty: false }).state;
+    expect(e(s, 'lead')).toBeUndefined();
+  });
+  it('co-leaders can be outside the party; leaders can move each other out; the role stays', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'add_member', userId: 'c', colead: true, outOfParty: true }, { memberProfile: prof('c') }).state;
+    expect(e(s, 'c')).toBeUndefined();
+    expect(s.coLeads).toEqual({ c: 'Pc' });
+    expect(projectFor(s, { userId: 'c', ign: null, watchParty: false, isSubscriber: false, now: t }, 0).role).toBe('leader');
+    // The co-leader takes the leader out of the party (freeing the leader's spot).
+    s = run(s, 'c', { a: 'leader_party', userId: 'lead', inParty: false }).state;
+    expect(e(s, 'lead')).toBeUndefined();
+    expect(freeSlots(s).length).toBe(3);
+    // A co-leader in the party who leaves keeps the role.
+    s = run(s, 'c', { a: 'leader_party', userId: 'c', inParty: true }).state;
+    s = run(s, 'c', { a: 'leave' }).state;
+    expect(s.coLeads?.c).toBe('Pc');
+    // Stop co-leading by user id (they're outside the party).
+    s = run(s, 'lead', { a: 'set_colead', userId: 'c', on: false }).state;
+    expect(s.coLeads?.c).toBeUndefined();
+    expect(err(s, 'lead', { a: 'leader_party', userId: 'a', inParty: true })).toBe('bad_input');
   });
 });

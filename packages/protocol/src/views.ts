@@ -18,7 +18,7 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
     out[e.id] = {
       ign: e.ign,
       guild: e.guild,
-      slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : e.colead ? 'co-leader' : 'in party, no spot',
+      slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : e.userId && isCoLeader(s, e.userId) ? 'co-leader' : 'in party, no spot',
       seatedAt: e.seatedAt,
       trainingMin: e.trainingMin,
       fill: e.fill,

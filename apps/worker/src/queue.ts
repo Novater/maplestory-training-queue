@@ -100,8 +100,8 @@ export class QueueObject extends DurableObject<Env> {
     const url = new URL(req.url);
     if (url.pathname === '/init' && req.method === 'POST') {
       if (this.state) return new Response('exists', { status: 409 });
-      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string; leaderTakesSpot?: boolean };
-      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note, leaderTakesSpot: b.leaderTakesSpot !== false }, { now: Date.now(), newId: () => randomId(8) });
+      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean };
+      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note, leaderTakesSpot: b.leaderTakesSpot !== false, leaderInParty: b.leaderInParty !== false }, { now: Date.now(), newId: () => randomId(8) });
       this.v = 1;
       this.save(null, s);
       this.state = s;
@@ -367,11 +367,13 @@ export class QueueObject extends DurableObject<Env> {
         stmts.push(db.prepare('INSERT INTO guild_seats (queue_id, world, channel, guild, n) VALUES (?, ?, ?, ?, ?)').bind(s.id, s.settings.world, s.settings.channel, g, n));
     }
     // Who is in the queue, so a client can find "my queue" when it starts.
-    const members = (q: QueueState | null) => (q && q.status !== 'closed' ? Object.values(q.entries).map((e) => e.userId).filter(Boolean).sort().join(',') : '');
+    // Everyone in the queue, plus the leader and co-leaders even when they're outside the party.
+    const ids = (q: QueueState) => [...new Set([...Object.values(q.entries).map((e) => e.userId).filter((u): u is string => !!u), q.leaderId, ...Object.keys(q.coLeads ?? {})])].sort();
+    const members = (q: QueueState | null) => (q && q.status !== 'closed' ? ids(q).join(',') : '');
     if (members(prev) !== members(s)) {
       stmts.push(db.prepare('DELETE FROM queue_members WHERE queue_id = ?').bind(s.id));
       if (s.status !== 'closed')
-        for (const e of Object.values(s.entries)) if (e.userId) stmts.push(db.prepare('INSERT OR IGNORE INTO queue_members (queue_id, user_id) VALUES (?, ?)').bind(s.id, e.userId));
+        for (const u of ids(s)) stmts.push(db.prepare('INSERT OR IGNORE INTO queue_members (queue_id, user_id) VALUES (?, ?)').bind(s.id, u));
     }
     if (s.status === 'closed' && prev?.status !== 'closed') {
       stmts.push(db.prepare('DELETE FROM subscriptions WHERE queue_id = ?').bind(s.id));

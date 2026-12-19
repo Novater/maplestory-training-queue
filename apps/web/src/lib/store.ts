@@ -100,9 +100,9 @@ export async function setSubscribed(queueId: string, on: boolean) {
   }
 }
 
-export async function createQueue(mapId: string, channel: number, note: string, leaderTakesSpot = true): Promise<string | null> {
+export async function createQueue(mapId: string, channel: number, note: string, leaderTakesSpot = true, leaderInParty = true): Promise<string | null> {
   try {
-    const r = await api<{ id: string }>('/api/queues', { method: 'POST', json: { mapId, channel, note, leaderTakesSpot } });
+    const r = await api<{ id: string }>('/api/queues', { method: 'POST', json: { mapId, channel, note, leaderTakesSpot, leaderInParty } });
     me.value = { ...me.value!, currentQueueId: r.id };
     return r.id;
   } catch (e) {
