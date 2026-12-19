@@ -19,6 +19,7 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
       ign: e.ign,
       job: e.job,
       level: e.level,
+      guild: e.guild,
       slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : '',
       seatedAt: e.seatedAt,
       trainingMin: e.trainingMin,
@@ -31,6 +32,7 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
       ign: e.ign,
       job: e.job,
       level: e.level,
+      guild: e.guild,
       slotTag: e.calledSlot && s.slots[e.calledSlot] ? s.slots[e.calledSlot].tag : '',
       seatedAt: null, // on the way
       trainingMin: e.trainingMin,

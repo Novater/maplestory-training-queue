@@ -310,7 +310,7 @@ function PartyList({ v }: { v: MemberView }) {
       </button>
       {open && rows.map((p) => (
         <div class="party-row">
-          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{p.ign}</b><span class="muted"> · {p.slotTag}{p.leader ? ' · leader' : ''}{p.fill ? ' · fill' : ''}</span></span>
+          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{p.ign}</b><span class="muted">{p.guild ? ` · ${p.guild}` : ''} · {p.slotTag}{p.leader ? ' · leader' : ''}{p.fill ? ' · fill' : ''}</span></span>
           <span class="mono">{p.seatedAt ? duration(now - p.seatedAt).replace(' min', ' min') : 'on the way'}{p.seatedAt && p.trainingMin ? <span class="muted"> / {plannedLabel(p.trainingMin)}</span> : null}</span>
         </div>
       ))}
@@ -378,7 +378,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : ''}</div><div class="r__meta">{sl.tag} · {h.job} {h.level}</div></div>
+            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : ''}</div><div class="r__meta">{sl.tag} · {h.job} {h.level}{h.guild ? ` · ${h.guild}` : ''}</div></div>
             {h.fill ? (
               <>
                 <span class="pill">Fill · {inFor}</span>
@@ -403,7 +403,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}</span>
-          <span class="muted small">{e.job} {e.level} · {shortDur(now - e.joinedAt)}</span>
+          <span class="muted small">{e.job} {e.level}{e.guild ? ` · ${e.guild}` : ''} · {shortDur(now - e.joinedAt)}</span>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>
       ))}
@@ -442,7 +442,7 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
   return (
     <div class={`called${left <= 0 ? ' late' : ''}`}>
       <div class="row">
-        <div class="grow"><div class="r__name">{e.ign} · {e.job} {e.level}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
+        <div class="grow"><div class="r__name">{e.ign} · {e.job} {e.level}{e.guild ? ` · ${e.guild}` : ''}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
         <span class={`mono${left <= 0 ? ' late' : ''}`}>{left > 0 ? mmss(left) : 'Late'}</span>
       </div>
       <div class="brow">

@@ -369,7 +369,7 @@ export function WhosTraining({ v, openByDefault = false }: { v: MemberView; open
       </button>
       {open && rows.map((m) => (
         <div class="party-row">
-          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{m.ign}</b><span class="muted"> · {m.slotTag}{m.leader ? ' · leader' : ''}{m.fill ? ' · fill' : ''}</span></span>
+          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{m.ign}</b><span class="muted">{m.guild ? ` · ${m.guild}` : ''} · {m.slotTag}{m.leader ? ' · leader' : ''}{m.fill ? ' · fill' : ''}</span></span>
           <span class="muted mono">{m.seatedAt ? duration(now - m.seatedAt) : 'on the way'}{m.seatedAt && m.trainingMin ? ` of ${plannedLabel(m.trainingMin)}` : ''}</span>
         </div>
       ))}

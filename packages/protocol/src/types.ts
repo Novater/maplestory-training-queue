@@ -97,6 +97,7 @@ export interface PartyMember {
   ign: string;
   job: string;
   level: number;
+  guild: string | null;
   slotTag: string;
   seatedAt: number | null;
   trainingMin: number | null;
