@@ -75,7 +75,7 @@ export function Overlay() {
         <Body m={m} expanded={settings.expanded} setDlg={setDlg} />
       </div>
       {isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
-        : <div class="ov__foot"><span>Browser overlay</span><span>Leader keys: N S X P A</span></div>}
+        : null}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status">{snack.value.text}</div>}
     </div>
@@ -349,8 +349,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         <div class="ov__sec"><span>{party}/{slots.length} seated · {line.length} waiting</span><span>{s.status !== 'open' ? s.status : ''}</span></div>
         {called.map((e) => <CalledRow key={e.id} e={e} s={s} now={now} />)}
         <div class="brow">
-          <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next <kbd>· N</kbd></button>
-          {free[0] && <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: free[0].id })}>Ping fill <kbd>· P</kbd></button>}
+          <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next<Key k="N" /></button>
+          {free[0] && <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: free[0].id })}>Ping for fill<Key k="P" /></button>}
         </div>
       </>
     );
@@ -368,7 +368,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
               <span class="r__edge r__edge--open" />
               <div class="r__main"><div class="r__name">{sl.tag} · open</div><div class="r__meta">{pinging ? `Fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Line has ${line.length} · ${subscribers} subscribed`}</div></div>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
-                : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill · P</button>}
+                : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
             </div>
           );
         }
@@ -409,8 +409,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
       ))}
       {line.length > 8 && <p class="small muted">+{line.length - 8} more</p>}
       <div class="brow">
-        <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next · N</button>
-        <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player · A</button>
+        <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next<Key k="N" /></button>
+        <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player<Key k="A" /></button>
       </div>
       <div class="brow">
         {s.status === 'open' ? <button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'paused' })}>Pause</button>
@@ -446,12 +446,15 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
         <span class={`mono${left <= 0 ? ' late' : ''}`}>{left > 0 ? mmss(left) : 'Late'}</span>
       </div>
       <div class="brow">
-        <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat · S</button>
-        <button class="b b--out" type="button" onClick={() => act({ a: 'no_show', entryId: e.id })}>No-show · X</button>
+        <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat<Key k="S" /></button>
+        <button class="b b--out" type="button" onClick={() => act({ a: 'no_show', entryId: e.id })}>No-show<Key k="X" /></button>
       </div>
     </div>
   );
 }
+
+/** The key that does the same thing while the overlay has focus. */
+const Key = ({ k }: { k: string }) => <span class="b__key">(shortcut: {k})</span>;
 
 const shortDur = (ms: number) => duration(ms).replace(' min', 'm').replace(' h ', 'h ');
 
