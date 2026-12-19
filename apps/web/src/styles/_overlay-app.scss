@@ -110,6 +110,7 @@ a { color: $accent; }
 .ov__browserbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; background: rgba(255, 176, 116, 0.16); border-bottom: 1px solid $line; }
 // In a picture-in-picture window the panel fills the window on a solid dark backdrop.
 body.pip, body.browser { background: #1e2026; }
+body.browser .ov.browser { margin: 0 auto; }
 body.browser .ov { --alpha: 0.92 !important; }
 body.pip .ov { border-radius: 0; border: 0; max-width: none; margin: 0; }
 .popped { font: 14px Roboto, system-ui, sans-serif; color: #333; text-shadow: none; padding: 24px; }

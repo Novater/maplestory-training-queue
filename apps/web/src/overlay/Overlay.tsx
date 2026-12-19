@@ -15,7 +15,9 @@ import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, RemoveDia
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
-const canPopOut = !isTauri && 'documentPictureInPicture' in window;
+/** Already inside the always-on-top window opened from the web app. */
+const inPip = new URLSearchParams(location.search).get('pip') === '1';
+const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
 type Dlg = null | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
 
@@ -68,7 +70,7 @@ export function Overlay() {
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
       <Stale />
-      {!isTauri && m && hostWin.value === window && <BrowserBar />}
+      {!isTauri && !inPip && m && hostWin.value === window && <BrowserBar />}
       <div class="ov__body">
         <Body m={m} expanded={settings.expanded} setDlg={setDlg} />
       </div>

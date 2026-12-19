@@ -97,14 +97,14 @@ function AlertCard({ a }: { a: Alert }) {
 function OverlayChoice({ onClose }: { onClose: () => void }) {
   const url = me.value?.overlayDownloadUrl;
   const openBrowser = () => {
-    window.open('/overlay.html', 'tq-overlay', 'popup,width=400,height=560');
+    void openOverlayWindow();
     onClose();
   };
   return (
     <Dialog title="Show the queue over the game" onClose={onClose} actions={<Button kind="text" onClick={onClose}>Close</Button>}>
       <div class="choice">
         <div class="choice__head"><b>In your browser</b><span class="chip">No install</span></div>
-        <p class="small muted">Opens a small overlay window. In Chrome or Edge, press <b>Pop out</b> to keep it on top of the game. It’s a solid window, not see-through, and has no global hotkeys.</p>
+        <p class="small muted">Opens a small window that stays on top of the game (Chrome and Edge; other browsers get a normal window). It’s solid, not see-through, and has no global hotkeys.</p>
         <Button onClick={openBrowser}>Open browser overlay</Button>
       </div>
       <div class="choice">
@@ -115,4 +115,25 @@ function OverlayChoice({ onClose }: { onClose: () => void }) {
       <p class="small muted">Either way, play the game in windowed or borderless mode. The overlay never reads or touches the game.</p>
     </Dialog>
   );
+}
+
+/**
+ * Opens the overlay in an always-on-top mini window (Document Picture-in-Picture) in one
+ * click, with the overlay page inside it. Browsers without it get a small popup window.
+ */
+async function openOverlayWindow() {
+  const dpip = (window as unknown as { documentPictureInPicture?: { window: Window | null; requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
+  if (!dpip) {
+    window.open('/overlay.html', 'tq-overlay', 'popup,width=400,height=560');
+    return;
+  }
+  dpip.window?.close();
+  const win = await dpip.requestWindow({ width: 380, height: 480 });
+  win.document.title = 'Training queue';
+  win.document.body.style.cssText = 'margin:0;background:#1e2026;overflow:hidden';
+  const frame = win.document.createElement('iframe');
+  frame.src = `${location.origin}/overlay.html?pip=1`;
+  frame.title = 'Training queue overlay';
+  frame.style.cssText = 'border:0;width:100vw;height:100vh;display:block';
+  win.document.body.append(frame);
 }
