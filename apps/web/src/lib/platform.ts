@@ -13,7 +13,7 @@ export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
 export const isTauri = !!tauri;
 
 const SETTINGS_KEY = 'tq.settings';
-export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; sound: boolean; v?: number }
+export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean }
 
 /** v2: the overlay opens in the expanded view; a compact choice saved since then is kept. */
 export function loadSettings(): LocalSettings {

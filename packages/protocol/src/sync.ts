@@ -71,6 +71,9 @@ export class QueueSync {
     return this.seq;
   }
 
+  /** Forget one pending action that was never sent (undo). */
+  cancel(seq: number) { this.pending = this.pending.filter((p) => p.seq !== seq); }
+
   /** Drop pending actions, e.g. after a reconnect (the server never saw them). */
   clearPending() { this.pending = []; }
 

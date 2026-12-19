@@ -267,3 +267,5 @@ button { font-family: inherit; }
 .late { color: #c5221f; }
 .copyname { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: copy; text-align: left; }
 .copyname:hover { text-decoration: underline dotted; color: #1a73e8; }
+.snack { display: flex; align-items: center; gap: 16px; }
+.snack__act { background: none; border: 0; color: #8ab4f8; font: inherit; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; padding: 4px 8px; }

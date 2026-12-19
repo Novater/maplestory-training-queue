@@ -61,7 +61,7 @@ function TopBar() {
 
 function Snack() {
   const s = snack.value;
-  return s ? <div class="snack" role="status" key={s.id}>{s.text}</div> : null;
+  return s ? <div class="snack" role="status" key={s.id}><span>{s.text}</span>{s.action && <button class="snack__act" type="button" onClick={() => s.action?.run()}>{s.action.label}</button>}</div> : null;
 }
 
 /** Calls and fill pings from any queue, shown wherever the player is in the app. */

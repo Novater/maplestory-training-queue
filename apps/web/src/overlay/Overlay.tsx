@@ -1,14 +1,14 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
-import type { Entry, MemberView, QueueState } from '@tq/protocol';
+import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
-import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
+import { chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
-  type Alert, acceptFill, act, callNextAndCopy, copyName, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
+  type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyName, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   offlineCount, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { CopyName, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
@@ -27,6 +27,24 @@ export function Overlay() {
   const [dlg, setDlg] = useState<Dlg>(null);
   const panel = useRef<HTMLDivElement>(null);
   const update = (p: Partial<typeof settings>) => { const n = { ...settings, ...p }; setSettings(n); saveSettings(n); };
+  const leading = shown.value?.role === 'leader';
+  // Fit the pop-out window to its content after each click or key (resizing needs a user action).
+  useEffect(() => {
+    if (isTauri) return;
+    const fit = () => window.setTimeout(() => {
+      const el = panel.current;
+      if (!el) return;
+      const host = inPip ? window.parent : window;
+      try {
+        const want = Math.min(host.screen.availHeight - 40, Math.max(260, Math.ceil(el.getBoundingClientRect().height) + 2));
+        if (Math.abs(host.innerHeight - want) > 24) host.resizeTo(host.outerWidth, want + (host.outerHeight - host.innerHeight));
+      } catch { /* not allowed here (a normal tab) */ }
+    }, 80);
+    document.addEventListener('pointerup', fit, true);
+    document.addEventListener('keyup', fit, true);
+    return () => { document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); };
+  }, []);
+  useEffect(() => { if (leading) showKeys.value = settings.hints ?? leadSessions() <= 5; }, [leading, settings.hints]);
 
   // Follow "my queue": the overlay keeps at most two sockets, the inbox and this queue.
   const m = me.value;
@@ -79,7 +97,7 @@ export function Overlay() {
         : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span><span class="ov__foot-tag">Queue</span></div>
         : null}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
-      {snack.value && <div class="snack" role="status">{snack.value.text}</div>}
+      {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}
     </div>
   );
 }
@@ -106,7 +124,7 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
       ) : v.role === 'leader' ? (
         <LeaderPanel s={v.state} subscribers={v.subscribers} expanded={expanded} setDlg={setDlg} />
       ) : (
-        <MemberPanel v={v.state} />
+        <MemberPanel v={v.state} expanded={expanded} />
       )}
     </>
   );
@@ -231,12 +249,22 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
               <div class="r__meta">{x.leaderIgn} · {x.party}/{x.slots} · {x.waiting} waiting</div>
             </div>
             <button class="ib" type="button" aria-label={sub ? 'Unsubscribe' : 'Subscribe for fill pings'} title={sub ? 'Subscribed' : 'Subscribe for fill pings'} onClick={() => void setSubscribed(x.id, !sub)}><Icon name={sub ? 'bell-on' : 'bell'} small /></button>
-            <button class="b b--acc" type="button" onClick={() => {
-              if ((x.types?.length ?? 0) > 1) setChoosing(choosing === x.id ? null : x.id);
-              else { openQueue(x.id); joinWhenReady(x.id, null); }
-            }}>Join</button>
+            {(() => {
+              const many = (x.types?.length ?? 0) > 1;
+              const last = lastWant();
+              const known = many && last && x.types!.some((t) => t.toLowerCase() === last.toLowerCase()) ? x.types!.find((t) => t.toLowerCase() === last.toLowerCase())! : null;
+              return (
+                <>
+                  <button class="b b--acc" type="button" title={known ? `Join for ${known} (your last choice)` : undefined} onClick={() => {
+                    if (many && !known) setChoosing(choosing === x.id ? null : x.id);
+                    else { openQueue(x.id); joinWhenReady(x.id, known); }
+                  }}>{known ? `Join · ${known}` : 'Join'}</button>
+                  {known && <button class="ib" type="button" aria-label="Choose a different spot type" title="Choose a different spot type" onClick={() => setChoosing(choosing === x.id ? null : x.id)}><Icon name="down" small /></button>}
+                </>
+              );
+            })()}
           </div>
-          {choosing === x.id && <WantPick types={x.types!} onPick={(w) => { setChoosing(null); openQueue(x.id); joinWhenReady(x.id, w); }} />}
+          {choosing === x.id && <WantPick types={x.types!} onPick={(w) => { setChoosing(null); rememberWant(w); openQueue(x.id); joinWhenReady(x.id, w); }} />}
           </Fragment>
         );
       })}
@@ -261,9 +289,11 @@ function joinWhenReady(id: string, want: string | null) {
 
 // ---------- member (O1): your place, and nothing else unless asked ----------
 
-function MemberPanel({ v }: { v: MemberView }) {
+function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
   const e = v.me;
   const st = v.settings;
+  usePlayerAlerts(v);
+  const [showBoard, setShowBoard] = useState(false);
   if (!e && v.claim && v.status !== 'closed') {
     return (
       <>
@@ -277,7 +307,7 @@ function MemberPanel({ v }: { v: MemberView }) {
     return (
       <>
         <p class="small muted">You’re not in this queue{v.status !== 'open' ? ` (${v.status})` : ''}.</p>
-        {v.status === 'open' && types.length > 1 && <WantPick types={types} onPick={(w) => act({ a: 'join', want: w })} />}
+        {v.status === 'open' && types.length > 1 && <WantPick types={types} onPick={(w) => { rememberWant(w); act({ a: 'join', want: w }); }} />}
         <div class="brow">
           {v.status === 'open' && types.length <= 1 && <button class="b b--acc" type="button" onClick={() => act({ a: 'join' })}>Join</button>}
           <button class="b b--out" type="button" onClick={() => { closeQueue(); me.value = { ...me.value!, currentQueueId: null }; }}>Back</button>
@@ -314,10 +344,40 @@ function MemberPanel({ v }: { v: MemberView }) {
           <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave party</button>
         </div>
       )}
-      <PartyList v={v} />
+      {expanded || showBoard ? <PartyList v={v} /> : (
+        <button class="toggle-row" type="button" onClick={() => setShowBoard(true)}><span class="grow" style={{ textAlign: 'left' }}>Show party and line</span><Icon name="down" small /></button>
+      )}
     </>
   );
 }
+
+/** For players: a chime when you reach #1, and 5 minutes before your training time ends. */
+function usePlayerAlerts(v: MemberView) {
+  const e = v.me;
+  const prevPos = useRef<number | null>(null);
+  const warned = useRef<string | null>(null);
+  useTick(!!e && e.state === 'party' && !!e.trainingMin, 15_000);
+  useEffect(() => {
+    if (prevPos.current !== null && prevPos.current > 1 && v.myPos === 1) {
+      chime(); toast('You’re #1 in line: you’re next!');
+    }
+    prevPos.current = v.myPos;
+  }, [v.myPos]);
+  useEffect(() => {
+    if (!e || e.state !== 'party' || !e.trainingMin || !e.seatedAt) return;
+    const left = e.seatedAt + e.trainingMin * 60_000 - serverNow();
+    const key = `${e.id}:${e.trainingMin}`;
+    if (left > 0 && left <= 5 * 60_000 && warned.current !== key) {
+      warned.current = key;
+      chime(); toast(`About ${Math.max(1, Math.ceil(left / 60_000))} min left of your training time`);
+    }
+  });
+}
+
+/** The spot type a player last queued for, so Join can be one tap. */
+const WANT_KEY = 'tq.want';
+function lastWant(): string | null { try { return localStorage.getItem(WANT_KEY); } catch { return null; } }
+function rememberWant(w: string | null) { try { if (w) localStorage.setItem(WANT_KEY, w); else localStorage.removeItem(WANT_KEY); } catch { /* private mode */ } }
 
 function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
   useTick(true);
@@ -333,6 +393,7 @@ function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
         {e.ack ? <button class="b b--dark" type="button" disabled>On my way ✓</button> : <button class="b b--dark" type="button" onClick={() => act({ a: 'ack' })}>On my way</button>}
         <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
       </div>
+      <button class="b b--out" type="button" title="Copy the leader's name to whisper them" onClick={() => copyName(v.leaderIgn)}>Copy leader’s name ({v.leaderIgn})</button>
     </div>
   );
 }
@@ -393,6 +454,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const called = calledEntries(s);
   const free = freeSlots(s);
   const owner = me.value?.userId === s.leaderId; // co-leaders see this panel too
+  useDueAlerts(s);
   const lead = entryOfUser(s, s.leaderId);
 
   useTick(called.length > 0 || Object.values(s.entries).some((e) => e.covering));
@@ -402,8 +464,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [lineDrag, setLineDrag] = useState<string | null>(null);
-  const [swapFor, setSwapFor] = useState<string | null>(null);
-  const [timeFor, setTimeFor] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [sub, setSub] = useState<'time' | 'swap' | null>(null);
   const etas = lineEtas(s, serverNow());
   const [lineOver, setLineOver] = useState<number | null>(null);
   const dropProps = (slotId: string, holderId: string | null, holderState: string | null) => {
@@ -416,7 +478,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
       onDrop: (e: DragEvent) => {
         e.preventDefault(); setOverId(null);
         if (seat) act({ a: 'seat', entryId: lineDrag!, slotId });
-        else if (swap) act({ a: 'swap', outEntryId: holderId!, inEntryId: lineDrag! });
+        else if (swap) actUndoable([{ a: 'swap', outEntryId: holderId!, inEntryId: lineDrag! }], 'Swapped');
         else if (ok) act({ a: 'move_slot', entryId: dragId!, slotId });
         setDragId(null); setLineDrag(null);
       },
@@ -480,9 +542,16 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         const isLead = h.userId === s.leaderId;
         const isMe = isLead && owner;
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
+        const open = menuFor === h.id;
+        const due = !!(h.trainingMin && h.seatedAt && leftLabel(h.seatedAt + h.trainingMin * 60_000, now).late);
+        const toggle = (e: MouseEvent) => {
+          if ((e.target as HTMLElement).closest('button, select, a')) return; // buttons in the row do their own thing
+          setMenuFor(open ? null : h.id); setSub(null);
+        };
         return (
           <Fragment key={sl.id}>
-          <div {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
+          <div {...dropProps(sl.id, h.id, h.state)} class={`${dropProps(sl.id, h.id, h.state).class} r--tap${open ? ' r--open' : ''}${due ? ' r--due' : ''}`} onClick={toggle}
+            draggable title="Tap for options · drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
             <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
@@ -498,21 +567,31 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
                 <button class="b b--out" type="button" onClick={() => act({ a: 'release_fill', entryId: h.id })}>Release</button>
               </>
             ) : (
-              <button class={`r__right r__time${h.trainingMin && h.seatedAt && leftLabel(h.seatedAt + h.trainingMin * 60_000, now).late ? ' late' : ''}`} type="button" title="Set or extend the expected training time" onClick={() => setTimeFor(timeFor === h.id ? null : h.id)}>
-                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${isLead ? 'Leader · ' : ''}${inFor} · set time`}
-              </button>
+              <span class={`r__right${due ? ' late' : ''}`}>{h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${isLead ? 'Leader · ' : ''}${inFor}`}</span>
             )}
-            {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => act({ a: 'leader_spot', slotId: null })}>Step out</button>}
-            {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Someone covers this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
-            {!isLead && !h.covering && <button class={`ib${swapFor === h.id ? ' ib--on' : ''}`} type="button" aria-label={`Swap ${h.ign} out`} title="Swap out for someone (or drag someone from the line onto this row)" onClick={() => setSwapFor(swapFor === h.id ? null : h.id)}><Icon name="swap" small /></button>}
-            {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
+            <Icon name={open ? 'up' : 'down'} small />
           </div>
-          {timeFor === h.id && <TrainingPick compact e={h} now={now} onDone={() => setTimeFor(null)} />}
-          {swapFor === h.id && (
+          {open && (
+            <div class="row-menu">
+              {!h.covering && <button class={`b ${sub === 'time' ? 'b--you' : 'b--out'}`} type="button" onClick={() => setSub(sub === 'time' ? null : 'time')}>Time</button>}
+              {!h.covering && !h.fill && <button class="b b--out" type="button" onClick={() => { setMenuFor(null); setDlg({ k: 'cover', e: h }); }}>Cover</button>}
+              {!isLead && !h.covering && <button class={`b ${sub === 'swap' ? 'b--you' : 'b--out'}`} type="button" onClick={() => setSub(sub === 'swap' ? null : 'swap')}>Swap</button>}
+              {!isLead && !h.covering && <button class="b b--err" type="button" onClick={() => { setMenuFor(null); removeAndCall(s, h); }}>Remove</button>}
+              {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_spot', slotId: null }); }}>Step out</button>}
+              {owner && !isLead && h.userId && !h.fill && (
+                <>
+                  <button class="b b--out" type="button" onClick={() => { setMenuFor(null); act({ a: 'set_colead', entryId: h.id, on: !isCoLeader(s, h.userId!) }); }}>{isCoLeader(s, h.userId) ? 'Stop co-lead' : 'Co-leader'}</button>
+                  <button class="b b--out" type="button" onClick={() => { if (confirm(`Make ${h.ign} the leader? You lose the leader controls.`)) { setMenuFor(null); act({ a: 'transfer_leader', entryId: h.id }); } }}>Make leader</button>
+                </>
+              )}
+            </div>
+          )}
+          {open && sub === 'time' && <TrainingPick compact e={h} now={now} onDone={() => { setSub(null); setMenuFor(null); }} />}
+          {open && sub === 'swap' && (
             <div class="want-pick">
               <span class="small muted">Swap {h.ign} for:</span>
-              {line.map((w, i) => <button class="b b--acc" type="button" onClick={() => { act({ a: 'swap', outEntryId: h.id, inEntryId: w.id }); setSwapFor(null); }}>#{i + 1} {w.ign}</button>)}
-              <button class="b b--out" type="button" onClick={() => { setSwapFor(null); setDlg({ k: 'add', replace: h }); }}>Someone else…</button>
+              {line.map((w, i) => <button class="b b--acc" type="button" onClick={() => { setMenuFor(null); actUndoable([{ a: 'swap', outEntryId: h.id, inEntryId: w.id }], `Swapped ${h.ign} out for ${w.ign}`); }}>#{i + 1} {w.ign}</button>)}
+              <button class="b b--out" type="button" onClick={() => { setMenuFor(null); setDlg({ k: 'add', replace: h }); }}>Someone else…</button>
             </div>
           )}
           </Fragment>
@@ -543,29 +622,10 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         // Pausing is done on the web page; if it's paused, offer a way back here.
         <div class="brow"><button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'open' })}>Paused · Resume</button></div>
       )}
-      {owner && <HandOff s={s} />}
     </>
   );
 }
 
-function HandOff({ s }: { s: QueueState }) {
-  const members = partyEntries(s).filter((e) => e.userId && e.userId !== s.leaderId);
-  const [pick, setPick] = useState('');
-  if (!members.length) return null;
-  return (
-    <div class="row">
-      <select class="select grow" style={{ height: '22px' }} aria-label="Party member" value={pick} onChange={(e) => setPick((e.target as HTMLSelectElement).value)}>
-        <option value="">Party member…</option>
-        {members.map((e) => <option value={e.id}>{e.ign}{isCoLeader(s, e.userId!) ? ' (co-leader)' : ''}</option>)}
-      </select>
-      <button class="b b--you" type="button" disabled={!pick} title="Co-leaders get the leader controls"
-        onClick={() => { const m = members.find((m) => m.id === pick); if (m) act({ a: 'set_colead', entryId: m.id, on: !isCoLeader(s, m.userId!) }); setPick(''); }}>
-        {(() => { const m = members.find((x) => x.id === pick); return m && isCoLeader(s, m.userId!) ? 'Stop co-lead' : 'Co-leader'; })()}
-      </button>
-      <button class="b b--out" type="button" disabled={!pick} onClick={() => { if (confirm('Hand off leadership? You lose the leader controls.')) act({ a: 'transfer_leader', entryId: pick }); setPick(''); }}>Make leader</button>
-    </div>
-  );
-}
 
 function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
   const left = (e.calledAt ?? 0) + s.settings.graceSec * 1000 - now;
@@ -579,7 +639,7 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
       </div>
       <div class="brow">
         <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat<Key k="S" /></button>
-        <button class="b b--out" type="button" onClick={() => act({ a: 'no_show', entryId: e.id })}>No-show<Key k="X" /></button>
+        <button class="b b--out" type="button" onClick={() => actUndoable([{ a: 'no_show', entryId: e.id }], `${e.ign} marked no-show`)}>No-show<Key k="X" /></button>
       </div>
     </div>
   );
@@ -597,15 +657,48 @@ function WantPick({ types, onPick }: { types: string[]; onPick: (want: string | 
   );
 }
 
-/** One click: take the player out of the party and call the next in line to that spot. */
-function removeAndCall(s: QueueState, h: Entry) {
-  const next = waitingLine(s)[0];
-  act({ a: 'remove_from_party', entryId: h.id, reason: 'done' });
-  if (next && h.slotId) act({ a: 'call_next', slotId: h.slotId });
-  toast(next ? `Removed ${h.ign}, called ${next.ign}` : `Removed ${h.ign}. Nobody waiting to call.`);
+/** Chime once when a seated player's training time runs out, or a called player passes their timer. */
+function useDueAlerts(s: QueueState) {
+  const told = useRef(new Set<string>());
+  useTick(true, 5_000);
+  const now = serverNow();
+  useEffect(() => {
+    const due: string[] = [];
+    for (const e of Object.values(s.entries)) {
+      if (e.state === 'party' && e.trainingMin && e.seatedAt && now > e.seatedAt + e.trainingMin * 60_000) due.push(`t:${e.id}:${e.trainingMin}`);
+      if (e.state === 'called' && e.calledAt && now > e.calledAt + s.settings.graceSec * 1000) due.push(`c:${e.id}:${e.calledAt}`);
+    }
+    const fresh = due.filter((k) => !told.current.has(k));
+    if (fresh.length) {
+      chime();
+      const names = fresh.map((k) => s.entries[k.split(':')[1]]?.ign).filter(Boolean);
+      toast(fresh.some((k) => k.startsWith('t:')) ? `Time’s up: ${names.join(', ')}` : `Late: ${names.join(', ')}`);
+    }
+    told.current = new Set(due);
+  });
 }
 
-const Key = ({ k }: { k: string }) => <span class="b__key">(shortcut: {k})</span>;
+/** One click: take the player out of the party and call the next in line to that spot. */
+function removeAndCall(s: QueueState, h: Entry) {
+  const sl = h.slotId ? s.slots[h.slotId] : undefined;
+  const next = sl ? waitingLine(s).find((e) => wantsSlot(e, sl)) : undefined;
+  const acts: Action[] = [{ a: 'remove_from_party', entryId: h.id, reason: 'done' }];
+  if (next && h.slotId) acts.push({ a: 'call_next', slotId: h.slotId });
+  actUndoable(acts, next ? `Removed ${h.ign}, called ${next.ign}` : `Removed ${h.ign}`);
+}
+
+/** Shortcut labels: shown for a leader's first few sessions (or always/never, in settings). */
+const showKeys = signal(true);
+const Key = ({ k }: { k: string }) => (showKeys.value ? <span class="b__key">(shortcut: {k})</span> : null);
+function leadSessions(): number {
+  try {
+    if (!sessionStorage.getItem('tq.leadCounted')) {
+      sessionStorage.setItem('tq.leadCounted', '1');
+      localStorage.setItem('tq.leadSessions', String(Number(localStorage.getItem('tq.leadSessions') ?? 0) + 1));
+    }
+    return Number(localStorage.getItem('tq.leadSessions') ?? 0);
+  } catch { return 0; }
+}
 
 const shortDur = (ms: number) => duration(ms).replace(' min', 'm').replace(' h ', 'h ');
 
@@ -668,6 +761,10 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
             </>
           )}
           <label class="radio-row"><input type="checkbox" checked={settings.sound} onChange={() => update({ sound: !settings.sound })} /><span>Sound on alerts</span></label>
+          {shown.value?.role === 'leader' && (
+            <label class="radio-row"><input type="checkbox" checked={!!shown.value.state.settings.autoSeat} onChange={() => act({ a: 'update', autoSeat: !(shown.value as { state: QueueState }).state.settings.autoSeat })} /><span>Auto-seat <span class="small muted">(seat called players as soon as they tap “On my way”)</span></span></label>
+          )}
+          <label class="radio-row"><input type="checkbox" checked={showKeys.value} onChange={() => update({ hints: !showKeys.value })} /><span>Show keyboard shortcut labels on buttons <span class="small muted">(N call next · S seat · X no-show · P ping · A add)</span></span></label>
           {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
           {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}
           <p class="small muted">Use the game in windowed or borderless mode; no overlay can draw over exclusive fullscreen. The overlay never reads or touches the game.</p>
@@ -683,6 +780,9 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
 /** No-install option: keep the overlay on top of the game in a small always-on-top
  *  browser window (Document Picture-in-Picture, Chrome and Edge). */
 function BrowserBar() {
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('tq.hidePopBar') === '1'; } catch { return false; } });
+  if (hidden) return null;
+  const hide = () => { setHidden(true); try { localStorage.setItem('tq.hidePopBar', '1'); } catch { /* private mode */ } };
   return (
     <div class="ov__browserbar">
       {canPopOut ? (
@@ -693,6 +793,7 @@ function BrowserBar() {
       ) : (
         <span class="grow">To keep this on top of the game, open it in Chrome or Edge, or use the desktop app.</span>
       )}
+      <button class="ib" type="button" aria-label="Hide this tip" title="Hide" onClick={hide}><Icon name="close" small /></button>
     </div>
   );
 }
@@ -733,7 +834,7 @@ function useHotkeys(s: QueueState | null, dlg: Dlg, setDlg: (d: Dlg) => void) {
       const k = e.key.toLowerCase();
       if (k === 'n') callNextAndCopy();
       else if (k === 's' && called) act({ a: 'seat', entryId: called.id });
-      else if (k === 'x' && called) act({ a: 'no_show', entryId: called.id });
+      else if (k === 'x' && called) actUndoable([{ a: 'no_show', entryId: called.id }], `${called.ign} marked no-show`);
       else if (k === 'p') { const f = freeSlots(s)[0]; if (f) setDlg({ k: 'ping', slotId: f.id }); }
       else if (k === 'a') setDlg({ k: 'add' });
       else return;

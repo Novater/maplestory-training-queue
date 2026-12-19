@@ -55,12 +55,12 @@ export async function signOut() {
 
 // ---------- snackbar ----------
 
-export const snack = signal<{ id: number; text: string } | null>(null);
+export const snack = signal<{ id: number; text: string; action?: { label: string; run: () => void } } | null>(null);
 let snackTimer: number | null = null;
-export function toast(text: string) {
-  snack.value = { id: Date.now(), text };
+export function toast(text: string, action?: { label: string; run: () => void }, ms = 4000) {
+  snack.value = { id: Date.now(), text, action };
   if (snackTimer !== null) window.clearTimeout(snackTimer);
-  snackTimer = window.setTimeout(() => (snack.value = null), 4000);
+  snackTimer = window.setTimeout(() => (snack.value = null), ms);
 }
 export const errText = (e: unknown) =>
   e instanceof ApiError ? ERRORS[e.code] ?? `Something went wrong (${e.code}).` : 'Can’t reach the server.';
@@ -186,6 +186,7 @@ function afterSnap() {
 }
 
 export function closeQueue() {
+  flushDeferred();
   queueConn.value?.close();
   batch(() => { queueConn.value = null; queueId.value = null; shown.value = null; });
   sync = null;
@@ -193,7 +194,43 @@ export function closeQueue() {
 }
 
 /** Send an action; it shows at once and rolls back if the queue rejects it. */
+/** Actions shown already but held back for a few seconds so they can be undone. */
+let deferred: { items: Array<{ seq: number; act: Action }>; timer: number } | null = null;
+function flushDeferred() {
+  const d = deferred;
+  if (!d) return;
+  deferred = null;
+  window.clearTimeout(d.timer);
+  const live = queueConn.value;
+  for (const it of d.items) if (!live?.send({ t: 'act', seq: it.seq, act: it.act })) sync?.cancel(it.seq);
+  if (sync) shown.value = sync.shown();
+}
+window.addEventListener('pagehide', flushDeferred);
+
+/** Take actions now, with a few seconds to undo them before they're sent. */
+export function actUndoable(acts: Action[], label: string) {
+  flushDeferred();
+  if (!sync || !queueConn.value) return;
+  const s = sync;
+  const items = acts.map((a) => ({ seq: s.act(a), act: a }));
+  shown.value = s.shown();
+  const d = { items, timer: window.setTimeout(() => { if (deferred === d) flushDeferred(); }, 5000) };
+  deferred = d;
+  toast(label, {
+    label: 'Undo',
+    run: () => {
+      if (deferred !== d) return;
+      window.clearTimeout(d.timer);
+      deferred = null;
+      for (const it of items) s.cancel(it.seq);
+      shown.value = s.shown();
+      toast('Undone');
+    },
+  }, 5000);
+}
+
 export function act(a: Action) {
+  flushDeferred(); // keep the order the leader did things in
   const live = queueConn.value;
   if (!sync || !live) return;
   const seq = sync.act(a);

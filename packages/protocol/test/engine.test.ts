@@ -758,3 +758,18 @@ describe('QueueSync', () => {
     expect(Object.values((shown.state as QueueState).entries).filter((e) => e.state === 'called').length).toBe(1);
   });
 });
+
+describe('auto-seat', () => {
+  it('seats a called player when they tap On my way, if the leader turned it on', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next', slotId: 's2' }).state;
+    s = run(s, 'a', { a: 'ack' }).state;
+    expect(e(s, 'a').state).toBe('called');
+    s = run(s, 'lead', { a: 'update', autoSeat: true }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next', slotId: 's3' }).state;
+    s = run(s, 'b', { a: 'ack' }).state;
+    expect(e(s, 'b')).toMatchObject({ state: 'party', slotId: 's3' });
+  });
+});

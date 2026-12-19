@@ -192,6 +192,7 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
   const [limit, setLimit] = useState(st.guildLimit === null ? 'none' : String(st.guildLimit));
   const [note, setNote] = useState(st.note);
   const [auto, setAuto] = useState(st.autoCall);
+  const [autoSeat, setAutoSeat] = useState(!!st.autoSeat);
   const [slots, setSlots] = useState(sortedSlots(state).map((s) => ({ id: s.id as string | undefined, tag: s.tag, reservedGuild: s.reservedGuild ?? '' })));
   const ch = Number(channel);
   const g = Number(grace);
@@ -205,6 +206,7 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
       guildLimit: limit === 'none' ? null : Number(limit),
       note,
       autoCall: auto,
+      autoSeat,
       slots: slots.map((s) => ({ id: s.id, tag: s.tag.trim(), reservedGuild: s.reservedGuild.trim() || null })),
     });
     onClose();
@@ -220,6 +222,7 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
       <Select label="Guild spot limit on this channel" value={limit} onChange={setLimit} options={[{ value: '1', label: 'One spot per guild' }, { value: '2', label: 'Two spots per guild' }, { value: '3', label: 'Three spots per guild' }, { value: 'none', label: 'No limit' }]} />
       <TextField label="Rules note" value={note} onInput={setNote} maxLength={LIMITS.noteMax} grabsFocus={overlay} />
       <label class="radio-row"><input type="checkbox" checked={auto} onChange={() => setAuto(!auto)} /><span><span style={{ display: 'block' }}>Auto-call</span><span class="small muted">When a spot frees up, call the next player without a click</span></span></label>
+      <label class="radio-row"><input type="checkbox" checked={autoSeat} onChange={() => setAutoSeat(!autoSeat)} /><span><span style={{ display: 'block' }}>Auto-seat</span><span class="small muted">Seat a called player as soon as they tap “On my way”, without pressing Seat</span></span></label>
       <div class="stack" style={{ gap: '8px' }}>
         <span class="select-label">Party spots</span>
         {slots.map((s, i) => (

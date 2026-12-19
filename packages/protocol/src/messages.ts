@@ -51,6 +51,7 @@ export type Action =
       guildLimit?: number | null;
       note?: string;
       autoCall?: boolean;
+      autoSeat?: boolean;
       slots?: Array<Pick<Slot, 'tag' | 'reservedGuild'> & { id?: string }>;
     }
   | { a: 'transfer_leader'; entryId: string }

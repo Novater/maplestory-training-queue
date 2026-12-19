@@ -444,6 +444,15 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (e.state !== 'called') return fail('not_called');
       e.ack = true;
       log(s, now, `${e.ign} is on the way`);
+      // Auto-seat: "On my way" takes the spot straight away (if it's still free for them).
+      if (s.settings.autoSeat && e.calledSlot) {
+        const holder = slotHolder(s, e.calledSlot);
+        if (!holder || holder.id === e.id) {
+          const tag = s.slots[e.calledSlot]?.tag ?? '';
+          e.state = 'party'; e.slotId = e.calledSlot; e.seatedAt = now; e.calledSlot = null;
+          log(s, now, `${e.ign} was seated in ${tag} (auto-seat)`);
+        }
+      }
       break;
     }
 
@@ -691,6 +700,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       }
       if (act.note !== undefined) st.note = clean(act.note, LIMITS.noteMax);
       if (act.autoCall !== undefined) st.autoCall = !!act.autoCall;
+      if (act.autoSeat !== undefined) st.autoSeat = !!act.autoSeat;
       if (act.slots !== undefined) {
         if (!Array.isArray(act.slots) || act.slots.length < 1 || act.slots.length > LIMITS.slotsMax) return fail('bad_input');
         const next: Record<string, Slot> = {};

@@ -371,6 +371,7 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
           <div class="btn-row" style={{ width: '100%' }}>
             {e.ack ? <Button you kind="outlined" disabled>On my way ✓</Button> : <Button you onClick={() => act({ a: 'ack' })}>On my way</Button>}
             <Button kind="outlined" danger onClick={() => act({ a: 'leave' })}>Leave</Button>
+            <Button kind="text" onClick={() => copyName(v.leaderIgn)}>Copy leader’s name</Button>
           </div>
         </div>
       )}
