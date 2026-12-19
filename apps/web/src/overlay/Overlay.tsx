@@ -12,7 +12,7 @@ import {
   offlineCount, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { Icon, OverlayDot, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot } from '../ui/shared';
+import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -20,7 +20,7 @@ const hostWin = signal<Window>(window);
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
-type Dlg = null | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
+type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
 
 export function Overlay() {
   const [settings, setSettings] = useState(loadSettings);
@@ -309,7 +309,7 @@ function MemberPanel({ v }: { v: MemberView }) {
       )}
       {e.state === 'party' && (
         <div class="row">
-          <div class="grow"><b style={{ fontWeight: 500 }}>In the party</b>{e.fill ? ' (fill)' : ''}<div class="small muted">{e.seatedAt ? duration(serverNow() - e.seatedAt) : ''}{e.trainingMin ? ` of ${plannedLabel(e.trainingMin)}` : ''}</div></div>
+          <div class="grow"><b style={{ fontWeight: 500 }}>{e.away ? 'Away · your spot is covered' : e.covering ? 'Covering a spot' : 'In the party'}</b>{e.fill ? ' (fill)' : ''}{e.away ? <div class="small muted">Back by {new Date(e.away.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}; you keep your place</div> : e.covering ? <div class="small muted">Until {new Date(e.covering.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div> : null}<div class="small muted">{e.seatedAt ? duration(serverNow() - e.seatedAt) : ''}{e.trainingMin ? ` of ${plannedLabel(e.trainingMin)}` : ''}</div></div>
           <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave party</button>
         </div>
       )}
@@ -371,7 +371,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const lead = entryOfUser(s, s.leaderId);
   const noSpot = owner && lead?.state === 'party' && !lead.slotId;
   const coleads = Object.values(s.entries).filter((e) => e.colead && !e.slotId);
-  useTick(called.length > 0);
+  useTick(called.length > 0 || Object.values(s.entries).some((e) => e.covering));
   const now = serverNow();
   const canCall = free.length > 0 && line.length > 0;
   // Drag a seated row onto another spot's row to move them there, or to swap.
@@ -411,6 +411,18 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <TakeSpot s={s} compact />
         </div>
       )}
+      {Object.values(s.entries).filter((x) => x.away).map((x) => {
+        const cov = s.entries[x.away!.coverId];
+        const left = x.away!.until - now;
+        return (
+          <div class="r" key={x.id}>
+            <span class="r__edge r__edge--open" />
+            <div class="r__main"><div class="r__name">{x.ign}<OverlayDot userId={x.userId} hand /></div><div class="r__meta">Away · {cov?.ign ?? 'someone'} covering {s.slots[x.away!.slotId]?.tag}</div></div>
+            <span class={`r__right${left < 0 ? ' late' : ''}`}>{left < 0 ? `over ${mmss(-left)}` : `back in ${mmss(left)}`}</span>
+            <button class="b b--acc" type="button" onClick={() => act({ a: 'cover_end', entryId: x.id })}>Back now</button>
+          </div>
+        );
+      })}
       {coleads.map((c) => (
         <div class="r" key={c.id}>
           <span class="r__edge r__edge--you" />
@@ -451,8 +463,13 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{sl.tag}{h.colead ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</div></div>
-            {h.fill ? (
+            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{sl.tag}{h.covering ? ` · covering for ${s.entries[h.covering.forId]?.ign ?? ''}` : ''}{h.colead ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</div></div>
+            {h.covering ? (
+              <>
+                <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `${mmss(h.covering.until - now)} left`}</span>
+                <button class="b b--acc" type="button" title="The away player gets the spot back" onClick={() => act({ a: 'cover_end', entryId: h.id })}>End cover</button>
+              </>
+            ) : h.fill ? (
               <>
                 <span class="pill">Fill · {inFor}</span>
                 <button class="b b--you" type="button" onClick={() => act({ a: 'promote_fill', entryId: h.id })}>Keep</button>
@@ -462,7 +479,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
               <span class="r__right">{isLead ? `Leader · ${inFor}` : <>{inFor}{h.trainingMin ? <span class="muted"> / {plannedLabel(h.trainingMin)}</span> : null}</>}</span>
             )}
             {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => act({ a: 'leader_spot', slotId: null })}>Step out</button>}
-            {!isLead && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
+            {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Someone covers this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
+            {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
           </div>
         );
       })}
@@ -592,6 +610,7 @@ function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; set
   const s = v?.role === 'leader' ? v.state : null;
   switch (dlg.k) {
     case 'new': return <NewQueueDialog overlay lobby={[...lobby.value.values()]} onClose={close} onCreated={(id) => { close(); openQueue(id); }} />;
+    case 'cover': return s ? <CoverDialog overlay entry={dlg.e} state={s} onClose={close} /> : null;
     case 'add': return <AddPlayerDialog overlay onClose={close} />;
     case 'edit': return s ? <EditQueueDialog overlay state={s} onClose={close} /> : null;
     case 'ping': return s ? <PingDialog overlay slotId={dlg.slotId} state={s} subscribers={v?.role === 'leader' ? v.subscribers : 0} onClose={close} /> : null;

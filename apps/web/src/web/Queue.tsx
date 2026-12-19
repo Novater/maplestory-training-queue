@@ -4,7 +4,7 @@ import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
 import { Button, Countdown, Icon, IconButton, OverlayDot, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
+import { AddPlayerDialog, CoverDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 
@@ -70,7 +70,7 @@ export function StaleNotice() {
 // ---------------- leader ----------------
 
 function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) {
-  const [dlg, setDlg] = useState<null | { k: 'add' } | { k: 'edit' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry }>(null);
+  const [dlg, setDlg] = useState<null | { k: 'add' } | { k: 'edit' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'cover'; e: Entry }>(null);
   const [menu, setMenu] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [lineDrag, setLineDrag] = useState<string | null>(null);
@@ -85,6 +85,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const free = slots.length - party - called;
   const st = s.settings;
   const logItems = Object.entries(s.log).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 10);
+  useTick(Object.values(s.entries).some((e) => e.away), 15_000);
   const now = serverNow();
   return (
     <>
@@ -118,6 +119,15 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
                 <TakeSpot s={s} />
               </div>
             )}
+            {Object.values(s.entries).filter((x) => x.away).map((x) => (
+              <div class="your-queue" style={{ marginBottom: 0 }} key={x.id}>
+                <div class="grow">
+                  <b style={{ fontWeight: 500 }}>{x.ign}</b> is away · {s.entries[x.away!.coverId]?.ign ?? 'someone'} is covering {s.slots[x.away!.slotId]?.tag}
+                  <div class={`small${x.away!.until < now ? ' late' : ' muted'}`}>{x.away!.until < now ? 'Time’s up' : `Back by ${clockTime(x.away!.until)}`} · they keep their place</div>
+                </div>
+                <Button onClick={() => act({ a: 'cover_end', entryId: x.id })}>Back now</Button>
+              </div>
+            ))}
             {coleads.filter((c) => !c.slotId).map((c) => (
               <div class="your-queue colead-row" style={{ marginBottom: 0 }} key={c.id}>
                 <div class="grow">
@@ -134,7 +144,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
             <div class="slots">
               {slots.map((sl) => (
                 <SlotCard key={sl.id} s={s} slotId={sl.id} holder={slotHolder(s, sl.id) ?? null} now={now}
-                  onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} canCall={line.some((e) => wantsSlot(e, sl))}
+                  onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} onCover={(e) => setDlg({ k: 'cover', e })} canCall={line.some((e) => wantsSlot(e, sl))}
                   dragId={dragId} setDragId={setDragId} lineDrag={lineDrag} setLineDrag={setLineDrag} />
               ))}
             </div>
@@ -166,6 +176,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
       {dlg?.k === 'remove' && <RemoveDialog entry={dlg.e} state={s} now={now} onClose={() => setDlg(null)} />}
       {dlg?.k === 'ping' && <PingDialog slotId={dlg.slotId} state={s} subscribers={subscribers} onClose={() => setDlg(null)} />}
       {dlg?.k === 'seat' && <SeatDialog entry={dlg.e} state={s} onClose={() => setDlg(null)} />}
+      {dlg?.k === 'cover' && <CoverDialog entry={dlg.e} state={s} onClose={() => setDlg(null)} />}
     </>
   );
 }
@@ -174,8 +185,8 @@ function MenuItem({ children, onClick }: { children: preact.ComponentChildren; o
   return <button type="button" role="menuitem" onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', height: '48px', padding: '0 16px', border: 0, background: 'transparent', font: 'inherit', fontSize: '16px', cursor: 'pointer' }}>{children}</button>;
 }
 
-const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPing, onSeatElsewhere, canCall, dragId, setDragId, lineDrag, setLineDrag }: {
-  s: QueueState; slotId: string; holder: Entry | null; now: number; canCall: boolean;
+const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPing, onSeatElsewhere, onCover, canCall, dragId, setDragId, lineDrag, setLineDrag }: {
+  s: QueueState; slotId: string; holder: Entry | null; now: number; canCall: boolean; onCover: (e: Entry) => void;
   onRemove: (e: Entry) => void; onPing: () => void; onSeatElsewhere: (e: Entry) => void;
   dragId: string | null; setDragId: (id: string | null) => void;
   lineDrag: string | null; setLineDrag: (id: string | null) => void;
@@ -265,7 +276,14 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
           <Button kind="outlined" you onClick={() => act({ a: 'release_fill', entryId: holder.id })}>Release</Button>
         </div>
       )}
+      {holder.covering && (
+        <div class="slot__actions">
+          <span class={`small${holder.covering.until < serverNow() ? ' late' : ' muted'}`}>Covering for {s.entries[holder.covering.forId]?.ign} · {holder.covering.until < serverNow() ? 'time’s up' : `until ${clockTime(holder.covering.until)}`}</span>
+          <Button onClick={() => act({ a: 'cover_end', entryId: holder.id })}>End cover</Button>
+        </div>
+      )}
       <MoveTo s={s} holder={holder} />
+      {!holder.covering && !holder.fill && <Button kind="text" onClick={() => onCover(holder)} title="Someone covers this spot for a while">Cover…</Button>}
       {isLeader && me.value?.userId === s.leaderId && <Button kind="text" onClick={() => act({ a: 'leader_spot', slotId: null })} title="Stay in the party but free this spot for the queue">Step out of my spot</Button>}
       {!isLeader && !holder.fill && holder.userId && me.value?.userId === s.leaderId && (
         <div class="row" style={{ gap: '0', flexWrap: 'wrap' }}>

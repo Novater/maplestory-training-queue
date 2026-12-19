@@ -595,3 +595,47 @@ describe('co-leaders', () => {
     expect(e(s, 'a')).toBeUndefined();
   });
 });
+
+describe('covers', () => {
+  it('someone from the line covers a seated player for a while, then the player gets the spot back', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's2' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'c', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'cover_start', entryId: 'u:a', minutes: 20, fromEntryId: 'u:b' });
+    s = r.state;
+    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: null, away: { slotId: 's2', coverId: 'u:b' } });
+    expect(e(s, 'b')).toMatchObject({ state: 'party', slotId: 's2', covering: { forId: 'u:a', fromLine: true } });
+    expect(e(s, 'b').covering!.until - e(s, 'a').away!.until).toBe(0);
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['b'], note: expect.objectContaining({ k: 'called' }) }));
+    s = run(s, 'lead', { a: 'cover_end', entryId: 'u:b' }).state;
+    expect(e(s, 'a')).toMatchObject({ slotId: 's2' });
+    expect(e(s, 'a').away).toBeUndefined();
+    // The cover goes back to the front of the line.
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['b', 'c']);
+    expect(e(s, 'b').covering).toBeUndefined();
+  });
+  it('a named cover (not in the queue) leaves when it ends; partners leaving tidy up', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's2' }).state;
+    s = run(s, 'lead', { a: 'cover_start', entryId: 'u:a', minutes: 10, ign: 'Helper' }).state;
+    const helper = () => Object.values(s.entries).find((x) => x.ign === 'Helper');
+    expect(helper()).toMatchObject({ slotId: 's2', covering: { forId: 'u:a' } });
+    s = run(s, 'lead', { a: 'cover_end', entryId: 'u:a' }).state;
+    expect(helper()).toBeUndefined();
+    expect(e(s, 'a').slotId).toBe('s2');
+    // Again; this time the cover is removed from the party: the player gets the spot back.
+    s = run(s, 'lead', { a: 'cover_start', entryId: 'u:a', minutes: 10, ign: 'Helper' }).state;
+    s = run(s, 'lead', { a: 'remove_from_party', entryId: helper()!.id, reason: 'done' }).state;
+    expect(e(s, 'a')).toMatchObject({ slotId: 's2' });
+    expect(e(s, 'a').away).toBeUndefined();
+    // And if the away player leaves, the cover just stays as a normal player.
+    s = run(s, 'lead', { a: 'cover_start', entryId: 'u:a', minutes: 10, ign: 'Helper' }).state;
+    s = run(s, 'a', { a: 'leave' }).state;
+    expect(helper()).toMatchObject({ slotId: 's2' });
+    expect(helper()!.covering).toBeUndefined();
+    expect(err(s, 'lead', { a: 'cover_start', entryId: helper()!.id, minutes: 0, ign: 'X1' })).toBe('bad_input');
+  });
+});

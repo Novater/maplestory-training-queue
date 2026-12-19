@@ -267,3 +267,33 @@ export function TakeSpot({ s, compact }: { s: QueueState; compact?: boolean }) {
   );
 }
 
+
+const COVER_MINUTES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+
+/** Someone covers a seated player's spot for a while; the player keeps their place. */
+export function CoverDialog({ entry, state, onClose, overlay }: { entry: Entry; state: QueueState; onClose: () => void; overlay?: boolean }) {
+  const line = Object.values(state.entries).filter((e) => e.state === 'waiting').sort((a, b) => a.order - b.order);
+  const [minutes, setMinutes] = useState('15');
+  const [who, setWho] = useState('');
+  const [ign, setIgn] = useState('');
+  const tag = entry.slotId ? state.slots[entry.slotId]?.tag : '';
+  const ok = who ? true : /^[A-Za-z0-9]{2,12}$/.test(ign);
+  const submit = () => {
+    if (!ok) return;
+    act({ a: 'cover_start', entryId: entry.id, minutes: Number(minutes), ...(who ? { fromEntryId: who } : { ign }) });
+    onClose();
+  };
+  return (
+    <Dialog title={`Cover for ${entry.ign}`} onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
+      <Button kind="text" onClick={onClose}>Cancel</Button>
+      <Button type="submit" disabled={!ok}>Start cover</Button>
+    </>}>
+      <p class="small muted">{entry.ign} steps out of {tag} for a while and keeps their place. When the cover ends they get the spot back.</p>
+      <Select label="For how long" value={minutes} onChange={setMinutes} options={COVER_MINUTES.map((m) => ({ value: String(m), label: m < 60 ? `${m} min` : `${m / 60} h${m % 60 ? ` ${m % 60} min` : ''}` }))} />
+      <Select label="Who’s covering" value={who} onChange={setWho}
+        options={[{ value: '', label: 'Someone not in the queue' }, ...line.map((e, i) => ({ value: e.id, label: `#${i + 1} in line · ${e.ign}` }))]} />
+      {!who && <TextField label="Their IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus={overlay} />}
+      {who && <p class="small muted">They go back to the front of the line when the cover ends.</p>}
+    </Dialog>
+  );
+}

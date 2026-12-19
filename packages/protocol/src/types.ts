@@ -51,6 +51,10 @@ export interface Entry {
   want?: string | null;
   /** Co-leader: in the party (usually without a spot) with the leader's controls. */
   colead?: true;
+  /** Temporarily away: someone is covering their spot until `until`; they keep their place. */
+  away?: { slotId: string; until: number; coverId: string };
+  /** Covering a spot for someone who is away, until `until`. fromLine: came from the waiting line. */
+  covering?: { forId: string; until: number; fromLine?: true };
 }
 
 export interface QueueSettings {

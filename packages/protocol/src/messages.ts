@@ -33,6 +33,10 @@ export type Action =
   | { a: 'add_member'; userId: string; slotId?: string; colead?: boolean }
   /** Make a player in the queue a co-leader, or stop. Only the leader. */
   | { a: 'set_colead'; entryId: string; on: boolean }
+  /** Someone covers a seated player's spot for a while: a waiting player (fromEntryId) or a name. */
+  | { a: 'cover_start'; entryId: string; minutes: number; fromEntryId?: string; ign?: string }
+  /** End a cover (pass either person's entry): the player gets their spot back. */
+  | { a: 'cover_end'; entryId: string }
   | { a: 'set_status'; status: QueueStatus }
   | {
       a: 'update';

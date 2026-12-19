@@ -308,8 +308,46 @@ export function createQueue(
 
 const LEADER_ONLY = new Set<Action['a']>([
   'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
-  'transfer_leader', 'set_colead', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
+  'transfer_leader', 'set_colead', 'cover_start', 'cover_end', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
+
+/** End a cover: the away player gets their spot back; the cover goes back to the line or leaves. */
+function endCover(s: QueueState, now: number, holder: Entry | undefined, cover: Entry | undefined, by: string) {
+  if (holder?.away) {
+    const slotId = holder.away.slotId;
+    delete holder.away;
+    if (s.slots[slotId] && (!cover || cover.slotId === slotId)) holder.slotId = slotId;
+  }
+  if (cover?.covering) {
+    const fromLine = cover.covering.fromLine;
+    delete cover.covering;
+    if (fromLine) {
+      // Back to the front of the line, where they were.
+      const first = waitingLine(s)[0];
+      cover.state = 'waiting'; cover.slotId = null; cover.seatedAt = null; cover.calledAt = null; cover.calledSlot = null;
+      cover.order = first ? first.order - 1 : 1;
+    } else delete s.entries[cover.id];
+  }
+  if (holder) log(s, now, `${by} ended the cover: ${holder.ign} is back${cover ? ` (${cover.ign} covered)` : ''}`);
+}
+
+/** After any change: a cover whose partner left ends cleanly (the away player gets the spot back if it's free). */
+function fixCovers(s: QueueState) {
+  for (const e of Object.values(s.entries)) {
+    if (e.away) {
+      const c = s.entries[e.away.coverId];
+      if (!c || c.slotId !== e.away.slotId || !c.covering) {
+        const slotId = e.away.slotId;
+        delete e.away;
+        if (s.slots[slotId] && !slotHolder(s, slotId) && e.state === 'party') e.slotId = slotId;
+      }
+    }
+    if (e.covering) {
+      const h = s.entries[e.covering.forId];
+      if (!h || !h.away || h.away.coverId !== e.id || e.state !== 'party') delete e.covering;
+    }
+  }
+}
 
 /** Actions only the leader (not a co-leader) can take. */
 const OWNER_ONLY = new Set<Action['a']>(['transfer_leader', 'set_colead']);
@@ -689,6 +727,47 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       break;
     }
 
+    case 'cover_start': {
+      const holder = ent(act.entryId);
+      if (!holder) return fail('bad_entry');
+      if (holder.state !== 'party' || !holder.slotId || holder.random || holder.covering || holder.away) return fail('bad_input');
+      const minutes = Math.floor(Number(act.minutes));
+      if (!(minutes >= 1 && minutes <= 240)) return fail('bad_input');
+      const slot = s.slots[holder.slotId];
+      const until = now + minutes * 60_000;
+      let cover: Entry;
+      if (act.fromEntryId) {
+        const c = ent(act.fromEntryId);
+        if (!c || c.state !== 'waiting') return fail('bad_entry');
+        cover = c;
+        cover.covering = { forId: holder.id, until, fromLine: true };
+      } else {
+        const ign = clean(act.ign ?? '', LIMITS.ignMax);
+        if (!IGN_RE.test(ign)) return fail('bad_input');
+        if (ignInUse(s, ign)) return fail('ign_taken');
+        cover = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, guild: null }, now, 0);
+        cover.addedBy = actor.userId;
+        cover.covering = { forId: holder.id, until };
+        s.entries[cover.id] = cover;
+      }
+      holder.away = { slotId: slot.id, until, coverId: cover.id };
+      holder.slotId = null;
+      cover.state = 'party'; cover.slotId = slot.id; cover.seatedAt = now; cover.calledAt = now; cover.calledSlot = null;
+      log(s, now, `${lIgn}: ${cover.ign} covers ${slot.tag} for ${holder.ign} (${minutes} min)`);
+      if (cover.userId) effects.push(...calledNote(s, cover, slot, lIgn));
+      break;
+    }
+
+    case 'cover_end': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      const holder = e.away ? e : e.covering ? ent(e.covering.forId) : undefined;
+      const cover = e.covering ? e : e.away ? ent(e.away.coverId) : undefined;
+      if (!holder && !cover) return fail('bad_input');
+      endCover(s, now, holder, cover, lIgn);
+      break;
+    }
+
     case 'ping_fill': {
       const slot = s.slots[act.slotId];
       if (!slot) return fail('bad_slot');
@@ -796,5 +875,6 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
   }
 
   s.updatedAt = now;
+  fixCovers(s);
   return { ok: true, state: s, effects };
 }
