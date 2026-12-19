@@ -18,6 +18,7 @@ import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialo
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
 /** Already inside the always-on-top window opened from the web app. */
+let lastFit = 0;
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
@@ -34,7 +35,7 @@ export function Overlay() {
     if (isTauri) return;
     const fit = () => window.setTimeout(() => {
       const el = panel.current;
-      if (!el) return;
+      if (!el || Date.now() - lastFit < 500) return; // collapse/expand just resized
       const host = inPip ? window.parent : window;
       try {
         const mh = el.style.minHeight;
@@ -89,11 +90,25 @@ export function Overlay() {
     update({ collapsed: c });
     if (isTauri) return;
     const host = inPip ? window.parent : window;
+    let w = 0;
     try {
-      const dw = host.outerWidth - host.innerWidth;
-      if (c) { localStorage.setItem('tq.ovWidth', String(host.innerWidth)); host.resizeTo(250 + dw, host.outerHeight); }
-      else host.resizeTo(Number(localStorage.getItem('tq.ovWidth')) || 380, host.outerHeight);
-    } catch { /* a normal tab can't be resized */ }
+      if (c) { localStorage.setItem('tq.ovWidth', String(host.innerWidth)); w = 250; }
+      else w = Number(localStorage.getItem('tq.ovWidth')) || 380;
+    } catch { w = c ? 250 : 380; }
+    // One resize for width and height together, once the new view has drawn: the pop-out
+    // window allows one resize per click, so separate width and height calls would lose the second.
+    window.setTimeout(() => {
+      const el = panel.current;
+      if (!el) return;
+      try {
+        const mh = el.style.minHeight;
+        el.style.minHeight = '0px';
+        const h = Math.ceil(el.getBoundingClientRect().height) + 2;
+        el.style.minHeight = mh;
+        lastFit = Date.now();
+        host.resizeTo(w + (host.outerWidth - host.innerWidth), Math.min(host.screen.availHeight - 40, h) + (host.outerHeight - host.innerHeight));
+      } catch { /* a normal tab can't be resized */ }
+    }, 30);
   };
 
   const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m ? 'Training queue' : 'Training queue · sign in';
