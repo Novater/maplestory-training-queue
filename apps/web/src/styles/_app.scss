@@ -279,3 +279,12 @@ button { font-family: inherit; }
 
 .wi--web { display: inline-flex; gap: 6px; margin: 2px 0; }
 .wi--web .b { font-family: ui-monospace, monospace; text-transform: none; }
+
+.acctpick { max-width: 420px; margin: 32px auto; padding: 20px; }
+.acctpick__title { margin: 0 0 4px; font-size: 20px; }
+.acctpick__list { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+.acctpick__row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid #dadce0; border-radius: 8px; background: #fff; font: inherit; text-align: left; cursor: pointer; }
+.acctpick__row:hover { background: #f8f9fa; border-color: #bdc1c6; }
+.acctpick__row--on { border-color: #e8710a; }
+.acctpick__add { background: none; border: 0; color: #1a73e8; font: inherit; cursor: pointer; padding: 4px 0; }
+.acctpick:not(.acctpick--ov) .avatar { width: 28px; height: 28px; border-radius: 50%; background: #e8710a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }

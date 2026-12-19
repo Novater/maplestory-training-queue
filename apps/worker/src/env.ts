@@ -39,8 +39,11 @@ export interface Viewer {
 export const profileOf = (u: UserRow): Profile | null =>
   u.ign ? { userId: u.id, ign: u.ign, guild: u.guild } : null;
 
-export const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...headers } });
+export const json = (data: unknown, status = 200, headers: HeadersInit = {}) => {
+  const h = new Headers(headers); // may hold several set-cookie lines
+  h.set('content-type', 'application/json');
+  return new Response(JSON.stringify(data), { status, headers: h });
+};
 
 export const errorJson = (status: number, error: string, extra: Record<string, unknown> = {}) =>
   json({ error, ...extra }, status);

@@ -4,7 +4,7 @@ import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
 import { t } from '../lib/i18n';
 import { useEffect, useState } from 'preact/hooks';
 import { ERRORS, api, codeSignIn, getProviders, groupJoin, signInUrl, type MeInfo } from '../lib/api';
-import { errText, loadMe, me, toast } from '../lib/store';
+import { errText, loadMe, markPicked, me, toast } from '../lib/store';
 import { Button, LangToggle, TextField } from '../ui/kit';
 import { showGuideAgain } from './Guide';
 import { go } from './router';
@@ -34,7 +34,7 @@ export function SignIn({ note }: { note?: string } = {}) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await codeSignIn(norm, 'web');
+      const r = await codeSignIn(norm, 'web'); markPicked();
       if (r.newKey) setNewKey(r.newKey);
       else await loadMe();
     } catch (e) {
@@ -168,7 +168,7 @@ export function JoinWithLink({ token }: { token: string }) {
   const [mode, setMode] = useState<'ask' | 'signin'>(registeredHere() ? 'signin' : 'ask');
   const join = async () => {
     setBusy(true); setErr(null);
-    try { const r = await groupJoin(token, 'web'); history.replaceState(null, '', '/'); setNewKey(r.newKey); }
+    try { const r = await groupJoin(token, 'web'); markPicked(); history.replaceState(null, '', '/'); setNewKey(r.newKey); }
     catch (e) { setErr(errText(e)); }
     finally { setBusy(false); }
   };

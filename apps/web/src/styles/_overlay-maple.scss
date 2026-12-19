@@ -293,3 +293,12 @@ body { font-size: 12px; line-height: 15px; }
 .mini--hot { background: #fff3c4; border-radius: 3px; padding: 0 4px; }
 .mini .late { color: #c5221f; }
 body.pip .ov.ov--mini { min-height: 0; }
+
+.acctpick--ov { padding: 4px 2px; }
+.acctpick--ov .acctpick__title { margin: 0; font-size: 13px; }
+.acctpick__list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.acctpick--ov .acctpick__row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 1px solid #b9b1a0; border-radius: 4px; background: #fffdf6; font: inherit; font-size: 12px; text-align: left; cursor: pointer; color: inherit; }
+.acctpick--ov .acctpick__row:hover { background: #fff3c4; }
+.acctpick--ov .acctpick__row--on { border-color: #e0a92a; }
+.acctpick--ov .avatar { width: 20px; height: 20px; border-radius: 50%; background: #e0a92a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; }
+.acctpick--ov .acctpick__add { background: none; border: 0; color: #1f63b5; font: inherit; font-size: 11px; cursor: pointer; padding: 2px 0; text-decoration: underline; }

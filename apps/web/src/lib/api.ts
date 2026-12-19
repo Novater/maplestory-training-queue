@@ -39,6 +39,11 @@ export const getMe = () => api<MeInfo>('/api/me');
 export const getMaps = () => api<MapPreset[]>('/api/maps');
 export const getProviders = () => api<MeInfo['providers']>('/auth/providers');
 
+/** A character (account) remembered on this browser. */
+export interface Acct { userId: string; ign: string | null; guild: string | null }
+export const getAccounts = () => api<{ current: string | null; accounts: Acct[] }>('/auth/accounts');
+export const switchAccount = (userId: string) => api<{ ok: true }>('/auth/switch', { method: 'POST', json: { userId } });
+
 /** Sign in with a personal key, or join with an invite code. */
 export const codeSignIn = (code: string, client: 'web' | 'overlay') =>
   api<{ ok: true; token?: string; newKey: string | null }>('/auth/code', { method: 'POST', json: { code, client } });

@@ -10,9 +10,9 @@ import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
-  offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
+  accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { AccountPicker, CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -175,6 +175,7 @@ function Stale() {
 function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded: boolean; setDlg: (d: Dlg) => void }) {
   if (m === undefined) return <p class="muted">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</p>;
   if (m === null) return <OverlaySignIn />;
+  if (choosing.value && accounts.value.length > 1) return <AccountPicker overlay />;
   if (!m.profile) return <OverlayProfile />;
   const v = shown.value;
   const otherAlerts = alerts.value.filter((a) => a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() : a.note.k === 'called' && a.note.queueId !== queueId.value);
@@ -232,7 +233,7 @@ function OverlaySignIn() {
   const withCode = async () => {
     setBusy(true);
     try {
-      const r = await codeSignIn(code.trim(), isTauri ? 'overlay' : 'web');
+      const r = await codeSignIn(code.trim(), isTauri ? 'overlay' : 'web'); markPicked();
       if (r.token) await setToken(r.token);
       if (r.newKey) setNewKey(r.newKey);
       else await done();
@@ -842,6 +843,7 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
           )}
           <label class="radio-row"><input type="checkbox" checked={showKeys.value} onChange={() => update({ hints: !showKeys.value })} /><span>Show keyboard shortcut labels on buttons <span class="small muted">(N call next · S seat · X no-show · P ping · A add)</span></span></label>
           {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
+          {me.value && accounts.value.length > 1 && <button class="b b--out" type="button" onClick={() => { switchCharacter(); onClose(); }}>Switch character</button>}
           {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}
           <p class="small muted">Use the game in windowed or borderless mode; no overlay can draw over exclusive fullscreen. The overlay never reads or touches the game.</p>
         </div>

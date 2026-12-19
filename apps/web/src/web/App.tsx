@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { acceptFill, alerts, dismissAlert, me, queueId, reconnecting, snack, type Alert } from '../lib/store';
-import { Button, Countdown, Dialog, LangToggle } from '../ui/kit';
+import { acceptFill, accounts, alerts, choosing, dismissAlert, me, queueId, reconnecting, snack, switchCharacter, type Alert } from '../lib/store';
+import { AccountPicker, Button, Countdown, Dialog, LangToggle } from '../ui/kit';
 import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
 import { Lobby } from './Lobby';
@@ -23,6 +23,7 @@ export function App() {
   if (m === undefined) return <div class="empty">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</div>;
   const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
   if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn />}<Snack /></>;
+  if (choosing.value && accounts.value.length > 1) return <><TopBar /><div class="page"><AccountPicker /></div><Snack /></>;
   if (!m.profile) return <><TopBar /><ProfileForm first /><Snack /></>;
   if (guideOpen.value) return <><TopBar /><Guide /><Snack /></>;
 
@@ -46,6 +47,7 @@ function TopBar() {
       <a href="/" class="appbar__title" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}>Training queue</a>
       <span class="grow" />
       {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
+      {accounts.value.length > 1 && <Button kind="text" class="on-bar" onClick={switchCharacter}>Switch character</Button>}
       <LangToggle class="on-bar" />
       <OverlayButton onChoose={() => setChoose(true)} />
       {m.profile && (

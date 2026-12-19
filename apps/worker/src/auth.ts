@@ -52,6 +52,61 @@ function cookie(req: Request, name: string): string | null {
 
 const secureFlag = (env: Env) => (env.APP_URL.startsWith('https://') ? '; Secure' : '');
 
+// ---------- accounts remembered on this browser ----------
+// Someone may have more than one character (account). Every account that signs in here is
+// remembered in a signed, HTTP-only cookie, so the app can ask which one to use.
+
+type AcctList = Array<[string, number]>; // [userId, session generation]
+const ACCTS_MAX = 8;
+const ACCTS_DAYS = 365;
+
+async function readAccts(env: Env, req: Request): Promise<AcctList> {
+  const raw = cookie(req, 'accts');
+  if (!raw) return [];
+  const t = await verify<{ k: string; exp: number; l: AcctList }>(env, raw, 'accts');
+  return Array.isArray(t?.l) ? t!.l.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'number') : [];
+}
+async function acctsCookie(env: Env, list: AcctList): Promise<string> {
+  const v = await sign(env, { k: 'accts', l: list.slice(0, ACCTS_MAX), exp: Date.now() + ACCTS_DAYS * 86_400_000 });
+  return `accts=${v}; HttpOnly; Path=/; Max-Age=${ACCTS_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`;
+}
+
+/** The cookies for being signed in as this user on the web: the session, plus this account remembered. */
+export async function signedInCookies(env: Env, req: Request, u: Pick<UserRow, 'id' | 'session_gen'>): Promise<Array<[string, string]>> {
+  const list = (await readAccts(env, req)).filter(([id]) => id !== u.id);
+  list.unshift([u.id, u.session_gen]);
+  return [
+    ['set-cookie', `sid=${await sessionToken(env, u)}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`],
+    ['set-cookie', await acctsCookie(env, list)],
+  ];
+}
+
+/** GET /auth/accounts: the characters remembered on this browser, and which one is signed in. */
+export async function listAccounts(env: Env, req: Request): Promise<Response> {
+  const list = await readAccts(env, req);
+  const cur = await currentUser(env, req);
+  if (!list.length) return json({ current: cur?.id ?? null, accounts: [] });
+  const ids = list.map(([id]) => id);
+  const rows = await env.DB.prepare(`SELECT id, ign, guild, session_gen FROM users WHERE id IN (${ids.map(() => '?').join(',')})`)
+    .bind(...ids).all<{ id: string; ign: string | null; guild: string | null; session_gen: number }>();
+  const by = new Map(rows.results.map((r) => [r.id, r]));
+  const accounts = list
+    .map(([id, g]) => { const r = by.get(id); return r && r.session_gen === g ? { userId: id, ign: r.ign, guild: r.guild } : null; })
+    .filter(Boolean);
+  return json({ current: cur?.id ?? null, accounts });
+}
+
+/** POST /auth/switch { userId }: sign in as another character remembered on this browser. */
+export async function switchAccount(env: Env, req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as { userId?: string } | null;
+  const uid = String(body?.userId ?? '');
+  const hit = (await readAccts(env, req)).find(([id]) => id === uid);
+  if (!hit) return errorJson(403, 'not_on_this_device');
+  const u = await env.DB.prepare('SELECT id, session_gen FROM users WHERE id = ?').bind(uid).first<{ id: string; session_gen: number }>();
+  if (!u || u.session_gen !== hit[1]) return errorJson(403, 'not_on_this_device');
+  return json({ ok: true }, 200, await signedInCookies(env, req, u));
+}
+
 export async function sessionToken(env: Env, u: Pick<UserRow, 'id' | 'session_gen'>) {
   return sign(env, { k: 'session', u: u.id, g: u.session_gen, exp: Date.now() + SESSION_DAYS * 86_400_000 });
 }
@@ -151,7 +206,7 @@ export async function finishOAuth(env: Env, req: Request, p: Provider): Promise<
     console.error('oauth exchange failed', e);
   }
   if (!accountId) return backToApp(env, st.client, st.port, { error: 'sign_in_failed' });
-  return completeSignIn(env, p, accountId, st);
+  return completeSignIn(env, req, p, accountId, st);
 }
 
 async function googleSub(env: Env, code: string): Promise<string | null> {
@@ -191,10 +246,10 @@ export async function devSignIn(env: Env, req: Request): Promise<Response> {
   if (!name) return errorJson(400, 'name_required');
   const { invite, rawInvite, client, port } = readStartParams(url);
   if (rawInvite && !invite) return backToApp(env, client, port, { error: 'bad_invite' });
-  return completeSignIn(env, 'dev', name, { k: 'oauth', exp: 0, p: 'dev', n: '', invite, client, port, link: null });
+  return completeSignIn(env, req, 'dev', name, { k: 'oauth', exp: 0, p: 'dev', n: '', invite, client, port, link: null });
 }
 
-async function completeSignIn(env: Env, provider: string, accountId: string, st: OAuthState): Promise<Response> {
+async function completeSignIn(env: Env, req: Request, provider: string, accountId: string, st: OAuthState): Promise<Response> {
   const now = Date.now();
   const linked = await env.DB.prepare('SELECT user_id FROM accounts WHERE provider = ? AND provider_id = ?').bind(provider, accountId).first<{ user_id: string }>();
   let userId = linked?.user_id ?? null;
@@ -232,7 +287,7 @@ async function completeSignIn(env: Env, provider: string, accountId: string, st:
     status: 302,
     headers: [
       ['location', `${env.APP_URL}/`],
-      ['set-cookie', `sid=${token}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`],
+      ...(await signedInCookies(env, req, u)),
       ['set-cookie', `oauth_n=; Path=/auth; Max-Age=0`],
     ],
   });
@@ -244,8 +299,14 @@ function backToApp(env: Env, client: 'web' | 'overlay', port: number | null, q: 
   return new Response(null, { status: 302, headers: { location } });
 }
 
-export function signOutResponse(env: Env): Response {
-  return json({ ok: true }, 200, { 'set-cookie': `sid=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${secureFlag(env)}` });
+/** Sign out here: the session ends and this character is forgotten on this browser. */
+export async function signOutResponse(env: Env, req: Request, userId?: string): Promise<Response> {
+  const uid = userId ?? (await currentUser(env, req))?.id;
+  const rest = (await readAccts(env, req)).filter(([id]) => id !== uid);
+  return json({ ok: true }, 200, [
+    ['set-cookie', `sid=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${secureFlag(env)}`],
+    ['set-cookie', rest.length ? await acctsCookie(env, rest) : `accts=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${secureFlag(env)}`],
+  ]);
 }
 
 /** A one-minute ticket for opening a WebSocket (the overlay can't send headers on a socket). */
@@ -337,9 +398,7 @@ export async function codeSignIn(env: Env, req: Request): Promise<Response> {
   if (!u) return errorJson(500, 'sign_in_failed');
   const token = await sessionToken(env, u);
   if (overlay) return json({ ok: true, token, newKey });
-  return json({ ok: true, newKey }, 200, {
-    'set-cookie': `sid=${token}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`,
-  });
+  return json({ ok: true, newKey }, 200, await signedInCookies(env, req, u));
 }
 
 /**
@@ -370,7 +429,5 @@ export async function groupJoin(env: Env, req: Request): Promise<Response> {
   ]);
   const t = await sessionToken(env, { id: userId, session_gen: 0 });
   if (overlay) return json({ ok: true, token: t, newKey: key });
-  return json({ ok: true, newKey: key }, 200, {
-    'set-cookie': `sid=${t}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`,
-  });
+  return json({ ok: true, newKey: key }, 200, await signedInCookies(env, req, { id: userId, session_gen: 0 }));
 }

@@ -2,7 +2,7 @@
 // WebSocket to its queue object, the lobby or the player's inbox.
 
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
-import { codeSignIn, currentUser, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
 export { QueueObject } from './queue';
@@ -87,7 +87,12 @@ async function authRoutes(env: Env, req: Request, path: string): Promise<Respons
     if (!sameOrigin(env, req) && !APP_ORIGINS.has(req.headers.get('origin') ?? '')) return errorJson(403, 'bad_origin');
     return groupJoin(env, req);
   }
-  if (path === '/auth/logout' && req.method === 'POST') return signOutResponse(env);
+  if (path === '/auth/logout' && req.method === 'POST') return signOutResponse(env, req);
+  if (path === '/auth/accounts' && req.method === 'GET') return listAccounts(env, req);
+  if (path === '/auth/switch' && req.method === 'POST') {
+    if (!sameOrigin(env, req)) return errorJson(403, 'bad_origin');
+    return switchAccount(env, req);
+  }
   const m = path.match(/^\/auth\/(google|discord)\/(start|callback)$/);
   if (m) {
     const p = m[1] as 'google' | 'discord';
@@ -112,15 +117,14 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     // Note the visit for the admin's player list, at most once an hour.
     await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen < ?)').bind(Date.now(), me.id, Date.now() - 3_600_000).run();
     // Opening the app renews a cookie session for another 30 days, so regular players stay signed in.
-    const renew = !req.headers.get('authorization')
-      ? { 'set-cookie': `sid=${await sessionToken(env, me)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${env.APP_URL.startsWith('https://') ? '; Secure' : ''}` }
-      : undefined;
+    // It also remembers this character on this browser (for players with more than one).
+    const renew = !req.headers.get('authorization') ? await signedInCookies(env, req, me) : undefined;
     return json(await meInfo(env, me), 200, renew);
   }
   if (path === '/api/ticket' && req.method === 'POST') return json({ ticket: await wsTicket(env, me) });
   if (path === '/api/logout-everywhere' && req.method === 'POST') {
     await env.DB.prepare('UPDATE users SET session_gen = session_gen + 1 WHERE id = ?').bind(me.id).run();
-    return signOutResponse(env);
+    return signOutResponse(env, req, me.id);
   }
 
   if (path === '/api/players' && req.method === 'GET') {

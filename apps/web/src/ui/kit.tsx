@@ -284,3 +284,25 @@ export function LangToggle({ class: cls }: { class?: string }) {
       onClick={() => setLang(vi ? 'en' : 'vi')}>{vi ? 'English' : 'Tiếng Việt'}</button>
   );
 }
+
+import { accounts, addAnotherAccount, chooseAccount, me as meSig } from '../lib/store';
+/** "Which character?": for players with more than one account on this browser. */
+export function AccountPicker({ overlay }: { overlay?: boolean }) {
+  const cur = meSig.value?.userId;
+  return (
+    <div class={overlay ? 'acctpick acctpick--ov' : 'acctpick card'}>
+      <h2 class="acctpick__title">Which character?</h2>
+      <p class="small muted">You have more than one character on this browser.</p>
+      <div class="acctpick__list">
+        {accounts.value.map((a) => (
+          <button type="button" class={`acctpick__row${a.userId === cur ? ' acctpick__row--on' : ''}`} onClick={() => void chooseAccount(a.userId)}>
+            <span class="avatar">{(a.ign ?? '?')[0]}</span>
+            <span class="grow"><b>{a.ign ?? 'New character'}</b>{a.guild ? <span class="muted">{` · ${a.guild}`}</span> : null}</span>
+            {a.userId === cur && <span class="small muted">signed in</span>}
+          </button>
+        ))}
+      </div>
+      <button type="button" class="acctpick__add" onClick={addAnotherAccount}>Use a different key</button>
+    </div>
+  );
+}

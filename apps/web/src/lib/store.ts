@@ -19,7 +19,7 @@ import {
   type ServerMsg,
   type Shown,
 } from '@tq/protocol';
-import { ApiError, ERRORS, type MeInfo, api, getMaps, getMe } from './api';
+import { type Acct, ApiError, ERRORS, type MeInfo, api, getAccounts, getMaps, getMe, switchAccount } from './api';
 import { chime, flashTitle, isTauri, setToken, systemNotify } from './platform';
 import { Live } from './socket';
 
@@ -37,6 +37,7 @@ export async function loadMe() {
     try { localStorage.setItem('tq.registered', '1'); } catch { /* private mode */ }
     if (!maps.value.length) maps.value = await getMaps().catch(() => []);
     startInbox();
+    void loadAccounts();
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) { me.value = null; return; }
     // Anything else (offline, waking from sleep, the server restarting for an update) doesn't
@@ -50,6 +51,39 @@ export async function loadMe() {
   reconnecting.value = false;
   retries = 0;
 }
+// ---------- more than one character on this browser ----------
+
+/** Characters that have signed in on this browser (the server remembers them in a cookie). */
+export const accounts = signal<Acct[]>([]);
+/** Show the "Which character?" choice. */
+export const choosing = signal(false);
+const PICKED_KEY = 'tq.pickedAt';
+const PICK_AGAIN_MS = 2 * 3_600_000; // a new visit after a couple of hours asks again
+const recentlyPicked = () => { try { return Date.now() - Number(localStorage.getItem(PICKED_KEY) ?? 0) < PICK_AGAIN_MS; } catch { return false; } };
+export function markPicked() { try { localStorage.setItem(PICKED_KEY, String(Date.now())); } catch { /* private mode */ } choosing.value = false; }
+
+async function loadAccounts() {
+  if (isTauri) return; // the desktop app keeps one sign-in
+  try {
+    const r = await getAccounts();
+    accounts.value = r.accounts;
+    if (r.accounts.length > 1 && !recentlyPicked()) choosing.value = true;
+  } catch { /* not important */ }
+}
+/** Play as this character: switch the sign-in if it's another one. */
+export async function chooseAccount(userId: string) {
+  if (userId === me.value?.userId) { markPicked(); return; }
+  try {
+    await switchAccount(userId);
+    markPicked();
+    location.reload(); // start fresh as the other character
+  } catch { toast('Couldn’t switch. Sign in with that character’s key.'); }
+}
+/** Sign in with another key; this character stays remembered on this browser. */
+export function addAnotherAccount() { markPicked(); closeQueue(); me.value = null; }
+/** Open the "Which character?" choice again. */
+export function switchCharacter() { choosing.value = true; }
+
 /** True while the first "who am I" check keeps failing for reasons other than being signed out. */
 export const reconnecting = signal(false);
 let retryTimer = 0;
