@@ -639,3 +639,21 @@ describe('covers', () => {
     expect(err(s, 'lead', { a: 'cover_start', entryId: helper()!.id, minutes: 0, ign: 'X1' })).toBe('bad_input');
   });
 });
+
+describe('swap', () => {
+  it('swaps a seated player out for someone in line, in one action', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's2' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'c', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'swap', outEntryId: 'u:a', inEntryId: 'u:c' });
+    s = r.state;
+    expect(e(s, 'a')).toBeUndefined();
+    expect(e(s, 'c')).toMatchObject({ state: 'party', slotId: 's2' });
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['b']);
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['c'], note: expect.objectContaining({ k: 'called', slotTag: 'Octo 2' }) }));
+    expect(err(s, 'lead', { a: 'swap', outEntryId: 'u:lead', inEntryId: 'u:b' })).toBe('leader_cannot_leave');
+    expect(err(s, 'b', { a: 'swap', outEntryId: 'u:c', inEntryId: 'u:b' })).toBe('not_leader');
+  });
+});

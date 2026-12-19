@@ -54,13 +54,13 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
 interface Registered { userId: string; ign: string; guild: string | null }
 
 /** Add a player to the line: someone registered in the app, or someone who isn't (by hand). */
-export function AddPlayerDialog({ onClose, overlay, initialSlot }: { onClose: () => void; overlay?: boolean; initialSlot?: string }) {
+export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { onClose: () => void; overlay?: boolean; initialSlot?: string; replace?: Entry }) {
   const [mode, setMode] = useState<'app' | 'hand'>('app');
   const [players, setPlayers] = useState<Registered[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<string | null>(null);
-  const [where, setWhere] = useState(initialSlot ?? '');
+  const [where, setWhere] = useState(replace?.slotId ?? initialSlot ?? '');
   const [ign, setIgn] = useState('');
   const [guild, setGuild] = useState('');
   useEffect(() => {
@@ -72,20 +72,22 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot }: { onClose: ()
   const list = (players ?? []).filter((p) => !needle || p.ign.toLowerCase().includes(needle) || (p.guild ?? '').toLowerCase().includes(needle));
   const handOk = /^[A-Za-z0-9]{2,12}$/.test(ign);
   const ok = mode === 'app' ? !!pick && !inQueue.has(pick) : !!handOk;
-  const free = st ? freeSlots(st) : [];
+  // Replacing someone: their spot counts as free (they leave first).
+  const free = st ? [...(replace?.slotId && st.slots[replace.slotId] ? [st.slots[replace.slotId]] : []), ...freeSlots(st)] : [];
   const owner = !!st && me.value?.userId === st.leaderId;
   const colead = mode === 'app' && owner && where === 'colead';
   const slotId = !colead && where && free.some((x) => x.id === where) ? where : undefined;
   const add = (userId?: string) => {
+    if (replace && slotId === replace.slotId) act({ a: 'remove_from_party', entryId: replace.id, reason: 'done' });
     if (userId) act({ a: 'add_member', userId, slotId, colead: colead || undefined });
     else act({ a: 'add_player', ign, guild: guild.trim() || null, slotId });
     onClose();
   };
   const submit = () => { if (ok) add(mode === 'app' ? pick! : undefined); };
   return (
-    <Dialog title="Add a player" onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
+    <Dialog title={replace ? `Swap ${replace.ign} out for…` : 'Add a player'} onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
       <Button kind="text" onClick={onClose}>Cancel</Button>
-      <Button type="submit" disabled={!ok}>{colead ? 'Add as co-leader' : slotId ? 'Add to party' : 'Add to line'}</Button>
+      <Button type="submit" disabled={!ok}>{colead ? 'Add as co-leader' : replace && slotId === replace.slotId ? 'Swap in' : slotId ? 'Add to party' : 'Add to line'}</Button>
     </>}>
       <div class="seg" role="radiogroup" aria-label="Who are you adding?">
         <button type="button" role="radio" aria-checked={mode === 'app'} class={mode === 'app' ? 'seg__b seg__b--on' : 'seg__b'} onClick={() => setMode('app')}>Registered player</button>
@@ -121,7 +123,7 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot }: { onClose: ()
       <Select label="Put them in" value={colead ? 'colead' : slotId ?? ''} onChange={setWhere}
         options={[
           { value: '', label: 'End of the waiting line' },
-          ...free.map((x) => ({ value: x.id, label: `Party · ${x.tag}` })),
+          ...free.map((x) => ({ value: x.id, label: replace?.slotId === x.id ? `Party · ${x.tag} (instead of ${replace.ign})` : `Party · ${x.tag}` })),
           ...(mode === 'app' && owner ? [{ value: 'colead', label: 'Party · co-leader (no spot, helps run the queue)' }] : []),
         ]} />
     </Dialog>

@@ -85,7 +85,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const free = slots.length - party - called;
   const st = s.settings;
   const logItems = Object.entries(s.log).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 10);
-  useTick(Object.values(s.entries).some((e) => e.away), 15_000);
+  useTick(Object.values(s.entries).some((e) => e.covering), 15_000);
   const now = serverNow();
   return (
     <>
@@ -119,15 +119,6 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
                 <TakeSpot s={s} />
               </div>
             )}
-            {Object.values(s.entries).filter((x) => x.away).map((x) => (
-              <div class="your-queue" style={{ marginBottom: 0 }} key={x.id}>
-                <div class="grow">
-                  <b style={{ fontWeight: 500 }}>{x.ign}</b> is away · {s.entries[x.away!.coverId]?.ign ?? 'someone'} is covering {s.slots[x.away!.slotId]?.tag}
-                  <div class={`small${x.away!.until < now ? ' late' : ' muted'}`}>{x.away!.until < now ? 'Time’s up' : `Back by ${clockTime(x.away!.until)}`} · they keep their place</div>
-                </div>
-                <Button onClick={() => act({ a: 'cover_end', entryId: x.id })}>Back now</Button>
-              </div>
-            ))}
             {coleads.filter((c) => !c.slotId).map((c) => (
               <div class="your-queue colead-row" style={{ marginBottom: 0 }} key={c.id}>
                 <div class="grow">
@@ -140,7 +131,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
                 <Button kind="text" onClick={() => act({ a: 'remove_from_party', entryId: c.id, reason: 'done' })}>{c.userId === me.value?.userId ? 'Leave party' : 'Remove'}</Button>
               </div>
             ))}
-            <p class="small muted" style={{ marginTop: '-8px' }}>Drag someone from the waiting line onto an open spot to seat them. Drag a seated player onto another spot to move them, or onto someone to swap.</p>
+            <p class="small muted" style={{ marginTop: '-8px' }}>Drag someone from the waiting line onto an open spot to seat them, or onto a player to swap them out. Drag a seated player onto another spot to move them, or onto someone to swap.</p>
             <div class="slots">
               {slots.map((sl) => (
                 <SlotCard key={sl.id} s={s} slotId={sl.id} holder={slotHolder(s, sl.id) ?? null} now={now}
@@ -197,12 +188,15 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
   // Or drag someone from the waiting line onto an open spot to seat them.
   const canDrop = !!dragId && dragId !== holder?.id && (!holder || holder.state === 'party');
   const canSeat = !!lineDrag && !holder;
+  // A waiting player dropped on a seated one swaps them out.
+  const canSwap = !!lineDrag && !!holder && holder.state === 'party' && holder.userId !== s.leaderId && !holder.covering;
   const drop = {
-    onDragOver: (e: DragEvent) => { if (canDrop || canSeat) { e.preventDefault(); setOver(true); } },
+    onDragOver: (e: DragEvent) => { if (canDrop || canSeat || canSwap) { e.preventDefault(); setOver(true); } },
     onDragLeave: () => setOver(false),
     onDrop: (e: DragEvent) => {
       e.preventDefault(); setOver(false);
       if (canSeat) act({ a: 'seat', entryId: lineDrag!, slotId });
+      else if (canSwap) act({ a: 'swap', outEntryId: holder!.id, inEntryId: lineDrag! });
       else if (canDrop) act({ a: 'move_slot', entryId: dragId!, slotId });
       setDragId(null); setLineDrag(null);
     },
@@ -278,8 +272,8 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
       )}
       {holder.covering && (
         <div class="slot__actions">
-          <span class={`small${holder.covering.until < serverNow() ? ' late' : ' muted'}`}>Covering for {s.entries[holder.covering.forId]?.ign} · {holder.covering.until < serverNow() ? 'time’s up' : `until ${clockTime(holder.covering.until)}`}</span>
-          <Button onClick={() => act({ a: 'cover_end', entryId: holder.id })}>End cover</Button>
+          <span class={`small${holder.covering.until < serverNow() ? ' late' : ' muted'}`}>Covering for <b>{s.entries[holder.covering.forId]?.ign}</b> (away) · {holder.covering.until < serverNow() ? 'time’s up' : `back by ${clockTime(holder.covering.until)}`}</span>
+          <Button onClick={() => act({ a: 'cover_end', entryId: holder.id })}>Back now</Button>
         </div>
       )}
       <MoveTo s={s} holder={holder} />

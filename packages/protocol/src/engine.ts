@@ -308,7 +308,7 @@ export function createQueue(
 
 const LEADER_ONLY = new Set<Action['a']>([
   'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
-  'transfer_leader', 'set_colead', 'cover_start', 'cover_end', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
+  'transfer_leader', 'set_colead', 'cover_start', 'cover_end', 'swap', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
 /** End a cover: the away player gets their spot back; the cover goes back to the line or leaves. */
@@ -755,6 +755,21 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       cover.state = 'party'; cover.slotId = slot.id; cover.seatedAt = now; cover.calledAt = now; cover.calledSlot = null;
       log(s, now, `${lIgn}: ${cover.ign} covers ${slot.tag} for ${holder.ign} (${minutes} min)`);
       if (cover.userId) effects.push(...calledNote(s, cover, slot, lIgn));
+      break;
+    }
+
+    case 'swap': {
+      const out = ent(act.outEntryId);
+      const inn = ent(act.inEntryId);
+      if (!out || !inn || out.id === inn.id) return fail('bad_entry');
+      if (out.state !== 'party' || !out.slotId) return fail('not_party');
+      if (out.userId === s.leaderId) return fail('leader_cannot_leave');
+      if (inn.state !== 'waiting' && inn.state !== 'called') return fail('bad_entry');
+      const slot = s.slots[out.slotId];
+      delete s.entries[out.id];
+      inn.state = 'party'; inn.slotId = slot.id; inn.seatedAt = now; inn.calledAt = now; inn.calledSlot = null; inn.ack = false;
+      log(s, now, `${lIgn} swapped ${out.ign} out for ${inn.ign} in ${slot.tag}`);
+      effects.push(...calledNote(s, inn, slot, lIgn));
       break;
     }
 

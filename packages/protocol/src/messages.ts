@@ -37,6 +37,8 @@ export type Action =
   | { a: 'cover_start'; entryId: string; minutes: number; fromEntryId?: string; ign?: string }
   /** End a cover (pass either person's entry): the player gets their spot back. */
   | { a: 'cover_end'; entryId: string }
+  /** Swap a seated player out (they leave the party) for someone in the line, into the same spot. */
+  | { a: 'swap'; outEntryId: string; inEntryId: string }
   | { a: 'set_status'; status: QueueStatus }
   | {
       a: 'update';

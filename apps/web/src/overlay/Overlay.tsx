@@ -20,7 +20,7 @@ const hostWin = signal<Window>(window);
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
-type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
+type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add'; replace?: Entry } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
 
 export function Overlay() {
   const [settings, setSettings] = useState(loadSettings);
@@ -378,14 +378,22 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [lineDrag, setLineDrag] = useState<string | null>(null);
+  const [swapFor, setSwapFor] = useState<string | null>(null);
   const [lineOver, setLineOver] = useState<number | null>(null);
   const dropProps = (slotId: string, holderId: string | null, holderState: string | null) => {
     const ok = !!dragId && dragId !== holderId && (!holderId || holderState === 'party');
     const seat = !!lineDrag && !holderId; // from the waiting line onto an open spot
+    const swap = !!lineDrag && !!holderId && holderState === 'party' && holderId !== lead?.id; // onto a seated player: swap them out
     return {
-      onDragOver: (e: DragEvent) => { if (ok || seat) { e.preventDefault(); setOverId(slotId); } },
+      onDragOver: (e: DragEvent) => { if (ok || seat || swap) { e.preventDefault(); setOverId(slotId); } },
       onDragLeave: () => setOverId(null),
-      onDrop: (e: DragEvent) => { e.preventDefault(); setOverId(null); if (seat) act({ a: 'seat', entryId: lineDrag!, slotId }); else if (ok) act({ a: 'move_slot', entryId: dragId!, slotId }); setDragId(null); setLineDrag(null); },
+      onDrop: (e: DragEvent) => {
+        e.preventDefault(); setOverId(null);
+        if (seat) act({ a: 'seat', entryId: lineDrag!, slotId });
+        else if (swap) act({ a: 'swap', outEntryId: holderId!, inEntryId: lineDrag! });
+        else if (ok) act({ a: 'move_slot', entryId: dragId!, slotId });
+        setDragId(null); setLineDrag(null);
+      },
       class: overId === slotId ? 'r r--drop' : 'r',
     };
   };
@@ -411,18 +419,6 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <TakeSpot s={s} compact />
         </div>
       )}
-      {Object.values(s.entries).filter((x) => x.away).map((x) => {
-        const cov = s.entries[x.away!.coverId];
-        const left = x.away!.until - now;
-        return (
-          <div class="r" key={x.id}>
-            <span class="r__edge r__edge--open" />
-            <div class="r__main"><div class="r__name">{x.ign}<OverlayDot userId={x.userId} hand /></div><div class="r__meta">Away · {cov?.ign ?? 'someone'} covering {s.slots[x.away!.slotId]?.tag}</div></div>
-            <span class={`r__right${left < 0 ? ' late' : ''}`}>{left < 0 ? `over ${mmss(-left)}` : `back in ${mmss(left)}`}</span>
-            <button class="b b--acc" type="button" onClick={() => act({ a: 'cover_end', entryId: x.id })}>Back now</button>
-          </div>
-        );
-      })}
       {coleads.map((c) => (
         <div class="r" key={c.id}>
           <span class="r__edge r__edge--you" />
@@ -460,14 +456,15 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         const isMe = isLead && owner;
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
         return (
-          <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
+          <Fragment key={sl.id}>
+          <div {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{sl.tag}{h.covering ? ` · covering for ${s.entries[h.covering.forId]?.ign ?? ''}` : ''}{h.colead ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</div></div>
+            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.colead ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
             {h.covering ? (
               <>
-                <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `${mmss(h.covering.until - now)} left`}</span>
-                <button class="b b--acc" type="button" title="The away player gets the spot back" onClick={() => act({ a: 'cover_end', entryId: h.id })}>End cover</button>
+                <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
+                <button class="b b--acc" type="button" title={`${s.entries[h.covering.forId]?.ign ?? 'They'} get the spot back`} onClick={() => act({ a: 'cover_end', entryId: h.id })}>Back now</button>
               </>
             ) : h.fill ? (
               <>
@@ -480,8 +477,17 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             )}
             {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => act({ a: 'leader_spot', slotId: null })}>Step out</button>}
             {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Someone covers this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
+            {!isLead && !h.covering && <button class={`ib${swapFor === h.id ? ' ib--on' : ''}`} type="button" aria-label={`Swap ${h.ign} out`} title="Swap out for someone (or drag someone from the line onto this row)" onClick={() => setSwapFor(swapFor === h.id ? null : h.id)}><Icon name="swap" small /></button>}
             {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
           </div>
+          {swapFor === h.id && (
+            <div class="want-pick">
+              <span class="small muted">Swap {h.ign} for:</span>
+              {line.map((w, i) => <button class="b b--acc" type="button" onClick={() => { act({ a: 'swap', outEntryId: h.id, inEntryId: w.id }); setSwapFor(null); }}>#{i + 1} {w.ign}</button>)}
+              <button class="b b--out" type="button" onClick={() => { setSwapFor(null); setDlg({ k: 'add', replace: h }); }}>Someone else…</button>
+            </div>
+          )}
+          </Fragment>
         );
       })}
       <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line · drag to reorder</span><span>{line.length} waiting</span></div>
@@ -611,7 +617,7 @@ function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; set
   switch (dlg.k) {
     case 'new': return <NewQueueDialog overlay lobby={[...lobby.value.values()]} onClose={close} onCreated={(id) => { close(); openQueue(id); }} />;
     case 'cover': return s ? <CoverDialog overlay entry={dlg.e} state={s} onClose={close} /> : null;
-    case 'add': return <AddPlayerDialog overlay onClose={close} />;
+    case 'add': return <AddPlayerDialog overlay replace={dlg.replace} onClose={close} />;
     case 'edit': return s ? <EditQueueDialog overlay state={s} onClose={close} /> : null;
     case 'ping': return s ? <PingDialog overlay slotId={dlg.slotId} state={s} subscribers={v?.role === 'leader' ? v.subscribers : 0} onClose={close} /> : null;
     case 'seat': return s ? <SeatDialog overlay entry={dlg.e} state={s} onClose={close} /> : null;
