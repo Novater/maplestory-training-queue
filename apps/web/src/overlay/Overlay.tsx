@@ -8,10 +8,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
-  type Alert, acceptFill, act, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
+  type Alert, acceptFill, act, callNextAndCopy, copyName, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   offlineCount, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { CopyName, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -429,7 +429,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         <div class="ov__sec"><span>{party}/{slots.length} seated · {line.length} waiting</span><span>{s.status !== 'open' ? s.status : ''}</span></div>
         {called.map((e) => <CalledRow key={e.id} e={e} s={s} now={now} />)}
         <div class="brow">
-          <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next<Key k="N" /></button>
+          <button class="b b--acc" type="button" disabled={!canCall} onClick={() => callNextAndCopy()}>Call next<Key k="N" /></button>
           {free[0] && <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: free[0].id })}>Ping for fill<Key k="P" /></button>}
         </div>
       </>
@@ -485,7 +485,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
+            <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
@@ -528,7 +528,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDragLeave={() => setLineOver(null)}
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <span class="list-row__n">{i + 1}</span>
-          <span class="grow ellipsis">{e.ign}</span><OverlayDot userId={e.userId} hand />
+          <span class="grow ellipsis"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand />
           <span class="want-tag">{e.want ?? 'Any'}</span>
           <span class="muted small" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
@@ -536,7 +536,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
       ))}
       {line.length > 8 && <p class="small muted">+{line.length - 8} more</p>}
       <div class="brow">
-        <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next<Key k="N" /></button>
+        <button class="b b--acc" type="button" disabled={!canCall} onClick={() => callNextAndCopy()}>Call next<Key k="N" /></button>
         <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player<Key k="A" /></button>
       </div>
       {s.status === 'paused' && (
@@ -573,8 +573,9 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
   return (
     <div class={`called${left <= 0 ? ' late' : ''}`}>
       <div class="row">
-        <div class="grow"><div class="r__name">{e.ign}<OverlayDot userId={e.userId} hand />{e.guild ? ` · ${e.guild}` : ''}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
+        <div class="grow"><div class="r__name"><CopyName ign={e.ign} /><OverlayDot userId={e.userId} hand />{e.guild ? ` · ${e.guild}` : ''}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
         <span class={`mono${left <= 0 ? ' late' : ''}`}>{left > 0 ? mmss(left) : 'Late'}</span>
+        <button class="b b--you" type="button" title="Copy the name to whisper them" onClick={() => copyName(e.ign)}>Copy name</button>
       </div>
       <div class="brow">
         <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat<Key k="S" /></button>
@@ -730,7 +731,7 @@ function useHotkeys(s: QueueState | null, dlg: Dlg, setDlg: (d: Dlg) => void) {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
       const called = calledEntries(s)[0];
       const k = e.key.toLowerCase();
-      if (k === 'n') act({ a: 'call_next' });
+      if (k === 'n') callNextAndCopy();
       else if (k === 's' && called) act({ a: 'seat', entryId: called.id });
       else if (k === 'x' && called) act({ a: 'no_show', entryId: called.id });
       else if (k === 'p') { const f = freeSlots(s)[0]; if (f) setDlg({ k: 'ping', slotId: f.id }); }

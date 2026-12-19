@@ -50,9 +50,12 @@ export class QueueSync {
         this.confirmed = applyOps(this.confirmed, msg.ops);
         return { changed: true };
       }
-      case 'ack':
+      case 'ack': {
+        // The confirmed state already includes this action: stop predicting it on top.
+        const before = this.pending.length;
         this.pending = this.pending.filter((p) => p.seq !== msg.seq);
-        return { changed: false };
+        return { changed: this.pending.length !== before };
+      }
       case 'nack':
         this.pending = this.pending.filter((p) => p.seq !== msg.seq);
         return { rejected: msg.error, changed: true };

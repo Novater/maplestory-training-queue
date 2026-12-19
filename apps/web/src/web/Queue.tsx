@@ -2,8 +2,8 @@ import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { calledEntries, entryOfUser, isCoLeader, lineEtas, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
-import { act, appUsers, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
-import { Button, Countdown, Icon, IconButton, OverlayDot, etaLabel, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
+import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
+import { Button, CopyName, Countdown, Icon, IconButton, OverlayDot, etaLabel, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, CoverDialog, TrainingPick, leadersOffSpot, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
@@ -110,7 +110,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
             <div class="row" style={{ flexWrap: 'wrap' }}>
               <h2 class="section-title grow">Party · {party} in, {called} called, {free} open</h2>
               <PresenceSummary />
-              <Button icon="arrow" onClick={() => act({ a: 'call_next' })} disabled={!free || !line.length} title="N in the overlay">Call next</Button>
+              <Button icon="arrow" onClick={() => callNextAndCopy()} disabled={!free || !line.length} title="Calls the next player and copies their name to whisper">Call next</Button>
               <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
             </div>
             {leadersOffSpot(s).map((l) => {
@@ -212,7 +212,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         <div class="slot__name">Open</div>
         {pinging ? <div class="slot__note slot__note--you">Fill ping out · <Countdown until={pinging.expiresAt} now={serverNow} /></div> : <div class="slot__note">Call next, or ping the line and subscribers</div>}
         <div class="slot__actions">
-          {canCall && <Button kind="outlined" onClick={() => act({ a: 'call_next', slotId })}>Call next</Button>}
+          {canCall && <Button kind="outlined" onClick={() => callNextAndCopy(slotId)}>Call next</Button>}
           {pinging ? <Button kind="text" onClick={() => act({ a: 'cancel_ping' })}>Cancel ping</Button> : <Button kind="outlined" you onClick={onPing}>Ping for fill</Button>}
         </div>
         <Button kind="text" icon="plus" class="slot__random" onClick={() => act({ a: 'seat_random', slotId })} title="Someone not from the queue is in this spot">Random</Button>
@@ -225,7 +225,8 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
     return (
       <div class={`card slot slot--called${late ? ' slot--late' : ''}`} {...drop}>
         <div class="slot__head"><span class="chip chip--fill">{sl.tag}</span>{holder.fill && <span class="chip chip--fill">Fill</span>}</div>
-        <div class="slot__name">{holder.ign}<OverlayDot userId={holder.userId} hand /></div>
+        <div class="slot__name"><CopyName ign={holder.ign} /><OverlayDot userId={holder.userId} hand /></div>
+        <Button kind="text" you onClick={() => copyName(holder.ign)}>Copy name</Button>
         {holder.guild && <div class="slot__meta">{holder.guild}</div>}
         <div class={`slot__note ${late ? 'slot__note--late' : 'slot__note--you'}`}>Called · <Countdown until={until} now={serverNow} />{holder.ack ? ' · on the way' : ''}{holder.skips ? ` · ${holder.skips} skip` : ''}</div>
         <div class="slot__actions">
@@ -262,7 +263,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         <span class="grow" />
         {!isLeader && <IconButton small icon="person-remove" label={`Remove ${holder.ign} from party`} onClick={() => onRemove(holder)} />}
       </div>
-      <div class="slot__name">{holder.ign}{isLeader ? (me.value?.userId === s.leaderId ? ' (you)' : ' (leader)') : <>{holder.userId && isCoLeader(s, holder.userId) && <span class="chip chip--tag" style={{ marginLeft: '6px' }}>Co-leader</span>}<OverlayDot userId={holder.userId} hand /></>}</div>
+      <div class="slot__name"><CopyName ign={holder.ign} />{isLeader ? (me.value?.userId === s.leaderId ? ' (you)' : ' (leader)') : <>{holder.userId && isCoLeader(s, holder.userId) && <span class="chip chip--tag" style={{ marginLeft: '6px' }}>Co-leader</span>}<OverlayDot userId={holder.userId} hand /></>}</div>
       {holder.guild && <div class="slot__meta">{holder.guild}</div>}
       <div class={`slot__note${holder.trainingMin && holder.seatedAt && leftLabel(holder.seatedAt + holder.trainingMin * 60_000, now).late ? ' late' : ''}`}>
         {isLeader ? 'Leader · ' : holder.fill ? 'Filling · ' : ''}In for {inFor}{holder.trainingMin && holder.seatedAt ? ` · ${leftLabel(holder.seatedAt + holder.trainingMin * 60_000, now).text}` : ''}
@@ -322,7 +323,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
       onDrop={(ev: DragEvent) => { ev.preventDefault(); setOver(false); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: pos - 1 }); setLineDrag(null); }}>
       <span class="pos">{pos}</span>
       <div class="grow">
-        <div class="lrow__name lrow__name--flex"><span class="ellipsis">{e.ign}</span><OverlayDot userId={e.userId} hand /></div>
+        <div class="lrow__name lrow__name--flex"><span class="ellipsis"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand /></div>
         <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{eta ? ` · ${etaLabel(eta, now)}` : ''}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />

@@ -265,3 +265,5 @@ button { font-family: inherit; }
 .tp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
 .tp__b { height: 28px; padding: 0 8px; min-width: 0; font-size: 12px; }
 .late { color: #c5221f; }
+.copyname { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: copy; text-align: left; }
+.copyname:hover { text-decoration: underline dotted; color: #1a73e8; }

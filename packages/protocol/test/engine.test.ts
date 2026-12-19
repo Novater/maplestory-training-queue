@@ -740,3 +740,21 @@ describe('training time and ETAs', () => {
     expect(lineEtas(s, t)['u:b'].approx).toBe(true);
   });
 });
+
+describe('QueueSync', () => {
+  it('stops predicting an action once it is acknowledged (no double call_next)', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    const sync = new QueueSync({ userId: 'lead', profile: prof('lead', 'Brightvane') }, () => t);
+    sync.receive({ t: 'snap', v: 1, now: t, role: 'leader', state: s, subscribers: 0 });
+    const seq = sync.act({ a: 'call_next' });
+    const s2 = run(s, 'lead', { a: 'call_next' }).state;
+    // Server sends the new state first, then the ack.
+    sync.receive({ t: 'snap', v: 2, now: t, role: 'leader', state: s2, subscribers: 0 });
+    const r = sync.receive({ t: 'ack', seq });
+    expect(r.changed).toBe(true);
+    const shown = sync.shown()!;
+    expect(Object.values((shown.state as QueueState).entries).filter((e) => e.state === 'called').length).toBe(1);
+  });
+});

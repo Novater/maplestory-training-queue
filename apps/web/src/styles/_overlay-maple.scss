@@ -238,3 +238,5 @@ body { font-size: 12px; line-height: 15px; }
 .ov__body .ib[aria-label^='Remove'] { color: #b3261e; }
 .ov__body .ib[aria-label^='Remove']:hover:not(:disabled) { background: linear-gradient(#ffffff, #f8dcda); border-color: #c5221f; color: #a50e0e; }
 .icon { filter: none; }
+.copyname { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: copy; text-align: left; }
+.copyname:hover { text-decoration: underline dotted; color: #1f63b5; }

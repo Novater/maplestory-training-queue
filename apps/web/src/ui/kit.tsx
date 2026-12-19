@@ -228,7 +228,7 @@ export function Countdown({ until, now, class: cls }: { until: number; now: () =
 }
 
 
-import { appUsers, overlayUsers } from '../lib/store';
+import { appUsers, copyName, overlayUsers } from '../lib/store';
 /**
  * For the leader: can this player see alerts right now? overlay (green), app open (blue),
  * offline (grey: whisper them), or added by hand (not on the app).
@@ -254,4 +254,12 @@ export function etaLabel(eta: { at: number; approx: boolean } | undefined | null
   if (!eta) return '';
   if (eta.at <= now + 60_000) return 'up next';
   return `${eta.approx ? '~' : ''}in ${spanLabel(eta.at - now)}`;
+}
+
+/** A player's name that copies itself when clicked (to whisper them in game). */
+export function CopyName({ ign, children }: { ign: string; children?: preact.ComponentChildren }) {
+  return (
+    <button type="button" class="copyname" title={`Copy “${ign}” to whisper`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}
+      onMouseDown={(e) => e.stopPropagation()}>{children ?? ign}</button>
+  );
 }
