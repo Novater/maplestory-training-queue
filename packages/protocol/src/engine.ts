@@ -239,7 +239,7 @@ export function createQueue(
 // ---------- applying an action ----------
 
 const LEADER_ONLY = new Set<Action['a']>([
-  'call_next', 'seat', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
+  'call_next', 'seat', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
   'transfer_leader', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
@@ -319,6 +319,29 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       e.seatedAt = now;
       e.calledSlot = null;
       log(s, now, `${lIgn} seated ${e.ign} in ${slot.tag}${e.fill ? ' (fill)' : ''}`);
+      break;
+    }
+
+    case 'move_slot': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (e.state !== 'party' || !e.slotId) return fail('not_party');
+      const to = s.slots[act.slotId];
+      if (!to) return fail('bad_slot');
+      if (to.id === e.slotId) break;
+      const from = s.slots[e.slotId];
+      const other = slotHolder(s, to.id);
+      if (other && other.state !== 'party') return fail('slot_taken'); // someone is on the way there
+      const fits = (slot: Slot | undefined, who: Entry) =>
+        !slot?.reservedGuild || (!!who.guild && who.guild.toLowerCase() === slot.reservedGuild.toLowerCase());
+      if (!fits(to, e) || (other && !fits(from, other))) return fail('slot_reserved');
+      if (other) {
+        other.slotId = e.slotId;
+        log(s, now, `${lIgn} swapped ${e.ign} (${to.tag}) and ${other.ign} (${from?.tag ?? ''})`);
+      } else {
+        log(s, now, `${lIgn} moved ${e.ign} to ${to.tag}`);
+      }
+      e.slotId = to.id;
       break;
     }
 

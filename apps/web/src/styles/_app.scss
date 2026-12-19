@@ -191,3 +191,9 @@ button { font-family: inherit; }
 .guide__dots span.on { background: $primary; width: 20px; }
 .guide .btn-row .mdc-button { white-space: nowrap; }
 .guide .btn-row { flex-wrap: wrap; }
+
+// Dragging players between spots.
+.slot--seated { cursor: grab; }
+.slot--dragging { opacity: .5; }
+.slot--drop { outline: 2px dashed $you; outline-offset: 2px; background: $you-tint; }
+.move-select { height: 36px; font-size: 14px; padding: 0 8px; margin-top: 4px; width: 100%; max-width: 100%; color: $ink2; }

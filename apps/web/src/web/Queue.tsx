@@ -55,6 +55,7 @@ export function StaleNotice() {
 function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) {
   const [dlg, setDlg] = useState<null | { k: 'add' } | { k: 'edit' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry }>(null);
   const [menu, setMenu] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
   const slots = sortedSlots(s);
   const party = partyEntries(s).length;
   const called = calledEntries(s).length;
@@ -88,10 +89,12 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <Button icon="arrow" onClick={() => act({ a: 'call_next' })} disabled={!free || !line.length} title="N in the overlay">Call next</Button>
               <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
             </div>
+            <p class="small muted" style={{ marginTop: '-8px' }}>Drag a seated player onto another spot to move them, or onto someone to swap.</p>
             <div class="slots">
               {slots.map((sl) => (
                 <SlotCard key={sl.id} s={s} slotId={sl.id} holder={slotHolder(s, sl.id) ?? null} now={now}
-                  onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} canCall={!!line.length} />
+                  onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} canCall={!!line.length}
+                  dragId={dragId} setDragId={setDragId} />
               ))}
             </div>
             <div class="card">
@@ -130,16 +133,26 @@ function MenuItem({ children, onClick }: { children: preact.ComponentChildren; o
   return <button type="button" role="menuitem" onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', height: '48px', padding: '0 16px', border: 0, background: 'transparent', font: 'inherit', fontSize: '16px', cursor: 'pointer' }}>{children}</button>;
 }
 
-const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPing, onSeatElsewhere, canCall }: {
+const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPing, onSeatElsewhere, canCall, dragId, setDragId }: {
   s: QueueState; slotId: string; holder: Entry | null; now: number; canCall: boolean;
   onRemove: (e: Entry) => void; onPing: () => void; onSeatElsewhere: (e: Entry) => void;
+  dragId: string | null; setDragId: (id: string | null) => void;
 }) {
   const sl = s.slots[slotId];
+  // Drag a seated player onto a free spot (move) or another seated player (swap).
+  const [over, setOver] = useState(false);
+  const canDrop = !!dragId && dragId !== holder?.id && (!holder || holder.state === 'party');
+  const drop = {
+    onDragOver: (e: DragEvent) => { if (canDrop) { e.preventDefault(); setOver(true); } },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); if (canDrop) act({ a: 'move_slot', entryId: dragId!, slotId }); setDragId(null); },
+  };
+  const dropCls = over ? ' slot--drop' : '';
   const isLeader = holder?.userId === s.leaderId;
   const pinging = s.ping && s.ping.slotId === slotId && s.ping.expiresAt > now ? s.ping : null;
   if (!holder) {
     return (
-      <div class="card slot slot--open">
+      <div class={`card slot slot--open${dropCls}`} {...drop}>
         <div class="slot__head"><span class="chip">{sl.tag}</span>{sl.reservedGuild && <span class="chip">{sl.reservedGuild} only</span>}</div>
         <div class="slot__name">Open</div>
         {pinging ? <div class="slot__note slot__note--you">Fill ping out · <Countdown until={pinging.expiresAt} now={serverNow} /></div> : <div class="slot__note">Call next, or ping the line and subscribers</div>}
@@ -154,7 +167,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
     const until = (holder.calledAt ?? 0) + s.settings.graceSec * 1000;
     const late = serverNow() > until;
     return (
-      <div class={`card slot slot--called${late ? ' slot--late' : ''}`}>
+      <div class={`card slot slot--called${late ? ' slot--late' : ''}`} {...drop}>
         <div class="slot__head"><span class="chip chip--fill">{sl.tag}</span>{holder.fill && <span class="chip chip--fill">Fill</span>}</div>
         <div class="slot__name">{holder.ign}</div>
         <div class="slot__meta">{holder.job} {holder.level}{holder.guild ? ` · ${holder.guild}` : ''}</div>
@@ -170,7 +183,8 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
   }
   const inFor = holder.seatedAt ? duration(now - holder.seatedAt) : '';
   return (
-    <div class="card slot">
+    <div class={`card slot slot--seated${dropCls}${dragId === holder.id ? ' slot--dragging' : ''}`} {...drop}
+      draggable onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', holder.id); setDragId(holder.id); }} onDragEnd={() => { setDragId(null); setOver(false); }}>
       <div class="slot__head">
         <span class="chip chip--tag">{sl.tag}</span>
         {holder.fill && <span class="chip chip--fill">Fill</span>}
@@ -186,12 +200,29 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
           <Button kind="outlined" you onClick={() => act({ a: 'release_fill', entryId: holder.id })}>Release</Button>
         </div>
       )}
+      <MoveTo s={s} holder={holder} />
       {!isLeader && !holder.fill && holder.userId && (
         <Button kind="text" onClick={() => { if (confirm(`Make ${holder.ign} the leader? You lose the leader controls.`)) act({ a: 'transfer_leader', entryId: holder.id }); }}>Make leader</Button>
       )}
     </div>
   );
 });
+
+/** "Move to…": the same as dragging, for keyboards and phones. */
+export function MoveTo({ s, holder, compact }: { s: QueueState; holder: Entry; compact?: boolean }) {
+  const others = sortedSlots(s).filter((x) => x.id !== holder.slotId);
+  if (!others.length) return null;
+  return (
+    <select class={compact ? 'select move-select move-select--compact' : 'select move-select'} aria-label={`Move ${holder.ign} to another spot`} value=""
+      onChange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) act({ a: 'move_slot', entryId: holder.id, slotId: v }); }}>
+      <option value="">{compact ? 'Move…' : 'Move to…'}</option>
+      {others.map((x) => {
+        const h = slotHolder(s, x.id);
+        return <option value={x.id} disabled={!!h && h.state !== 'party'}>{x.tag}{h ? (h.state === 'party' ? ` (swap with ${h.ign})` : ` (${h.ign} on the way)`) : ''}</option>;
+      })}
+    </select>
+  );
+}
 
 const LineRow = memo(function LineRow({ e, pos, last, now }: { e: Entry; pos: number; last: boolean; now: number }) {
   return (

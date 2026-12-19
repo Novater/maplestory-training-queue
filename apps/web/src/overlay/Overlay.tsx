@@ -321,6 +321,18 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   useTick(called.length > 0);
   const now = serverNow();
   const canCall = free.length > 0 && line.length > 0;
+  // Drag a seated row onto another spot's row to move them there, or to swap.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const dropProps = (slotId: string, holderId: string | null, holderState: string | null) => {
+    const ok = !!dragId && dragId !== holderId && (!holderId || holderState === 'party');
+    return {
+      onDragOver: (e: DragEvent) => { if (ok) { e.preventDefault(); setOverId(slotId); } },
+      onDragLeave: () => setOverId(null),
+      onDrop: (e: DragEvent) => { e.preventDefault(); setOverId(null); if (ok) act({ a: 'move_slot', entryId: dragId!, slotId }); setDragId(null); },
+      class: overId === slotId ? 'r r--drop' : 'r',
+    };
+  };
   if (!expanded) {
     return (
       <>
@@ -342,7 +354,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         if (!h) {
           const pinging = s.ping && s.ping.slotId === sl.id && s.ping.expiresAt > now;
           return (
-            <div class="r" key={sl.id}>
+            <div key={sl.id} {...dropProps(sl.id, null, null)}>
               <span class="r__edge r__edge--open" />
               <div class="r__main"><div class="r__name">{sl.tag} · open</div><div class="r__meta">{pinging ? `Fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Line has ${line.length} · ${subscribers} subscribed`}</div></div>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
@@ -353,7 +365,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         const isMe = h.userId === s.leaderId;
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
         return (
-          <div class="r" key={sl.id}>
+          <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
+            onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
             <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : ''}</div><div class="r__meta">{sl.tag} · {h.job} {h.level}</div></div>
             {h.fill ? (

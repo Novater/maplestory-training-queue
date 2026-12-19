@@ -114,3 +114,6 @@ body.browser .ov.browser { margin: 0 auto; }
 body.browser .ov { --alpha: 0.92 !important; }
 body.pip .ov { border-radius: 0; border: 0; max-width: none; margin: 0; }
 .popped { font: 14px Roboto, system-ui, sans-serif; color: #333; text-shadow: none; padding: 24px; }
+
+.r[draggable='true'] { cursor: grab; }
+.r--drop { outline: 2px dashed #8ab4f8; outline-offset: 1px; border-radius: 4px; background: rgba(138, 180, 248, 0.15); }

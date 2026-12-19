@@ -16,6 +16,8 @@ export type Action =
   | { a: 'call_next'; slotId?: string }
   | { a: 'ack' }
   | { a: 'seat'; entryId: string; slotId?: string }
+  /** Move a seated player to another slot; swaps if someone is seated there. */
+  | { a: 'move_slot'; entryId: string; slotId: string }
   | { a: 'no_show'; entryId: string }
   | { a: 'remove'; entryId: string }
   | { a: 'move'; entryId: string; toIndex: number }

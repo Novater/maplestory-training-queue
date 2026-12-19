@@ -77,7 +77,7 @@ check('member alert latency under 300 ms', other < 300, `${other} ms`);
 void tOwn;
 await m1.page.screenshot({ path: `${SHOTS}/4-member-called.png` });
 await m1.page.getByRole('button', { name: 'On my way' }).click();
-await lead.page.getByText('on the way').first().waitFor();
+await lead.page.locator('.slot__note', { hasText: 'on the way' }).waitFor();
 check('On my way shows for the leader', true);
 await lead.page.getByRole('button', { name: 'Seat', exact: true }).click();
 await m1.page.getByText('You’re in the party').first().waitFor();

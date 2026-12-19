@@ -239,6 +239,33 @@ describe('fill pings', () => {
   });
 });
 
+describe('moving seated players between slots', () => {
+  function two() {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    return run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state; // lead s1, a s2
+  }
+  it('moves to a free slot and keeps the time in the party', () => {
+    const s0 = two();
+    const s = run(s0, 'lead', { a: 'move_slot', entryId: 'u:a', slotId: 's3' }).state;
+    expect(e(s, 'a').slotId).toBe('s3');
+    expect(e(s, 'a').seatedAt).toBe(e(s0, 'a').seatedAt);
+  });
+  it('swaps with someone seated there', () => {
+    const s = run(two(), 'lead', { a: 'move_slot', entryId: 'u:a', slotId: 's1' }).state;
+    expect(e(s, 'a').slotId).toBe('s1');
+    expect(e(s, 'lead').slotId).toBe('s2');
+  });
+  it('refuses a slot someone is on the way to, a reserved slot, and non-leaders', () => {
+    let s = run(two(), 'b', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state; // b called to s3
+    expect(err(s, 'lead', { a: 'move_slot', entryId: 'u:a', slotId: 's3' })).toBe('slot_taken');
+    expect(err(s, 'a', { a: 'move_slot', entryId: 'u:a', slotId: 's1' })).toBe('not_leader');
+    const r = run(two(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: 'Brightvane' }, { id: 's2', tag: 'Octo 2', reservedGuild: null }, { id: 's3', tag: 'Dusk 1', reservedGuild: 'Lanternfall' }] }).state;
+    expect(err(r, 'lead', { a: 'move_slot', entryId: 'u:a', slotId: 's3' })).toBe('slot_reserved');
+  });
+});
+
 describe('party changes', () => {
   function seated() {
     let s = run(q(), 'a', { a: 'join' }).state;
