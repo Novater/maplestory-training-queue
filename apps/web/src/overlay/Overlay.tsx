@@ -502,11 +502,15 @@ function HandOff({ s }: { s: QueueState }) {
   if (!members.length) return null;
   return (
     <div class="row">
-      <select class="select grow" style={{ height: '28px' }} aria-label="Make leader" value={pick} onChange={(e) => setPick((e.target as HTMLSelectElement).value)}>
-        <option value="">Make leader…</option>
-        {members.map((e) => <option value={e.id}>{e.ign}</option>)}
+      <select class="select grow" style={{ height: '22px' }} aria-label="Party member" value={pick} onChange={(e) => setPick((e.target as HTMLSelectElement).value)}>
+        <option value="">Party member…</option>
+        {members.map((e) => <option value={e.id}>{e.ign}{e.colead ? ' (co-leader)' : ''}</option>)}
       </select>
-      <button class="b b--out" type="button" disabled={!pick} onClick={() => { act({ a: 'transfer_leader', entryId: pick }); setPick(''); }}>Hand off</button>
+      <button class="b b--you" type="button" disabled={!pick} title="Co-leaders get the leader controls"
+        onClick={() => { const m = members.find((m) => m.id === pick); if (m) act({ a: 'set_colead', entryId: m.id, on: !m.colead }); setPick(''); }}>
+        {members.find((m) => m.id === pick)?.colead ? 'Stop co-lead' : 'Co-leader'}
+      </button>
+      <button class="b b--out" type="button" disabled={!pick} onClick={() => { if (confirm('Hand off leadership? You lose the leader controls.')) act({ a: 'transfer_leader', entryId: pick }); setPick(''); }}>Make leader</button>
     </div>
   );
 }
