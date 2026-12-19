@@ -124,7 +124,7 @@ export function ProfileForm({ first }: { first?: boolean }) {
           <p class="muted" style={{ marginTop: '4px' }}>{first ? 'You only do this once. Use your in-game name so leaders can find you.' : 'Changes apply to queues you join from now on.'}</p>
         </div>
         <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} help="As in game: 2–12 letters or digits" />
-        <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Counts toward each queue’s guild spot limit" />
+        <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Shown next to your name" />
         {err && <p class="field__error" role="alert">{err}</p>}
         <Button type="submit" disabled={busy || !ign}>{first ? 'Save and continue' : 'Save'}</Button>
         {!first && <NewKeyButton />}

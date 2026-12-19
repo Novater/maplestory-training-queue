@@ -205,7 +205,6 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
   const st = state.settings;
   const [channel, setChannel] = useState(String(st.channel));
   const [grace, setGrace] = useState(String(Math.round(st.graceSec / 60)));
-  const [limit, setLimit] = useState(st.guildLimit === null ? 'none' : String(st.guildLimit));
   const [note, setNote] = useState(st.note);
   const [auto, setAuto] = useState(st.autoCall);
   const [autoSeat, setAutoSeat] = useState(!!st.autoSeat);
@@ -219,7 +218,6 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
       a: 'update',
       ...(ch !== st.channel ? { channel: ch } : {}),
       graceSec: g * 60,
-      guildLimit: limit === 'none' ? null : Number(limit),
       note,
       autoCall: auto,
       autoSeat,
@@ -235,7 +233,6 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
       <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
       {ch !== st.channel && <p class="field__help">Everyone in the queue gets an alert.</p>}
       <TextField label="Call grace (minutes)" type="number" value={grace} onInput={setGrace} min={1} max={10} grabsFocus={overlay} />
-      <Select label="Guild spot limit on this channel" value={limit} onChange={setLimit} options={[{ value: '1', label: 'One spot per guild' }, { value: '2', label: 'Two spots per guild' }, { value: '3', label: 'Three spots per guild' }, { value: 'none', label: 'No limit' }]} />
       <TextField label="Rules note" value={note} onInput={setNote} maxLength={LIMITS.noteMax} grabsFocus={overlay} />
       <label class="radio-row"><input type="checkbox" checked={auto} onChange={() => setAuto(!auto)} /><span><span style={{ display: 'block' }}>Auto-call</span><span class="small muted">When a spot frees up, call the next player without a click</span></span></label>
       <label class="radio-row"><input type="checkbox" checked={autoSeat} onChange={() => setAutoSeat(!autoSeat)} /><span><span style={{ display: 'block' }}>Auto-seat</span><span class="small muted">Seat a called player as soon as they tap “On my way”, without pressing Seat</span></span></label>
@@ -273,12 +270,12 @@ export function SeatDialog({ entry, state, onClose, overlay }: { entry: Entry; s
 }
 
 /** For a leader in the party without a spot: take a free one. */
-export function TakeSpot({ s, compact }: { s: QueueState; compact?: boolean }) {
+export function TakeSpot({ s, compact, userId }: { s: QueueState; compact?: boolean; userId?: string }) {
   const free = freeSlots(s);
   if (!free.length) return <span class="small muted">No free spot</span>;
   return (
     <select class={compact ? 'select move-select move-select--compact' : 'select move-select'} style={{ width: 'auto' }} aria-label="Take a spot" value=""
-      onChange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) act({ a: 'leader_spot', slotId: v }); }}>
+      onChange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) act({ a: 'leader_spot', slotId: v, ...(userId ? { userId } : {}) }); }}>
       <option value="">Take a spot…</option>
       {free.map((x) => <option value={x.id}>{x.tag}</option>)}
     </select>

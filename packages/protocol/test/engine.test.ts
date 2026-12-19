@@ -47,7 +47,6 @@ describe('create', () => {
     expect(Object.keys(s.slots)).toEqual(['s1', 's2', 's3']);
     expect(e(s, 'lead').state).toBe('party');
     expect(e(s, 'lead').slotId).toBe('s1');
-    expect(s.settings.guildLimit).toBe(1);
     expect(s.status).toBe('open');
   });
 });
@@ -124,19 +123,15 @@ describe('call, seat, no-show', () => {
 });
 
 describe('guild rules', () => {
-  it('blocks seating when the guild is at its limit in this queue', () => {
-    let s = q(); // leader is in Brightvane, limit 1
+  it('has no limit on players from the same guild', () => {
+    let s = q(); // the leader is in Brightvane
     s = run(s, 'a', { a: 'join' }, {}, 'Brightvane').state;
+    s = run(s, 'b', { a: 'join' }, {}, 'Brightvane').state;
     s = run(s, 'lead', { a: 'call_next' }).state;
-    expect(err(s, 'lead', { a: 'seat', entryId: 'u:a' })).toBe('guild_limit');
-    s = run(s, 'lead', { a: 'update', guildLimit: 2 }).state;
-    expect(run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state.entries['u:a'].state).toBe('party');
-  });
-  it('counts seats in other queues on the same channel', () => {
-    let s = run(q(), 'a', { a: 'join' }, {}, 'Oakhollow').state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
     s = run(s, 'lead', { a: 'call_next' }).state;
-    const r = apply(s, { userId: 'lead', profile: prof('lead') }, { a: 'seat', entryId: 'u:a' }, ctx({ guildSeatsElsewhere: (g) => (g === 'Oakhollow' ? 1 : 0) }));
-    expect(r.ok ? 'ok' : r.error).toBe('guild_limit');
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:b' }).state;
+    expect([e(s, 'a').state, e(s, 'b').state]).toEqual(['party', 'party']);
   });
   it('respects a reserved slot', () => {
     let s = q();
@@ -503,7 +498,7 @@ describe('add straight to the party', () => {
     expect(e(s, 'b')).toMatchObject({ state: 'party', slotId: 's2' });
     expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['b'], note: expect.objectContaining({ k: 'called', slotTag: 'Octo 2' }) }));
   });
-  it('a hand-added player goes into the chosen spot; taken, reserved and guild-limited spots are refused', () => {
+  it('a hand-added player goes into the chosen spot; taken and missing spots are refused', () => {
     let s = q();
     s = run(s, 'lead', { a: 'add_player', ign: 'Walkin', slotId: 's3' }).state;
     const w = Object.values(s.entries).find((x) => x.ign === 'Walkin')!;
@@ -511,9 +506,8 @@ describe('add straight to the party', () => {
     expect(err(s, 'lead', { a: 'add_player', ign: 'Other', slotId: 's3' })).toBe('slot_taken');
     expect(err(s, 'lead', { a: 'add_player', ign: 'Other', slotId: 's1' })).toBe('slot_taken');
     expect(err(s, 'lead', { a: 'add_player', ign: 'Other', slotId: 'nope' })).toBe('bad_slot');
-    // The leader's guild Brightvane already holds one spot, with a limit of one per guild.
-    expect(err(s, 'lead', { a: 'add_player', ign: 'Other', guild: 'Brightvane', slotId: 's2' })).toBe('guild_limit');
-    expect(err(s, 'lead', { a: 'add_member', userId: 'c', slotId: 's2' }, { memberProfile: prof('c', 'Brightvane') })).toBe('guild_limit');
+    // Same guild as the leader is fine: there's no per-guild limit.
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Other', guild: 'Brightvane', slotId: 's2' })).toBe('ok');
   });
 });
 
@@ -645,6 +639,29 @@ describe('covers', () => {
     expect(helper()).toMatchObject({ slotId: 's2' });
     expect(helper()!.covering).toBeUndefined();
     expect(err(s, 'lead', { a: 'cover_start', entryId: helper()!.id, minutes: 0, ign: 'X1' })).toBe('bad_input');
+  });
+});
+
+describe('leaders move other leaders', () => {
+  it('a co-leader in a spot can be moved off it, out of the party, and back, by another leader', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
+    const spot = e(s, 'a').slotId;
+    expect(spot).toBeTruthy();
+    s = run(s, 'lead', { a: 'leader_spot', userId: 'a', slotId: null }).state; // off the spot, still in the party
+    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: null });
+    s = run(s, 'lead', { a: 'leader_party', userId: 'a', inParty: false }).state; // out of the party, still co-leading
+    expect(e(s, 'a')).toBeUndefined();
+    expect(s.coLeads?.a).toBeTruthy();
+    s = run(s, 'a', { a: 'leader_party', userId: 'lead', inParty: false }).state; // the co-leader moves the leader out too
+    expect(e(s, 'lead')).toBeUndefined();
+    s = run(s, 'a', { a: 'leader_party', userId: 'a', inParty: true }).state;
+    s = run(s, 'lead', { a: 'leader_spot', userId: 'a', slotId: spot! }).state; // and back into a spot
+    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: spot });
+    expect(err(s, 'lead', { a: 'leader_spot', userId: 'nobody', slotId: null })).toBe('bad_input');
   });
 });
 

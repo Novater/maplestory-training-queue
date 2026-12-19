@@ -22,7 +22,8 @@ export type Action =
   | { a: 'ack' }
   | { a: 'seat'; entryId: string; slotId?: string }
   /** Leader takes a free spot (slotId) or steps out of theirs and stays in the party (null). */
-  | { a: 'leader_spot'; slotId: string | null }
+  /** Move a leader or co-leader (default: the leader) into a spot, or off their spot (null) staying in the party. */
+  | { a: 'leader_spot'; slotId: string | null; userId?: string }
   /** Mark an open slot as taken by a random (someone not from the queue). */
   | { a: 'seat_random'; slotId: string }
   /** Move a seated player to another slot; swaps if someone is seated there. */
@@ -50,7 +51,6 @@ export type Action =
       a: 'update';
       channel?: number;
       graceSec?: number;
-      guildLimit?: number | null;
       note?: string;
       autoCall?: boolean;
       autoSeat?: boolean;

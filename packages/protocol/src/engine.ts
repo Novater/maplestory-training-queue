@@ -27,7 +27,6 @@ export interface EngineCtx {
   now: number;
   newId: () => string;
   /** Seats held by this guild in other queues on the same world and channel. */
-  guildSeatsElsewhere?: (guild: string) => number;
   /** Whether the actor follows this queue (for fill pings to subscribers). */
   isSubscriber?: boolean;
   /** For add_member: the registered player's profile, looked up by the queue object (null if not found). */
@@ -231,13 +230,12 @@ function autoCall(s: QueueState, now: number, effects: Effect[]) {
   }
 }
 
-/** Can this player take this open spot? (Free, guild reservation, channel guild limit.) */
+/** Can this player take this open spot? (Free, and not reserved for another guild.) */
 function spotCheck(s: QueueState, slotId: string, guild: string | null, ctx: EngineCtx, excludeEntry?: string): Slot | ErrorCode {
   const slot = s.slots[slotId];
   if (!slot) return 'bad_slot';
   if (!freeSlots(s).some((x) => x.id === slot.id)) return 'slot_taken';
   if (slot.reservedGuild && (!guild || guild.toLowerCase() !== slot.reservedGuild.toLowerCase())) return 'slot_reserved';
-  if (guild && s.settings.guildLimit != null && guildSeats(s, guild, ctx, excludeEntry) >= s.settings.guildLimit) return 'guild_limit';
   return slot;
 }
 
@@ -249,21 +247,13 @@ function seatNow(e: Entry, slot: Slot, now: number) {
   e.calledSlot = null;
 }
 
-/** Seats in this queue plus other queues on the channel, for one guild. */
-function guildSeats(s: QueueState, guild: string, ctx: EngineCtx, excludeEntry?: string) {
-  const here = seatedEntries(s).filter(
-    (e) => e.id !== excludeEntry && e.guild && e.guild.toLowerCase() === guild.toLowerCase(),
-  ).length;
-  return here + (ctx.guildSeatsElsewhere ? ctx.guildSeatsElsewhere(guild) : 0);
-}
-
 // ---------- creating a queue ----------
 
 export function createQueue(
   id: string,
   leader: Profile,
   preset: MapPreset,
-  opts: { world: string; channel: number; note?: string; graceSec?: number; guildLimit?: number | null; leaderTakesSpot?: boolean; leaderInParty?: boolean },
+  opts: { world: string; channel: number; note?: string; graceSec?: number; leaderTakesSpot?: boolean; leaderInParty?: boolean },
   ctx: EngineCtx,
 ): QueueState {
   const now = ctx.now;
@@ -280,7 +270,6 @@ export function createQueue(
     mapName: preset.name,
     note: clean(opts.note ?? '', LIMITS.noteMax),
     graceSec: opts.graceSec ?? 180,
-    guildLimit: opts.guildLimit === undefined ? 1 : opts.guildLimit,
     autoCall: false,
   };
   const leaderEntry = blankEntry(`u:${leader.userId}`, leader, now, 0);
@@ -483,8 +472,6 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (direct && !freeSlots(s).some((x) => x.id === slot.id)) return fail('slot_taken');
       if (slot.reservedGuild && (!e.guild || e.guild.toLowerCase() !== slot.reservedGuild.toLowerCase()))
         return fail('slot_reserved');
-      if (e.guild && s.settings.guildLimit != null && guildSeats(s, e.guild, ctx, e.id) >= s.settings.guildLimit)
-        return fail('guild_limit');
       e.state = 'party';
       e.slotId = slot.id;
       e.seatedAt = now;
@@ -501,13 +488,16 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
     }
 
     case 'leader_spot': {
-      const lead = entryOfUser(s, s.leaderId);
+      // Any leader can move themselves or another leader/co-leader between spots and "in the party, no spot".
+      const uid = act.userId ?? s.leaderId;
+      if (uid !== s.leaderId && !isCoLeader(s, uid)) return fail('bad_input');
+      const lead = entryOfUser(s, uid);
       if (!lead || lead.state !== 'party') return fail('not_party');
       if (act.slotId === null) {
         if (!lead.slotId) break;
         const tag = s.slots[lead.slotId]?.tag ?? 'their spot';
         lead.slotId = null;
-        log(s, now, `${lIgn} stepped out of ${tag} and stays in the party`);
+        log(s, now, `${lead.ign} stepped out of ${tag} and stays in the party`);
         autoCall(s, now, effects);
         break;
       }
@@ -517,7 +507,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (slotHolder(s, to.id)) return fail('slot_taken');
       if (to.reservedGuild && (!lead.guild || lead.guild.toLowerCase() !== to.reservedGuild.toLowerCase())) return fail('slot_reserved');
       lead.slotId = to.id;
-      log(s, now, `${lIgn} took ${to.tag}`);
+      log(s, now, `${lead.ign} took ${to.tag}`);
       break;
     }
 
@@ -724,10 +714,6 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         const g = Math.floor(Number(act.graceSec));
         if (!(g >= LIMITS.graceMinSec && g <= LIMITS.graceMaxSec)) return fail('bad_input');
         st.graceSec = g;
-      }
-      if (act.guildLimit !== undefined) {
-        if (act.guildLimit !== null && !(Number.isInteger(act.guildLimit) && act.guildLimit >= 1 && act.guildLimit <= LIMITS.slotsMax)) return fail('bad_input');
-        st.guildLimit = act.guildLimit;
       }
       if (act.note !== undefined) st.note = clean(act.note, LIMITS.noteMax);
       if (act.autoCall !== undefined) st.autoCall = !!act.autoCall;

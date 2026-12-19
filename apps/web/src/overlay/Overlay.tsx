@@ -579,7 +579,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div class="r" key={l.userId}>
             <span class={`r__edge${l.role === 'Leader' ? '' : ' r__edge--you'}`} />
             <div class="r__main"><div class="r__name">{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {l.entry ? 'in the party, no spot' : 'not in the party'}</div></div>
-            {you && l.role === 'Leader' && l.entry && <TakeSpot s={s} compact />}
+            {l.entry && <TakeSpot s={s} compact userId={l.userId} />}
             {l.entry
               ? <button class="b b--out" type="button" title="Out of the party; still runs the queue" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
               : <button class="b b--out" type="button" title="Into the party without a spot" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })}>Join party</button>}
@@ -614,6 +614,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         }
         const isLead = h.userId === s.leaderId;
         const isMe = isLead && owner;
+        // Leaders and co-leaders can be moved off their spot or out of the party by any leader.
+        const rowLeader = !!h.userId && !h.covering && (isLead || isCoLeader(s, h.userId));
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
         const open = menuFor === h.id;
         const due = !!(h.trainingMin && h.seatedAt && leftLabel(h.seatedAt + h.trainingMin * 60_000, now).late);
@@ -645,12 +647,17 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             {!isLead && !h.covering && <button class={`ib${open && sub === 'swap' ? ' ib--on' : ''}`} type="button" aria-label={`Swap ${h.ign} out`} title="Swap out for someone (or drag someone from the line onto this row)"
               onClick={() => { const t = !(open && sub === 'swap'); setMenuFor(t ? h.id : null); setSub(t ? 'swap' : null); }}><Icon name="swap" small /></button>}
             {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next (undo for 5 seconds)" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
-            {(isMe || (owner && !isLead && h.userId && !h.fill)) && <button class={`ib${open && sub === null ? ' ib--on' : ''}`} type="button" aria-label={`More for ${h.ign}`} title="More"
+            {(isMe || rowLeader || (owner && !isLead && h.userId && !h.fill)) && <button class={`ib${open && sub === null ? ' ib--on' : ''}`} type="button" aria-label={`More for ${h.ign}`} title="More"
               onClick={() => { const t = !(open && sub === null); setMenuFor(t ? h.id : null); setSub(null); }}><Icon name="more" small /></button>}
           </div>
           {open && sub === null && (
             <div class="row-menu">
-              {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_spot', slotId: null }); }}>Step out</button>}
+              {rowLeader && (
+                <>
+                  <button class="b b--out" type="button" title="Stays in the party and keeps leading; frees this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_spot', userId: h.userId!, slotId: null }); }}>Off spot</button>
+                  <button class="b b--out" type="button" title="Leaves the party and keeps leading; frees this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_party', userId: h.userId!, inParty: false }); }}>Out of party</button>
+                </>
+              )}
               {owner && !isLead && h.userId && !h.fill && (
                 <>
                   <button class="b b--out" type="button" onClick={() => { setMenuFor(null); act({ a: 'set_colead', entryId: h.id, on: !isCoLeader(s, h.userId!) }); }}>{isCoLeader(s, h.userId) ? 'Stop co-lead' : 'Co-leader'}</button>

@@ -308,8 +308,6 @@ export class QueueObject extends DurableObject<Env> {
   /** Run one action: check the rules, save, send every viewer their update, then side effects. */
   private async run(actor: { userId: string; profile: Profile | null }, act: Action, now: number, subscriberHint: boolean, via?: 'discord', ws?: WebSocket, seq?: number): Promise<{ ok: true } | { ok: false; error: ErrorCode }> {
     // Look up the facts the rules need before running them.
-    let elsewhere: Record<string, number> = {};
-    if (act?.a === 'seat' || act?.a === 'move_slot' || ((act?.a === 'add_player' || act?.a === 'add_member') && act.slotId)) elsewhere = await this.guildSeatsElsewhere();
     let isSubscriber = subscriberHint;
     if (act?.a === 'accept_fill') isSubscriber = await this.isSubscriber(actor.userId);
     let memberProfile: Profile | null = null;
@@ -321,7 +319,6 @@ export class QueueObject extends DurableObject<Env> {
     const r = apply(base, actor, act, {
       now,
       newId: () => randomId(8),
-      guildSeatsElsewhere: (g) => elsewhere[g.toLowerCase()] ?? 0,
       isSubscriber,
       memberProfile,
     });
@@ -361,13 +358,6 @@ export class QueueObject extends DurableObject<Env> {
   async webSocketError(ws: WebSocket) { this.rate.delete(ws); }
 
   // ---------- side effects ----------
-
-  private async guildSeatsElsewhere(): Promise<Record<string, number>> {
-    const s = this.state!;
-    const rows = await this.env.DB.prepare('SELECT guild, SUM(n) AS n FROM guild_seats WHERE world = ? AND channel = ? AND queue_id != ? GROUP BY guild')
-      .bind(s.settings.world, s.settings.channel, s.id).all<{ guild: string; n: number }>();
-    return Object.fromEntries(rows.results.map((r) => [r.guild, r.n]));
-  }
 
   private async isSubscriber(userId: string): Promise<boolean> {
     const r = await this.env.DB.prepare('SELECT 1 AS x FROM subscriptions WHERE user_id = ? AND queue_id = ?').bind(userId, this.state!.id).first();

@@ -157,7 +157,6 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <p class="small">{st.note || <span class="muted">No rules note.</span>}</p>
               <div class="row" style={{ flexWrap: 'wrap' }}>
                 <span class="chip">Grace {Math.round(st.graceSec / 60)} min</span>
-                <span class="chip">Guild limit {st.guildLimit ?? 'none'}</span>
                 <span class="chip">Auto-call {st.autoCall ? 'on' : 'off'}</span>
               </div>
             </div>

@@ -68,8 +68,6 @@ export interface QueueSettings {
   mapName: string;
   note: string;
   graceSec: number;
-  /** Max seats per guild on this channel; null means no limit. */
-  guildLimit: number | null;
   autoCall: boolean;
   /** Seat a called player as soon as they tap "On my way". */
   autoSeat?: boolean;
