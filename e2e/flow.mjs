@@ -140,7 +140,7 @@ check('leader overlay expanded view loads', true);
 await lov.keyboard.press('a');
 await lov.getByText('Add a player by hand').first().waitFor();
 await lov.getByLabel('IGN', { exact: true }).fill('Sunnet');
-await lov.getByLabel('Job', { exact: true }).fill('Page');
+await lov.getByLabel('Job', { exact: true }).selectOption('Page');
 await lov.getByLabel('Level', { exact: true }).fill('52');
 await lov.getByRole('button', { name: 'Add to line' }).click();
 await lead.page.getByText('Sunnet').first().waitFor();

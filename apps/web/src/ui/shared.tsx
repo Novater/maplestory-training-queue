@@ -4,7 +4,7 @@ import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/pro
 import { freeSlots, LIMITS, sortedSlots } from '@tq/protocol';
 import { useState } from 'preact/hooks';
 import { act, createQueue, maps } from '../lib/store';
-import { Button, Dialog, Select, TextField } from './kit';
+import { Button, Dialog, JOBS, Select, TextField } from './kit';
 
 /** Channels 1–40, for the channel dropdowns. */
 const CHANNELS = Array.from({ length: LIMITS.channelMax }, (_, i) => ({ value: String(i + 1), label: `Ch ${i + 1}` }));
@@ -63,7 +63,7 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
     </>}>
       <p class="small muted">For someone who whispered you in game and isn’t using the app.</p>
       <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus={overlay} />
-      <TextField label="Job" value={job} onInput={setJob} maxLength={24} grabsFocus={overlay} />
+      <Select label="Job" value={job} onChange={setJob} options={[{ value: '', label: 'Choose a job…' }, ...JOBS.map((j) => ({ value: j, label: j }))]} />
       <TextField label="Level" type="number" inputMode="numeric" value={level} onInput={setLevel} min={1} max={200} grabsFocus={overlay} />
       <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
     </Dialog>
