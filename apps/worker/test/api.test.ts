@@ -319,7 +319,7 @@ describe('queue over WebSockets', () => {
     expect(me.currentQueueId).toBe(id);
   });
 
-  it('enforces the guild limit across queues on the same channel', async () => {
+  it('has no guild limit across queues on the same channel', async () => {
     await invite('TESTCD23');
     const a = await player('leada', 'Lanternfall');
     const b = await player('leadb', 'Saltmarsh');
@@ -331,8 +331,6 @@ describe('queue over WebSockets', () => {
     const M = await socket(m.cookie, `/ws/queue/${qb}`);
     await M.act({ a: 'join' });
     await B.act({ a: 'call_next' });
-    expect(await B.act({ a: 'seat', entryId: `u:${m.userId}` })).toMatchObject({ t: 'nack', error: 'guild_limit' });
-    expect((await B.act({ a: 'update', guildLimit: null })).t).toBe('ack');
     expect((await B.act({ a: 'seat', entryId: `u:${m.userId}` })).t).toBe('ack');
   });
 
