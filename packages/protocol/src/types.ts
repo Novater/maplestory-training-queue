@@ -9,8 +9,6 @@ export type PartyRemoveReason = 'done' | 'swap' | 'removed';
 export interface Profile {
   userId: string;
   ign: string;
-  job: string;
-  level: number;
   guild: string | null;
 }
 
@@ -29,8 +27,6 @@ export interface Entry {
   /** Account id if the player joined themselves; null if the leader added them by hand. */
   userId: string | null;
   ign: string;
-  job: string;
-  level: number;
   guild: string | null;
   state: EntryState;
   /** Sort key for the waiting line. Fractional so a move changes one entry only. */
@@ -97,8 +93,6 @@ export interface QueueState {
 /** One row of the "Who's training" list. */
 export interface PartyMember {
   ign: string;
-  job: string;
-  level: number;
   guild: string | null;
   slotTag: string;
   seatedAt: number | null;

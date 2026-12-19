@@ -210,7 +210,7 @@ export class QueueObject extends DurableObject<Env> {
     if (act?.a === 'accept_fill') isSubscriber = await this.isSubscriber(att.userId);
     let memberProfile: Profile | null = null;
     if (act?.a === 'add_member' && typeof act.userId === 'string')
-      memberProfile = await this.env.DB.prepare('SELECT id AS userId, ign, job, level, guild FROM users WHERE id = ? AND world = ? AND ign IS NOT NULL')
+      memberProfile = await this.env.DB.prepare('SELECT id AS userId, ign, guild FROM users WHERE id = ? AND world = ? AND ign IS NOT NULL')
         .bind(act.userId, this.state!.settings.world).first<Profile>();
     // Re-read: another message may have changed the queue while we waited on the database.
     const base = this.state!;

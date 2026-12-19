@@ -113,8 +113,6 @@ function blankEntry(id: string, p: Omit<Profile, 'userId'> & { userId: string | 
     id,
     userId: p.userId,
     ign: p.ign,
-    job: p.job,
-    level: p.level,
     guild: p.guild,
     state: 'waiting',
     order,
@@ -280,8 +278,6 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (mine) {
         mine.userId = actor.userId;
         mine.ign = actor.profile.ign;
-        mine.job = actor.profile.job;
-        mine.level = actor.profile.level;
         mine.guild = actor.profile.guild;
         if (act.trainingMin != null && Number.isInteger(act.trainingMin) && act.trainingMin >= 1 && act.trainingMin <= LIMITS.trainingMaxMin) mine.trainingMin = act.trainingMin;
         log(s, now, `${mine.ign} claimed their place`);
@@ -329,12 +325,16 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
     case 'seat': {
       const e = ent(act.entryId);
       if (!e) return fail('bad_entry');
-      if (e.state !== 'called') return fail('not_called');
+      // A waiting player can be seated straight from the line (dragged onto an open spot).
+      const direct = e.state === 'waiting';
+      if (e.state !== 'called' && !direct) return fail('not_called');
+      if (direct && !act.slotId) return fail('bad_slot');
       const slotId = act.slotId ?? e.calledSlot;
       const slot = slotId ? s.slots[slotId] : undefined;
       if (!slot) return fail('bad_slot');
       const holder = slotHolder(s, slot.id);
       if (holder && holder.id !== e.id) return fail('slot_taken');
+      if (direct && !freeSlots(s).some((x) => x.id === slot.id)) return fail('slot_taken');
       if (slot.reservedGuild && (!e.guild || e.guild.toLowerCase() !== slot.reservedGuild.toLowerCase()))
         return fail('slot_reserved');
       if (e.guild && s.settings.guildLimit != null && guildSeats(s, e.guild, ctx, e.id) >= s.settings.guildLimit)
@@ -343,6 +343,13 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       e.slotId = slot.id;
       e.seatedAt = now;
       e.calledSlot = null;
+      if (direct) {
+        // Tell them, like a call, so they know to head over.
+        e.calledAt = now;
+        effects.push(...calledNote(s, e, slot, lIgn));
+        log(s, now, `${lIgn} seated ${e.ign} in ${slot.tag} straight from the line`);
+        break;
+      }
       log(s, now, `${lIgn} seated ${e.ign} in ${slot.tag}${e.fill ? ' (fill)' : ''}`);
       break;
     }
@@ -376,7 +383,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       let n = 1;
       while (taken.has(n === 1 ? 'Random' : `Random ${n}`)) n++;
       const ign = n === 1 ? 'Random' : `Random ${n}`;
-      const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, job: '', level: 0, guild: null }, now, 0);
+      const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, guild: null }, now, 0);
       e.state = 'party';
       e.slotId = slot.id;
       e.seatedAt = now;
@@ -464,12 +471,10 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
 
     case 'add_player': {
       const ign = clean(act.ign, LIMITS.ignMax);
-      const job = clean(act.job, LIMITS.jobMax);
-      const level = Math.floor(Number(act.level));
-      if (!IGN_RE.test(ign) || !job || !(level >= 1 && level <= 200)) return fail('bad_input');
+      if (!IGN_RE.test(ign)) return fail('bad_input');
       if (ignInUse(s, ign)) return fail('ign_taken');
       const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
-      const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, job, level, guild }, now, lastOrder(s) + 1);
+      const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, guild }, now, lastOrder(s) + 1);
       e.addedBy = actor.userId;
       s.entries[e.id] = e;
       log(s, now, `${lIgn} added ${ign} by hand`);
@@ -480,7 +485,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const p = ctx.memberProfile;
       if (!p || p.userId !== act.userId) return fail('no_player');
       if (entryOfUser(s, p.userId)) return fail('player_in');
-      const pinfo = { userId: p.userId, ign: p.ign, job: p.job, level: p.level, guild: p.guild };
+      const pinfo = { userId: p.userId, ign: p.ign, guild: p.guild };
       // Already added by hand under the same IGN: link that entry to their account, keeping its place.
       const hand = handAddedEntry(s, p.ign);
       if (hand) {

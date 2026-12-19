@@ -25,7 +25,7 @@ export type Action =
   | { a: 'no_show'; entryId: string }
   | { a: 'remove'; entryId: string }
   | { a: 'move'; entryId: string; toIndex: number }
-  | { a: 'add_player'; ign: string; job: string; level: number; guild?: string | null }
+  | { a: 'add_player'; ign: string; guild?: string | null }
   /** Add a registered player: the queue object looks up their profile; the client's copy is ignored. */
   | { a: 'add_member'; userId: string }
   | { a: 'set_status'; status: QueueStatus }
@@ -147,7 +147,6 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
 export const LIMITS = {
   noteMax: 200,
   ignMax: 12,
-  jobMax: 24,
   guildMax: 24,
   logMax: 30,
   channelMax: 40,

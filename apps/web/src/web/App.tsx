@@ -44,7 +44,7 @@ function TopBar() {
       {m.profile && (
         <a class="appbar__me" href="/profile" title="Your profile">
           <span class="avatar">{m.profile.ign[0]}</span>
-          <span>{m.profile.ign} · {m.profile.job} {m.profile.level}</span>
+          <span>{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>
         </a>
       )}
     </header>

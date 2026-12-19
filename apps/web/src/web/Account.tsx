@@ -4,7 +4,7 @@ import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { ERRORS, api, codeSignIn, getProviders, signInUrl, type MeInfo } from '../lib/api';
 import { errText, loadMe, me, toast } from '../lib/store';
-import { Button, JOBS, Select, TextField } from '../ui/kit';
+import { Button, TextField } from '../ui/kit';
 import { showGuideAgain } from './Guide';
 import { go } from './router';
 
@@ -94,8 +94,6 @@ export function SaveKey({ keyText, onDone, first }: { keyText: string; onDone: (
 export function ProfileForm({ first }: { first?: boolean }) {
   const p = me.value?.profile;
   const [ign, setIgn] = useState(p?.ign ?? '');
-  const [job, setJob] = useState(p?.job ?? 'Beginner');
-  const [level, setLevel] = useState(String(p?.level ?? ''));
   const [guild, setGuild] = useState(p?.guild ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -103,7 +101,7 @@ export function ProfileForm({ first }: { first?: boolean }) {
     setBusy(true);
     setErr(null);
     try {
-      const m = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, job, level: Number(level), guild } });
+      const m = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild } });
       me.value = m;
       toast(first ? 'Profile saved.' : 'Profile saved.');
     } catch (e) {
@@ -118,14 +116,12 @@ export function ProfileForm({ first }: { first?: boolean }) {
         <div>
           {first && <p class="small muted" style={{ marginBottom: '4px' }}>Welcome! Step 1 of 2</p>}
           <h1 class="card__title">{first ? 'Set up your profile' : 'Your profile'}</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>{first ? 'You only do this once. Leaders see your IGN, job and level when you join their line, so use what’s in game.' : 'Changes apply to queues you join from now on.'}</p>
+          <p class="muted" style={{ marginTop: '4px' }}>{first ? 'You only do this once. Use your in-game name so leaders can find you.' : 'Changes apply to queues you join from now on.'}</p>
         </div>
         <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} help="As in game: 2–12 letters or digits" />
-        <Select label="Job" value={job} onChange={setJob} options={JOBS.map((j) => ({ value: j, label: j }))} />
-        <TextField label="Level" type="number" inputMode="numeric" value={level} onInput={setLevel} min={1} max={200} />
         <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Counts toward each queue’s guild spot limit" />
         {err && <p class="field__error" role="alert">{err}</p>}
-        <Button type="submit" disabled={busy || !ign || !level}>{first ? 'Save and continue' : 'Save'}</Button>
+        <Button type="submit" disabled={busy || !ign}>{first ? 'Save and continue' : 'Save'}</Button>
         {!first && <NewKeyButton />}
         {!first && <Button kind="text" onClick={() => { showGuideAgain(); go('/'); }}>Show the getting-started guide</Button>}
         {!first && me.value && (me.value.providers.google || me.value.providers.discord) && (

@@ -75,7 +75,7 @@ export async function currentUser(env: Env, req: Request, opts: { allowTicket?: 
     }
   }
   if (!uid) return null;
-  const u = await env.DB.prepare('SELECT id, role, world, ign, job, level, guild, session_gen FROM users WHERE id = ?').bind(uid).first<UserRow>();
+  const u = await env.DB.prepare('SELECT id, role, world, ign, guild, session_gen FROM users WHERE id = ?').bind(uid).first<UserRow>();
   if (!u || u.session_gen !== gen) return null;
   return u;
 }

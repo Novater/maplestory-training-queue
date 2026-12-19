@@ -122,7 +122,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   if (path === '/api/players' && req.method === 'GET') {
     // Registered players on this world, for a leader's "Add player" picker. Profile fields only.
     const rows = await env.DB.prepare(
-      'SELECT id AS userId, ign, job, level, guild FROM users WHERE world = ? AND ign IS NOT NULL ORDER BY ign_lower LIMIT 2000',
+      'SELECT id AS userId, ign, guild FROM users WHERE world = ? AND ign IS NOT NULL ORDER BY ign_lower LIMIT 2000',
     ).bind(me.world).all();
     return json(rows.results);
   }
@@ -133,17 +133,14 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   }
 
   if (path === '/api/profile' && req.method === 'PUT') {
-    const b = await body<{ ign: string; job: string; level: number; guild?: string }>(req);
+    const b = await body<{ ign: string; guild?: string }>(req);
     const ign = clean(b?.ign, LIMITS.ignMax);
-    const job = clean(b?.job, LIMITS.jobMax);
-    const level = Math.floor(Number(b?.level));
     const guild = clean(b?.guild ?? '', LIMITS.guildMax) || null;
     if (!IGN_RE.test(ign)) return errorJson(400, 'bad_ign');
-    if (!job || !(level >= 1 && level <= 200)) return errorJson(400, 'bad_input');
     const taken = await env.DB.prepare('SELECT id FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(me.world, ign.toLowerCase(), me.id).first();
     if (taken) return errorJson(409, 'ign_taken');
-    await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, job = ?, level = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), job, level, guild, me.id).run();
-    return json(await meInfo(env, { ...me, ign, job, level, guild }));
+    await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, me.id).run();
+    return json(await meInfo(env, { ...me, ign, guild }));
   }
 
   if (path === '/api/maps' && req.method === 'GET') return json(await mapList(env));
@@ -233,7 +230,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     }
     if (path === '/api/admin/players' && req.method === 'GET') {
       const rows = await env.DB.prepare(
-        `SELECT u.id, u.ign, u.job, u.level, u.guild, u.role, u.created_at AS joinedAt, u.last_seen AS lastSeen,
+        `SELECT u.id, u.ign, u.guild, u.role, u.created_at AS joinedAt, u.last_seen AS lastSeen,
                 (SELECT q.map_name || ' · Ch ' || q.channel FROM queue_members m JOIN queues q ON q.id = m.queue_id
                   WHERE m.user_id = u.id AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1) AS inQueue,
                 (SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id

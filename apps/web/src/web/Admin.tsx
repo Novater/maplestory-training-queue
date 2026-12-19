@@ -112,7 +112,7 @@ function MapEditor() {
   );
 }
 
-interface PlayerRow { id: string; ign: string | null; job: string | null; level: number | null; guild: string | null; role: string; joinedAt: number; lastSeen: number | null; inQueue: string | null; queueId: string | null }
+interface PlayerRow { id: string; ign: string | null; guild: string | null; role: string; joinedAt: number; lastSeen: number | null; inQueue: string | null; queueId: string | null }
 
 const ago = (t: number | null) => {
   if (!t) return '—';
@@ -149,11 +149,11 @@ function Players() {
   };
   const meId = me.value?.userId;
   const needle = q.trim().toLowerCase();
-  const list = (rows ?? []).filter((r) => !needle || [r.ign, r.job, r.guild].some((x) => x?.toLowerCase().includes(needle)));
+  const list = (rows ?? []).filter((r) => !needle || [r.ign, r.guild].some((x) => x?.toLowerCase().includes(needle)));
   return (
     <div class="card" style={{ marginTop: '24px' }}>
       <div class="card__head"><h2>Players</h2><span class="small muted">{rows ? `${rows.length} registered` : 'Loading…'}</span></div>
-      <div style={{ padding: '0 16px 8px', maxWidth: '360px' }}><TextField label="Search IGN, job or guild" value={q} onInput={setQ} /></div>
+      <div style={{ padding: '0 16px 8px', maxWidth: '360px' }}><TextField label="Search IGN or guild" value={q} onInput={setQ} /></div>
       {issued && (
         <div class="banner banner--warn" style={{ margin: '0 16px 12px' }}>
           <div class="grow">New key for <b>{issued.ign}</b>: <span class="mono" style={{ fontSize: '18px', letterSpacing: '2px' }}><b>{issued.key}</b></span><div class="small muted">Send them this link privately: {location.origin}/?invite={issued.key}</div></div>
@@ -162,12 +162,11 @@ function Players() {
       )}
       <div style={{ overflowX: 'auto' }}>
         <table class="table">
-          <thead><tr><th>IGN</th><th>Job</th><th>Guild</th><th>Joined</th><th>Last seen</th><th>In a queue</th><th /></tr></thead>
+          <thead><tr><th>IGN</th><th>Guild</th><th>Joined</th><th>Last seen</th><th>In a queue</th><th /></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr>
                 <td><b style={{ fontWeight: 500 }}>{r.ign ?? <span class="muted">no profile yet</span>}</b>{r.role === 'admin' && <span class="chip chip--tag" style={{ marginLeft: '8px' }}>Admin</span>}</td>
-                <td>{r.job ? `${r.job} ${r.level ?? ''}` : '—'}</td>
                 <td>{r.guild ?? '—'}</td>
                 <td>{new Date(r.joinedAt).toLocaleDateString()}</td>
                 <td>{ago(r.lastSeen)}</td>

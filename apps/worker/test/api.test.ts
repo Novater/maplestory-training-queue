@@ -27,7 +27,7 @@ async function api(cookie: string, path: string, init: RequestInit = {}) {
 
 async function player(name: string, guild: string | null = null) {
   const cookie = await signIn(name);
-  const r = await api(cookie, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: name[0].toUpperCase() + name.slice(1), job: 'Cleric', level: 55, guild }) });
+  const r = await api(cookie, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: name[0].toUpperCase() + name.slice(1), guild }) });
   expect(r.status).toBe(200);
   const me = (await r.json()) as { userId: string };
   return { cookie, userId: me.userId };
@@ -88,13 +88,13 @@ describe('sign-in and invites', () => {
     expect((await worker.fetch(`${BASE}/api/me`)).status).toBe(401);
     await invite('TESTCD23');
     const c = await signIn('ignt');
-    expect((await api(c, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'bad name', job: 'Page', level: 3 }) })).status).toBe(400);
+    expect((await api(c, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'bad name' }) })).status).toBe(400);
   });
   it('keeps IGNs unique per world', async () => {
     await invite('TESTCD23');
     await player('dupe');
     const c = await signIn('dupe2');
-    const r = await api(c, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'DUPE', job: 'Page', level: 3 }) });
+    const r = await api(c, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'DUPE' }) });
     expect(r.status).toBe(409);
   });
   it('admins create invites; members cannot', async () => {
@@ -151,10 +151,10 @@ describe('code-only sign-in', () => {
     await invite('ABCD2345', 1, true);
     const adm = (await (await post('ABCD2345', { client: 'overlay' })).json()) as { token: string };
     const auth = { authorization: `Bearer ${adm.token}`, 'content-type': 'application/json' };
-    await worker.fetch(`${BASE}/api/profile`, { method: 'PUT', headers: auth, body: JSON.stringify({ ign: 'Keymaster', job: 'Bishop', level: 90 }) });
+    await worker.fetch(`${BASE}/api/profile`, { method: 'PUT', headers: auth, body: JSON.stringify({ ign: 'Keymaster' }) });
     await invite('EFGH2345', 1);
     const p = await post('EFGH2345');
-    await api(cookieOf(p), '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'Forgetful', job: 'Page', level: 30 }) });
+    await api(cookieOf(p), '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'Forgetful' }) });
     const reset = (await (await worker.fetch(`${BASE}/api/admin/reset-key`, { method: 'POST', headers: auth, body: JSON.stringify({ ign: 'forgetful' }) })).json()) as { key: string };
     expect((await post('EFGH2345')).status).toBe(401); // old key stops working
     expect((await api(cookieOf(p), '/api/me')).status).toBe(401); // and old sessions end
@@ -166,7 +166,7 @@ describe('admin player list', () => {
   it('lists registered players with role, queue and last visit; members cannot see it', async () => {
     await invite('PQRY2345', 1, true);
     const adm = await signIn('listadmin', 'PQRY2345');
-    await api(adm, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'Lister', job: 'Bishop', level: 80 }) });
+    await api(adm, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'Lister' }) });
     await invite('TESTCD23');
     const p = await player('listed', 'Glade');
     await api(p.cookie, '/api/me');
@@ -184,7 +184,7 @@ describe('admin roles and the player picker', () => {
   it('admins can promote and demote others, not themselves; members cannot', async () => {
     await invite('RWAD2345', 1, true);
     const adm = await signIn('roleadmin', 'RWAD2345');
-    await api(adm, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'RoleBoss', job: 'Bishop', level: 80 }) });
+    await api(adm, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'RoleBoss' }) });
     await invite('TESTCD23');
     const p = await player('promo');
     const rows = (await (await api(adm, '/api/admin/players')).json()) as Array<{ id: string; ign: string; role: string }>;
@@ -204,7 +204,7 @@ describe('admin roles and the player picker', () => {
     const p = await player('picker', 'Glade');
     const rows = (await (await api(p.cookie, '/api/players')).json()) as Array<Record<string, unknown>>;
     const mine = rows.find((r) => r.ign === 'Picker')!;
-    expect(Object.keys(mine).sort()).toEqual(['guild', 'ign', 'job', 'level', 'userId']);
+    expect(Object.keys(mine).sort()).toEqual(['guild', 'ign', 'userId']);
   });
 });
 
@@ -370,7 +370,7 @@ describe('queue over WebSockets', () => {
     const lead = await player('handlead');
     const id = await createQueue(lead.cookie, 26);
     const L = await socket(lead.cookie, `/ws/queue/${id}`);
-    expect((await L.act({ a: 'add_player', ign: 'Whisperer', job: 'Page', level: 30 })).t).toBe('ack');
+    expect((await L.act({ a: 'add_player', ign: 'Whisperer' })).t).toBe('ack');
     const w = await player('whisperer');
     const W = await socket(w.cookie, `/ws/queue/${id}`);
     const snap = (await W.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap'; role: 'member' }>;

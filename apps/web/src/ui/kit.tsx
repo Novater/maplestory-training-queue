@@ -225,8 +225,3 @@ export function Countdown({ until, now, class: cls }: { until: number; now: () =
   return <span class={`${cls ?? 'mono'}${left <= 0 ? ' late' : ''}`} aria-live="off">{left > 0 ? mmss(left) : 'Late'}</span>;
 }
 
-export const JOBS = [
-  'Beginner', 'Warrior', 'Fighter', 'Crusader', 'Hero', 'Page', 'White Knight', 'Paladin', 'Spearman', 'Dragon Knight', 'Dark Knight',
-  'Magician', 'Fire/Poison Wizard', 'Fire/Poison Mage', 'Ice/Lightning Wizard', 'Ice/Lightning Mage', 'Cleric', 'Priest', 'Bishop',
-  'Bowman', 'Hunter', 'Ranger', 'Crossbowman', 'Sniper', 'Thief', 'Assassin', 'Hermit', 'Bandit', 'Chief Bandit',
-];

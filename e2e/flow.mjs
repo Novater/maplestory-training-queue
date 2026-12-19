@@ -26,8 +26,6 @@ async function player(name, invite, ign, job, level, guild, viewport = { width: 
   page.on('pageerror', (e) => console.log(`[${name}] page error: ${e.message}`));
   await page.goto(`${BASE}/auth/dev?name=${name}${RUN}&invite=${invite}`);
   await page.getByLabel('IGN', { exact: true }).fill(ign.slice(0, 9) + RUN);
-  await page.getByLabel('Job', { exact: true }).selectOption(job);
-  await page.getByLabel('Level', { exact: true }).fill(String(level));
   if (guild) await page.getByLabel('Guild (optional)').fill(guild);
   await page.getByRole('button', { name: 'Save and continue' }).click();
   await page.getByText('Getting started').waitFor();
@@ -141,8 +139,6 @@ await lov.keyboard.press('a');
 await lov.getByText('Add a player to the line').first().waitFor();
 await lov.getByRole('radio', { name: 'Not on the app' }).click();
 await lov.getByLabel('IGN', { exact: true }).fill('Sunnet');
-await lov.getByLabel('Job', { exact: true }).selectOption('Page');
-await lov.getByLabel('Level', { exact: true }).fill('52');
 await lov.getByRole('button', { name: 'Add to line' }).click();
 await lead.page.getByText('Sunnet').first().waitFor();
 check('overlay hotkey A adds a player by hand; web view updates', true);

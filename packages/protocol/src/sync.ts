@@ -98,8 +98,8 @@ export class QueueSync {
             myPos: s.counts.waiting + 1,
             counts: { ...s.counts, waiting: s.counts.waiting + 1 },
             me: {
-              id: `u:${this.me.userId}`, userId: this.me.userId, ign: this.me.profile.ign, job: this.me.profile.job,
-              level: this.me.profile.level, guild: this.me.profile.guild, state: 'waiting', order: Infinity, joinedAt: now,
+              id: `u:${this.me.userId}`, userId: this.me.userId, ign: this.me.profile.ign,
+              guild: this.me.profile.guild, state: 'waiting', order: Infinity, joinedAt: now,
               calledAt: null, calledSlot: null, seatedAt: null, slotId: null, ack: false, skips: 0, addedBy: null,
               trainingMin: act.trainingMin ?? null, fill: false, fillOrigin: null,
             },

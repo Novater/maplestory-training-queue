@@ -5,7 +5,7 @@ import { freeSlots, LIMITS, sortedSlots } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { act, createQueue, maps, shown } from '../lib/store';
-import { Button, Dialog, JOBS, Select, TextField } from './kit';
+import { Button, Dialog, Select, TextField } from './kit';
 
 /** Channels 1–40, for the channel dropdowns. */
 const CHANNELS = Array.from({ length: LIMITS.channelMax }, (_, i) => ({ value: String(i + 1), label: `Ch ${i + 1}` }));
@@ -46,12 +46,12 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
         <label class="radio-row"><input type="radio" name="spot" checked={takesSpot} onChange={() => setTakesSpot(true)} /><span>I’m training in one of the spots</span></label>
         <label class="radio-row"><input type="radio" name="spot" checked={!takesSpot} onChange={() => setTakesSpot(false)} /><span>I’m in the party but not in a spot <span class="small muted">(e.g. buffing)</span></span></label>
       </div>
-      <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. level 50+, no leech, rotate every 30 min" grabsFocus={overlay} />
+      <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. no leech, rotate every 30 min" grabsFocus={overlay} />
     </Dialog>
   );
 }
 
-interface Registered { userId: string; ign: string; job: string; level: number; guild: string | null }
+interface Registered { userId: string; ign: string; guild: string | null }
 
 /** Add a player to the line: someone registered in the app, or someone who isn't (by hand). */
 export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; overlay?: boolean }) {
@@ -61,8 +61,6 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<string | null>(null);
   const [ign, setIgn] = useState('');
-  const [job, setJob] = useState('');
-  const [level, setLevel] = useState('');
   const [guild, setGuild] = useState('');
   useEffect(() => {
     api<Registered[]>('/api/players').then(setPlayers).catch(() => { setPlayers([]); setFailed(true); });
@@ -71,12 +69,12 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
   const inQueue = new Set(st ? Object.values(st.entries).map((e) => e.userId).filter(Boolean) : []);
   const needle = q.trim().toLowerCase();
   const list = (players ?? []).filter((p) => !needle || p.ign.toLowerCase().includes(needle) || (p.guild ?? '').toLowerCase().includes(needle));
-  const handOk = /^[A-Za-z0-9]{2,12}$/.test(ign) && job.trim() && Number(level) >= 1 && Number(level) <= 200;
+  const handOk = /^[A-Za-z0-9]{2,12}$/.test(ign);
   const ok = mode === 'app' ? !!pick && !inQueue.has(pick) : !!handOk;
   const submit = () => {
     if (!ok) return;
     if (mode === 'app') act({ a: 'add_member', userId: pick! });
-    else act({ a: 'add_player', ign, job: job.trim(), level: Number(level), guild: guild.trim() || null });
+    else act({ a: 'add_player', ign, guild: guild.trim() || null });
     onClose();
   };
   return (
@@ -102,7 +100,7 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
                   <button type="button" role="option" aria-selected={pick === p.userId} disabled={there}
                     class={pick === p.userId ? 'pick pick--on' : 'pick'} onClick={() => setPick(p.userId)} onDblClick={() => { if (!there) { act({ a: 'add_member', userId: p.userId }); onClose(); } }}>
                     <span class="pick__name">{p.ign}</span>
-                    <span class="pick__meta">{p.job} {p.level}{p.guild ? ` · ${p.guild}` : ''}{there ? ' · already in this queue' : ''}</span>
+                    {(p.guild || there) && <span class="pick__meta">{[p.guild, there ? 'already in this queue' : null].filter(Boolean).join(' · ')}</span>}
                   </button>
                 );
               })}
@@ -112,8 +110,6 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
         <>
           <p class="small muted">For someone who whispered you in game and isn’t using the app. They get no alerts.</p>
           <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus={overlay} />
-          <Select label="Job" value={job} onChange={setJob} options={[{ value: '', label: 'Choose a job…' }, ...JOBS.map((j) => ({ value: j, label: j }))]} />
-          <TextField label="Level" type="number" inputMode="numeric" value={level} onInput={setLevel} min={1} max={200} grabsFocus={overlay} />
           <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
         </>
       )}

@@ -18,7 +18,7 @@ import {
 } from '../src';
 
 const preset: MapPreset = { id: 'pd', name: 'Perilous Descent', slots: [{ tag: 'Octo 1' }, { tag: 'Octo 2' }, { tag: 'Dusk 1' }] };
-const prof = (id: string, guild: string | null = null): Profile => ({ userId: id, ign: `P${id}`, job: 'Cleric', level: 50, guild });
+const prof = (id: string, guild: string | null = null): Profile => ({ userId: id, ign: `P${id}`, guild });
 let t = 1_000_000;
 let n = 0;
 const ctx = (extra: Partial<EngineCtx> = {}): EngineCtx => ({ now: (t += 1000), newId: () => `id${++n}`, ...extra });
@@ -155,10 +155,10 @@ describe('leader tools', () => {
   });
   it('adds a player by hand, unique IGN', () => {
     let s = q();
-    s = run(s, 'lead', { a: 'add_player', ign: 'Sunnet', job: 'Page', level: 52 }).state;
+    s = run(s, 'lead', { a: 'add_player', ign: 'Sunnet' }).state;
     expect(waitingLine(s)[0]).toMatchObject({ ign: 'Sunnet', userId: null });
-    expect(err(s, 'lead', { a: 'add_player', ign: 'sunnet', job: 'Page', level: 52 })).toBe('ign_taken');
-    expect(err(s, 'lead', { a: 'add_player', ign: 'Bad Name!', job: 'Page', level: 52 })).toBe('bad_input');
+    expect(err(s, 'lead', { a: 'add_player', ign: 'sunnet' })).toBe('ign_taken');
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Bad Name!' })).toBe('bad_input');
   });
   it('changing channel notifies everyone else', () => {
     let s = run(q(), 'a', { a: 'join' }).state;
@@ -242,21 +242,21 @@ describe('fill pings', () => {
 describe('claiming a hand-added entry', () => {
   it('joining with the same IGN takes over that entry and its place', () => {
     let s = run(q(), 'x', { a: 'join' }).state;
-    s = run(s, 'lead', { a: 'add_player', ign: 'Pclaim', job: 'Page', level: 10 }).state;
+    s = run(s, 'lead', { a: 'add_player', ign: 'Pclaim' }).state;
     s = run(s, 'y', { a: 'join' }).state;
     const v = memberView(s, { userId: 'claim', ign: 'pclaim', watchParty: false, isSubscriber: false, now: t });
     expect(v.claim).toEqual({ state: 'waiting', pos: 2 });
-    s = apply(s, { userId: 'claim', profile: { userId: 'claim', ign: 'Pclaim', job: 'Cleric', level: 33, guild: 'G' } }, { a: 'join' }, ctx()).ok
-      ? (apply(s, { userId: 'claim', profile: { userId: 'claim', ign: 'Pclaim', job: 'Cleric', level: 33, guild: 'G' } }, { a: 'join' }, ctx()) as { state: QueueState }).state : s;
+    s = apply(s, { userId: 'claim', profile: { userId: 'claim', ign: 'Pclaim', guild: 'G' } }, { a: 'join' }, ctx()).ok
+      ? (apply(s, { userId: 'claim', profile: { userId: 'claim', ign: 'Pclaim', guild: 'G' } }, { a: 'join' }, ctx()) as { state: QueueState }).state : s;
     expect(waitingLine(s).map((x) => x.ign)).toEqual(['Px', 'Pclaim', 'Py']);
     const mine = Object.values(s.entries).find((x) => x.ign === 'Pclaim')!;
-    expect(mine).toMatchObject({ userId: 'claim', job: 'Cleric', level: 33, guild: 'G' });
+    expect(mine).toMatchObject({ userId: 'claim', guild: 'G' });
     expect(memberView(s, { userId: 'claim', ign: 'Pclaim', watchParty: false, isSubscriber: false, now: t }).myPos).toBe(2);
   });
   it('a called hand-added player who claims gets alerts from then on', () => {
-    let s = run(q(), 'lead', { a: 'add_player', ign: 'Pcall', job: 'Page', level: 10 }).state;
+    let s = run(q(), 'lead', { a: 'add_player', ign: 'Pcall' }).state;
     s = run(s, 'lead', { a: 'call_next' }).state;
-    s = (apply(s, { userId: 'call', profile: { userId: 'call', ign: 'Pcall', job: 'Page', level: 10, guild: null } }, { a: 'join' }, ctx()) as { state: QueueState }).state;
+    s = (apply(s, { userId: 'call', profile: { userId: 'call', ign: 'Pcall', guild: null } }, { a: 'join' }, ctx()) as { state: QueueState }).state;
     const r = run(s, 'lead', { a: 'no_show', entryId: Object.values(s.entries).find((x) => x.ign === 'Pcall')!.id });
     expect(Object.values(r.state.entries).find((x) => x.ign === 'Pcall')!.userId).toBe('call');
   });
@@ -305,7 +305,7 @@ describe('randoms', () => {
   });
   it('a real player called Random can still join, and randoms are never claimable', () => {
     let s = run(q(), 'lead', { a: 'seat_random', slotId: 's2' }).state;
-    const r = apply(s, { userId: 'rnd', profile: { userId: 'rnd', ign: 'Random', job: 'Page', level: 9, guild: null } }, { a: 'join' }, ctx());
+    const r = apply(s, { userId: 'rnd', profile: { userId: 'rnd', ign: 'Random', guild: null } }, { a: 'join' }, ctx());
     expect(r.ok).toBe(true);
     s = (r as { state: QueueState }).state;
     expect(s.entries['u:rnd'].state).toBe('waiting');
@@ -455,12 +455,34 @@ describe('add a registered player', () => {
   });
   it('links a hand-added entry with the same IGN, keeping its place', () => {
     let s = q();
-    s = run(s, 'lead', { a: 'add_player', ign: 'Pb', job: 'Page', level: 30 }).state;
+    s = run(s, 'lead', { a: 'add_player', ign: 'Pb' }).state;
     s = run(s, 'a', { a: 'join' }).state;
     s = run(s, 'lead', { a: 'add_member', userId: 'b' }, { memberProfile: prof('b') }).state;
     const line = waitingLine(s);
     expect(line.map((x) => x.ign)).toEqual(['Pb', 'Pa']);
     expect(line[0].userId).toBe('b');
-    expect(line[0].job).toBe('Cleric');
+  });
+});
+
+describe('seat straight from the line', () => {
+  it('seats a waiting player in an open spot and tells them', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'seat', entryId: 'u:b', slotId: 's3' });
+    s = r.state;
+    expect(e(s, 'b')).toMatchObject({ state: 'party', slotId: 's3' });
+    expect(waitingLine(s).map((x) => x.userId)).toEqual(['a']);
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['b'], note: expect.objectContaining({ k: 'called', slotTag: 'Dusk 1' }) }));
+  });
+  it('refuses taken, called-for and missing spots, and non-leaders', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    expect(err(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's1' })).toBe('slot_taken'); // the leader's spot
+    expect(err(s, 'lead', { a: 'seat', entryId: 'u:a' })).toBe('bad_slot');
+    s = run(s, 'lead', { a: 'call_next', slotId: 's2' }).state; // a is called to s2
+    expect(err(s, 'lead', { a: 'seat', entryId: 'u:b', slotId: 's2' })).toBe('slot_taken');
+    expect(err(s, 'b', { a: 'seat', entryId: 'u:b', slotId: 's3' })).toBe('not_leader');
   });
 });

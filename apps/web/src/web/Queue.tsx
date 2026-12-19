@@ -98,12 +98,12 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
                 <TakeSpot s={s} />
               </div>
             )}
-            <p class="small muted" style={{ marginTop: '-8px' }}>Drag a seated player onto another spot to move them, or onto someone to swap.</p>
+            <p class="small muted" style={{ marginTop: '-8px' }}>Drag someone from the waiting line onto an open spot to seat them. Drag a seated player onto another spot to move them, or onto someone to swap.</p>
             <div class="slots">
               {slots.map((sl) => (
                 <SlotCard key={sl.id} s={s} slotId={sl.id} holder={slotHolder(s, sl.id) ?? null} now={now}
                   onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} canCall={!!line.length}
-                  dragId={dragId} setDragId={setDragId} />
+                  dragId={dragId} setDragId={setDragId} lineDrag={lineDrag} setLineDrag={setLineDrag} />
               ))}
             </div>
             <div class="card">
@@ -142,19 +142,27 @@ function MenuItem({ children, onClick }: { children: preact.ComponentChildren; o
   return <button type="button" role="menuitem" onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', height: '48px', padding: '0 16px', border: 0, background: 'transparent', font: 'inherit', fontSize: '16px', cursor: 'pointer' }}>{children}</button>;
 }
 
-const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPing, onSeatElsewhere, canCall, dragId, setDragId }: {
+const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPing, onSeatElsewhere, canCall, dragId, setDragId, lineDrag, setLineDrag }: {
   s: QueueState; slotId: string; holder: Entry | null; now: number; canCall: boolean;
   onRemove: (e: Entry) => void; onPing: () => void; onSeatElsewhere: (e: Entry) => void;
   dragId: string | null; setDragId: (id: string | null) => void;
+  lineDrag: string | null; setLineDrag: (id: string | null) => void;
 }) {
   const sl = s.slots[slotId];
   // Drag a seated player onto a free spot (move) or another seated player (swap).
   const [over, setOver] = useState(false);
+  // Or drag someone from the waiting line onto an open spot to seat them.
   const canDrop = !!dragId && dragId !== holder?.id && (!holder || holder.state === 'party');
+  const canSeat = !!lineDrag && !holder;
   const drop = {
-    onDragOver: (e: DragEvent) => { if (canDrop) { e.preventDefault(); setOver(true); } },
+    onDragOver: (e: DragEvent) => { if (canDrop || canSeat) { e.preventDefault(); setOver(true); } },
     onDragLeave: () => setOver(false),
-    onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); if (canDrop) act({ a: 'move_slot', entryId: dragId!, slotId }); setDragId(null); },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault(); setOver(false);
+      if (canSeat) act({ a: 'seat', entryId: lineDrag!, slotId });
+      else if (canDrop) act({ a: 'move_slot', entryId: dragId!, slotId });
+      setDragId(null); setLineDrag(null);
+    },
   };
   const dropCls = over ? ' slot--drop' : '';
   const isLeader = holder?.userId === s.leaderId;
@@ -180,7 +188,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
       <div class={`card slot slot--called${late ? ' slot--late' : ''}`} {...drop}>
         <div class="slot__head"><span class="chip chip--fill">{sl.tag}</span>{holder.fill && <span class="chip chip--fill">Fill</span>}</div>
         <div class="slot__name">{holder.ign}</div>
-        <div class="slot__meta">{holder.job} {holder.level}{holder.guild ? ` · ${holder.guild}` : ''}</div>
+        {holder.guild && <div class="slot__meta">{holder.guild}</div>}
         <div class={`slot__note ${late ? 'slot__note--late' : 'slot__note--you'}`}>Called · <Countdown until={until} now={serverNow} />{holder.ack ? ' · on the way' : ''}{holder.skips ? ` · ${holder.skips} skip` : ''}</div>
         <div class="slot__actions">
           <Button onClick={() => act({ a: 'seat', entryId: holder.id })} title="S in the overlay">Seat</Button>
@@ -217,7 +225,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         {!isLeader && <IconButton small icon="person-remove" label={`Remove ${holder.ign} from party`} onClick={() => onRemove(holder)} />}
       </div>
       <div class="slot__name">{holder.ign}{isLeader ? ' (you)' : ''}</div>
-      <div class="slot__meta">{holder.job} {holder.level}{holder.guild ? ` · ${holder.guild}` : ''}</div>
+      {holder.guild && <div class="slot__meta">{holder.guild}</div>}
       <div class="slot__note">{isLeader ? `Leader · ${inFor}` : holder.fill ? `Filling for ${inFor}` : `In for ${inFor}${holder.trainingMin ? ` of ${plannedLabel(holder.trainingMin)}` : ''}`}</div>
       {holder.fill && (
         <div class="slot__actions">
@@ -263,7 +271,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
       <span class="pos">{pos}</span>
       <div class="grow">
         <div class="lrow__name ellipsis">{e.ign}{e.addedBy ? <span class="muted small"> · added</span> : ''}</div>
-        <div class="lrow__meta ellipsis">{e.job} {e.level}{e.guild ? ` · ${e.guild}` : ''} · {duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
+        <div class="lrow__meta ellipsis">{e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
       <IconButton small icon="down" label={`Move ${e.ign} down`} disabled={last} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos })} />

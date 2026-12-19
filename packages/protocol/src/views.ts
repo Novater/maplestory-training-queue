@@ -17,8 +17,6 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
   for (const e of partyEntries(s)) {
     out[e.id] = {
       ign: e.ign,
-      job: e.job,
-      level: e.level,
       guild: e.guild,
       slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : 'in party, no spot',
       seatedAt: e.seatedAt,
@@ -30,8 +28,6 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
   for (const e of calledEntries(s)) {
     out[e.id] = {
       ign: e.ign,
-      job: e.job,
-      level: e.level,
       guild: e.guild,
       slotTag: e.calledSlot && s.slots[e.calledSlot] ? s.slots[e.calledSlot].tag : '',
       seatedAt: null, // on the way

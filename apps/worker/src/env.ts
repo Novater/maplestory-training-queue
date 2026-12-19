@@ -25,8 +25,6 @@ export interface UserRow {
   role: 'member' | 'admin';
   world: string;
   ign: string | null;
-  job: string | null;
-  level: number | null;
   guild: string | null;
   session_gen: number;
 }
@@ -39,7 +37,7 @@ export interface Viewer {
 }
 
 export const profileOf = (u: UserRow): Profile | null =>
-  u.ign && u.job && u.level != null ? { userId: u.id, ign: u.ign, job: u.job, level: u.level, guild: u.guild } : null;
+  u.ign ? { userId: u.id, ign: u.ign, guild: u.guild } : null;
 
 export const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...headers } });
