@@ -134,6 +134,8 @@ export interface MemberView {
   ping: (FillPing & { slotTag: string }) | null;
   /** Only present while the viewer has "Who's training" open (V9). */
   party: Record<string, PartyMember> | null;
+  /** The whole board, read-only: spots, the waiting line and leaders (names and times only). */
+  board: Board;
   updatedAt: number;
 }
 
@@ -155,6 +157,24 @@ export interface QueueSummary {
 }
 
 /** For the leader: who has the overlay open on the queue, and who has the site open anywhere. */
+/** A read-only copy of the queue for members (no account ids). */
+export interface BoardPerson { ign: string; guild: string | null; me?: true }
+export interface BoardSlot {
+  id: string;
+  tag: string;
+  who: null | (BoardPerson & {
+    state: 'party' | 'called';
+    /** Seated since (party) or called at (called). */
+    since: number | null;
+    leader?: true; colead?: true; fill?: true; hand?: true;
+    /** Covering for this player (who is away) until `until`. */
+    covering?: { forIgn: string; until: number };
+  });
+}
+export interface BoardLine extends BoardPerson { joinedAt: number; want: string | null; hand?: true }
+export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean }
+export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[] }
+
 export interface Presence { overlay: string[]; app: string[] }
 
 export interface MapPreset {

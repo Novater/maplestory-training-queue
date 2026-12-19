@@ -1,5 +1,5 @@
-import { activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
-import type { MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
+import { slotHolder, sortedSlots, activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
+import type { Board, MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
   userId: string;
@@ -39,7 +39,41 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
   return out;
 }
 
-/** What a member or spectator sees: their own place, not the whole line (V3). */
+/** The board everyone in a queue can see, read-only. */
+export function boardFor(s: QueueState, viewer: string): Board {
+  const me = (u: string | null) => (u && u === viewer ? { me: true as const } : {});
+  const slots = sortedSlots(s).map((sl) => {
+    const h = slotHolder(s, sl.id);
+    if (!h) return { id: sl.id, tag: sl.tag, who: null };
+    const away = h.covering ? s.entries[h.covering.forId] : undefined;
+    return {
+      id: sl.id,
+      tag: sl.tag,
+      who: {
+        ign: h.ign, guild: h.guild, ...me(h.userId),
+        state: h.state === 'called' ? 'called' as const : 'party' as const,
+        since: h.state === 'called' ? h.calledAt : h.seatedAt,
+        ...(h.userId === s.leaderId ? { leader: true as const } : {}),
+        ...(h.userId && isCoLeader(s, h.userId) ? { colead: true as const } : {}),
+        ...(h.fill ? { fill: true as const } : {}),
+        ...(!h.userId ? { hand: true as const } : {}),
+        ...(h.covering ? { covering: { forIgn: away?.ign ?? '', until: h.covering.until } } : {}),
+      },
+    };
+  });
+  const line = waitingLine(s).map((e) => ({ ign: e.ign, guild: e.guild, joinedAt: e.joinedAt, want: e.want ?? null, ...me(e.userId), ...(!e.userId ? { hand: true as const } : {}) }));
+  const leaders: Board['leaders'] = [];
+  const addLeader = (u: string, ign: string, role: 'leader' | 'co-leader') => {
+    const e = entryOfUser(s, u);
+    if (e?.slotId) return; // shown in their spot
+    leaders.push({ ign: e?.ign ?? ign, guild: e?.guild ?? null, role, inParty: !!e && e.state === 'party', ...me(u) });
+  };
+  addLeader(s.leaderId, leaderIgnOf(s), 'leader');
+  for (const [u, ign] of Object.entries(s.coLeads ?? {})) addLeader(u, ign, 'co-leader');
+  return { slots, line, leaders };
+}
+
+/** What a member or spectator sees: their own place, plus the board read-only. */
 export function memberView(s: QueueState, v: ViewerCtx): MemberView {
   const me = entryOfUser(s, v.userId) ?? null;
   const line = waitingLine(s);
@@ -68,6 +102,7 @@ export function memberView(s: QueueState, v: ViewerCtx): MemberView {
     myCalledTag: me && me.state === 'called' && me.calledSlot ? s.slots[me.calledSlot]?.tag ?? null : null,
     ping: pingFor,
     party: v.watchParty ? partyList(s) : null,
+    board: boardFor(s, v.userId),
     updatedAt: s.updatedAt,
   };
 }

@@ -87,9 +87,9 @@ check('seat moves the member into the party', true);
 check('member #2 moves up to #1', (await m2.page.locator('.bigpos').textContent()) === '#1');
 
 // Who's training on the member view.
-await m2.page.getByRole('button', { name: /Who’s training/ }).click();
-await m2.page.getByText('Tidewren').first().waitFor();
-check('member opens Who’s training and sees the party with times', true);
+await m2.page.getByRole('heading', { name: 'Waiting line' }).waitFor();
+await m2.page.locator('section[aria-label="Party"]').getByText('Tidewren').first().waitFor();
+check('member sees the whole party and waiting line, read-only', true);
 await m2.page.screenshot({ path: `${SHOTS}/5-whos-training.png`, fullPage: true });
 
 // Remove from party with a reason.
@@ -128,7 +128,7 @@ await lead.page.screenshot({ path: `${SHOTS}/8-leader-fill.png`, fullPage: true 
 const ov = await m2.ctx.newPage();
 await ov.setViewportSize({ width: 380, height: 520 });
 await ov.goto(`${BASE}/overlay.html`);
-await ov.getByText('Who’s training').first().waitFor();
+await ov.getByText('Waiting line').first().waitFor();
 await ov.screenshot({ path: `${SHOTS}/9-overlay-member.png` });
 check('member overlay shows place and party list', true);
 const lov = await lead.ctx.newPage();

@@ -258,3 +258,6 @@ button { font-family: inherit; }
 .ovdot--off::before { background: #9aa0a6; }
 .ovdot--hand { background: #fff; color: #80868b; border: 1px dashed #bdc1c6; }
 .ovdot--hand::before { display: none; }
+
+.party-row--me { background: #fef7e0; }
+.party-row .chip { margin-right: 4px; }

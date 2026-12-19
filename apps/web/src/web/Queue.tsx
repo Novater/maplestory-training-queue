@@ -456,27 +456,47 @@ function FillPingBanner({ v }: { v: MemberView }) {
 }
 
 /** V9: closed by default on the web; the party list is only sent while it's open. */
-export function WhosTraining({ v, openByDefault = false }: { v: MemberView; openByDefault?: boolean }) {
-  const [open, setOpen] = useState(openByDefault);
-  useEffect(() => {
-    setWatchParty(open);
-    return () => setWatchParty(false);
-  }, [open]);
-  useTick(open, 30_000);
+/** The whole board for members, read-only: each spot with who's there and for how long, leaders, and the line. */
+export function WhosTraining({ v }: { v: MemberView; openByDefault?: boolean }) {
+  useTick(true, 15_000);
   const now = serverNow();
-  const rows = v.party ? Object.values(v.party).sort((a, b) => Number(b.leader) - Number(a.leader) || (a.seatedAt ?? Infinity) - (b.seatedAt ?? Infinity)) : [];
+  const b = v.board;
+  if (!b) return null;
   return (
-    <section class="card" aria-label="Who’s training">
-      <button type="button" class="collapse-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called + (v.counts.extra ?? 0)}</span>
-        <Icon name={open ? 'up' : 'down'} small />
-      </button>
-      {open && rows.map((m) => (
-        <div class="party-row">
-          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{m.ign}</b><span class="muted">{m.guild ? ` · ${m.guild}` : ''} · {m.slotTag}{m.leader ? ' · leader' : ''}{m.fill ? ' · fill' : ''}</span></span>
-          <span class="muted mono">{m.seatedAt ? duration(now - m.seatedAt) : 'on the way'}{m.seatedAt && m.trainingMin ? ` of ${plannedLabel(m.trainingMin)}` : ''}</span>
-        </div>
-      ))}
-    </section>
+    <>
+      <section class="card" aria-label="Party">
+        <div class="card__head"><h2>Party</h2><span class="small muted">{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
+        {b.leaders.map((l) => (
+          <div class={`party-row${l.me ? ' party-row--me' : ''}`}>
+            <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{l.ign}{l.me ? ' (you)' : ''}</b><span class="muted"> · {l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.inParty ? 'in the party, no spot' : 'not in the party'}</span></span>
+          </div>
+        ))}
+        {b.slots.map((sl) => {
+          const w = sl.who;
+          return (
+            <div class={`party-row${w?.me ? ' party-row--me' : ''}`}>
+              <span class="chip" style={{ flex: 'none' }}>{sl.tag}</span>
+              {w ? (
+                <>
+                  <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{w.ign}{w.me ? ' (you)' : ''}</b><span class="muted">{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</span></span>
+                  <span class="muted mono">{w.state === 'called' ? 'on the way' : w.covering ? `back by ${clockTime(w.covering.until)}` : w.since ? duration(now - w.since) : ''}</span>
+                </>
+              ) : <span class="grow muted">Open</span>}
+            </div>
+          );
+        })}
+      </section>
+      <section class="card" aria-label="Waiting line">
+        <div class="card__head"><h2>Waiting line</h2><span class="small muted">{b.line.length} waiting</span></div>
+        {b.line.length === 0 && <div class="empty small">Nobody waiting.</div>}
+        {b.line.map((e, i) => (
+          <div class={`party-row${e.me ? ' party-row--me' : ''}`}>
+            <span class="lrow__pos" style={{ flex: 'none' }}>{i + 1}</span>
+            <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{e.ign}{e.me ? ' (you)' : ''}</b><span class="muted"> · {e.want ?? 'Any spot'}{e.guild ? ` · ${e.guild}` : ''}</span></span>
+            <span class="muted mono">waiting {duration(now - e.joinedAt)}</span>
+          </div>
+        ))}
+      </section>
+    </>
   );
 }

@@ -375,13 +375,17 @@ describe('party changes', () => {
 });
 
 describe('views and deltas', () => {
-  it('member sees only their own position, and the party only when watching', () => {
+  it('member sees their position and the whole board read-only, without account ids', () => {
     let s = q();
     for (const p of ['a', 'b', 'c']) s = run(s, p, { a: 'join' }).state;
     const v = memberView(s, { userId: 'b', watchParty: false, isSubscriber: false, now: t });
     expect(v.myPos).toBe(2);
     expect(v.party).toBeNull();
-    expect(JSON.stringify(v)).not.toContain('Pa"'); // other players' IGNs are not sent
+    expect(v.board.line.map((x) => x.ign)).toEqual(['Pa', 'Pb', 'Pc']);
+    expect(v.board.line[1].me).toBe(true);
+    expect(v.board.slots[0].who).toMatchObject({ ign: 'Plead', leader: true, state: 'party' });
+    // Other players' account ids are never sent.
+    expect(JSON.stringify(v.board)).not.toContain('"userId"');
     const w = memberView(s, { userId: 'b', watchParty: true, isSubscriber: false, now: t });
     expect(Object.values(w.party!)[0]).toMatchObject({ ign: 'Plead', leader: true, slotTag: 'Octo 1' });
   });

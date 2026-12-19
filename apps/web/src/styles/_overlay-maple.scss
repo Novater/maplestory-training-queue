@@ -221,3 +221,6 @@ body { font-size: 12px; line-height: 15px; }
 .ovdot--hand::before { display: none; }
 .r__edge--you { background: #2f80d8; }
 .ib--on { background: #d7e6f8 !important; outline: 1px solid #2f80d8; }
+
+// Your own row on the read-only board.
+.r--me, .list-row--me { background: #fff6d6 !important; border-color: #e4c86a !important; }

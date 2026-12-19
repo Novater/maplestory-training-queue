@@ -282,6 +282,7 @@ function MemberPanel({ v }: { v: MemberView }) {
           {v.status === 'open' && types.length <= 1 && <button class="b b--acc" type="button" onClick={() => act({ a: 'join' })}>Join</button>}
           <button class="b b--out" type="button" onClick={() => { closeQueue(); me.value = { ...me.value!, currentQueueId: null }; }}>Back</button>
         </div>
+        <PartyList v={v} />
       </>
     );
   }
@@ -337,25 +338,49 @@ function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
 }
 
 /** O13: the party, each member's time in, and planned time if set. Open by default here. */
+/** The whole board, read-only: who's in each spot and for how long, leaders, and the waiting line. */
 function PartyList({ v }: { v: MemberView }) {
-  const [open, setOpen] = useState(true);
-  useEffect(() => { setWatchParty(open); return () => setWatchParty(false); }, [open]);
-  useTick(open, 60_000);
+  useTick(true, 5_000);
   const now = serverNow();
-  const rows = v.party ? Object.values(v.party).sort((a, b) => Number(b.leader) - Number(a.leader) || (a.seatedAt ?? Infinity) - (b.seatedAt ?? Infinity)) : [];
+  const b = v.board;
+  if (!b) return null;
   return (
-    <section aria-label="Who’s training">
-      <button class="toggle-row" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called + (v.counts.extra ?? 0)}</span>
-        <Icon name={open ? 'up' : 'down'} small />
-      </button>
-      {open && rows.map((p) => (
-        <div class="party-row">
-          <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{p.ign}</b><span class="muted">{p.guild ? ` · ${p.guild}` : ''} · {p.slotTag}{p.leader ? ' · leader' : ''}{p.fill ? ' · fill' : ''}</span></span>
-          <span class="mono">{p.seatedAt ? duration(now - p.seatedAt).replace(' min', ' min') : 'on the way'}{p.seatedAt && p.trainingMin ? <span class="muted"> / {plannedLabel(p.trainingMin)}</span> : null}</span>
+    <>
+      <div class="ov__sec"><span>Party</span><span>{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
+      {b.leaders.map((l) => (
+        <div class={`r${l.me ? ' r--me' : ''}`}>
+          <span class={`r__edge${l.role === 'leader' ? '' : ' r__edge--you'}`} />
+          <div class="r__main"><div class="r__name">{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.inParty ? 'in the party, no spot' : 'not in the party'}</div></div>
         </div>
       ))}
-    </section>
+      {b.slots.map((sl) => {
+        const w = sl.who;
+        if (!w) return (
+          <div class="r"><span class="r__edge r__edge--open" /><div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">Open</div></div></div>
+        );
+        const t = w.since ? now - w.since : 0;
+        return (
+          <div class={`r${w.me ? ' r--me' : ''}`}>
+            <span class={`r__edge${w.state === 'called' ? ' r__edge--you' : ''}`} />
+            <div class="r__main">
+              <div class="r__name">{w.ign}{w.me ? ' (you)' : ''}</div>
+              <div class="r__meta">{sl.tag}{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</div>
+            </div>
+            <span class="r__right">{w.state === 'called' ? 'on the way' : w.covering ? (w.covering.until > now ? `back in ${mmss(w.covering.until - now)}` : 'back any time') : shortDur(t)}</span>
+          </div>
+        );
+      })}
+      <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line</span><span>{b.line.length} waiting</span></div>
+      {b.line.length === 0 && <p class="small muted">Nobody waiting.</p>}
+      {b.line.map((e, i) => (
+        <div class={`list-row${e.me ? ' list-row--me' : ''}`}>
+          <span class="list-row__n">{i + 1}</span>
+          <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
+          <span class="want-tag">{e.want ?? 'Any'}</span>
+          <span class="muted small">{e.guild ? `${e.guild} · ` : ''}{shortDur(now - e.joinedAt)}</span>
+        </div>
+      ))}
+    </>
   );
 }
 
