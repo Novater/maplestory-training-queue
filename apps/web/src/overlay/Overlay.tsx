@@ -11,7 +11,7 @@ import {
   serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { Icon, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
+import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -19,7 +19,7 @@ const hostWin = signal<Window>(window);
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
-type Dlg = null | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'remove'; e: Entry } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
+type Dlg = null | { k: 'add' } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
 
 export function Overlay() {
   const [settings, setSettings] = useState(loadSettings);
@@ -435,7 +435,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
               <span class="r__right">{isMe ? `Leader · ${inFor}` : <>{inFor}{h.trainingMin ? <span class="muted"> / {plannedLabel(h.trainingMin)}</span> : null}</>}</span>
             )}
             {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => act({ a: 'leader_spot', slotId: null })}>Step out</button>}
-            {!isMe && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party" onClick={() => setDlg({ k: 'remove', e: h })}><Icon name="person-remove" small /></button>}
+            {!isMe && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
           </div>
         );
       })}
@@ -501,6 +501,14 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
 }
 
 /** The key that does the same thing while the overlay has focus. */
+/** One click: take the player out of the party and call the next in line to that spot. */
+function removeAndCall(s: QueueState, h: Entry) {
+  const next = waitingLine(s)[0];
+  act({ a: 'remove_from_party', entryId: h.id, reason: 'done' });
+  if (next && h.slotId) act({ a: 'call_next', slotId: h.slotId });
+  toast(next ? `Removed ${h.ign}, called ${next.ign}` : `Removed ${h.ign}. Nobody waiting to call.`);
+}
+
 const Key = ({ k }: { k: string }) => <span class="b__key">(shortcut: {k})</span>;
 
 const shortDur = (ms: number) => duration(ms).replace(' min', 'm').replace(' h ', 'h ');
@@ -543,7 +551,6 @@ function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; set
     case 'new': return <NewQueueDialog overlay lobby={[...lobby.value.values()]} onClose={close} onCreated={(id) => { close(); openQueue(id); }} />;
     case 'add': return <AddPlayerDialog overlay onClose={close} />;
     case 'edit': return s ? <EditQueueDialog overlay state={s} onClose={close} /> : null;
-    case 'remove': return s ? <RemoveDialog overlay entry={dlg.e} state={s} now={serverNow()} onClose={close} /> : null;
     case 'ping': return s ? <PingDialog overlay slotId={dlg.slotId} state={s} subscribers={v?.role === 'leader' ? v.subscribers : 0} onClose={close} /> : null;
     case 'seat': return s ? <SeatDialog overlay entry={dlg.e} state={s} onClose={close} /> : null;
     case 'settings': return <SettingsDialog settings={settings} update={update} onClose={close} />;
