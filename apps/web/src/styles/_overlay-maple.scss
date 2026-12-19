@@ -336,3 +336,9 @@ body.pip .ov.ov--mini { min-height: 0; }
 .linkcode p { margin: 0; }
 .linkcode__row { display: flex; gap: 6px; align-items: center; }
 .linkcode__cmd { flex: 1; font-size: 12px; letter-spacing: 0; padding: 4px 8px; }
+
+// Leaders who aren't training: their own section, so the Party section is exactly who's in a spot.
+.ov__sec--leaders { opacity: 0.85; }
+.ov__sec--leaders > span:first-child { background: #6b6157 !important; }
+.r--leader { background: #f1ede4; border-style: dashed; }
+.r__edge--leader { background: #8a7f73 !important; }

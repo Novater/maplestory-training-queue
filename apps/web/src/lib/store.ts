@@ -180,12 +180,12 @@ export const isLeader = computed(() => shown.value?.role === 'leader');
 /** For the leader: who has the overlay open on this queue right now. */
 export const overlayUsers = computed(() => {
   const v = shown.value;
-  return new Set(v?.role === 'leader' ? (v.presence?.overlay ?? []).filter((u) => u !== v.state.leaderId) : []);
+  return new Set(v?.role === 'leader' ? (v.presence?.overlay ?? []).filter((u) => u !== me.value?.userId) /* everyone but you (co-leaders see the leader) */ : []);
 });
 /** For the leader: who has the site open somewhere (they still get alerts), not counting the overlay. */
 export const appUsers = computed(() => {
   const v = shown.value;
-  return new Set(v?.role === 'leader' ? (v.presence?.app ?? []).filter((u) => u !== v.state.leaderId) : []);
+  return new Set(v?.role === 'leader' ? (v.presence?.app ?? []).filter((u) => u !== me.value?.userId) /* everyone but you (co-leaders see the leader) */ : []);
 });
 /** Players the Discord bot can reach by DM (not in the app right now). */
 export const discordUsers = computed(() => {

@@ -478,13 +478,14 @@ function PartyList({ v }: { v: MemberView }) {
   if (!b) return null;
   return (
     <>
-      <div class="ov__sec"><span>Party</span><span>{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
+      {b.leaders.length > 0 && <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>not training</span></div>}
       {b.leaders.map((l) => (
-        <div class={`r${l.me ? ' r--me' : ''}`}>
-          <span class={`r__edge${l.role === 'leader' ? '' : ' r__edge--you'}`} />
-          <div class="r__main"><div class="r__name">{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.inParty ? 'in the party, no spot' : 'not in the party'}</div></div>
+        <div class={`r r--leader${l.me ? ' r--me' : ''}`}>
+          <span class="r__edge r__edge--leader" />
+          <div class="r__main"><div class="r__name">{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.inParty ? 'in the party, no spot' : 'running the queue'}</div></div>
         </div>
       ))}
+      <div class="ov__sec"><span>Party</span><span>{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
       {b.slots.map((sl) => {
         const w = sl.who;
         if (!w) return (
@@ -572,13 +573,13 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   }
   return (
     <>
-      <div class="ov__sec"><span>Party</span><span>{party} in · {called.length} called · {free.length} open{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
+      {leadersOffSpot(s).length > 0 && <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>not training</span></div>}
       {leadersOffSpot(s).map((l) => {
         const you = l.userId === me.value?.userId;
         return (
-          <div class="r" key={l.userId}>
-            <span class={`r__edge${l.role === 'Leader' ? '' : ' r__edge--you'}`} />
-            <div class="r__main"><div class="r__name">{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {l.entry ? 'in the party, no spot' : 'not in the party'}</div></div>
+          <div class="r r--leader" key={l.userId}>
+            <span class="r__edge r__edge--leader" />
+            <div class="r__main"><div class="r__name">{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {l.entry ? 'in the party, no spot' : 'running the queue'}</div></div>
             {l.entry && <TakeSpot s={s} compact userId={l.userId} />}
             {l.entry
               ? <button class="b b--out" type="button" title="Out of the party; still runs the queue" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
@@ -587,6 +588,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           </div>
         );
       })}
+      <div class="ov__sec"><span>Party</span><span>{party} in · {called.length} called · {free.length} open{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
       {slots.map((sl) => {
         const h = slotHolder(s, sl.id);
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;

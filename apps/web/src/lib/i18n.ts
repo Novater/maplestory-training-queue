@@ -64,6 +64,7 @@ const VI: Record<string, string> = {
   'Off spot': 'Rời vị trí',
   'Stays in the party and keeps leading; frees this spot': 'Vẫn trong tổ đội và vẫn điều hành; để trống vị trí này',
   'Leaves the party and keeps leading; frees this spot': 'Rời tổ đội nhưng vẫn điều hành; để trống vị trí này',
+  'Leaders': 'Đội trưởng', 'not training': 'không luyện', 'running the queue': 'đang điều hành hàng chờ',
   'Waiting line': 'Hàng chờ',
   'Drag up or down to reorder, or onto a spot to seat or swap them in.': 'Kéo lên hoặc xuống để sắp xếp, hoặc kéo vào một vị trí để xếp chỗ hoặc đổi người.',
   'Tip: click a name to copy “/w Name” for a whisper.': 'Mẹo: bấm vào tên để sao chép “/w Tên” và nhắn mật.', 'Waiting line · drag to reorder': 'Hàng chờ · kéo để sắp xếp', 'Nobody waiting.': 'Không ai đang chờ.',
