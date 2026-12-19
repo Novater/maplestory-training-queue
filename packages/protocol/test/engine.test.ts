@@ -9,6 +9,7 @@ import {
   projectFor,
   QueueSync,
   lineEtas,
+  assumedMin,
   leaderIgnOf,
   spotType,
   spotTypes,
@@ -822,6 +823,47 @@ describe('training time and ETAs', () => {
     s = run(s, 'lead', { a: 'seat', entryId: 'u:x', slotId: 's3' }).state;
     s = run(s, 'b', { a: 'join' }).state;
     expect(lineEtas(s, t)['u:b'].approx).toBe(true);
+  });
+  it('a called player’s spot is not free: it counts their session from arrival', () => {
+    let s = run(q(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:a', minutes: 60 }).state;
+    const at = lineEtas(s, t)['u:b'].at;
+    expect(at - t).toBeGreaterThanOrEqual(60 * 60_000);
+  });
+  it('someone running over frees their spot a little later, not “now”', () => {
+    let s = run(q(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's2' }).state;
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:a', minutes: 30 }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    const later = t + 45 * 60_000;
+    const eta = lineEtas(s, later)['u:b'];
+    expect(eta.at - later).toBeGreaterThanOrEqual(14 * 60_000);
+    expect(eta.approx).toBe(true);
+  });
+  it('each hand-over adds a few minutes', () => {
+    let s = run(q(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:b', minutes: 60 }).state;
+    s = run(s, 'c', { a: 'join' }).state;
+    const etas = lineEtas(s, t);
+    expect(etas['u:c'].at - etas['u:b'].at).toBeGreaterThanOrEqual(63 * 60_000);
+  });
+  it('learns this queue’s real session length for players with no time set', () => {
+    let s = run(q(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;
+    expect(assumedMin(s)).toBe(120);
+    let now = t;
+    for (const u of ['a', 'b', 'c']) {
+      s = run(s, u, { a: 'join' }, { now }).state;
+      s = run(s, 'lead', { a: 'seat', entryId: `u:${u}`, slotId: 's2' }, { now }).state;
+      now += 180 * 60_000;
+      s = run(s, u, { a: 'leave' }, { now }).state;
+    }
+    expect(s.sessions?.n).toBe(3);
+    expect(assumedMin(s)).toBe(180);
   });
 });
 

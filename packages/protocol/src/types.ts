@@ -102,6 +102,8 @@ export interface QueueState {
   log: Record<string, LogItem>;
   logSeq: number;
   ping: FillPing | null;
+  /** Average real session length in this queue (rolling, last ~10), for wait estimates. */
+  sessions?: { n: number; avgMin: number };
   createdAt: number;
   updatedAt: number;
 }

@@ -39,46 +39,59 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
   return out;
 }
 
-/** When nobody set a training time, assume about this long. */
-export const ASSUMED_TRAINING_MIN = 60;
+/** When nobody set a training time and the queue has no history yet, assume about this long. */
+export const ASSUMED_TRAINING_MIN = 120;
+/** Calling someone, them walking over, and the odd no-show: added per hand-over. */
+export const HANDOVER_MIN = 3;
+/** When someone's time is up but they're still training, assume they leave about this much later. */
+export const OVERTIME_MIN = 15;
+
+/** The training time to assume for someone who didn't set one: this queue's real average once known. */
+export function assumedMin(s: QueueState): number {
+  return s.sessions && s.sessions.n >= 3 ? s.sessions.avgMin : ASSUMED_TRAINING_MIN;
+}
 
 /**
- * Estimated time each waiting player gets a spot: each spot frees when its player's training
- * time is up (assumed if unset); people take the first free spot they'd accept, in line order.
+ * Estimated time each waiting player gets called: each spot frees when its player's training
+ * time is up (this queue's average if unset; a little later if they're running over; a called
+ * player's time counts from their arrival). Each hand-over adds a few minutes. Guild members take
+ * spots reserved for their guild first; then people take the first free spot they'd accept, in line order.
  */
 export function lineEtas(s: QueueState, now: number): Record<string, Eta> {
   const minute = 60_000;
+  const guess = assumedMin(s);
   const free = sortedSlots(s).map((sl) => {
     const h = slotHolder(s, sl.id);
     if (!h) return { sl, at: now, approx: false };
-    if (h.state === 'called') return { sl, at: now, approx: false };
+    if (h.state === 'called') {
+      const start = Math.max(now, (h.calledAt ?? now) + 2 * minute);
+      return { sl, at: start + (h.trainingMin ?? guess) * minute, approx: !h.trainingMin };
+    }
     const away = h.covering ? s.entries[h.covering.forId] : undefined;
     const p = away ?? h;
-    const start = p.seatedAt ?? now;
-    const mins = p.trainingMin ?? ASSUMED_TRAINING_MIN;
-    return { sl, at: Math.max(now, start + mins * minute), approx: !p.trainingMin };
+    const end = (p.seatedAt ?? now) + (p.trainingMin ?? guess) * minute;
+    if (end <= now) return { sl, at: now + OVERTIME_MIN * minute, approx: true };
+    return { sl, at: end, approx: !p.trainingMin };
   });
   const out: Record<string, Eta> = {};
   const line = waitingLine(s);
+  const take = (e: (typeof line)[number], f: (typeof free)[number]) => {
+    out[e.id] = { at: Math.ceil(f.at / minute) * minute, approx: f.approx };
+    f.at = f.at + (HANDOVER_MIN + (e.trainingMin ?? guess)) * minute;
+    f.approx = f.approx || !e.trainingMin;
+  };
   // Guild members go first for spots reserved for their guild, then everyone takes the rest in line order.
   const first = new Set<string>();
   for (const e of line) {
     let best: (typeof free)[number] | null = null;
     for (const f of free) if (inSlotGuild(e, f.sl) && wantsSlot(e, f.sl) && (!best || f.at < best.at)) best = f;
-    if (!best) continue;
-    first.add(e.id);
-    out[e.id] = { at: Math.ceil(best.at / minute) * minute, approx: best.approx };
-    best.at = best.at + (e.trainingMin ?? ASSUMED_TRAINING_MIN) * minute;
-    best.approx = best.approx || !e.trainingMin;
+    if (best) { first.add(e.id); take(e, best); }
   }
   for (const e of line) {
     if (first.has(e.id)) continue;
     let best: (typeof free)[number] | null = null;
     for (const f of free) if (wantsSlot(e, f.sl) && (!best || f.at < best.at)) best = f;
-    if (!best) continue;
-    out[e.id] = { at: Math.ceil(best.at / minute) * minute, approx: best.approx };
-    best.at = best.at + (e.trainingMin ?? ASSUMED_TRAINING_MIN) * minute;
-    best.approx = best.approx || !e.trainingMin;
+    if (best) take(e, best);
   }
   return out;
 }

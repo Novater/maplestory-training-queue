@@ -375,6 +375,20 @@ const OWNER_ONLY = new Set<Action['a']>(['transfer_leader', 'set_colead']);
 /** Is this user a co-leader of the queue? */
 export const isCoLeader = (s: QueueState, userId: string): boolean => !!s.coLeads?.[userId] || !!entryOfUser(s, userId)?.colead;
 
+/** Learn how long people really train here: each queue player who leaves a spot after 10+ minutes counts. */
+function noteSessions(prev: QueueState, s: QueueState, now: number) {
+  for (const p of Object.values(prev.entries)) {
+    if (p.state !== 'party' || !p.slotId || !p.seatedAt || p.fill || p.covering || !p.userId) continue;
+    const n = s.entries[p.id];
+    if (n && n.state === 'party' && n.seatedAt === p.seatedAt) continue; // still training
+    const min = (now - p.seatedAt) / 60_000;
+    if (min < 10 || min > 24 * 60) continue;
+    const k = Math.min((s.sessions?.n ?? 0) + 1, 10);
+    const avg = s.sessions ? s.sessions.avgMin + (min - s.sessions.avgMin) / k : min;
+    s.sessions = { n: (s.sessions?.n ?? 0) + 1, avgMin: Math.round(avg) };
+  }
+}
+
 export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCtx): Result {
   const now = ctx.now;
   const isOwner = actor.userId === prev.leaderId;
@@ -1006,5 +1020,6 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
 
   s.updatedAt = now;
   fixCovers(s);
+  noteSessions(prev, s, now);
   return { ok: true, state: s, effects };
 }
