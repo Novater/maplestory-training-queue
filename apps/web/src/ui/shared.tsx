@@ -314,11 +314,16 @@ export function CoverDialog({ entry, state, onClose, overlay }: { entry: Entry; 
 }
 
 /** The leader and co-leaders who aren't sitting in a spot (in the party without one, or outside it). */
-export function leadersOffSpot(s: QueueState): Array<{ userId: string; ign: string; role: 'Leader' | 'Co-leader'; entry: Entry | undefined }> {
+export function leadersOffSpot(s: QueueState) {
+  return allLeaders(s).filter((l) => !l.entry?.slotId);
+}
+
+/** The leader and every co-leader, wherever they are (in a spot, in the party without one, or outside it). */
+export function allLeaders(s: QueueState): Array<{ userId: string; ign: string; role: 'Leader' | 'Co-leader'; entry: Entry | undefined }> {
   const out: Array<{ userId: string; ign: string; role: 'Leader' | 'Co-leader'; entry: Entry | undefined }> = [];
   const add = (userId: string, ign: string, role: 'Leader' | 'Co-leader') => {
     const entry = Object.values(s.entries).find((e) => e.userId === userId);
-    if (entry?.slotId) return; // shown in their spot
+    if (out.some((x) => x.userId === userId)) return;
     out.push({ userId, ign: entry?.ign ?? ign, role, entry });
   };
   add(s.leaderId, s.leaderIgn ?? '', 'Leader');

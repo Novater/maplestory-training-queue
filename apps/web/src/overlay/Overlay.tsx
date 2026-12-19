@@ -13,7 +13,7 @@ import {
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { AccountPicker, CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
+import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -478,11 +478,11 @@ function PartyList({ v }: { v: MemberView }) {
   if (!b) return null;
   return (
     <>
-      {b.leaders.length > 0 && <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>not training</span></div>}
+      {b.leaders.length > 0 && <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>run the queue</span></div>}
       {b.leaders.map((l) => (
-        <div class={`r r--leader${l.me ? ' r--me' : ''}`}>
+        <div class={`r r--leader${l.spot ? ' r--leader-spot' : ''}${l.me ? ' r--me' : ''}`}>
           <span class="r__edge r__edge--leader" />
-          <div class="r__main"><div class="r__name">{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.inParty ? 'in the party, no spot' : 'running the queue'}</div></div>
+          <div class="r__main"><div class="r__name">{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div></div>
         </div>
       ))}
       <div class="ov__sec"><span>Party</span><span>{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
@@ -573,15 +573,16 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   }
   return (
     <>
-      {leadersOffSpot(s).length > 0 && <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>not training</span></div>}
-      {leadersOffSpot(s).map((l) => {
+      <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>run the queue</span></div>
+      {allLeaders(s).map((l) => {
         const you = l.userId === me.value?.userId;
+        const spot = l.entry?.slotId ? s.slots[l.entry.slotId]?.tag : null;
         return (
-          <div class="r r--leader" key={l.userId}>
+          <div class={`r r--leader${spot ? ' r--leader-spot' : ''}`} key={l.userId}>
             <span class="r__edge r__edge--leader" />
-            <div class="r__main"><div class="r__name">{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {l.entry ? 'in the party, no spot' : 'running the queue'}</div></div>
-            {l.entry && <TakeSpot s={s} compact userId={l.userId} />}
-            {l.entry
+            <div class="r__main"><div class="r__name">{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div></div>
+            {spot ? null : l.entry && <TakeSpot s={s} compact userId={l.userId} />}
+            {spot ? null : l.entry
               ? <button class="b b--out" type="button" title="Out of the party; still runs the queue" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
               : <button class="b b--out" type="button" title="Into the party without a spot" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })}>Join party</button>}
             {owner && l.role === 'Co-leader' && <button class="b b--out" type="button" title="Stop co-leading" onClick={() => act({ a: 'set_colead', userId: l.userId, on: false })}>Stop</button>}

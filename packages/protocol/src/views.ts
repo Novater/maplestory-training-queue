@@ -98,8 +98,8 @@ export function boardFor(s: QueueState, viewer: string, now = Date.now()): Board
   const leaders: Board['leaders'] = [];
   const addLeader = (u: string, ign: string, role: 'leader' | 'co-leader') => {
     const e = entryOfUser(s, u);
-    if (e?.slotId) return; // shown in their spot
-    leaders.push({ ign: e?.ign ?? ign, guild: e?.guild ?? null, role, inParty: !!e && e.state === 'party', ...me(u) });
+    const spot = e?.slotId ? s.slots[e.slotId]?.tag : undefined; // also listed in their spot
+    leaders.push({ ign: e?.ign ?? ign, guild: e?.guild ?? null, role, inParty: !!e && e.state === 'party', ...me(u), ...(spot ? { spot } : {}) });
   };
   addLeader(s.leaderId, leaderIgnOf(s), 'leader');
   for (const [u, ign] of Object.entries(s.coLeads ?? {})) addLeader(u, ign, 'co-leader');
