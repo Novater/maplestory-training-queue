@@ -326,3 +326,5 @@ button { font-family: inherit; }
 .linkcode { display: flex; flex-direction: column; gap: 6px; }
 .linkcode__row { display: flex; gap: 8px; align-items: center; }
 .linkcode__cmd { flex: 1; font-size: 16px; letter-spacing: 0; padding: 8px 12px; }
+.tp-custom { display: inline-flex; gap: 6px; align-items: center; }
+.tp-custom__in { width: 72px; height: 32px; padding: 0 8px; border: 1px solid #dadce0; border-radius: 4px; font: inherit; }

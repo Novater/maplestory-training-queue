@@ -336,14 +336,24 @@ export function allLeaders(s: QueueState): Array<{ userId: string; ign: string; 
 export function TrainingPick({ e, now, onDone, compact }: { e: Entry; now: number; onDone: () => void; compact?: boolean }) {
   const elapsed = e.seatedAt ? Math.ceil((now - e.seatedAt) / 60_000) : 0;
   const base = e.trainingMin ?? elapsed;
-  const set = (m: number | null) => { act({ a: 'set_training', entryId: e.id, minutes: m }); onDone(); };
+  const set = (m: number | null) => { act({ a: 'set_training', entryId: e.id, minutes: m === null ? null : Math.max(1, Math.min(LIMITS.trainingMaxMin, Math.round(m))) }); onDone(); };
+  const [hours, setHours] = useState('');
   const b = compact ? 'b b--out' : 'mdc-button mdc-button--outlined tp__b';
+  const label = (m: number) => (m < 60 ? `${m}m` : `${m / 60}h`);
+  const custom = Number(hours.replace(',', '.'));
+  const customOk = custom > 0 && custom * 60 <= LIMITS.trainingMaxMin;
   return (
-    <div class={compact ? 'want-pick' : 'tp'}>
+    <div class={compact ? 'want-pick tp-pick' : 'tp'}>
       <span class="small muted">Training time:</span>
-      {[30, 60, 90, 120].map((m) => <button class={b} type="button" onClick={() => set(m)}>{m < 60 ? `${m}m` : `${m / 60}h`}</button>)}
-      <button class={compact ? 'b b--acc' : b} type="button" onClick={() => set(Math.min(600, base + 15))}>+15m</button>
-      <button class={compact ? 'b b--acc' : b} type="button" onClick={() => set(Math.min(600, base + 30))}>+30m</button>
+      {[30, 60, 90, 120, 180, 240, 360].map((m) => <button class={b} type="button" onClick={() => set(m)}>{label(m)}</button>)}
+      <button class={compact ? 'b b--acc' : b} type="button" title="Add 15 minutes" onClick={() => set(base + 15)}>+15m</button>
+      <button class={compact ? 'b b--acc' : b} type="button" title="Add 30 minutes" onClick={() => set(base + 30)}>+30m</button>
+      <button class={compact ? 'b b--acc' : b} type="button" title="Add an hour" onClick={() => set(base + 60)}>+1h</button>
+      <form class="tp-custom" onSubmit={(ev) => { ev.preventDefault(); if (customOk) set(custom * 60); }}>
+        <input class={compact ? 'input tp-custom__in' : 'tp-custom__in'} type="number" min="0.25" max={LIMITS.trainingMaxMin / 60} step="0.25" inputMode="decimal"
+          placeholder="hrs" aria-label="Training time in hours" value={hours} onInput={(ev) => setHours((ev.target as HTMLInputElement).value)} />
+        <button class={compact ? 'b b--acc' : b} type="submit" disabled={!customOk}>Set</button>
+      </form>
       {e.trainingMin && <button class={b} type="button" onClick={() => set(null)}>Clear</button>}
     </div>
   );

@@ -176,7 +176,7 @@ export const LIMITS = {
   pingTtlMs: 120_000,
   slotsMax: 8,
   tagMax: 24,
-  trainingMaxMin: 600,
+  trainingMaxMin: 1440,
   actionsPerMinute: 30,
 };
 
