@@ -141,9 +141,8 @@ check('leader overlay expanded view loads', true);
 // Hotkey: A opens Add player in the overlay.
 await lov.keyboard.press('a');
 await lov.getByText('Add a player', { exact: true }).first().waitFor();
-await lov.getByRole('radio', { name: 'Not on the app' }).click();
 await lov.getByLabel('IGN', { exact: true }).fill('Sunnet');
-await lov.getByRole('button', { name: 'Add to line' }).click();
+await lov.getByRole('button', { name: /^Add .* to line$/ }).click();
 await lead.page.getByText('Sunnet').first().waitFor();
 check('overlay hotkey A adds a player by hand; web view updates', true);
 

@@ -56,76 +56,72 @@ interface Registered { userId: string; ign: string; guild: string | null }
 
 /** Add a player to the line: someone registered in the app, or someone who isn't (by hand). */
 export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { onClose: () => void; overlay?: boolean; initialSlot?: string; replace?: Entry }) {
-  const [mode, setMode] = useState<'app' | 'hand'>('app');
   const [players, setPlayers] = useState<Registered[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [q, setQ] = useState('');
+  const [name, setName] = useState('');
   const [pick, setPick] = useState<string | null>(null);
   const [where, setWhere] = useState(replace?.slotId ?? initialSlot ?? '');
-  const [ign, setIgn] = useState('');
   const [guild, setGuild] = useState('');
   useEffect(() => {
-    api<Registered[]>('/api/players').then(setPlayers).catch(() => { setPlayers([]); setFailed(true); });
+    api<Registered[]>('/api/players').then(setPlayers).catch(() => setPlayers([]));
   }, []);
   const st = shown.value?.role === 'leader' ? shown.value.state : null;
   const inQueue = new Set(st ? Object.values(st.entries).map((e) => e.userId).filter(Boolean) : []);
-  const needle = q.trim().toLowerCase();
-  const list = (players ?? []).filter((p) => !needle || p.ign.toLowerCase().includes(needle) || (p.guild ?? '').toLowerCase().includes(needle));
-  const handOk = /^[A-Za-z0-9]{2,12}$/.test(ign);
-  const ok = mode === 'app' ? !!pick && !inQueue.has(pick) : !!handOk;
+  const needle = name.trim().toLowerCase();
+  // Registered players matching what's typed: names starting with it first.
+  const matches = needle
+    ? (players ?? []).filter((p) => p.ign.toLowerCase().includes(needle) || (p.guild ?? '').toLowerCase().includes(needle))
+        .sort((a, b) => Number(!a.ign.toLowerCase().startsWith(needle)) - Number(!b.ign.toLowerCase().startsWith(needle)) || a.ign.localeCompare(b.ign))
+        .slice(0, 6)
+    : [];
+  // Typing a registered player's exact name picks them.
+  const exact = (players ?? []).find((p) => p.ign.toLowerCase() === needle && !inQueue.has(p.userId));
+  const picked = (players ?? []).find((p) => p.userId === (pick ?? exact?.userId));
+  const isNew = !picked && /^[A-Za-z0-9]{2,12}$/.test(name.trim());
+  const ok = !!picked || isNew;
   // Replacing someone: their spot counts as free (they leave first).
   const free = st ? [...(replace?.slotId && st.slots[replace.slotId] ? [st.slots[replace.slotId]] : []), ...freeSlots(st)] : [];
   const owner = !!st && me.value?.userId === st.leaderId;
-  const colead = mode === 'app' && owner && (where === 'colead' || where === 'colead-out');
+  const colead = !!picked && owner && (where === 'colead' || where === 'colead-out');
   const slotId = !colead && where && free.some((x) => x.id === where) ? where : undefined;
   const add = (userId?: string) => {
     if (replace && slotId === replace.slotId) act({ a: 'remove_from_party', entryId: replace.id, reason: 'done' });
     if (userId) act({ a: 'add_member', userId, slotId, colead: colead || undefined, outOfParty: where === 'colead-out' || undefined });
-    else act({ a: 'add_player', ign, guild: guild.trim() || null, slotId });
+    else act({ a: 'add_player', ign: name.trim(), guild: guild.trim() || null, slotId });
     onClose();
   };
-  const submit = () => { if (ok) add(mode === 'app' ? pick! : undefined); };
+  const submit = () => { if (ok) add(picked?.userId); };
+  const who = picked ? picked.ign : name.trim();
+  const verb = colead ? 'as co-leader' : replace && slotId === replace.slotId ? 'in' : slotId ? 'to party' : 'to line';
   return (
     <Dialog title={replace ? `Swap ${replace.ign} out for…` : 'Add a player'} onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
       <Button kind="text" onClick={onClose}>Cancel</Button>
-      <Button type="submit" disabled={!ok}>{colead ? 'Add as co-leader' : replace && slotId === replace.slotId ? 'Swap in' : slotId ? 'Add to party' : 'Add to line'}</Button>
+      <Button type="submit" disabled={!ok}>{ok ? `${replace && slotId === replace.slotId ? 'Swap' : 'Add'} ${who} ${verb}` : 'Add'}</Button>
     </>}>
-      <div class="seg" role="radiogroup" aria-label="Who are you adding?">
-        <button type="button" role="radio" aria-checked={mode === 'app'} class={mode === 'app' ? 'seg__b seg__b--on' : 'seg__b'} onClick={() => setMode('app')}>Registered player</button>
-        <button type="button" role="radio" aria-checked={mode === 'hand'} class={mode === 'hand' ? 'seg__b seg__b--on' : 'seg__b'} onClick={() => setMode('hand')}>Not on the app</button>
-      </div>
-      {mode === 'app' ? (
-        <>
-          <p class="small muted">They join as themselves and get alerts like anyone who joined.</p>
-          <TextField label="Search by IGN or guild" value={q} onInput={setQ} maxLength={24} autoFocus grabsFocus={overlay} />
-          <div class="pick-list" role="listbox" aria-label="Registered players">
-            {players === null ? <div class="small muted pick-list__empty">Loading players…</div>
-              : failed ? <div class="small muted pick-list__empty">Couldn’t load players. Use “Not on the app” instead.</div>
-              : !list.length ? <div class="small muted pick-list__empty">No player matches “{q}”.</div>
-              : list.map((p) => {
-                const there = inQueue.has(p.userId);
-                return (
-                  <button type="button" role="option" aria-selected={pick === p.userId} disabled={there}
-                    class={pick === p.userId ? 'pick pick--on' : 'pick'} onClick={() => setPick(p.userId)} onDblClick={() => { if (!there) add(p.userId); }}>
-                    <span class="pick__name">{p.ign}</span>
-                    {(p.guild || there) && <span class="pick__meta">{[p.guild, there ? 'already in this queue' : null].filter(Boolean).join(' · ')}</span>}
-                  </button>
-                );
-              })}
-          </div>
-        </>
-      ) : (
-        <>
-          <p class="small muted">For someone who whispered you in game and isn’t using the app. They get no alerts.</p>
-          <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus={overlay} />
-          <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
-        </>
+      <TextField label="IGN" value={name} onInput={(v) => { setName(v); setPick(null); }} maxLength={12} autoFocus grabsFocus={overlay}
+        help={picked ? `Registered player: joins as themselves and gets alerts${picked.guild ? ` · ${picked.guild}` : ''}`
+          : isNew && matches.length ? `Pick a registered player below, or add “${name.trim()}” as a new player`
+          : isNew ? 'Not registered: added as a new player (no alerts; whisper them in game)' : 'Type a name; registered players show below'} />
+      {matches.length > 0 && (
+        <div class="pick-list" role="listbox" aria-label="Registered players">
+          {matches.map((p) => {
+            const there = inQueue.has(p.userId);
+            const on = picked?.userId === p.userId;
+            return (
+              <button type="button" role="option" aria-selected={on} disabled={there}
+                class={on ? 'pick pick--on' : 'pick'} onClick={() => { setPick(p.userId); setName(p.ign); }} onDblClick={() => { if (!there) add(p.userId); }}>
+                <span class="pick__name">{p.ign}</span>
+                {(p.guild || there) && <span class="pick__meta">{[p.guild, there ? 'already in this queue' : null].filter(Boolean).join(' · ')}</span>}
+              </button>
+            );
+          })}
+        </div>
       )}
+      {isNew && <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />}
       <Select label="Put them in" value={colead ? where : slotId ?? ''} onChange={setWhere}
         options={[
           { value: '', label: 'End of the waiting line' },
           ...free.map((x) => ({ value: x.id, label: replace?.slotId === x.id ? `Party · ${x.tag} (instead of ${replace.ign})` : `Party · ${x.tag}` })),
-          ...(mode === 'app' && owner ? [{ value: 'colead', label: 'Co-leader · in the party (no spot)' }, { value: 'colead-out', label: 'Co-leader · not in the party' }] : []),
+          ...(picked && owner ? [{ value: 'colead', label: 'Co-leader · in the party (no spot)' }, { value: 'colead-out', label: 'Co-leader · not in the party' }] : []),
         ]} />
     </Dialog>
   );
