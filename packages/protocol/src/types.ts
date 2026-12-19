@@ -126,6 +126,8 @@ export interface MemberView {
   me: Entry | null;
   /** 1-based place in the waiting line, or null. */
   myPos: number | null;
+  /** When you're likely to get a spot (while waiting). */
+  myEta?: Eta | null;
   /** Called-to slot tag, when the player is called. */
   myCalledTag: string | null;
   /** A hand-added entry with this viewer's IGN, which they can claim by joining. */
@@ -169,9 +171,13 @@ export interface BoardSlot {
     leader?: true; colead?: true; fill?: true; hand?: true;
     /** Covering for this player (who is away) until `until`. */
     covering?: { forIgn: string; until: number };
+    /** Expected training time (minutes from `since`), if set. */
+    trainingMin?: number;
   });
 }
-export interface BoardLine extends BoardPerson { joinedAt: number; want: string | null; hand?: true }
+export interface BoardLine extends BoardPerson { joinedAt: number; want: string | null; hand?: true; eta?: Eta }
+/** Estimated time someone gets a spot. approx: based partly on assumed training times. */
+export interface Eta { at: number; approx: boolean }
 export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean }
 export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[] }
 

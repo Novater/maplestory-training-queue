@@ -261,3 +261,7 @@ button { font-family: inherit; }
 
 .party-row--me { background: #fef7e0; }
 .party-row .chip { margin-right: 4px; }
+.linkbtn { background: none; border: 0; padding: 0 0 0 6px; color: #1a73e8; font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.tp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
+.tp__b { height: 28px; padding: 0 8px; min-width: 0; font-size: 12px; }
+.late { color: #c5221f; }

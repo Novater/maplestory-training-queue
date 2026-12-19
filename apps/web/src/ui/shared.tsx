@@ -310,3 +310,20 @@ export function leadersOffSpot(s: QueueState): Array<{ userId: string; ign: stri
   for (const e of Object.values(s.entries)) if (e.colead && e.userId && !s.coLeads?.[e.userId]) add(e.userId, e.ign, 'Co-leader');
   return out;
 }
+
+/** Quick choices for someone's expected training time (minutes from when they were seated). */
+export function TrainingPick({ e, now, onDone, compact }: { e: Entry; now: number; onDone: () => void; compact?: boolean }) {
+  const elapsed = e.seatedAt ? Math.ceil((now - e.seatedAt) / 60_000) : 0;
+  const base = e.trainingMin ?? elapsed;
+  const set = (m: number | null) => { act({ a: 'set_training', entryId: e.id, minutes: m }); onDone(); };
+  const b = compact ? 'b b--out' : 'mdc-button mdc-button--outlined tp__b';
+  return (
+    <div class={compact ? 'want-pick' : 'tp'}>
+      <span class="small muted">Training time:</span>
+      {[30, 60, 90, 120].map((m) => <button class={b} type="button" onClick={() => set(m)}>{m < 60 ? `${m}m` : `${m / 60}h`}</button>)}
+      <button class={compact ? 'b b--acc' : b} type="button" onClick={() => set(Math.min(600, base + 15))}>+15m</button>
+      <button class={compact ? 'b b--acc' : b} type="button" onClick={() => set(Math.min(600, base + 30))}>+30m</button>
+      {e.trainingMin && <button class={b} type="button" onClick={() => set(null)}>Clear</button>}
+    </div>
+  );
+}

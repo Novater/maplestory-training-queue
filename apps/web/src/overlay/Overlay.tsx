@@ -1,7 +1,7 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, entryOfUser, freeSlots, isCoLeader, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -11,8 +11,8 @@ import {
   type Alert, acceptFill, act, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   offlineCount, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { Icon, OverlayDot, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, leadersOffSpot } from '../ui/shared';
+import { Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -298,7 +298,7 @@ function MemberPanel({ v }: { v: MemberView }) {
       {e.state === 'called' && <CalledBanner e={e} v={v} />}
       {e.state === 'waiting' && (
         <div class="row">
-          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line</span></div>
+          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line{v.myEta ? <span class="small muted"> · up {etaLabel(v.myEta, serverNow())}</span> : null}</span></div>
           {(v.types?.length ?? 0) > 1 && (
             <select class="select want-mini" aria-label="Spot you're waiting for" value={e.want ?? ''} onChange={(ev) => act({ a: 'set_want', want: (ev.target as HTMLSelectElement).value || null })}>
               <option value="">Any spot</option>
@@ -366,7 +366,7 @@ function PartyList({ v }: { v: MemberView }) {
               <div class="r__name">{w.ign}{w.me ? ' (you)' : ''}</div>
               <div class="r__meta">{sl.tag}{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</div>
             </div>
-            <span class="r__right">{w.state === 'called' ? 'on the way' : w.covering ? (w.covering.until > now ? `back in ${mmss(w.covering.until - now)}` : 'back any time') : shortDur(t)}</span>
+            <span class={`r__right${w.trainingMin && w.since && leftLabel(w.since + w.trainingMin * 60_000, now).late ? ' late' : ''}`}>{w.state === 'called' ? 'on the way' : w.covering ? (w.covering.until > now ? `back in ${mmss(w.covering.until - now)}` : 'back any time') : w.trainingMin && w.since ? leftLabel(w.since + w.trainingMin * 60_000, now).text : shortDur(t)}</span>
           </div>
         );
       })}
@@ -377,7 +377,7 @@ function PartyList({ v }: { v: MemberView }) {
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
           <span class="want-tag">{e.want ?? 'Any'}</span>
-          <span class="muted small">{e.guild ? `${e.guild} · ` : ''}{shortDur(now - e.joinedAt)}</span>
+          <span class="muted small">{shortDur(now - e.joinedAt)}{e.eta ? ` · ${etaLabel(e.eta, now)}` : ''}</span>
         </div>
       ))}
     </>
@@ -403,6 +403,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const [overId, setOverId] = useState<string | null>(null);
   const [lineDrag, setLineDrag] = useState<string | null>(null);
   const [swapFor, setSwapFor] = useState<string | null>(null);
+  const [timeFor, setTimeFor] = useState<string | null>(null);
+  const etas = lineEtas(s, serverNow());
   const [lineOver, setLineOver] = useState<number | null>(null);
   const dropProps = (slotId: string, holderId: string | null, holderState: string | null) => {
     const ok = !!dragId && dragId !== holderId && (!holderId || holderState === 'party');
@@ -496,13 +498,16 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
                 <button class="b b--out" type="button" onClick={() => act({ a: 'release_fill', entryId: h.id })}>Release</button>
               </>
             ) : (
-              <span class="r__right">{isLead ? `Leader · ${inFor}` : <>{inFor}{h.trainingMin ? <span class="muted"> / {plannedLabel(h.trainingMin)}</span> : null}</>}</span>
+              <button class={`r__right r__time${h.trainingMin && h.seatedAt && leftLabel(h.seatedAt + h.trainingMin * 60_000, now).late ? ' late' : ''}`} type="button" title="Set or extend the expected training time" onClick={() => setTimeFor(timeFor === h.id ? null : h.id)}>
+                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${isLead ? 'Leader · ' : ''}${inFor} · set time`}
+              </button>
             )}
             {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => act({ a: 'leader_spot', slotId: null })}>Step out</button>}
             {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Someone covers this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
             {!isLead && !h.covering && <button class={`ib${swapFor === h.id ? ' ib--on' : ''}`} type="button" aria-label={`Swap ${h.ign} out`} title="Swap out for someone (or drag someone from the line onto this row)" onClick={() => setSwapFor(swapFor === h.id ? null : h.id)}><Icon name="swap" small /></button>}
             {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
           </div>
+          {timeFor === h.id && <TrainingPick compact e={h} now={now} onDone={() => setTimeFor(null)} />}
           {swapFor === h.id && (
             <div class="want-pick">
               <span class="small muted">Swap {h.ign} for:</span>
@@ -525,7 +530,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}</span><OverlayDot userId={e.userId} hand />
           <span class="want-tag">{e.want ?? 'Any'}</span>
-          <span class="muted small">{e.guild ? `${e.guild} · ` : ''}{shortDur(now - e.joinedAt)}</span>
+          <span class="muted small" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>
       ))}

@@ -224,3 +224,5 @@ body { font-size: 12px; line-height: 15px; }
 
 // Your own row on the read-only board.
 .r--me, .list-row--me { background: #fff6d6 !important; border-color: #e4c86a !important; }
+.r__time { background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 0 2px; text-decoration: underline dotted; text-underline-offset: 2px; }
+.r__time.late { color: #c5221f; }

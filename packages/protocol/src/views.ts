@@ -1,5 +1,5 @@
 import { slotHolder, sortedSlots, activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
-import type { Board, MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
+import type { Board, Eta, MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
   userId: string;
@@ -39,8 +39,40 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
   return out;
 }
 
+/** When nobody set a training time, assume about this long. */
+export const ASSUMED_TRAINING_MIN = 60;
+
+/**
+ * Estimated time each waiting player gets a spot: each spot frees when its player's training
+ * time is up (assumed if unset); people take the first free spot they'd accept, in line order.
+ */
+export function lineEtas(s: QueueState, now: number): Record<string, Eta> {
+  const minute = 60_000;
+  const free = sortedSlots(s).map((sl) => {
+    const h = slotHolder(s, sl.id);
+    if (!h) return { sl, at: now, approx: false };
+    if (h.state === 'called') return { sl, at: now, approx: false };
+    const away = h.covering ? s.entries[h.covering.forId] : undefined;
+    const p = away ?? h;
+    const start = p.seatedAt ?? now;
+    const mins = p.trainingMin ?? ASSUMED_TRAINING_MIN;
+    return { sl, at: Math.max(now, start + mins * minute), approx: !p.trainingMin };
+  });
+  const out: Record<string, Eta> = {};
+  for (const e of waitingLine(s)) {
+    let best: (typeof free)[number] | null = null;
+    for (const f of free) if (wantsSlot(e, f.sl) && (!best || f.at < best.at)) best = f;
+    if (!best) continue;
+    out[e.id] = { at: Math.ceil(best.at / minute) * minute, approx: best.approx };
+    best.at = best.at + (e.trainingMin ?? ASSUMED_TRAINING_MIN) * minute;
+    best.approx = best.approx || !e.trainingMin;
+  }
+  return out;
+}
+
 /** The board everyone in a queue can see, read-only. */
-export function boardFor(s: QueueState, viewer: string): Board {
+export function boardFor(s: QueueState, viewer: string, now = Date.now()): Board {
+  const etas = lineEtas(s, now);
   const me = (u: string | null) => (u && u === viewer ? { me: true as const } : {});
   const slots = sortedSlots(s).map((sl) => {
     const h = slotHolder(s, sl.id);
@@ -58,10 +90,11 @@ export function boardFor(s: QueueState, viewer: string): Board {
         ...(h.fill ? { fill: true as const } : {}),
         ...(!h.userId ? { hand: true as const } : {}),
         ...(h.covering ? { covering: { forIgn: away?.ign ?? '', until: h.covering.until } } : {}),
+        ...(h.trainingMin ? { trainingMin: h.trainingMin } : {}),
       },
     };
   });
-  const line = waitingLine(s).map((e) => ({ ign: e.ign, guild: e.guild, joinedAt: e.joinedAt, want: e.want ?? null, ...me(e.userId), ...(!e.userId ? { hand: true as const } : {}) }));
+  const line = waitingLine(s).map((e) => ({ ign: e.ign, guild: e.guild, joinedAt: e.joinedAt, want: e.want ?? null, ...me(e.userId), ...(!e.userId ? { hand: true as const } : {}), ...(etas[e.id] ? { eta: etas[e.id] } : {}) }));
   const leaders: Board['leaders'] = [];
   const addLeader = (u: string, ign: string, role: 'leader' | 'co-leader') => {
     const e = entryOfUser(s, u);
@@ -98,11 +131,12 @@ export function memberView(s: QueueState, v: ViewerCtx): MemberView {
     counts: { slots: Object.keys(s.slots).length, party, called, waiting: line.length, extra },
     me,
     myPos: me && me.state === 'waiting' ? linePosition(s, me) : null,
+    myEta: me && me.state === 'waiting' ? lineEtas(s, v.now)[me.id] ?? null : null,
     types: spotTypes(s),
     myCalledTag: me && me.state === 'called' && me.calledSlot ? s.slots[me.calledSlot]?.tag ?? null : null,
     ping: pingFor,
     party: v.watchParty ? partyList(s) : null,
-    board: boardFor(s, v.userId),
+    board: boardFor(s, v.userId, v.now),
     updatedAt: s.updatedAt,
   };
 }

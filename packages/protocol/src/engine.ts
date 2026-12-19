@@ -311,7 +311,7 @@ export function createQueue(
 
 const LEADER_ONLY = new Set<Action['a']>([
   'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
-  'transfer_leader', 'set_colead', 'leader_party', 'cover_start', 'cover_end', 'swap', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
+  'transfer_leader', 'set_colead', 'leader_party', 'cover_start', 'cover_end', 'swap', 'set_training', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
 /** End a cover: the away player gets their spot back; the cover goes back to the line or leaves. */
@@ -819,6 +819,18 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       inn.state = 'party'; inn.slotId = slot.id; inn.seatedAt = now; inn.calledAt = now; inn.calledSlot = null; inn.ack = false;
       log(s, now, `${lIgn} swapped ${out.ign} out for ${inn.ign} in ${slot.tag}`);
       effects.push(...calledNote(s, inn, slot, lIgn));
+      break;
+    }
+
+    case 'set_training': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (act.minutes === null) { e.trainingMin = null; log(s, now, `${lIgn} cleared ${e.ign}'s training time`); break; }
+      const m = Math.floor(Number(act.minutes));
+      if (!(m >= 1 && m <= LIMITS.trainingMaxMin)) return fail('bad_input');
+      const before = e.trainingMin;
+      e.trainingMin = m;
+      log(s, now, before ? `${lIgn} changed ${e.ign}'s training time to ${m} min` : `${lIgn} set ${e.ign}'s training time to ${m} min`);
       break;
     }
 

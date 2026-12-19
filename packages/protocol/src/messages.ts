@@ -41,6 +41,8 @@ export type Action =
   | { a: 'cover_end'; entryId: string }
   /** Swap a seated player out (they leave the party) for someone in the line, into the same spot. */
   | { a: 'swap'; outEntryId: string; inEntryId: string }
+  /** Set or change someone's expected training time, in minutes from when they were seated (null clears). */
+  | { a: 'set_training'; entryId: string; minutes: number | null }
   | { a: 'set_status'; status: QueueStatus }
   | {
       a: 'update';

@@ -239,3 +239,19 @@ export function OverlayDot({ userId, hand }: { userId: string | null; hand?: boo
   if (appUsers.value.has(userId)) return <span class="ovdot ovdot--app" title="Has the site open, so they get alerts, but not the overlay">app</span>;
   return <span class="ovdot ovdot--off" title="Nothing open right now: they won't see alerts. Whisper them in game.">offline</span>;
 }
+
+/** "23m", "1h 5m" for a span in ms (rounded up to the minute). */
+export function spanLabel(ms: number): string {
+  const m = Math.max(0, Math.ceil(ms / 60_000));
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+}
+/** Time left of an expected training time: "23m left" / "over 5m". */
+export function leftLabel(endsAt: number, now: number): { text: string; late: boolean } {
+  return endsAt >= now ? { text: `${spanLabel(endsAt - now)} left`, late: false } : { text: `over ${spanLabel(now - endsAt)}`, late: true };
+}
+/** An ETA: "~in 25m" (or "now"). */
+export function etaLabel(eta: { at: number; approx: boolean } | undefined | null, now: number): string {
+  if (!eta) return '';
+  if (eta.at <= now + 60_000) return 'up next';
+  return `${eta.approx ? '~' : ''}in ${spanLabel(eta.at - now)}`;
+}

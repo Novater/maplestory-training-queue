@@ -8,6 +8,7 @@ import {
   memberView,
   projectFor,
   QueueSync,
+  lineEtas,
   leaderIgnOf,
   spotType,
   spotTypes,
@@ -697,5 +698,45 @@ describe('leaders outside the party', () => {
     s = run(s, 'lead', { a: 'set_colead', userId: 'c', on: false }).state;
     expect(s.coLeads?.c).toBeUndefined();
     expect(err(s, 'lead', { a: 'leader_party', userId: 'a', inParty: true })).toBe('bad_input');
+  });
+});
+
+describe('training time and ETAs', () => {
+  it('leader sets and extends training time; the line gets ETAs from it', () => {
+    let s = q(); // spots: Octo 1 (leader), Octo 2, Dusk 1
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's2' }).state;
+    s = run(s, 'x', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:x', slotId: 's3' }).state;
+    const seatedAt = e(s, 'a').seatedAt!;
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:a', minutes: 30 }).state;
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:x', minutes: 90 }).state;
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:lead', minutes: 120 }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'c', { a: 'join', want: 'Dusk' }).state;
+    const now = t;
+    const etas = lineEtas(s, now);
+    // b takes Octo 2 when a's 30 min are up; c waits for Dusk 1 (x has 90 min).
+    expect(Math.abs(etas['u:b'].at - (seatedAt + 30 * 60_000))).toBeLessThan(61_000);
+    expect(etas['u:b'].approx).toBe(false);
+    expect(etas['u:c'].at).toBeGreaterThan(etas['u:b'].at);
+    // Extend a by 15 min: b's ETA moves.
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:a', minutes: 45 }).state;
+    expect(lineEtas(s, now)['u:b'].at - etas['u:b'].at).toBeGreaterThanOrEqual(14 * 60_000);
+    // Everyone can see the countdown and their ETA.
+    const v = memberView(s, { userId: 'b', ign: null, watchParty: false, isSubscriber: false, now });
+    expect(v.board.slots[1].who).toMatchObject({ ign: 'Pa', trainingMin: 45 });
+    expect(v.myEta?.at).toBe(lineEtas(s, now)['u:b'].at);
+    expect(err(s, 'b', { a: 'set_training', entryId: 'u:b', minutes: 10 })).toBe('not_leader');
+    expect(err(s, 'lead', { a: 'set_training', entryId: 'u:a', minutes: 0 })).toBe('bad_input');
+  });
+  it('unknown training times give an approximate ETA', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a', slotId: 's2' }).state;
+    s = run(s, 'x', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:x', slotId: 's3' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    expect(lineEtas(s, t)['u:b'].approx).toBe(true);
   });
 });

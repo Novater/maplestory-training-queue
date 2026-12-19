@@ -1,10 +1,10 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, entryOfUser, isCoLeader, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, isCoLeader, lineEtas, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
-import { Button, Countdown, Icon, IconButton, OverlayDot, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, CoverDialog, leadersOffSpot, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
+import { Button, Countdown, Icon, IconButton, OverlayDot, etaLabel, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
+import { AddPlayerDialog, CoverDialog, TrainingPick, leadersOffSpot, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 
@@ -84,8 +84,9 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const free = slots.length - party - called;
   const st = s.settings;
   const logItems = Object.entries(s.log).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 10);
-  useTick(Object.values(s.entries).some((e) => e.covering), 15_000);
+  useTick(true, 15_000); // countdowns and ETAs
   const now = serverNow();
+  const etas = lineEtas(s, now);
   return (
     <>
       <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`You lead this queue · ${s.status[0].toUpperCase()}${s.status.slice(1)} · ${subscribers} subscribed`}>
@@ -147,7 +148,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
             <div class="card">
               <div class="card__head"><h2>Waiting line</h2><span class="small muted">{line.length} waiting</span></div>
               {line.length === 0 && <div class="empty small">Nobody waiting. Ping subscribers to fill an open spot.</div>}
-              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} />)}
+              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} eta={etas[e.id]} />)}
             </div>
             <div class="card card__pad stack" style={{ gap: '8px' }}>
               <h2 style={{ fontSize: '16px', fontWeight: 500 }}>Rules</h2>
@@ -184,6 +185,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
   const sl = s.slots[slotId];
   // Drag a seated player onto a free spot (move) or another seated player (swap).
   const [over, setOver] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   // Or drag someone from the waiting line onto an open spot to seat them.
   const canDrop = !!dragId && dragId !== holder?.id && (!holder || holder.state === 'party');
   const canSeat = !!lineDrag && !holder;
@@ -262,7 +264,11 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
       </div>
       <div class="slot__name">{holder.ign}{isLeader ? (me.value?.userId === s.leaderId ? ' (you)' : ' (leader)') : <>{holder.userId && isCoLeader(s, holder.userId) && <span class="chip chip--tag" style={{ marginLeft: '6px' }}>Co-leader</span>}<OverlayDot userId={holder.userId} hand /></>}</div>
       {holder.guild && <div class="slot__meta">{holder.guild}</div>}
-      <div class="slot__note">{isLeader ? `Leader · ${inFor}` : holder.fill ? `Filling for ${inFor}` : `In for ${inFor}${holder.trainingMin ? ` of ${plannedLabel(holder.trainingMin)}` : ''}`}</div>
+      <div class={`slot__note${holder.trainingMin && holder.seatedAt && leftLabel(holder.seatedAt + holder.trainingMin * 60_000, now).late ? ' late' : ''}`}>
+        {isLeader ? 'Leader · ' : holder.fill ? 'Filling · ' : ''}In for {inFor}{holder.trainingMin && holder.seatedAt ? ` · ${leftLabel(holder.seatedAt + holder.trainingMin * 60_000, now).text}` : ''}
+        <button class="linkbtn" type="button" onClick={() => setTimeOpen(!timeOpen)}>{holder.trainingMin ? 'change time' : 'set time'}</button>
+      </div>
+      {timeOpen && <TrainingPick e={holder} now={now} onDone={() => setTimeOpen(false)} />}
       {holder.fill && (
         <div class="slot__actions">
           <Button you onClick={() => act({ a: 'promote_fill', entryId: holder.id })}>Keep</Button>
@@ -304,7 +310,7 @@ export function MoveTo({ s, holder, compact }: { s: QueueState; holder: Entry; c
   );
 }
 
-const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag }: { e: Entry; pos: number; last: boolean; now: number; lineDrag: string | null; setLineDrag: (id: string | null) => void }) {
+const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag, eta }: { e: Entry; pos: number; last: boolean; now: number; lineDrag: string | null; setLineDrag: (id: string | null) => void; eta?: { at: number; approx: boolean } }) {
   // Drag rows to reorder the line (desktop); the arrows still work everywhere.
   const [over, setOver] = useState(false);
   return (
@@ -317,7 +323,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
       <span class="pos">{pos}</span>
       <div class="grow">
         <div class="lrow__name lrow__name--flex"><span class="ellipsis">{e.ign}</span><OverlayDot userId={e.userId} hand /></div>
-        <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
+        <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{eta ? ` · ${etaLabel(eta, now)}` : ''}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
       <IconButton small icon="down" label={`Move ${e.ign} down`} disabled={last} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos })} />
@@ -372,6 +378,7 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
           <div class="member-hero">
             <div class="member-hero__label">Your place in line{e.want ? ` for ${e.want}` : ''}</div>
             <div class="bigpos" aria-live="polite">#{v.myPos}</div>
+            {v.myEta && <p class="muted" style={{ margin: 0 }}>You’re up {etaLabel(v.myEta, serverNow())} · around {clockTime(v.myEta.at)}</p>}
             {types.length > 1 && <WantSelect types={types} value={e.want ?? ''} onChange={(w) => act({ a: 'set_want', want: w || null })} label="Waiting for" />}
             <p class="muted">We’ll alert you here and in the overlay when you’re called.</p>
           </div>
@@ -479,7 +486,7 @@ export function WhosTraining({ v }: { v: MemberView; openByDefault?: boolean }) 
               {w ? (
                 <>
                   <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{w.ign}{w.me ? ' (you)' : ''}</b><span class="muted">{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</span></span>
-                  <span class="muted mono">{w.state === 'called' ? 'on the way' : w.covering ? `back by ${clockTime(w.covering.until)}` : w.since ? duration(now - w.since) : ''}</span>
+                  <span class={`mono${w.trainingMin && w.since && leftLabel(w.since + w.trainingMin * 60_000, now).late ? ' late' : ' muted'}`}>{w.state === 'called' ? 'on the way' : w.covering ? `back by ${clockTime(w.covering.until)}` : w.trainingMin && w.since ? leftLabel(w.since + w.trainingMin * 60_000, now).text : w.since ? duration(now - w.since) : ''}</span>
                 </>
               ) : <span class="grow muted">Open</span>}
             </div>
@@ -493,7 +500,7 @@ export function WhosTraining({ v }: { v: MemberView; openByDefault?: boolean }) 
           <div class={`party-row${e.me ? ' party-row--me' : ''}`}>
             <span class="lrow__pos" style={{ flex: 'none' }}>{i + 1}</span>
             <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{e.ign}{e.me ? ' (you)' : ''}</b><span class="muted"> · {e.want ?? 'Any spot'}{e.guild ? ` · ${e.guild}` : ''}</span></span>
-            <span class="muted mono">waiting {duration(now - e.joinedAt)}</span>
+            <span class="muted mono">waiting {duration(now - e.joinedAt)}{e.eta ? ` · up ${etaLabel(e.eta, now)}` : ''}</span>
           </div>
         ))}
       </section>
