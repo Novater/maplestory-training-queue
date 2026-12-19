@@ -33,6 +33,8 @@ export async function loadMe() {
   try {
     const m = await getMe();
     me.value = m;
+    // Remember this browser has an account, so a group link offers sign-in rather than a new account.
+    try { localStorage.setItem('tq.registered', '1'); } catch { /* private mode */ }
     if (!maps.value.length) maps.value = await getMaps().catch(() => []);
     startInbox();
   } catch (e) {

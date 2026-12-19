@@ -8,7 +8,7 @@ import { Button, TextField } from '../ui/kit';
 import { showGuideAgain } from './Guide';
 import { go } from './router';
 
-export function SignIn() {
+export function SignIn({ note }: { note?: string } = {}) {
   const params = new URLSearchParams(location.search);
   const [code, setCode] = useState(params.get('invite') ?? '');
   const [providers, setProviders] = useState<MeInfo['providers'] | null>(null);
@@ -50,6 +50,7 @@ export function SignIn() {
     <div class="signin">
       <form class="card card__pad stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <div>
+          {note && <p class="small" style={{ marginBottom: '4px', color: '#1a73e8' }}>{note}</p>}
           <h1 class="card__title">Sign in with your code</h1>
           <p class="muted" style={{ marginTop: '4px' }}>New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.</p>
         </div>
@@ -150,10 +151,19 @@ function NewKeyButton() {
 export function reloadMe() { return loadMe(); }
 
 /** The page behind a group link (/join/…): one tap to sign up. Not automatic, so link previews can't make accounts. */
+/** True if someone has signed in from this browser before. */
+const registeredHere = () => { try { return localStorage.getItem('tq.registered') === '1'; } catch { return false; } };
+
+/**
+ * The page behind a group link (/join/…). Signed-in players never see it (they land on home).
+ * Someone who has an account signs in with their key; only new players make an account.
+ * Joining takes a click, so link previews can't make accounts.
+ */
 export function JoinWithLink({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
+  const [mode, setMode] = useState<'ask' | 'signin'>(registeredHere() ? 'signin' : 'ask');
   const join = async () => {
     setBusy(true); setErr(null);
     try { const r = await groupJoin(token, 'web'); history.replaceState(null, '', '/'); setNewKey(r.newKey); }
@@ -161,6 +171,14 @@ export function JoinWithLink({ token }: { token: string }) {
     finally { setBusy(false); }
   };
   if (newKey) return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
+  if (mode === 'signin') {
+    return (
+      <>
+        <SignIn note="Welcome back! Sign in with your key." />
+        <p class="small muted" style={{ textAlign: 'center', marginTop: '-8px' }}>New player and don’t have a key? <button class="linkbtn" type="button" onClick={() => setMode('ask')}>Join with this invite</button></p>
+      </>
+    );
+  }
   return (
     <div class="signin">
       <div class="card card__pad stack">
@@ -169,8 +187,9 @@ export function JoinWithLink({ token }: { token: string }) {
           <p class="muted" style={{ marginTop: '4px' }}>Join lines for training spots, see your place, and get called, all from a small overlay on top of the game.</p>
         </div>
         {err && <div class="banner banner--warn" role="alert">{err}</div>}
-        <Button full onClick={() => void join()} disabled={busy}>Join</Button>
-        <p class="small muted">Already have a key? <a href="/">Sign in with it</a> instead.</p>
+        <Button full onClick={() => void join()} disabled={busy}>I’m new here: join</Button>
+        <Button full kind="outlined" onClick={() => setMode('signin')}>I already have a key</Button>
+        <p class="small muted">Already signed up? Use your key; joining again would make a second account.</p>
       </div>
     </div>
   );
