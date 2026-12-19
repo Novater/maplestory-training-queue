@@ -6,8 +6,11 @@ import { Admin } from './Admin';
 import { Lobby } from './Lobby';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
+import { Guide, guideOpen, initGuide } from './Guide';
 
 export function App() {
+  const uid = me.value?.userId;
+  useEffect(() => { if (uid) initGuide(uid); }, [uid]);
   useEffect(() => {
     document.addEventListener('click', onLink);
     return () => document.removeEventListener('click', onLink);
@@ -16,6 +19,7 @@ export function App() {
   if (m === undefined) return <div class="empty">Loading…</div>;
   if (m === null) return <><SignIn /><Snack /></>;
   if (!m.profile) return <><TopBar /><ProfileForm first /><Snack /></>;
+  if (guideOpen.value) return <><TopBar /><Guide /><Snack /></>;
 
   const p = path.value;
   const q = p.match(/^\/q\/([a-z0-9]+)$/);
@@ -121,7 +125,7 @@ function OverlayChoice({ onClose }: { onClose: () => void }) {
  * Opens the overlay in an always-on-top mini window (Document Picture-in-Picture) in one
  * click, with the overlay page inside it. Browsers without it get a small popup window.
  */
-async function openOverlayWindow() {
+export async function openOverlayWindow() {
   const dpip = (window as unknown as { documentPictureInPicture?: { window: Window | null; requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
   if (!dpip) {
     window.open('/overlay.html', 'tq-overlay', 'popup,width=400,height=560');

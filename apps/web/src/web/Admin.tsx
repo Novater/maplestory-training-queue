@@ -52,11 +52,9 @@ export function Admin() {
             </tbody>
           </table>
         </div>
-        <div class="stack">
-          <ResetKey />
-          <MapEditor />
-        </div>
+        <MapEditor />
       </div>
+      <Players />
     </div>
   );
 }
@@ -114,22 +112,60 @@ function MapEditor() {
   );
 }
 
-function ResetKey() {
-  const [ign, setIgn] = useState('');
-  const [res, setRes] = useState<{ ign: string; key: string } | null>(null);
-  const go = async () => {
-    try { setRes(await api<{ ign: string; key: string }>('/api/admin/reset-key', { method: 'POST', json: { ign } })); setIgn(''); }
+interface PlayerRow { id: string; ign: string | null; job: string | null; level: number | null; guild: string | null; role: string; joinedAt: number; lastSeen: number | null; inQueue: string | null; queueId: string | null }
+
+const ago = (t: number | null) => {
+  if (!t) return '—';
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 60) return m <= 1 ? 'just now' : `${m} min ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.floor(h / 24)} d ago`;
+};
+
+/** Everyone who has joined the app, with a one-click new key for a lost code. */
+function Players() {
+  const [rows, setRows] = useState<PlayerRow[] | null>(null);
+  const [q, setQ] = useState('');
+  const [issued, setIssued] = useState<{ ign: string; key: string } | null>(null);
+  const load = () => void api<PlayerRow[]>('/api/admin/players').then(setRows).catch((e) => toast(errText(e)));
+  useEffect(load, []);
+  const newKey = async (r: PlayerRow) => {
+    if (!confirm(`Make a new sign-in key for ${r.ign ?? 'this player'}? Their old code and link stop working, and they’re signed out everywhere.`)) return;
+    try { setIssued(await api<{ ign: string; key: string }>('/api/admin/reset-key', { method: 'POST', json: { userId: r.id } })); }
     catch (e) { toast(errText(e)); }
   };
+  const needle = q.trim().toLowerCase();
+  const list = (rows ?? []).filter((r) => !needle || [r.ign, r.job, r.guild].some((x) => x?.toLowerCase().includes(needle)));
   return (
-    <div class="card">
-      <div class="card__head"><h2>Lost sign-in key</h2></div>
-      <form class="card__pad stack" style={{ paddingTop: 0 }} onSubmit={(e) => { e.preventDefault(); void go(); }}>
-        <p class="small muted">Makes a new key for a player and signs them out everywhere. Give them the new key privately.</p>
-        <TextField label="Player IGN" value={ign} onInput={setIgn} maxLength={12} />
-        <Button type="submit" disabled={!ign.trim()}>Make new key</Button>
-        {res && <p>New key for <b>{res.ign}</b>: <span class="keybox mono" style={{ display: 'inline-block', padding: '4px 10px', fontSize: '18px' }}>{res.key}</span></p>}
-      </form>
+    <div class="card" style={{ marginTop: '24px' }}>
+      <div class="card__head"><h2>Players</h2><span class="small muted">{rows ? `${rows.length} registered` : 'Loading…'}</span></div>
+      <div style={{ padding: '0 16px 8px', maxWidth: '360px' }}><TextField label="Search IGN, job or guild" value={q} onInput={setQ} /></div>
+      {issued && (
+        <div class="banner banner--warn" style={{ margin: '0 16px 12px' }}>
+          <div class="grow">New key for <b>{issued.ign}</b>: <span class="mono" style={{ fontSize: '18px', letterSpacing: '2px' }}><b>{issued.key}</b></span><div class="small muted">Send them this link privately: {location.origin}/?invite={issued.key}</div></div>
+          <Button kind="text" onClick={() => void navigator.clipboard?.writeText(`${location.origin}/?invite=${issued.key}`).then(() => toast('Sign-in link copied.'))}>Copy link</Button>
+        </div>
+      )}
+      <div style={{ overflowX: 'auto' }}>
+        <table class="table">
+          <thead><tr><th>IGN</th><th>Job</th><th>Guild</th><th>Joined</th><th>Last seen</th><th>In a queue</th><th /></tr></thead>
+          <tbody>
+            {list.map((r) => (
+              <tr>
+                <td><b style={{ fontWeight: 500 }}>{r.ign ?? <span class="muted">no profile yet</span>}</b>{r.role === 'admin' && <span class="chip chip--tag" style={{ marginLeft: '8px' }}>Admin</span>}</td>
+                <td>{r.job ? `${r.job} ${r.level ?? ''}` : '—'}</td>
+                <td>{r.guild ?? '—'}</td>
+                <td>{new Date(r.joinedAt).toLocaleDateString()}</td>
+                <td>{ago(r.lastSeen)}</td>
+                <td>{r.queueId ? <a href={`/q/${r.queueId}`}>{r.inQueue}</a> : '—'}</td>
+                <td><Button kind="text" onClick={() => void newKey(r)}>New key</Button></td>
+              </tr>
+            ))}
+            {rows && !list.length && <tr><td colSpan={7} class="muted">No players match.</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -105,6 +105,8 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   if (!me) return errorJson(401, 'signed_out');
 
   if (path === '/api/me' && req.method === 'GET') {
+    // Note the visit for the admin's player list, at most once an hour.
+    await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ? AND (last_seen IS NULL OR last_seen < ?)').bind(Date.now(), me.id, Date.now() - 3_600_000).run();
     // Opening the app renews a cookie session for another 30 days, so regular players stay signed in.
     const renew = !req.headers.get('authorization')
       ? { 'set-cookie': `sid=${await sessionToken(env, me)}; HttpOnly; Path=/; Max-Age=${30 * 86400}; SameSite=Lax${env.APP_URL.startsWith('https://') ? '; Secure' : ''}` }
@@ -194,9 +196,11 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       return json({ code, usesLeft: uses, expiresAt: now + days * 86_400_000 });
     }
     if (path === '/api/admin/reset-key' && req.method === 'POST') {
-      const b = await body<{ ign: string }>(req);
-      const ign = clean(b?.ign, LIMITS.ignMax).toLowerCase();
-      const u = await env.DB.prepare('SELECT id, ign FROM users WHERE world = ? AND ign_lower = ?').bind(me.world, ign).first<{ id: string; ign: string }>();
+      const b = await body<{ ign?: string; userId?: string }>(req);
+      const ign = clean(b?.ign ?? '', LIMITS.ignMax).toLowerCase();
+      const u = b?.userId
+        ? await env.DB.prepare('SELECT id, COALESCE(ign, \'(no profile yet)\') AS ign FROM users WHERE world = ? AND id = ?').bind(me.world, b.userId).first<{ id: string; ign: string }>()
+        : await env.DB.prepare('SELECT id, ign FROM users WHERE world = ? AND ign_lower = ?').bind(me.world, ign).first<{ id: string; ign: string }>();
       if (!u) return errorJson(404, 'no_player');
       const key = await issueKey(env, u.id);
       // Sign the player out everywhere, so only the new key works.
@@ -205,6 +209,17 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
         env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'reset_key', JSON.stringify({ user: u.id, ign: u.ign }), Date.now()),
       ]);
       return json({ ign: u.ign, key });
+    }
+    if (path === '/api/admin/players' && req.method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT u.id, u.ign, u.job, u.level, u.guild, u.role, u.created_at AS joinedAt, u.last_seen AS lastSeen,
+                (SELECT q.map_name || ' · Ch ' || q.channel FROM queue_members m JOIN queues q ON q.id = m.queue_id
+                  WHERE m.user_id = u.id AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1) AS inQueue,
+                (SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id
+                  WHERE m.user_id = u.id AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1) AS queueId
+         FROM users u WHERE u.world = ? ORDER BY u.ign_lower IS NULL, u.ign_lower, u.created_at`,
+      ).bind(me.world).all();
+      return json(rows.results);
     }
     const delMap = path.match(/^\/api\/admin\/maps\/([a-z0-9-]{1,40})$/);
     if (delMap && req.method === 'DELETE') {

@@ -30,6 +30,8 @@ async function player(name, invite, ign, job, level, guild, viewport = { width: 
   await page.getByLabel('Level', { exact: true }).fill(String(level));
   if (guild) await page.getByLabel('Guild (optional)').fill(guild);
   await page.getByRole('button', { name: 'Save and continue' }).click();
+  await page.getByText('Getting started').waitFor();
+  await page.getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('heading', { name: 'Open queues' }).waitFor();
   return { ctx, page };
 }

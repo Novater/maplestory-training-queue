@@ -1,4 +1,4 @@
-import { evictAllDurableObjects } from 'cloudflare:test';
+import { evictDurableObject } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import type { InboxMsg, LobbyMsg, ServerMsg } from '@tq/protocol';
@@ -162,6 +162,24 @@ describe('code-only sign-in', () => {
   });
 });
 
+describe('admin player list', () => {
+  it('lists registered players with role, queue and last visit; members cannot see it', async () => {
+    await invite('PQRY2345', 1, true);
+    const adm = await signIn('listadmin', 'PQRY2345');
+    await api(adm, '/api/profile', { method: 'PUT', body: JSON.stringify({ ign: 'Lister', job: 'Bishop', level: 80 }) });
+    await invite('TESTCD23');
+    const p = await player('listed', 'Glade');
+    await api(p.cookie, '/api/me');
+    const rows = (await (await api(adm, '/api/admin/players')).json()) as Array<{ ign: string; role: string; guild: string | null; lastSeen: number | null; joinedAt: number }>;
+    const me = rows.find((r) => r.ign === 'Lister')!;
+    const them = rows.find((r) => r.ign === 'Listed')!;
+    expect(me.role).toBe('admin');
+    expect(them).toMatchObject({ role: 'member', guild: 'Glade' });
+    expect(them.lastSeen).toBeGreaterThan(0);
+    expect((await api(p.cookie, '/api/admin/players')).status).toBe(403);
+  });
+});
+
 describe('maps', () => {
   it('starts with Perilous Descent III, and admins can add and delete maps', async () => {
     await invite('ADMN2345', 1, true);
@@ -297,7 +315,9 @@ describe('queue over WebSockets', () => {
     const M = await socket(mem.cookie, `/ws/queue/${id}`);
     await M.act({ a: 'join' });
     M.ws.close();
-    await evictAllDurableObjects();
+    // Put just this queue's object to sleep; it must reload everything from its storage.
+    const ns = (env as unknown as { QUEUE: DurableObjectNamespace }).QUEUE;
+    await evictDurableObject(ns.get(ns.idFromName(id)));
     const L = await socket(lead.cookie, `/ws/queue/${id}`);
     const snap = (await L.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap'; role: 'leader' }>;
     expect(Object.values(snap.state.entries).map((e) => e.ign)).toContain('Waker');
