@@ -773,3 +773,14 @@ describe('auto-seat', () => {
     expect(e(s, 'b')).toMatchObject({ state: 'party', slotId: 's3' });
   });
 });
+
+describe('leader picks the spot type when adding', () => {
+  it('sets what the added player waits for', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'add_player', ign: 'Handy', want: 'dusk' }).state;
+    s = run(s, 'lead', { a: 'add_member', userId: 'b', want: 'Octo' }, { memberProfile: prof('b') }).state;
+    const line = waitingLine(s);
+    expect(line.map((x) => [x.ign, x.want])).toEqual([['Handy', 'Dusk'], ['Pb', 'Octo']]);
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Nope1', want: 'Moon' })).toBe('bad_input');
+  });
+});

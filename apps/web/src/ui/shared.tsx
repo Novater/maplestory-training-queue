@@ -1,7 +1,7 @@
 // Pieces used by both the web app and the overlay.
 
 import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/protocol';
-import { freeSlots, LIMITS, sortedSlots } from '@tq/protocol';
+import { freeSlots, LIMITS, sortedSlots, spotTypes } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { act, createQueue, maps, me, shown } from '../lib/store';
@@ -61,6 +61,7 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { on
   const [pick, setPick] = useState<string | null>(null);
   const [where, setWhere] = useState(replace?.slotId ?? initialSlot ?? '');
   const [guild, setGuild] = useState('');
+  const [want, setWant] = useState('');
   useEffect(() => {
     api<Registered[]>('/api/players').then(setPlayers).catch(() => setPlayers([]));
   }, []);
@@ -85,8 +86,9 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { on
   const slotId = !colead && where && free.some((x) => x.id === where) ? where : undefined;
   const add = (userId?: string) => {
     if (replace && slotId === replace.slotId) act({ a: 'remove_from_party', entryId: replace.id, reason: 'done' });
-    if (userId) act({ a: 'add_member', userId, slotId, colead: colead || undefined, outOfParty: where === 'colead-out' || undefined });
-    else act({ a: 'add_player', ign: name.trim(), guild: guild.trim() || null, slotId });
+    const w = !slotId && !colead && want ? want : undefined; // only matters in the waiting line
+    if (userId) act({ a: 'add_member', userId, slotId, colead: colead || undefined, outOfParty: where === 'colead-out' || undefined, want: w });
+    else act({ a: 'add_player', ign: name.trim(), guild: guild.trim() || null, slotId, want: w });
     onClose();
   };
   const submit = () => { if (ok) add(picked?.userId); };
@@ -123,6 +125,10 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot, replace }: { on
           ...free.map((x) => ({ value: x.id, label: replace?.slotId === x.id ? `Party · ${x.tag} (instead of ${replace.ign})` : `Party · ${x.tag}` })),
           ...(picked && owner ? [{ value: 'colead', label: 'Co-leader · in the party (no spot)' }, { value: 'colead-out', label: 'Co-leader · not in the party' }] : []),
         ]} />
+      {!slotId && !colead && (st ? spotTypes(st).length > 1 : false) && (
+        <Select label="Spot they want" value={want} onChange={setWant}
+          options={[{ value: '', label: 'Any spot' }, ...spotTypes(st!).map((t) => ({ value: t, label: t }))]} />
+      )}
     </Dialog>
   );
 }

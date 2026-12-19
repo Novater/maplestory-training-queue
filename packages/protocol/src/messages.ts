@@ -28,9 +28,9 @@ export type Action =
   | { a: 'no_show'; entryId: string }
   | { a: 'remove'; entryId: string }
   | { a: 'move'; entryId: string; toIndex: number }
-  | { a: 'add_player'; ign: string; guild?: string | null; slotId?: string }
+  | { a: 'add_player'; ign: string; guild?: string | null; slotId?: string; want?: string | null }
   /** Add a registered player: the queue object looks up their profile; the client's copy is ignored. */
-  | { a: 'add_member'; userId: string; slotId?: string; colead?: boolean; outOfParty?: boolean }
+  | { a: 'add_member'; userId: string; slotId?: string; colead?: boolean; outOfParty?: boolean; want?: string | null }
   /** Put a leader or co-leader in the party (no spot) or take them out; they keep running the queue. */
   | { a: 'leader_party'; userId: string; inParty: boolean }
   /** Make a player in the queue a co-leader, or stop. Only the leader. */

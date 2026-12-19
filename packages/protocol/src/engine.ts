@@ -610,7 +610,10 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
       const spot = act.slotId ? spotCheck(s, act.slotId, guild, ctx) : null;
       if (typeof spot === 'string') return fail(spot);
+      const want = canonType(s, act.want);
+      if (want === undefined) return fail('bad_input');
       const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, guild }, now, lastOrder(s) + 1);
+      e.want = want;
       e.addedBy = actor.userId;
       s.entries[e.id] = e;
       if (spot) { seatNow(e, spot, now); log(s, now, `${lIgn} added ${ign} by hand to the party in ${spot.tag}`); }
@@ -644,6 +647,9 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         if (ignInUse(s, p.ign)) return fail('ign_taken');
         e = blankEntry(`u:${p.userId}`, pinfo, now, lastOrder(s) + 1);
         e.addedBy = actor.userId;
+        const want = canonType(s, act.want);
+        if (want === undefined) return fail('bad_input');
+        e.want = want;
         s.entries[e.id] = e;
         if (!spot) log(s, now, `${lIgn} added ${p.ign} to the line`);
       }
