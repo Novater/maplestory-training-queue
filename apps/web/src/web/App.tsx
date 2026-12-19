@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { acceptFill, alerts, dismissAlert, me, queueId, snack, type Alert } from '../lib/store';
 import { Button, Countdown, Dialog } from '../ui/kit';
-import { ProfileForm, SignIn } from './Account';
+import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
 import { Lobby } from './Lobby';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
 import { Guide, guideOpen, initGuide } from './Guide';
+import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 
 export function App() {
   const uid = me.value?.userId;
@@ -16,8 +17,11 @@ export function App() {
     return () => document.removeEventListener('click', onLink);
   }, []);
   const m = me.value;
+  // A signed-in player who opens a group link just lands in the lobby.
+  useEffect(() => { if (m && path.value.startsWith('/join/')) { history.replaceState(null, '', '/'); path.value = '/'; } }, [m, path.value]);
   if (m === undefined) return <div class="empty">Loading…</div>;
-  if (m === null) return <><SignIn /><Snack /></>;
+  const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
+  if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn />}<Snack /></>;
   if (!m.profile) return <><TopBar /><ProfileForm first /><Snack /></>;
   if (guideOpen.value) return <><TopBar /><Guide /><Snack /></>;
 
@@ -40,7 +44,7 @@ function TopBar() {
       <a href="/" class="appbar__title" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}>Training queue</a>
       <span class="grow" />
       {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
-      <Button kind="text" class="on-bar" onClick={() => (m.overlayDownloadUrl ? setChoose(true) : void openOverlayWindow())} title="Show the queue in a small window on top of the game">Overlay</Button>
+      <OverlayButton onChoose={() => setChoose(true)} />
       {m.profile && (
         <a class="appbar__me" href="/profile" title="Your profile">
           <span class="avatar">{m.profile.ign[0]}</span>
@@ -99,6 +103,16 @@ function AlertCard({ a }: { a: Alert }) {
   );
 }
 
+/** The main way to use the app: a small window on top of the game. */
+export function OverlayButton({ onChoose }: { onChoose?: () => void }) {
+  const m = me.value;
+  const open = overlayOpen.value;
+  return (
+    <Button you icon="expand" class="appbar__overlay" onClick={() => (m?.overlayDownloadUrl && onChoose ? onChoose() : void openOverlayWindow())}
+      title="Join queues, see your place and get called in a small window on top of the game">{open ? 'Overlay open' : 'Open overlay'}</Button>
+  );
+}
+
 /** Two ways to see the queue over the game: in the browser (no install) or the desktop app. */
 function OverlayChoice({ onClose }: { onClose: () => void }) {
   const url = me.value?.overlayDownloadUrl;
@@ -123,23 +137,4 @@ function OverlayChoice({ onClose }: { onClose: () => void }) {
   );
 }
 
-/**
- * Opens the overlay in an always-on-top mini window (Document Picture-in-Picture) in one
- * click, with the overlay page inside it. Browsers without it get a small popup window.
- */
-export async function openOverlayWindow() {
-  const dpip = (window as unknown as { documentPictureInPicture?: { window: Window | null; requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
-  if (!dpip) {
-    window.open('/overlay.html', 'tq-overlay', 'popup,width=400,height=560');
-    return;
-  }
-  dpip.window?.close();
-  const win = await dpip.requestWindow({ width: 380, height: 480 });
-  win.document.title = 'Training queue';
-  win.document.body.style.cssText = 'margin:0;background:#1e2026;overflow:hidden';
-  const frame = win.document.createElement('iframe');
-  frame.src = `${location.origin}/overlay.html?pip=1`;
-  frame.title = 'Training queue overlay';
-  frame.style.cssText = 'border:0;width:100vw;height:100vh;display:block';
-  win.document.body.append(frame);
-}
+export { openOverlayWindow } from '../lib/overlayWindow';

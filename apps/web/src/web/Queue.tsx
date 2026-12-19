@@ -6,6 +6,7 @@ import { act, closeQueue, me, openQueue, queueConn, queueGone, serverNow, setSub
 import { Button, Countdown, Icon, IconButton, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
+import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 
 export function QueuePage({ id }: { id: string }) {
   const autoJoin = new URLSearchParams(location.search).get('join') === '1';
@@ -26,7 +27,23 @@ export function QueuePage({ id }: { id: string }) {
 
   if (queueGone.value) return <div class="page"><div class="card empty">This queue no longer exists. <a href="/">Back to the lobby</a></div></div>;
   if (!v) return <div class="page"><div class="card empty">Loading queue…</div></div>;
-  return v.role === 'leader' ? <LeaderView s={v.state} subscribers={v.subscribers} /> : <MemberPage v={v.state} />;
+  return <>{v.role === 'leader' ? <LeaderView s={v.state} subscribers={v.subscribers} /> : <MemberPage v={v.state} />}<OverlayNudge leader={v.role === 'leader'} /></>;
+}
+
+/** While a queue is open here and the overlay isn't, offer it: that's where people should play from. */
+function OverlayNudge({ leader }: { leader: boolean }) {
+  const [hidden, setHidden] = useState(false);
+  if (hidden || overlayOpen.value || !overlaySupported()) return null;
+  return (
+    <div class="overlay-nudge" role="status">
+      <div class="grow">
+        <b>Keep this on top of the game</b>
+        <div class="small">{leader ? 'Run your party from the overlay: call, seat and drag players without leaving the game.' : 'The overlay shows your place and alerts you when you’re called.'}</div>
+      </div>
+      <Button you onClick={() => void openOverlayWindow()}>Open overlay</Button>
+      <IconButton small icon="close" label="Hide" onClick={() => setHidden(true)} />
+    </div>
+  );
 }
 
 export function QueueHeader({ title, sub, children }: { title: string; sub: string; children?: preact.ComponentChildren }) {

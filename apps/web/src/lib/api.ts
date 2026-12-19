@@ -43,6 +43,10 @@ export const getProviders = () => api<MeInfo['providers']>('/auth/providers');
 export const codeSignIn = (code: string, client: 'web' | 'overlay') =>
   api<{ ok: true; token?: string; newKey: string | null }>('/auth/code', { method: 'POST', json: { code, client } });
 
+/** Sign up with the shared group link (each person gets their own key). */
+export const groupJoin = (token: string, client: 'web' | 'overlay') =>
+  api<{ ok: true; token?: string; newKey: string }>('/auth/join', { method: 'POST', json: { token, client } });
+
 /** Socket URL for a path, with a one-minute ticket when there is no cookie (overlay). */
 export async function socketUrl(path: string): Promise<string> {
   const base = apiBase() || location.origin;
@@ -74,5 +78,6 @@ export const ERRORS: Record<string, string> = {
   bad_code: 'That code doesn’t work. Check it and try again.',
   too_many_attempts: 'Too many wrong codes. Wait 15 minutes and try again.',
   no_player: 'No player with that IGN.',
+  bad_link: 'This group link was turned off. Ask an admin for the new one.',
   own_role: 'You can’t change your own admin role. Ask another admin.',
 };

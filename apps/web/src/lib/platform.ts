@@ -13,11 +13,16 @@ export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
 export const isTauri = !!tauri;
 
 const SETTINGS_KEY = 'tq.settings';
-export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; sound: boolean }
+export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; sound: boolean; v?: number }
 
+/** v2: the overlay opens in the expanded view; a compact choice saved since then is kept. */
 export function loadSettings(): LocalSettings {
-  const d: LocalSettings = { apiBase: import.meta.env.VITE_API_BASE ?? '', opacity: 0.5, expanded: false, sound: true };
-  try { return { ...d, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }; } catch { return d; }
+  const d: LocalSettings = { apiBase: import.meta.env.VITE_API_BASE ?? '', opacity: 0.5, expanded: true, sound: true, v: 2 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<LocalSettings>;
+    if (saved.v !== 2) delete saved.expanded;
+    return { ...d, ...saved, v: 2 };
+  } catch { return d; }
 }
 export function saveSettings(s: LocalSettings) {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* private mode */ }

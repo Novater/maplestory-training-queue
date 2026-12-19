@@ -215,3 +215,18 @@ button { font-family: inherit; }
 .pick__name { font-weight: 500; }
 .pick__meta { font-size: 12px; opacity: .7; }
 .pick-list__empty { padding: 12px; }
+
+/* Overlay-first: the lobby card, the queue-page reminder and the top-bar button */
+.overlay-hero { display: flex; align-items: center; gap: 16px; padding: 16px 20px; margin-bottom: 16px; border-radius: 8px;
+  background: linear-gradient(135deg, #1e2026, #34373f); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.overlay-hero .small { color: rgba(255,255,255,.8); }
+.overlay-hero__title { font-size: 18px; font-weight: 500; margin-bottom: 2px; }
+.overlay-hero--on { background: #e8f0fe; color: inherit; box-shadow: none; }
+.overlay-hero--on .small { color: inherit; opacity: .75; }
+.overlay-hero--muted { background: #fff; color: inherit; border: 1px solid rgba(0,0,0,.12); box-shadow: none; }
+.overlay-nudge { position: fixed; left: 16px; bottom: 16px; z-index: 20; max-width: 460px; display: flex; align-items: center; gap: 12px;
+  padding: 12px 8px 12px 16px; border-radius: 8px; background: #1e2026; color: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+.overlay-nudge .small { opacity: .8; }
+.overlay-nudge .icon-btn { color: #fff; }
+.appbar__overlay { margin: 0 8px; }
+@media (max-width: 600px) { .overlay-hero { flex-wrap: wrap; } .overlay-nudge { right: 16px; } }

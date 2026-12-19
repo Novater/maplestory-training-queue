@@ -341,3 +341,36 @@ export async function codeSignIn(env: Env, req: Request): Promise<Response> {
     'set-cookie': `sid=${token}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`,
   });
 }
+
+/**
+ * Sign up with the shared group link: anyone with it gets a new account and their own key.
+ * Every use counts toward the per-address limit, so the link can't be used to mass-create accounts.
+ */
+export async function groupJoin(env: Env, req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as { token?: string; client?: string } | null;
+  const token = String(body?.token ?? '').replace(/[^a-z0-9]/g, '').slice(0, 40);
+  const overlay = body?.client === 'overlay';
+  const ip = req.headers.get('cf-connecting-ip') ?? 'local';
+  const now = Date.now();
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_attempts WHERE ip = ? AND at > ?').bind(ip, now - WINDOW_MS).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= ATTEMPTS) return errorJson(429, 'too_many_attempts');
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO auth_attempts (ip, at) VALUES (?, ?)').bind(ip, now),
+    env.DB.prepare('DELETE FROM auth_attempts WHERE at < ?').bind(now - WINDOW_MS),
+  ]);
+  const link = token
+    ? await env.DB.prepare('UPDATE group_links SET uses = uses + 1 WHERE token = ? AND revoked_at IS NULL RETURNING world').bind(token).first<{ world: string }>()
+    : null;
+  if (!link) return errorJson(404, 'bad_link');
+  const userId = randomId(14);
+  const key = await freshKey(env);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO users (id, role, world, created_at) VALUES (?, ?, ?, ?)').bind(userId, 'member', link.world, now),
+    env.DB.prepare("INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES ('key', ?, ?, ?)").bind(await sha256(key), userId, now),
+  ]);
+  const t = await sessionToken(env, { id: userId, session_gen: 0 });
+  if (overlay) return json({ ok: true, token: t, newKey: key });
+  return json({ ok: true, newKey: key }, 200, {
+    'set-cookie': `sid=${t}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`,
+  });
+}

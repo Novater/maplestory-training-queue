@@ -2,7 +2,7 @@
 // WebSocket to its queue object, the lobby or the player's inbox.
 
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
-import { codeSignIn, currentUser, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
 export { QueueObject } from './queue';
@@ -82,6 +82,10 @@ async function authRoutes(env: Env, req: Request, path: string): Promise<Respons
   if (path === '/auth/code' && req.method === 'POST') {
     if (!sameOrigin(env, req) && !APP_ORIGINS.has(req.headers.get('origin') ?? '')) return errorJson(403, 'bad_origin');
     return codeSignIn(env, req);
+  }
+  if (path === '/auth/join' && req.method === 'POST') {
+    if (!sameOrigin(env, req) && !APP_ORIGINS.has(req.headers.get('origin') ?? '')) return errorJson(403, 'bad_origin');
+    return groupJoin(env, req);
   }
   if (path === '/auth/logout' && req.method === 'POST') return signOutResponse(env);
   const m = path.match(/^\/auth\/(google|discord)\/(start|callback)$/);
@@ -199,6 +203,22 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
         env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'invite', JSON.stringify({ code, uses, days, admin: !!b?.admin }), now),
       ]);
       return json({ code, usesLeft: uses, expiresAt: now + days * 86_400_000 });
+    }
+    if (path === '/api/admin/group-link') {
+      // One shared sign-up link at a time. POST makes a new one (the old one stops working); DELETE turns it off.
+      if (req.method === 'GET') {
+        const row = await env.DB.prepare('SELECT token, uses, created_at AS createdAt FROM group_links WHERE world = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1').bind(me.world).first();
+        return json(row ?? null);
+      }
+      if (req.method === 'POST' || req.method === 'DELETE') {
+        const now = Date.now();
+        const stmts = [env.DB.prepare('UPDATE group_links SET revoked_at = ? WHERE world = ? AND revoked_at IS NULL').bind(now, me.world)];
+        const token = randomId(24);
+        if (req.method === 'POST') stmts.push(env.DB.prepare('INSERT INTO group_links (token, world, created_by, created_at) VALUES (?, ?, ?, ?)').bind(token, me.world, me.id, now));
+        stmts.push(env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, req.method === 'POST' ? 'group_link_new' : 'group_link_off', '', now));
+        await env.DB.batch(stmts);
+        return json(req.method === 'POST' ? { token, uses: 0, createdAt: now } : null);
+      }
     }
     if (path === '/api/admin/reset-key' && req.method === 'POST') {
       const b = await body<{ ign?: string; userId?: string }>(req);

@@ -4,7 +4,7 @@ import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { calledEntries, entryOfUser, freeSlots, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { codeSignIn, getProviders, type MeInfo } from '../lib/api';
+import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
@@ -93,7 +93,7 @@ function Stale() {
 function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded: boolean; setDlg: (d: Dlg) => void }) {
   if (m === undefined) return <p class="muted">Loading…</p>;
   if (m === null) return <OverlaySignIn />;
-  if (!m.profile) return <p>Set up your profile once in the web app, then come back. <a href={`${loadSettings().apiBase || ''}/profile`} target="_blank" rel="noreferrer">Open profile</a></p>;
+  if (!m.profile) return <OverlayProfile />;
   const v = shown.value;
   const otherAlerts = alerts.value.filter((a) => a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() : a.note.k === 'called' && a.note.queueId !== queueId.value);
   return (
@@ -107,6 +107,30 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
         <MemberPanel v={v.state} />
       )}
     </>
+  );
+}
+
+/** First-time setup right in the overlay: just the in-game name and an optional guild. */
+function OverlayProfile() {
+  const [ign, setIgn] = useState('');
+  const [guild, setGuild] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true); setErr(null);
+    try { me.value = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild } }); }
+    catch (e) { setErr(errText(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form class="stack" style={{ gap: '8px' }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <div class="ov__sec"><span>Welcome! One quick step</span></div>
+      <p class="small muted">Use your in-game name so leaders can find you.</p>
+      <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus />
+      <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus />
+      {err && <p class="small" role="alert" style={{ color: '#f28b82' }}>{err}</p>}
+      <button class="b b--acc" type="submit" disabled={busy || !/^[A-Za-z0-9]{2,12}$/.test(ign)}>Save and find a queue</button>
+    </form>
   );
 }
 

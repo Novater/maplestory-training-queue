@@ -6,7 +6,7 @@ import { useState } from 'preact/hooks';
 import { chime } from '../lib/platform';
 import { me } from '../lib/store';
 import { Button, Icon } from '../ui/kit';
-import { openOverlayWindow } from './App';
+import { openOverlayWindow, overlaySupported } from '../lib/overlayWindow';
 
 const key = (userId: string) => `tq.guide.${userId}`;
 
@@ -46,6 +46,22 @@ export function Guide() {
             <li>When a spot opens, the leader <b>calls you</b>. You get an alert and about <b>3 minutes</b> to get there.</li>
             <li>Tap <b>On my way</b>, change to that channel, and the leader invites you in game.</li>
           </ol>
+          <p style={{ marginTop: '8px' }}>You do all of this from the <b>overlay</b>, a small window on top of the game.</p>
+        </>
+      ),
+    },
+    {
+      icon: 'expand',
+      title: 'Play from the overlay',
+      body: (
+        <>
+          <p>The overlay is a small window that stays <b>on top of the game</b>. From it you can join a queue, see your place, get called and tap <b>On my way</b>, without leaving the game.</p>
+          {overlaySupported() ? (
+            <div class="btn-row" style={{ marginTop: '16px' }}><Button you icon="expand" onClick={() => void openOverlayWindow()}>Open the overlay</Button></div>
+          ) : (
+            <p class="small muted" style={{ marginTop: '8px' }}>On your gaming PC, open this site in <b>Chrome or Edge</b>. Then use the <b>Open overlay</b> button at the top.</p>
+          )}
+          <p class="small muted" style={{ marginTop: '12px' }}>Play the game in <b>windowed or borderless</b> mode: nothing can show on top of exclusive fullscreen. The overlay never reads or touches the game.</p>
         </>
       ),
     },
@@ -71,23 +87,12 @@ export function Guide() {
       ),
     },
     {
-      icon: 'expand',
-      title: 'Keep it on top of the game',
-      body: (
-        <>
-          <p>The <b>Overlay</b> button at the top opens a small window that stays on top of the game, showing your place in line and alerts. It works in <b>Chrome and Edge</b>.</p>
-          <p class="small muted" style={{ marginTop: '8px' }}>Play the game in <b>windowed or borderless</b> mode: nothing can show on top of exclusive fullscreen. The overlay never reads or touches the game.</p>
-          <div class="btn-row" style={{ marginTop: '16px' }}><Button kind="outlined" onClick={() => void openOverlayWindow()}>Try the overlay</Button></div>
-        </>
-      ),
-    },
-    {
       icon: 'arrow',
       title: 'Join or subscribe',
       body: (
         <>
           <ul class="guide__list">
-            <li><b>Join</b> puts you in a queue’s line. You can be in one queue at a time.</li>
+            <li><b>Join</b> puts you in a queue’s line, from the overlay or the list here. You can be in one queue at a time.</li>
             <li>The <b>bell</b> subscribes you without joining: you get a ping when the leader needs someone to fill a spot, and the first to accept gets it.</li>
             <li>Holding a spot yourself? <b>New queue</b> opens one; the map’s party spots are set up for you.</li>
           </ul>

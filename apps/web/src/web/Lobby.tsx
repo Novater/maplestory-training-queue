@@ -1,7 +1,8 @@
 import type { QueueSummary } from '@tq/protocol';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { lobby, me, setSubscribed, useLobbyFeed } from '../lib/store';
-import { Button, IconButton, TextField } from '../ui/kit';
+import { Button, Icon, IconButton, TextField } from '../ui/kit';
+import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 import { NewQueueDialog } from '../ui/shared';
 import { go } from './router';
 
@@ -28,6 +29,7 @@ export function Lobby() {
 
   return (
     <div class="page">
+      <OverlayHero />
       {m.currentQueueId && (
         <div class="your-queue">
           <div class="grow">
@@ -73,7 +75,7 @@ export function Lobby() {
         </div>
       </div>
       <p class="small muted" style={{ marginTop: '8px' }}>The list updates live. Queues with no activity for 2 hours drop off.</p>
-      {creating && <NewQueueDialog lobby={all} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); go(`/q/${id}`); }} />}
+      {creating && <NewQueueDialog lobby={all} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); if (overlaySupported()) void openOverlayWindow(); go(`/q/${id}`); }} />}
     </div>
   );
 }
@@ -87,12 +89,41 @@ function QueueRow({ q, subscribed, mine }: { q: QueueSummary; subscribed: boolea
         <div class="qrow__meta ellipsis">Led by {q.leaderIgn}</div>
       </a>
       <div class="qrow__slots">
-        {q.party}/{q.slots} slots filled
+        {q.party}/{q.slots} spots filled
         <div class="bar"><span style={{ width: `${(100 * q.party) / Math.max(1, q.slots)}%` }} /></div>
       </div>
       <div class="qrow__wait">{q.waiting} waiting</div>
-      <Button kind={mine ? 'outlined' : 'contained'} href={`/q/${q.id}${mine ? '' : '?join=1'}`}>{mine ? 'Open' : 'Join'}</Button>
+      {mine
+        ? <Button kind="outlined" href={`/q/${q.id}`}>Open</Button>
+        : <Button title="Joins the line and opens the overlay on top of the game" onClick={() => { if (overlaySupported()) void openOverlayWindow(); go(`/q/${q.id}?join=1`); }}>Join</Button>}
       <IconButton icon={subscribed ? 'bell-on' : 'bell'} on={subscribed} label={subscribed ? `Unsubscribe from ${q.mapName} Ch ${q.channel}` : `Subscribe to ${q.mapName} Ch ${q.channel} for fill pings`} onClick={() => void setSubscribed(q.id, !subscribed)} />
+    </div>
+  );
+}
+
+/** The overlay is the main way to use the app, so the lobby leads with it. */
+function OverlayHero() {
+  const open = overlayOpen.value;
+  if (!overlaySupported()) {
+    return (
+      <div class="overlay-hero overlay-hero--muted">
+        <div class="grow">
+          <div class="overlay-hero__title">Play with the overlay</div>
+          <div class="small muted">On your gaming PC, open this site in <b>Chrome or Edge</b> to get a small window that stays on top of the game.</div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div class={`overlay-hero${open ? ' overlay-hero--on' : ''}`}>
+      <Icon name="expand" />
+      <div class="grow">
+        <div class="overlay-hero__title">{open ? 'The overlay is open' : 'Play with the overlay'}</div>
+        <div class="small">{open
+          ? 'Join a queue, see your place and get called right from the small window on top of the game. You can close this tab.'
+          : 'Join queues, see your place and get called in a small window that stays on top of the game. Play in windowed or borderless mode.'}</div>
+      </div>
+      <Button you={!open} kind={open ? 'outlined' : 'contained'} onClick={() => void openOverlayWindow()}>{open ? 'Show overlay' : 'Open overlay'}</Button>
     </div>
   );
 }

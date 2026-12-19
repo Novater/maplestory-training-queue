@@ -2,7 +2,7 @@
 
 import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
-import { ERRORS, api, codeSignIn, getProviders, signInUrl, type MeInfo } from '../lib/api';
+import { ERRORS, api, codeSignIn, getProviders, groupJoin, signInUrl, type MeInfo } from '../lib/api';
 import { errText, loadMe, me, toast } from '../lib/store';
 import { Button, TextField } from '../ui/kit';
 import { showGuideAgain } from './Guide';
@@ -148,3 +148,30 @@ function NewKeyButton() {
 }
 
 export function reloadMe() { return loadMe(); }
+
+/** The page behind a group link (/join/…): one tap to sign up. Not automatic, so link previews can't make accounts. */
+export function JoinWithLink({ token }: { token: string }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const join = async () => {
+    setBusy(true); setErr(null);
+    try { const r = await groupJoin(token, 'web'); history.replaceState(null, '', '/'); setNewKey(r.newKey); }
+    catch (e) { setErr(errText(e)); }
+    finally { setBusy(false); }
+  };
+  if (newKey) return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
+  return (
+    <div class="signin">
+      <div class="card card__pad stack">
+        <div>
+          <h1 class="card__title">You’re invited to the training queue</h1>
+          <p class="muted" style={{ marginTop: '4px' }}>Join lines for training spots, see your place, and get called, all from a small overlay on top of the game.</p>
+        </div>
+        {err && <div class="banner banner--warn" role="alert">{err}</div>}
+        <Button full onClick={() => void join()} disabled={busy}>Join</Button>
+        <p class="small muted">Already have a key? <a href="/">Sign in with it</a> instead.</p>
+      </div>
+    </div>
+  );
+}

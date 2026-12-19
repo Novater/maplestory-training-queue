@@ -54,6 +54,7 @@ export function Admin() {
         </div>
         <MapEditor />
       </div>
+      <GroupLink />
       <Players />
     </div>
   );
@@ -182,6 +183,44 @@ function Players() {
             {rows && !list.length && <tr><td colSpan={7} class="muted">No players match.</td></tr>}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+/** One link to paste in a guild chat or Discord: anyone who opens it can sign up. */
+function GroupLink() {
+  const [link, setLink] = useState<{ token: string; uses: number; createdAt: number } | null | undefined>(undefined);
+  useEffect(() => { void api<typeof link>('/api/admin/group-link').then(setLink).catch((e) => toast(errText(e))); }, []);
+  const url = link ? `${location.origin}/join/${link.token}` : '';
+  const copy = (u: string) => void navigator.clipboard?.writeText(u).then(() => toast('Group link copied.'));
+  const make = async () => {
+    if (link && !confirm('Make a new group link? The current one stops working for new sign-ups. People who already joined are not affected.')) return;
+    try { const r = await api<NonNullable<typeof link>>('/api/admin/group-link', { method: 'POST' }); setLink(r); copy(`${location.origin}/join/${r.token}`); }
+    catch (e) { toast(errText(e)); }
+  };
+  const off = async () => {
+    if (!confirm('Turn off the group link? Nobody new can sign up with it. People who already joined are not affected.')) return;
+    try { await api('/api/admin/group-link', { method: 'DELETE' }); setLink(null); toast('Group link turned off.'); }
+    catch (e) { toast(errText(e)); }
+  };
+  return (
+    <div class="card" style={{ marginTop: '24px' }}>
+      <div class="card__head"><h2>Group invite link</h2>{link && <span class="small muted">{link.uses} signed up with it</span>}</div>
+      <div class="card__pad stack" style={{ paddingTop: 0 }}>
+        <p class="small muted">One link to paste in your guild chat or Discord. Anyone who opens it can sign up, and each person gets their own private key. Never makes anyone an admin.</p>
+        {link === undefined ? <p class="small muted">Loading…</p> : link ? (
+          <>
+            <div class="keybox mono" style={{ fontSize: '14px', letterSpacing: 0, wordBreak: 'break-all' }}>{url}</div>
+            <div class="btn-row">
+              <Button onClick={() => copy(url)}>Copy link</Button>
+              <Button kind="outlined" onClick={() => void make()}>Make a new link</Button>
+              <Button kind="text" onClick={() => void off()}>Turn off</Button>
+            </div>
+          </>
+        ) : (
+          <div class="btn-row"><Button onClick={() => void make()}>Create group link</Button></div>
+        )}
       </div>
     </div>
   );

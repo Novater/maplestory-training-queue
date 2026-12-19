@@ -208,6 +208,32 @@ describe('admin roles and the player picker', () => {
   });
 });
 
+describe('group invite link', () => {
+  it('anyone with the link signs up with their own key; turning it off stops new sign-ups', async () => {
+    await invite('GRPA2345', 1, true);
+    const adm = await signIn('groupadmin', 'GRPA2345');
+    const link = (await (await api(adm, '/api/admin/group-link', { method: 'POST' })).json()) as { token: string };
+    const cookieOf = (r: Response) => (r.headers.get('set-cookie') ?? '').match(/sid=[^;]+/)?.[0] ?? '';
+    const join = (token: string) => worker.fetch(`${BASE}/auth/join`, { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, 'cf-connecting-ip': '10.9.9.9' }, body: JSON.stringify({ token }) });
+    const a = await join(link.token);
+    const b = await join(link.token);
+    expect(a.status).toBe(200);
+    const ka = ((await a.json()) as { newKey: string }).newKey;
+    const kb = ((await b.json()) as { newKey: string }).newKey;
+    expect(ka).toMatch(/^[2-9A-Z]{8}$/);
+    expect(ka).not.toBe(kb);
+    const me = (await (await api(cookieOf(a), '/api/me')).json()) as { admin: boolean; profile: unknown };
+    expect(me).toMatchObject({ admin: false, profile: null });
+    expect(((await (await api(adm, '/api/admin/group-link')).json()) as { uses: number }).uses).toBe(2);
+    // A new link replaces the old one; turning it off stops the new one too.
+    const next = (await (await api(adm, '/api/admin/group-link', { method: 'POST' })).json()) as { token: string };
+    expect((await join(link.token)).status).toBe(404);
+    expect((await api(adm, '/api/admin/group-link', { method: 'DELETE' })).status).toBe(200);
+    expect((await join(next.token)).status).toBe(404);
+    expect(await (await api(adm, '/api/admin/group-link')).json()).toBeNull();
+  });
+});
+
 describe('maps', () => {
   it('starts with Perilous Descent III, and admins can add and delete maps', async () => {
     await invite('ADMN2345', 1, true);
