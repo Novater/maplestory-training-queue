@@ -39,7 +39,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
       </>}
     >
       <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />
-      {map && <p class="small muted">Slots from the preset: {map.slots.map((s) => s.tag).join(' · ')}. You can change them after opening.</p>}
+      {map && <p class="small muted">Party spots from the preset: {map.slots.map((s) => s.tag).join(' · ')}. You can change them after opening.</p>}
       <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
       {dupe && <p class="field__error">{dupe.leaderIgn} already has an open queue for this map on Ch {ch}.</p>}
       <div role="radiogroup" aria-label="Your place in the party">

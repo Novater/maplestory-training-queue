@@ -1,0 +1,161 @@
+// Overlay skin: a classic game-window look (light panel, blue-grey frame, white title bar,
+// small square title buttons, red tabs, beige bevelled cells, glossy buttons).
+// Pure CSS, no game artwork. Loaded after _overlay-app.scss, so it overrides it.
+
+$frame-hi: #c9d5e5;
+$frame: #8ea4c2;
+$frame-lo: #5f7699;
+$panel: #f3f1ec;
+$cell: #e2dfd7;
+$cell-line: #c9c4b8;
+$ink: #262626;
+$ink2: #5e5a52;
+$tab: #e35a74;
+$tab-lo: #c93b57;
+$rule: #d6283d;
+$blue: #2f80d8;
+$red: #e0353b;
+$gold: #f7c742;
+
+body { font-family: Tahoma, Verdana, 'Segoe UI', system-ui, sans-serif; color: $ink; }
+:focus-visible { outline: 2px solid $blue; }
+
+// The window: blue-grey frame around a light panel.
+.ov {
+  background: rgba(243, 241, 236, var(--alpha, 0.94));
+  border: 3px solid $frame;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px $frame-hi, 0 0 0 1px $frame-lo, 0 3px 10px rgba(0, 0, 0, 0.35);
+  text-shadow: none;
+  color: $ink;
+}
+body.browser .ov { --alpha: 1 !important; }
+body.pip, body.browser { background: $frame-lo; }
+body.pip .ov { border-radius: 0; border-width: 3px; box-shadow: inset 0 0 0 1px $frame-hi; min-height: 100vh; }
+
+// Title bar: white, spaced uppercase title, small square buttons on the right.
+.ov__bar {
+  height: 26px; margin: 3px 3px 0; padding: 0 3px 0 8px; gap: 3px;
+  background: linear-gradient(#ffffff, #eef1f5);
+  border: 1px solid #b9c4d3; border-radius: 4px 4px 2px 2px;
+}
+.ov__bar > .icon { display: none; }
+.ov__title { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #1f1f1f; }
+.ov__bar .ib {
+  width: 18px; height: 18px; border-radius: 3px; color: #fff;
+  background: linear-gradient($blue 0%, #5aa6f2 45%, #1f63b5 100%);
+  border: 1px solid #174a87; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.ov__bar .ib:first-of-type { background: linear-gradient(#ff6a6a 0%, $red 50%, #a91d22 100%); border-color: #861519; }
+.ov__bar .ib:hover { filter: brightness(1.12); background-color: transparent; }
+.ov__bar .ib .icon { width: 12px; height: 12px; stroke-width: 3; filter: none; }
+
+.ov__body { padding: 8px 9px 10px; gap: 7px; }
+
+// Section headers look like the window's tab strip: a red tab on a red rule.
+.ov__sec {
+  align-items: flex-end; color: $ink2; font-size: 11px;
+  border-bottom: 2px solid $rule; padding: 0 2px 0 0; margin-top: 2px;
+}
+.ov__sec > span:first-child {
+  display: inline-block; padding: 3px 10px 2px; margin-bottom: -2px;
+  background: linear-gradient(#f68ea1, $tab 55%, $tab-lo);
+  color: #fff; font-weight: 700; letter-spacing: 0.4px;
+  border: 1px solid #a82a43; border-bottom: 0; border-radius: 5px 5px 0 0;
+  text-shadow: -1px 0 #8f1f35, 1px 0 #8f1f35, 0 -1px #8f1f35, 0 1px #8f1f35;
+}
+.ov__sec > span + span { padding-bottom: 3px; }
+
+// Rows are inventory-style cells: beige, bevelled.
+.r {
+  background: $cell; border: 1px solid $cell-line; border-radius: 3px; padding: 4px 6px; min-height: 36px;
+  box-shadow: inset 1px 1px 0 #f7f5f0, inset -1px -1px 0 #cfcabe;
+}
+.r__edge { width: 3px; background: #f0a33c; }
+.r__edge--you { background: $blue; }
+.r__edge--open { background: #b3ad9f; }
+.r__name { color: $ink; font-weight: 700; font-size: 12px; }
+.r__meta, .r__right, .muted { color: $ink2; }
+.r--drop { outline: 2px dashed $blue; background: #d7e6f8; }
+.list-row--drop { outline: 2px dashed $blue; background: #d7e6f8; }
+.pill { background: #cfe1f7; color: #1c4f8c; border: 1px solid #9dbde6; }
+.toggle-row { color: $ink; border-top-color: $cell-line; text-shadow: none; }
+.list-row__n { color: $ink2; }
+
+// Glossy game buttons.
+.b { border-radius: 4px; letter-spacing: 0.4px; font-weight: 700; text-shadow: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 1px 0 rgba(0, 0, 0, 0.15); }
+.b--acc { background: linear-gradient(#ffe48a, $gold 50%, #e09a14); color: #4a2c00; border: 1px solid #b07707; }
+.b--you { background: linear-gradient(#8cc6ff, #4a9bec 50%, #2369be); color: #fff; border: 1px solid #1b4f8e; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.b--out { background: linear-gradient(#ffffff, #e6e9ee 55%, #cfd5dd); color: #2d3540; border: 1px solid #8f9bab; text-shadow: none; }
+.b--err { background: linear-gradient(#ffffff, #f3e3e3 55%, #e6c8c8); color: #b3261e; border: 1px solid #c38b8b; }
+.b:hover:not(:disabled) { filter: brightness(1.06); }
+.b:active:not(:disabled) { filter: brightness(0.95); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25); }
+
+.pos-big b { color: $blue; font-weight: 700; text-shadow: 0 1px 0 #fff; }
+.called { background: #dceafb; border: 1px solid #8fb4e3; box-shadow: inset 1px 1px 0 #f3f8ff; }
+.called.late { background: #fbe0de; border-color: #e3a19b; }
+.late { color: #c5221f; }
+
+// Alert banners keep their colors, with the window's bevel.
+.banner { margin: -8px -9px 0; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.15); }
+.banner--you { background: linear-gradient(#cfe5ff, #a9d0fb); color: #0d2f5c; }
+.banner--fill { background: linear-gradient(#ffe9a8, #ffd26b); color: #4a2c00; }
+
+// Footer: a bar like the money bar at the bottom of a game window.
+.ov__foot {
+  margin: 0 3px 3px; padding: 4px 6px; gap: 6px; align-items: center; color: #2c3a4f;
+  background: linear-gradient(#e9eef5, #cfd9e6); border: 1px solid #aab8cb; border-radius: 2px 2px 4px 4px;
+}
+.ov__coin { width: 16px; height: 16px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #fff6c4, $gold 55%, #c98a0b); border: 1px solid #9a6a06; }
+.ov__me { flex: 1; min-width: 0; height: 20px; padding: 0 8px; background: #fff; border: 1px solid #8e9db2; border-radius: 4px;
+  display: flex; align-items: center; justify-content: flex-end; font-weight: 700; font-size: 12px; color: $ink; overflow: hidden; white-space: nowrap; }
+.ov__foot-tag { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: #6c7a8f; text-transform: uppercase; }
+
+// Browser bar ("keep this on top") as a soft note.
+.ov__browserbar { background: #fff6d6; color: #4a3b10; border-bottom: 1px solid #e4d49a; margin: 4px 3px 0; border-radius: 3px; }
+.ov__stale { background: #fff1c2; color: #4a3b10; }
+
+// Dialogs: the same light window.
+.dlg-scrim { background: rgba(40, 52, 70, 0.45); }
+.dlg { background: $panel; color: $ink; border: 3px solid $frame; border-radius: 8px; box-shadow: inset 0 0 0 1px $frame-hi, 0 6px 18px rgba(0, 0, 0, 0.35); }
+.dlg__title { margin: 3px 3px 0; padding: 6px 10px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  background: linear-gradient(#ffffff, #eef1f5); border: 1px solid #b9c4d3; border-radius: 4px 4px 2px 2px; }
+.dlg__body { padding: 10px 12px; }
+.mdc-button--unelevated { background: linear-gradient(#ffe48a, $gold 50%, #e09a14) !important; color: #4a2c00 !important; border: 1px solid #b07707; }
+.mdc-button--you.mdc-button--unelevated { background: linear-gradient(#8cc6ff, #4a9bec 50%, #2369be) !important; color: #fff !important; border-color: #1b4f8e; }
+.mdc-button:not(.mdc-button--unelevated) { color: #1f63b5; }
+.mdc-button--danger:not(.mdc-button--unelevated) { color: #b3261e; }
+.mdc-text-field--outlined .mdc-text-field__input { color: $ink; }
+.mdc-text-field--outlined { background: #fff; border-radius: 4px; }
+.mdc-text-field--outlined:not(.mdc-text-field--focused) .mdc-notched-outline > * { border-color: #8e9db2 !important; }
+.mdc-floating-label { color: $ink2 !important; }
+.mdc-notched-outline__notch .mdc-floating-label--float-above { background: transparent; }
+.select { background: #fff; color: $ink; border: 1px solid #8e9db2; }
+.select-label, .field__help { color: $ink2; }
+.field__error { color: #b3261e; }
+.radio-row input { accent-color: $tab-lo; }
+input[type='range'] { accent-color: $blue; }
+a { color: #1f63b5; }
+.snack { background: #2f3a4b; }
+.icon-btn { color: $ink; }
+
+// Add player picker.
+.seg { border-color: #8f9bab; }
+.seg__b { background: linear-gradient(#ffffff, #e2e6ec); color: #2d3540; }
+.seg__b + .seg__b { border-left-color: #8f9bab; }
+.seg__b--on { background: linear-gradient(#f68ea1, $tab 55%, $tab-lo); color: #fff; }
+.pick-list { background: #fff; border-color: #b5bfcc; }
+.pick { border-bottom-color: #ebe8e1; }
+.pick:hover:not(:disabled) { background: #f1efe9; }
+.pick--on { background: #d7e6f8 !important; }
+
+// Scrollbars like the game's: a slim grey track with a raised thumb.
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-track { background: #e6e3dc; border-left: 1px solid #cfcabe; }
+::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #f7f7f7, #cfd3d9); border: 1px solid #9aa3b0; border-radius: 3px; }
+
+// Waiting-line and party rows: cells too.
+.list-row, .party-row { background: $cell; border: 1px solid $cell-line; border-radius: 3px; padding: 3px 6px; min-height: 28px; align-items: center;
+  box-shadow: inset 1px 1px 0 #f7f5f0, inset -1px -1px 0 #cfcabe; }
+.list-row + .list-row, .party-row + .party-row { margin-top: 3px; }
+.list-row .ib, .party-row .ib { width: 22px; height: 22px; color: $ink2; }
