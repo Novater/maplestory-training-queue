@@ -151,7 +151,8 @@ export function boardMsg(s: QueueState, now: number): Msg {
   const etas = lineEtas(s, now);
   const party = sortedSlots(s).map((sl) => {
     const h = slotHolder(s, sl.id);
-    if (!h) return `\`${sl.tag}\` · *${t.open}*`;
+    const g = sl.reservedGuild ? ` · *${sl.reservedGuild} first*` : '';
+    if (!h) return `\`${sl.tag}\` · *${t.open}*${g}`;
     if (h.state === 'called') return `\`${sl.tag}\` · ${h.ign} (${t.called})`;
     const away = h.covering ? s.entries[h.covering.forId] : undefined;
     const p = away ?? h;

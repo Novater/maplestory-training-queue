@@ -101,6 +101,14 @@ const canonType = (s: QueueState, want: string | null | undefined): string | nul
   return spotTypes(s).find((t) => t.toLowerCase() === String(want).toLowerCase());
 };
 
+/** Is this player in the guild a spot is reserved for? (Reserved spots give that guild priority; nobody is blocked.) */
+export const inSlotGuild = (e: { guild: string | null }, slot: Slot): boolean =>
+  !!slot.reservedGuild && !!e.guild && e.guild.trim().toLowerCase() === slot.reservedGuild.trim().toLowerCase();
+
+/** Does this player get priority for some reserved spot here? Returns the guild name, or null. */
+export const guildPriority = (s: QueueState, e: { guild: string | null }): string | null =>
+  Object.values(s.slots).find((sl) => inSlotGuild(e, sl))?.reservedGuild ?? null;
+
 /** People waiting ahead of this entry for a spot it could also take. */
 export function linePosition(s: QueueState, e: Entry): number {
   const line = waitingLine(s);
@@ -202,14 +210,23 @@ function callNext(s: QueueState, now: number, slotId?: string, skipEntryId?: str
     slot = free.find((x) => x.id === slotId);
     if (!slot) return s.slots[slotId] ? 'slot_taken' : 'bad_slot';
     if (!line.length) return 'no_waiting';
-    next = line.find((e) => wantsSlot(e, slot!));
+    // A spot reserved for a guild calls that guild's first member, else the line as usual.
+    next = line.find((e) => wantsSlot(e, slot!) && inSlotGuild(e, slot!)) ?? line.find((e) => wantsSlot(e, slot!));
     if (!next) return 'no_waiting_for_spot';
   } else {
-    // The first person in line who wants any free spot, into the first such spot.
     if (!line.length) return 'no_waiting';
-    for (const e of line) {
-      const sl = free.find((x) => wantsSlot(e, x));
-      if (sl) { next = e; slot = sl; break; }
+    // Reserved spots first: the first member of that guild waiting for it.
+    for (const sl of free.filter((x) => x.reservedGuild)) {
+      const g = line.find((e) => wantsSlot(e, sl) && inSlotGuild(e, sl));
+      if (g) { next = g; slot = sl; break; }
+    }
+    // Otherwise the first person in line who wants a free spot; non-members get unreserved spots first.
+    if (!next) {
+      for (const e of line) {
+        const fit = free.filter((x) => wantsSlot(e, x));
+        const sl = fit.find((x) => !x.reservedGuild || inSlotGuild(e, x)) ?? fit[0];
+        if (sl) { next = e; slot = sl; break; }
+      }
     }
     if (!next || !slot) return 'no_waiting_for_spot';
   }
@@ -235,7 +252,6 @@ function spotCheck(s: QueueState, slotId: string, guild: string | null, ctx: Eng
   const slot = s.slots[slotId];
   if (!slot) return 'bad_slot';
   if (!freeSlots(s).some((x) => x.id === slot.id)) return 'slot_taken';
-  if (slot.reservedGuild && (!guild || guild.toLowerCase() !== slot.reservedGuild.toLowerCase())) return 'slot_reserved';
   return slot;
 }
 
@@ -300,7 +316,7 @@ export function createQueue(
 
 const LEADER_ONLY = new Set<Action['a']>([
   'nudge',
-  'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
+  'call_next', 'reserve', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
   'transfer_leader', 'set_colead', 'leader_party', 'cover_start', 'cover_end', 'swap', 'set_training', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
@@ -470,8 +486,6 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const holder = slotHolder(s, slot.id);
       if (holder && holder.id !== e.id) return fail('slot_taken');
       if (direct && !freeSlots(s).some((x) => x.id === slot.id)) return fail('slot_taken');
-      if (slot.reservedGuild && (!e.guild || e.guild.toLowerCase() !== slot.reservedGuild.toLowerCase()))
-        return fail('slot_reserved');
       e.state = 'party';
       e.slotId = slot.id;
       e.seatedAt = now;
@@ -505,9 +519,19 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (!to) return fail('bad_slot');
       if (lead.slotId === to.id) break;
       if (slotHolder(s, to.id)) return fail('slot_taken');
-      if (to.reservedGuild && (!lead.guild || lead.guild.toLowerCase() !== to.reservedGuild.toLowerCase())) return fail('slot_reserved');
       lead.slotId = to.id;
       log(s, now, `${lead.ign} took ${to.tag}`);
+      break;
+    }
+
+    case 'reserve': {
+      const slot = s.slots[act.slotId];
+      if (!slot) return fail('bad_slot');
+      const g = clean(act.guild ?? '', LIMITS.guildMax) || null;
+      if ((slot.reservedGuild ?? null) === g) break;
+      slot.reservedGuild = g;
+      log(s, now, g ? `${lIgn} reserved ${slot.tag} for ${g} (they get called first)` : `${lIgn} removed the guild reserve from ${slot.tag}`);
+      autoCall(s, now, effects);
       break;
     }
 
@@ -541,9 +565,6 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const from = s.slots[e.slotId];
       const other = slotHolder(s, to.id);
       if (other && other.state !== 'party') return fail('slot_taken'); // someone is on the way there
-      const fits = (slot: Slot | undefined, who: Entry) =>
-        !slot?.reservedGuild || (!!who.guild && who.guild.toLowerCase() === slot.reservedGuild.toLowerCase());
-      if (!fits(to, e) || (other && !fits(from, other))) return fail('slot_reserved');
       if (other) {
         other.slotId = e.slotId;
         log(s, now, `${lIgn} swapped ${e.ign} (${to.tag}) and ${other.ign} (${from?.tag ?? ''})`);

@@ -1,4 +1,4 @@
-import { slotHolder, sortedSlots, activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
+import { slotHolder, sortedSlots, activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot, inSlotGuild } from './engine';
 import type { Board, Eta, MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
@@ -59,7 +59,20 @@ export function lineEtas(s: QueueState, now: number): Record<string, Eta> {
     return { sl, at: Math.max(now, start + mins * minute), approx: !p.trainingMin };
   });
   const out: Record<string, Eta> = {};
-  for (const e of waitingLine(s)) {
+  const line = waitingLine(s);
+  // Guild members go first for spots reserved for their guild, then everyone takes the rest in line order.
+  const first = new Set<string>();
+  for (const e of line) {
+    let best: (typeof free)[number] | null = null;
+    for (const f of free) if (inSlotGuild(e, f.sl) && wantsSlot(e, f.sl) && (!best || f.at < best.at)) best = f;
+    if (!best) continue;
+    first.add(e.id);
+    out[e.id] = { at: Math.ceil(best.at / minute) * minute, approx: best.approx };
+    best.at = best.at + (e.trainingMin ?? ASSUMED_TRAINING_MIN) * minute;
+    best.approx = best.approx || !e.trainingMin;
+  }
+  for (const e of line) {
+    if (first.has(e.id)) continue;
     let best: (typeof free)[number] | null = null;
     for (const f of free) if (wantsSlot(e, f.sl) && (!best || f.at < best.at)) best = f;
     if (!best) continue;
@@ -76,11 +89,13 @@ export function boardFor(s: QueueState, viewer: string, now = Date.now()): Board
   const me = (u: string | null) => (u && u === viewer ? { me: true as const } : {});
   const slots = sortedSlots(s).map((sl) => {
     const h = slotHolder(s, sl.id);
-    if (!h) return { id: sl.id, tag: sl.tag, who: null };
+    const g = sl.reservedGuild ? { guild: sl.reservedGuild } : {};
+    if (!h) return { id: sl.id, tag: sl.tag, ...g, who: null };
     const away = h.covering ? s.entries[h.covering.forId] : undefined;
     return {
       id: sl.id,
       tag: sl.tag,
+      ...g,
       who: {
         ign: h.ign, guild: h.guild, ...me(h.userId),
         state: h.state === 'called' ? 'called' as const : 'party' as const,

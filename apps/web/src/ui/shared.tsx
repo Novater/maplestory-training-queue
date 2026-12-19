@@ -241,7 +241,7 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
         {slots.map((s, i) => (
           <div class="row">
             <div class="grow"><TextField label={`Slot ${i + 1}`} value={s.tag} maxLength={LIMITS.tagMax} onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, tag: v } : x)))} grabsFocus={overlay} /></div>
-            <div style={{ width: '130px' }}><TextField label="Reserved for" value={s.reservedGuild} maxLength={24} placeholder="Any guild" onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, reservedGuild: v } : x)))} grabsFocus={overlay} /></div>
+            <div style={{ width: '130px' }}><TextField label="Guild first" value={s.reservedGuild} maxLength={24} placeholder="No guild" onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, reservedGuild: v } : x)))} grabsFocus={overlay} /></div>
             <button type="button" class="icon-btn icon-btn--sm" aria-label="Remove spot" disabled={slots.length <= 1} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}

@@ -168,6 +168,8 @@ export interface BoardPerson { ign: string; guild: string | null; me?: true }
 export interface BoardSlot {
   id: string;
   tag: string;
+  /** Guild that gets called first for this spot (reserved), if any. */
+  guild?: string;
   who: null | (BoardPerson & {
     state: 'party' | 'called';
     /** Seated since (party) or called at (called). */

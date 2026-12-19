@@ -209,7 +209,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
   if (!holder) {
     return (
       <div class={`card slot slot--open${dropCls}`} {...drop}>
-        <div class="slot__head"><span class="chip">{sl.tag}</span>{sl.reservedGuild && <span class="chip">{sl.reservedGuild} only</span>}</div>
+        <div class="slot__head"><span class="chip">{sl.tag}</span>{sl.reservedGuild && <span class="chip">{sl.reservedGuild} first</span>}</div>
         <div class="slot__name">Open</div>
         {pinging ? <div class="slot__note slot__note--you">Fill ping out · <Countdown until={pinging.expiresAt} now={serverNow} /></div> : <div class="slot__note">Call next, or ping the line and subscribers</div>}
         <div class="slot__actions">

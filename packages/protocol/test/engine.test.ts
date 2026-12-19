@@ -133,12 +133,38 @@ describe('guild rules', () => {
     s = run(s, 'lead', { a: 'seat', entryId: 'u:b' }).state;
     expect([e(s, 'a').state, e(s, 'b').state]).toEqual(['party', 'party']);
   });
-  it('respects a reserved slot', () => {
+  it('a reserved spot calls its guild first, ahead of earlier players', () => {
+    let s = run(q(), 'lead', { a: 'reserve', slotId: 's2', guild: 'Lanternfall' }).state;
+    s = run(s, 'a', { a: 'join' }, {}, 'Oakhollow').state;
+    s = run(s, 'b', { a: 'join' }, {}, 'lanternfall').state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect([e(s, 'b').state, e(s, 'b').calledSlot]).toEqual(['called', 's2']);
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect([e(s, 'a').state, e(s, 'a').calledSlot]).toEqual(['called', 's3']);
+  });
+  it('a reserved spot falls back to the line and never blocks anyone', () => {
     let s = q();
     s = run(s, 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: 'Lanternfall' }] }).state;
     s = run(s, 'a', { a: 'join' }, {}, 'Oakhollow').state;
     s = run(s, 'lead', { a: 'call_next' }).state;
-    expect(err(s, 'lead', { a: 'seat', entryId: 'u:a' })).toBe('slot_reserved');
+    expect(e(s, 'a').calledSlot).toBe('s2');
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
+    expect([e(s, 'a').state, e(s, 'a').slotId]).toEqual(['party', 's2']);
+  });
+  it('non-members get an unreserved spot first when both are open', () => {
+    let s = run(q(), 'lead', { a: 'reserve', slotId: 's2', guild: 'Lanternfall' }).state;
+    s = run(s, 'a', { a: 'join' }, {}, 'Oakhollow').state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect(e(s, 'a').calledSlot).toBe('s3');
+  });
+  it('only leaders reserve; null clears it', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    expect(err(s, 'a', { a: 'reserve', slotId: 's2', guild: 'X' })).toBe('not_leader');
+    s = run(s, 'lead', { a: 'reserve', slotId: 's2', guild: ' Lanternfall ' }).state;
+    expect(s.slots.s2.reservedGuild).toBe('Lanternfall');
+    s = run(s, 'lead', { a: 'reserve', slotId: 's2', guild: null }).state;
+    expect(s.slots.s2.reservedGuild).toBe(null);
   });
 });
 
@@ -329,13 +355,13 @@ describe('moving seated players between slots', () => {
     expect(e(s, 'a').slotId).toBe('s1');
     expect(e(s, 'lead').slotId).toBe('s2');
   });
-  it('refuses a slot someone is on the way to, a reserved slot, and non-leaders', () => {
+  it('refuses a slot someone is on the way to and non-leaders; reserved spots never block', () => {
     let s = run(two(), 'b', { a: 'join' }).state;
     s = run(s, 'lead', { a: 'call_next' }).state; // b called to s3
     expect(err(s, 'lead', { a: 'move_slot', entryId: 'u:a', slotId: 's3' })).toBe('slot_taken');
     expect(err(s, 'a', { a: 'move_slot', entryId: 'u:a', slotId: 's1' })).toBe('not_leader');
     const r = run(two(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: 'Brightvane' }, { id: 's2', tag: 'Octo 2', reservedGuild: null }, { id: 's3', tag: 'Dusk 1', reservedGuild: 'Lanternfall' }] }).state;
-    expect(err(r, 'lead', { a: 'move_slot', entryId: 'u:a', slotId: 's3' })).toBe('slot_reserved');
+    expect(e(run(r, 'lead', { a: 'move_slot', entryId: 'u:a', slotId: 's3' }).state, 'a').slotId).toBe('s3');
   });
 });
 

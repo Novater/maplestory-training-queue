@@ -345,3 +345,13 @@ body.pip .ov.ov--mini { min-height: 0; }
 .r--leader-spot { border-style: solid; background: #f6f3ec; }
 .tp-custom { display: inline-flex; gap: 3px; align-items: center; }
 .tp-custom__in { width: 52px; height: 22px; padding: 0 4px; font-size: 11px; }
+
+/* Guild-reserved spots: the guild is called first; nobody is blocked. */
+.r__edge--guild { background: #c8456b; }
+.guild-tag { margin-left: 5px; vertical-align: 1px; }
+.r__meta .guild-tag { margin: 0 2px 0 4px; }
+.want-tag--btn { cursor: pointer; font: inherit; font-size: 9.5px; font-weight: 700; }
+.want-tag--btn:hover { background: #f7c9d4; }
+.reserve-form { flex-direction: column; align-items: stretch; gap: 5px; padding: 6px; }
+.reserve-sugg { display: flex; flex-wrap: wrap; gap: 4px; }
+.prio-note { margin: 2px 0 4px; }

@@ -409,6 +409,10 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
           <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
         </div>
       )}
+      {e.state === 'waiting' && (() => {
+        const mine = v.board?.slots.filter((x) => priorityOf(e.guild, [x.guild])) ?? [];
+        return mine.length ? <p class="small muted prio-note"><span class="want-tag guild-tag">{mine[0].guild} priority</span> <span>{`${mine.map((x) => x.tag).join(', ')} ${mine.length > 1 ? 'call' : 'calls'} ${mine[0].guild} first, so you may be called sooner.`}</span></p> : null;
+      })()}
       {e.state === 'party' && (
         <div class="row">
           <div class="grow"><b style={{ fontWeight: 500 }}>{e.away ? 'Away · your spot is covered' : e.covering ? 'Covering a spot' : 'In the party'}</b>{e.fill ? ' (fill)' : ''}{e.away ? <div class="small muted">Back by {new Date(e.away.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}; you keep your place</div> : e.covering ? <div class="small muted">Until {new Date(e.covering.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div> : null}<div class="small muted">{e.seatedAt ? duration(serverNow() - e.seatedAt) : ''}{e.trainingMin ? ` of ${plannedLabel(e.trainingMin)}` : ''}</div></div>
@@ -469,6 +473,35 @@ function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
   );
 }
 
+/** The reserved guild this player belongs to (they get called first for that spot), if any. */
+const priorityOf = (guild: string | null | undefined, guilds: Array<string | null | undefined>): string | null => {
+  const g = guild?.trim().toLowerCase();
+  return (g && guilds.find((x) => x && x.trim().toLowerCase() === g)) || null;
+};
+
+/** Leader: reserve an open spot for a guild (its members get called first), or remove the reserve. */
+function ReserveForm({ s, slotId, onDone }: { s: QueueState; slotId: string; onDone: () => void }) {
+  const sl = s.slots[slotId];
+  const [g, setG] = useState(sl?.reservedGuild ?? '');
+  if (!sl) return null;
+  const counts = new Map<string, number>();
+  for (const e of Object.values(s.entries)) if (e.guild?.trim() && (e.state === 'waiting' || e.state === 'party')) counts.set(e.guild.trim(), (counts.get(e.guild.trim()) ?? 0) + 1);
+  const sugg = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const save = (guild: string | null) => { act({ a: 'reserve', slotId, guild }); onDone(); };
+  return (
+    <form class="want-pick reserve-form" onSubmit={(ev) => { ev.preventDefault(); if (g.trim()) save(g.trim()); }}>
+      <span class="small muted">Reserve {sl.tag} for a guild: its members get called first. Anyone can still be seated by hand.</span>
+      <div class="grow"><TextField label="Guild" value={g} maxLength={24} placeholder="Guild name" onInput={setG} grabsFocus /></div>
+      {sugg.length > 0 && <div class="reserve-sugg">{sugg.map(([name, n]) => <button class="want-tag want-tag--btn" type="button" onClick={() => setG(name)}>{name} · {n}</button>)}</div>}
+      <div class="brow">
+        <button class="b b--acc" type="submit" disabled={!g.trim()}>Reserve</button>
+        {sl.reservedGuild && <button class="b b--out" type="button" onClick={() => save(null)}>Remove reserve</button>}
+        <button class="b b--out" type="button" onClick={onDone}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 /** O13: the party, each member's time in, and planned time if set. Open by default here. */
 /** The whole board, read-only: who's in each spot and for how long, leaders, and the waiting line. */
 function PartyList({ v }: { v: MemberView }) {
@@ -489,7 +522,7 @@ function PartyList({ v }: { v: MemberView }) {
       {b.slots.map((sl) => {
         const w = sl.who;
         if (!w) return (
-          <div class="r"><span class="r__edge r__edge--open" /><div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">Open</div></div></div>
+          <div class="r"><span class="r__edge r__edge--open" /><div class="r__main"><div class="r__name">{sl.tag}{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}</div><div class="r__meta">{sl.guild ? `Open · ${sl.guild} called first` : 'Open'}</div></div></div>
         );
         const t = w.since ? now - w.since : 0;
         return (
@@ -497,7 +530,7 @@ function PartyList({ v }: { v: MemberView }) {
             <span class={`r__edge${w.state === 'called' ? ' r__edge--you' : ''}`} />
             <div class="r__main">
               <div class="r__name">{w.ign}{w.me ? ' (you)' : ''}</div>
-              <div class="r__meta">{sl.tag}{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</div>
+              <div class="r__meta">{sl.tag}{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</div>
             </div>
             <span class={`r__right${w.trainingMin && w.since && leftLabel(w.since + w.trainingMin * 60_000, now).late ? ' late' : ''}`}>{w.state === 'called' ? 'on the way' : w.covering ? (w.covering.until > now ? `back in ${mmss(w.covering.until - now)}` : 'back any time') : w.trainingMin && w.since ? leftLabel(w.since + w.trainingMin * 60_000, now).text : shortDur(t)}</span>
           </div>
@@ -511,6 +544,7 @@ function PartyList({ v }: { v: MemberView }) {
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
           {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
+          {(() => { const p = priorityOf(e.guild, b.slots.map((x) => x.guild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
           <span class="muted small">{shortDur(now - e.joinedAt)}{e.eta ? ` · ${etaLabel(e.eta, now)}` : ''}</span>
         </div>
       ))}
@@ -595,14 +629,21 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
         if (!h) {
           const pinging = s.ping && s.ping.slotId === sl.id && s.ping.expiresAt > now;
+          const wanting = line.filter((e) => wantsSlot(e, sl));
+          const members = sl.reservedGuild ? wanting.filter((e) => priorityOf(e.guild, [sl.reservedGuild])).length : 0;
+          const rOpen = menuFor === `slot:${sl.id}`;
           return (
-            <div key={sl.id} {...dropProps(sl.id, null, null)}>
-              <span class="r__edge r__edge--open" />
-              <div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Open · ${line.filter((e) => wantsSlot(e, sl)).length} waiting`}</div></div>
+            <Fragment key={sl.id}>
+            <div {...dropProps(sl.id, null, null)}>
+              <span class={`r__edge r__edge--open${sl.reservedGuild ? ' r__edge--guild' : ''}`} />
+              <div class="r__main"><div class="r__name">{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : sl.reservedGuild ? (members ? `Open · ${members} ${sl.reservedGuild} waiting` : `Open · no ${sl.reservedGuild} waiting · ${wanting.length} in line`) : `Open · ${wanting.length} waiting`}</div></div>
               <button class="b b--out" type="button" title="Someone not from the queue is in this spot" onClick={() => act({ a: 'seat_random', slotId: sl.id })}>+ Random</button>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
-                : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
+                : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>{sl.reservedGuild ? 'Ping' : 'Ping for fill'}{free[0]?.id === sl.id && <Key k="P" />}</button>}
+              <button class={`ib${rOpen ? ' ib--on' : ''}`} type="button" aria-label={`More for ${sl.tag}`} title="Reserve this spot for a guild" onClick={() => { setMenuFor(rOpen ? null : `slot:${sl.id}`); setSub(null); }}><Icon name="more" small /></button>
             </div>
+            {rOpen && <ReserveForm s={s} slotId={sl.id} onDone={() => setMenuFor(null)} />}
+            </Fragment>
           );
         }
         if (h.random) {
@@ -628,7 +669,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}</div><div class="r__meta">{!isMe && !isLead && <OverlayDot userId={h.userId} hand short />}{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
+            <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}</div><div class="r__meta">{!isMe && !isLead && <OverlayDot userId={h.userId} hand short />}{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
@@ -695,6 +736,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <span class="list-row__n">{i + 1}</span>
           <span class="grow lname"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand short />
           {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
+          {(() => { const p = priorityOf(e.guild, Object.values(s.slots).map((x) => x.reservedGuild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
           <span class="muted small nowrap" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
           {e.userId && <button class="ib" type="button" aria-label={`Ping ${e.ign}`} title={`Ping ${e.ign}: an alert in their overlay, and a Discord DM if linked`} onClick={() => nudge(e)}><Icon name="bell" small /></button>}
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
