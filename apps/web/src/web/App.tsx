@@ -4,6 +4,7 @@ import { Button, Countdown, Dialog } from '../ui/kit';
 import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
 import { Lobby } from './Lobby';
+import { Home } from './Home';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
 import { Guide, guideOpen, initGuide } from './Guide';
@@ -31,7 +32,8 @@ export function App() {
   if (q) page = <QueuePage id={q[1]} />;
   else if (p === '/profile') page = <><TopBar /><ProfileForm /></>;
   else if (p === '/admin' && m.admin) page = <><TopBar /><Admin /></>;
-  else page = <><TopBar /><Lobby /></>;
+  else if (p === '/queues') page = <><TopBar /><Lobby /></>;
+  else page = <><TopBar /><Home /></>;
   return <>{page}<Alerts /><Snack /></>;
 }
 

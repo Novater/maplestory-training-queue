@@ -92,9 +92,9 @@ export function Guide() {
       body: (
         <>
           <ul class="guide__list">
-            <li><b>Join</b> puts you in a queue’s line, from the overlay or the list here. You can be in one queue at a time.</li>
-            <li>The <b>bell</b> subscribes you without joining: you get a ping when the leader needs someone to fill a spot, and the first to accept gets it.</li>
-            <li>Holding a spot yourself? <b>New queue</b> opens one; the map’s party spots are set up for you.</li>
+            <li><b>Join</b> a queue from the overlay. You can be in one queue at a time.</li>
+            <li>The <b>bell</b> next to a queue subscribes you without joining: you get a ping when the leader needs someone to fill a spot, and the first to accept gets it.</li>
+            <li>Holding a spot yourself? <b>New queue</b> in the overlay opens one; the map’s party spots are set up for you.</li>
           </ul>
           <p class="small muted" style={{ marginTop: '8px' }}>Your invite link is also your sign-in link. Keep it private, and use it to sign in on another device.</p>
         </>

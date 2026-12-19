@@ -25,7 +25,7 @@ export function QueuePage({ id }: { id: string }) {
     }
   }, [v, autoJoin, joined]);
 
-  if (queueGone.value) return <div class="page"><div class="card empty">This queue no longer exists. <a href="/">Back to the lobby</a></div></div>;
+  if (queueGone.value) return <div class="page"><div class="card empty">This queue no longer exists. <a href="/">Back to home</a></div></div>;
   if (!v) return <div class="page"><div class="card empty">Loading queue…</div></div>;
   return <>{v.role === 'leader' ? <LeaderView s={v.state} subscribers={v.subscribers} /> : <MemberPage v={v.state} />}<OverlayNudge leader={v.role === 'leader'} /></>;
 }
@@ -49,7 +49,7 @@ function OverlayNudge({ leader }: { leader: boolean }) {
 export function QueueHeader({ title, sub, children }: { title: string; sub: string; children?: preact.ComponentChildren }) {
   return (
     <header class="appbar">
-      <IconButton icon="back" label="Back to the lobby" onClick={() => go('/')} />
+      <IconButton icon="back" label="Back to home" onClick={() => go('/')} />
       <div class="grow">
         <div class="appbar__title ellipsis">{title}</div>
         <div class="appbar__sub ellipsis">{sub}</div>
@@ -101,7 +101,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
       </QueueHeader>
       <StaleNotice />
       <div class="page">
-        {s.status === 'closed' && <div class="banner banner--warn">This queue is closed. <a href="/">Back to the lobby</a></div>}
+        {s.status === 'closed' && <div class="banner banner--warn">This queue is closed. <a href="/">Back to home</a></div>}
         <div class="queue-grid">
           <div class="stack">
             <div class="row" style={{ flexWrap: 'wrap' }}>
