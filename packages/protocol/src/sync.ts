@@ -7,7 +7,7 @@ import type { Action, ErrorCode, ServerMsg } from './messages';
 import type { MemberView, Profile, QueueState } from './types';
 
 export type Shown =
-  | { role: 'leader'; state: QueueState; subscribers: number }
+  | { role: 'leader'; state: QueueState; subscribers: number; overlay?: string[] }
   | { role: 'member'; state: MemberView };
 
 interface Pending { seq: number; act: Action }
@@ -40,7 +40,7 @@ export class QueueSync {
         this.v = msg.v;
         this.clockOffset = msg.now - this.nowFn();
         this.confirmed = msg.role === 'leader'
-          ? { role: 'leader', state: msg.state, subscribers: msg.subscribers }
+          ? { role: 'leader', state: msg.state, subscribers: msg.subscribers, overlay: msg.overlay ?? [] }
           : { role: 'member', state: msg.state };
         return { changed: true };
       case 'delta': {

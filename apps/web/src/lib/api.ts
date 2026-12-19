@@ -53,7 +53,7 @@ export async function socketUrl(path: string): Promise<string> {
   const wsBase = base.replace(/^http/, 'ws');
   if (!isTauri) return `${wsBase}${path}`;
   const { ticket } = await api<{ ticket: string }>('/api/ticket', { method: 'POST' });
-  return `${wsBase}${path}?ticket=${encodeURIComponent(ticket)}`;
+  return `${wsBase}${path}${path.includes('?') ? '&' : '?'}ticket=${encodeURIComponent(ticket)}`;
 }
 
 /** Sign-in link for the web (the overlay uses platform.overlaySignIn). */

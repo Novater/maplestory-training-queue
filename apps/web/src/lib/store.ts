@@ -119,9 +119,16 @@ export const shown = signal<Shown | null>(null);
 export const queueConn = signal<Live<ServerMsg> | null>(null);
 export const queueGone = signal(false);
 let sync: QueueSync | null = null;
+/** This page is the overlay (browser overlay window or desktop app). */
+const inOverlay = isTauri || /\/overlay(\.html)?$/.test(location.pathname);
 let watchingParty = false;
 
 export const isLeader = computed(() => shown.value?.role === 'leader');
+/** For the leader: who has the overlay open on this queue right now. */
+export const overlayUsers = computed(() => {
+  const v = shown.value;
+  return new Set(v?.role === 'leader' ? (v.overlay ?? []).filter((u) => u !== v.state.leaderId) : []);
+});
 
 export function openQueue(id: string) {
   if (queueId.value === id && queueConn.value) return;
@@ -132,7 +139,7 @@ export function openQueue(id: string) {
   sync = s;
   batch(() => { queueId.value = id; shown.value = null; queueGone.value = false; });
   const live: Live<ServerMsg> = new Live<ServerMsg>(
-    `/ws/queue/${id}`,
+    `/ws/queue/${id}${inOverlay ? '?client=overlay' : ''}`,
     (msg) => {
       if (sync !== s) return;
       if (msg.t === 'gone') { queueGone.value = true; return; }

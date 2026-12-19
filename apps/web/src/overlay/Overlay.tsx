@@ -9,9 +9,9 @@ import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
-  serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
+  overlayUsers, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { Icon, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { Icon, OverlayDot, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -401,7 +401,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   }
   return (
     <>
-      <div class="ov__sec"><span>Party</span><span>{party} in · {called.length} called · {free.length} open</span></div>
+      <div class="ov__sec"><span>Party</span><span>{party} in · {called.length} called · {free.length} open{overlayUsers.value.size ? ` · ${overlayUsers.value.size} on overlay` : ''}</span></div>
       {noSpot && (
         <div class="r">
           <span class="r__edge" />
@@ -440,7 +440,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : ''}</div><div class="r__meta">{sl.tag}{h.guild ? ` · ${h.guild}` : ''}</div></div>
+            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : ''}<OverlayDot userId={h.userId} /></div><div class="r__meta">{sl.tag}{h.guild ? ` · ${h.guild}` : ''}</div></div>
             {h.fill ? (
               <>
                 <span class="pill">Fill · {inFor}</span>
@@ -465,7 +465,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDragLeave={() => setLineOver(null)}
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <span class="list-row__n">{i + 1}</span>
-          <span class="grow ellipsis">{e.ign}</span>
+          <span class="grow ellipsis">{e.ign}<OverlayDot userId={e.userId} /></span>
           <span class="want-tag">{e.want ?? 'Any'}</span>
           <span class="muted small">{e.guild ? `${e.guild} · ` : ''}{shortDur(now - e.joinedAt)}</span>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
@@ -506,7 +506,7 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
   return (
     <div class={`called${left <= 0 ? ' late' : ''}`}>
       <div class="row">
-        <div class="grow"><div class="r__name">{e.ign}{e.guild ? ` · ${e.guild}` : ''}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
+        <div class="grow"><div class="r__name">{e.ign}<OverlayDot userId={e.userId} />{e.guild ? ` · ${e.guild}` : ''}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
         <span class={`mono${left <= 0 ? ' late' : ''}`}>{left > 0 ? mmss(left) : 'Late'}</span>
       </div>
       <div class="brow">

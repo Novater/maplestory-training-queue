@@ -225,3 +225,10 @@ export function Countdown({ until, now, class: cls }: { until: number; now: () =
   return <span class={`${cls ?? 'mono'}${left <= 0 ? ' late' : ''}`} aria-live="off">{left > 0 ? mmss(left) : 'Late'}</span>;
 }
 
+
+import { overlayUsers } from '../lib/store';
+/** A small badge for players who have the overlay open (leader only). */
+export function OverlayDot({ userId }: { userId: string | null }) {
+  if (!userId || !overlayUsers.value.has(userId)) return null;
+  return <span class="ovdot" title="Using the overlay right now">overlay</span>;
+}

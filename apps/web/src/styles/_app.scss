@@ -246,3 +246,6 @@ button { font-family: inherit; }
 
 .want-select { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 320px; margin: 8px auto 0; text-align: left; }
 .want-chip { font-weight: 500; color: #1a73e8; }
+
+.ovdot { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #e6f4ea; color: #137333; font-size: 11px; font-weight: 500; line-height: 16px; vertical-align: 2px; }
+.ovdot::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #1e8e3e; margin-right: 4px; vertical-align: 1px; }

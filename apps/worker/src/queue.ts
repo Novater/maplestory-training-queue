@@ -30,6 +30,8 @@ interface Attachment extends Viewer {
   /** Last version this socket was sent; deltas say which version they build on. */
   sentV: number;
   role: 'leader' | 'member';
+  /** Connected from the overlay (shown to the leader as "using the overlay"). */
+  overlay?: boolean;
 }
 
 const CLOSED_KEEP_MS = 7 * 86_400_000;
@@ -124,9 +126,11 @@ export class QueueObject extends DurableObject<Env> {
       const viewer = JSON.parse(req.headers.get('x-viewer')!) as Viewer;
       const isSubscriber = req.headers.get('x-subscriber') === '1';
       const pair = new WebSocketPair();
-      const att: Attachment = { ...viewer, watchParty: false, isSubscriber, sentV: 0, role: 'member' };
+      const att: Attachment = { ...viewer, watchParty: false, isSubscriber, sentV: 0, role: 'member', overlay: req.headers.get('x-client') === 'overlay' };
+      const prevOverlay = this.overlayUsers();
       this.ctx.acceptWebSocket(pair[1]);
       this.sendSnap(pair[1], att, Date.now());
+      if (att.overlay) this.broadcast(this.state, this.state, Date.now(), this.subscribers, prevOverlay);
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     return new Response('not found', { status: 404 });
@@ -140,23 +144,37 @@ export class QueueObject extends DurableObject<Env> {
 
   private sendSnap(ws: WebSocket, att: Attachment, now: number) {
     const s = this.state!;
-    const proj = projectFor(s, { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now }, this.subscribers);
+    const proj = projectFor(s, { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now }, this.subscribers, this.overlayUsers());
     att.role = proj.role;
     att.sentV = this.v;
     ws.serializeAttachment(att);
     this.send(ws, proj.role === 'leader'
-      ? { t: 'snap', v: this.v, now, role: 'leader', state: proj.state, subscribers: this.subscribers }
+      ? { t: 'snap', v: this.v, now, role: 'leader', state: proj.state, subscribers: this.subscribers, overlay: proj.overlay }
       : { t: 'snap', v: this.v, now, role: 'member', state: proj.state });
   }
 
   /** Send each socket the diff of what it can see. Members only get their own slice. */
-  private broadcast(prev: QueueState, next: QueueState, now: number, prevSubs = this.subscribers) {
+  /** User ids with the overlay open on this queue (optionally ignoring a socket that is closing). */
+  private overlayUsers(except?: WebSocket): string[] {
+    const ids = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
+      if (ws === except) continue;
+      const att = ws.deserializeAttachment() as Attachment | null;
+      if (att?.overlay) ids.add(att.userId);
+    }
+    return [...ids].sort();
+  }
+
+  private broadcast(prev: QueueState, next: QueueState, now: number, prevSubs = this.subscribers, prevOverlay?: string[], except?: WebSocket) {
+    const overlay = this.overlayUsers(except);
+    const before0 = prevOverlay ?? overlay;
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === except) continue;
       const att = ws.deserializeAttachment() as Attachment | null;
       if (!att) continue;
       const vc = { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now };
-      const before = projectFor(prev, vc, prevSubs);
-      const after = projectFor(next, vc, this.subscribers);
+      const before = projectFor(prev, vc, prevSubs, before0);
+      const after = projectFor(next, vc, this.subscribers, overlay);
       if (before.role !== after.role || att.role !== after.role) { this.sendSnap(ws, att, now); continue; }
       const ops = diff(before, after, VIEW_DIFF_DEPTH);
       if (!ops.length) continue;
@@ -185,9 +203,10 @@ export class QueueObject extends DurableObject<Env> {
       case 'ping': this.send(ws, { t: 'pong', now }); return;
       case 'sync': this.sendSnap(ws, att, now); return;
       case 'watch_party': {
-        const prevProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers);
+        const ov = this.overlayUsers();
+        const prevProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers, ov);
         att.watchParty = !!msg.on;
-        const nextProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers);
+        const nextProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers, ov);
         const ops = diff(prevProj, nextProj, VIEW_DIFF_DEPTH);
         if (ops.length) { this.send(ws, { t: 'delta', from: att.sentV, v: this.v, ops }); }
         att.sentV = this.v;
@@ -232,7 +251,14 @@ export class QueueObject extends DurableObject<Env> {
     await this.afterChange(base, r.state);
   }
 
-  async webSocketClose(ws: WebSocket) { this.rate.delete(ws); }
+  async webSocketClose(ws: WebSocket) {
+    this.rate.delete(ws);
+    const att = ws.deserializeAttachment() as Attachment | null;
+    if (att?.overlay && this.state) {
+      const prevOverlay = this.overlayUsers();
+      this.broadcast(this.state, this.state, Date.now(), this.subscribers, prevOverlay, ws);
+    }
+  }
   async webSocketError(ws: WebSocket) { this.rate.delete(ws); }
 
   // ---------- side effects ----------

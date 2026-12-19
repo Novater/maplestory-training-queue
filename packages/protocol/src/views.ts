@@ -106,8 +106,10 @@ export function projectFor(
   s: QueueState,
   v: ViewerCtx,
   subscribers: number,
-): { role: 'leader'; state: QueueState; subscribers: number } | { role: 'member'; state: MemberView } {
-  if (v.userId === s.leaderId) return { role: 'leader', state: s, subscribers };
+  overlay: string[] = [],
+): { role: 'leader'; state: QueueState; subscribers: number; overlay: string[] } | { role: 'member'; state: MemberView } {
+  // overlay: who has the overlay open on this queue right now (user ids), for the leader.
+  if (v.userId === s.leaderId) return { role: 'leader', state: s, subscribers, overlay };
   return { role: 'member', state: memberView(s, v) };
 }
 

@@ -331,7 +331,8 @@ async function wsRoutes(env: Env, req: Request, path: string): Promise<Response>
     const known = await env.DB.prepare('SELECT 1 AS x FROM queues WHERE id = ?').bind(queueId).first();
     if (!known) return errorJson(404, 'no_queue');
     const sub = await env.DB.prepare('SELECT 1 AS x FROM subscriptions WHERE user_id = ? AND queue_id = ?').bind(me.id, queueId).first();
-    return fwd(env.QUEUE.get(env.QUEUE.idFromName(queueId)), { 'x-subscriber': sub ? '1' : '0' });
+    const client = new URL(req.url).searchParams.get('client') === 'overlay' ? 'overlay' : 'web';
+    return fwd(env.QUEUE.get(env.QUEUE.idFromName(queueId)), { 'x-subscriber': sub ? '1' : '0', 'x-client': client });
   }
   return errorJson(404, 'not_found');
 }
