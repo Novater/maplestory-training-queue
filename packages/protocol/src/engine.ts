@@ -71,6 +71,10 @@ export function slotHolder(s: QueueState, slotId: string): Entry | undefined {
   );
 }
 
+/** An entry the leader added by hand with this IGN, not yet claimed by an account. */
+export const handAddedEntry = (s: QueueState, ign: string): Entry | undefined =>
+  Object.values(s.entries).find((e) => !e.userId && e.ign.toLowerCase() === ign.toLowerCase());
+
 export const freeSlots = (s: QueueState): Slot[] => sortedSlots(s).filter((sl) => !slotHolder(s, sl.id));
 
 export const activePing = (s: QueueState, now: number) =>
@@ -261,6 +265,18 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (s.status !== 'open') return fail('not_open');
       if (!actor.profile) return fail('no_profile');
       if (entryOfUser(s, actor.userId)) return fail('already_in');
+      // The leader added this player by hand: joining claims that entry, keeping its place.
+      const mine = handAddedEntry(s, actor.profile.ign);
+      if (mine) {
+        mine.userId = actor.userId;
+        mine.ign = actor.profile.ign;
+        mine.job = actor.profile.job;
+        mine.level = actor.profile.level;
+        mine.guild = actor.profile.guild;
+        if (act.trainingMin != null && Number.isInteger(act.trainingMin) && act.trainingMin >= 1 && act.trainingMin <= LIMITS.trainingMaxMin) mine.trainingMin = act.trainingMin;
+        log(s, now, `${mine.ign} claimed their place`);
+        break;
+      }
       const lower = actor.profile.ign.toLowerCase();
       if (Object.values(s.entries).some((e) => e.ign.toLowerCase() === lower)) return fail('ign_taken');
       const e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);

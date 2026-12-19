@@ -140,7 +140,7 @@ export class QueueObject extends DurableObject<Env> {
 
   private sendSnap(ws: WebSocket, att: Attachment, now: number) {
     const s = this.state!;
-    const proj = projectFor(s, { userId: att.userId, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now }, this.subscribers);
+    const proj = projectFor(s, { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now }, this.subscribers);
     att.role = proj.role;
     att.sentV = this.v;
     ws.serializeAttachment(att);
@@ -154,7 +154,7 @@ export class QueueObject extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       const att = ws.deserializeAttachment() as Attachment | null;
       if (!att) continue;
-      const vc = { userId: att.userId, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now };
+      const vc = { userId: att.userId, ign: att.profile?.ign ?? null, watchParty: att.watchParty, isSubscriber: att.isSubscriber, now };
       const before = projectFor(prev, vc, prevSubs);
       const after = projectFor(next, vc, this.subscribers);
       if (before.role !== after.role || att.role !== after.role) { this.sendSnap(ws, att, now); continue; }
@@ -185,9 +185,9 @@ export class QueueObject extends DurableObject<Env> {
       case 'ping': this.send(ws, { t: 'pong', now }); return;
       case 'sync': this.sendSnap(ws, att, now); return;
       case 'watch_party': {
-        const prevProj = projectFor(this.state, { ...att, now }, this.subscribers);
+        const prevProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers);
         att.watchParty = !!msg.on;
-        const nextProj = projectFor(this.state, { ...att, now }, this.subscribers);
+        const nextProj = projectFor(this.state, { ...att, ign: att.profile?.ign ?? null, now }, this.subscribers);
         const ops = diff(prevProj, nextProj, VIEW_DIFF_DEPTH);
         if (ops.length) { this.send(ws, { t: 'delta', from: att.sentV, v: this.v, ops }); }
         att.sentV = this.v;

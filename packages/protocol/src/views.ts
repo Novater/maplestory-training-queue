@@ -1,8 +1,10 @@
-import { activePing, calledEntries, entryOfUser, leaderIgnOf, partyEntries, waitingLine } from './engine';
+import { activePing, calledEntries, entryOfUser, handAddedEntry, leaderIgnOf, partyEntries, waitingLine } from './engine';
 import type { MemberView, PartyMember, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
   userId: string;
+  /** The viewer's IGN, to offer a hand-added entry with that name. */
+  ign?: string | null;
   /** "Who's training" open on this socket. */
   watchParty: boolean;
   isSubscriber: boolean;
@@ -53,11 +55,13 @@ export function memberView(s: QueueState, v: ViewerCtx): MemberView {
       (!me && v.isSubscriber && ping.audience !== 'line');
     if (eligible) pingFor = { ...ping, slotTag: s.slots[ping.slotId]?.tag ?? '' };
   }
+  const handAdded = !me && v.ign ? handAddedEntry(s, v.ign) : undefined;
   return {
     id: s.id,
     status: s.status,
     settings: s.settings,
     leaderIgn: leaderIgnOf(s),
+    claim: handAdded ? { state: handAdded.state, pos: handAdded.state === 'waiting' ? line.findIndex((e) => e.id === handAdded.id) + 1 : null } : null,
     counts: { slots: Object.keys(s.slots).length, party, called, waiting: line.length },
     me,
     myPos: me && me.state === 'waiting' ? line.findIndex((e) => e.id === me.id) + 1 : null,

@@ -231,6 +231,14 @@ function joinWhenReady(id: string) {
 function MemberPanel({ v }: { v: MemberView }) {
   const e = v.me;
   const st = v.settings;
+  if (!e && v.claim && v.status !== 'closed') {
+    return (
+      <>
+        <p>{v.leaderIgn} added you as <b>{me.value?.profile?.ign}</b>{v.claim.pos ? <> · <b>#{v.claim.pos}</b> in line</> : v.claim.state === 'called' ? ' · called' : ' · in the party'}</p>
+        <button class="b b--acc" type="button" onClick={() => act({ a: 'join' })}>Claim my place</button>
+      </>
+    );
+  }
   if (!e) {
     return (
       <>

@@ -116,6 +116,8 @@ export interface MemberView {
   myPos: number | null;
   /** Called-to slot tag, when the player is called. */
   myCalledTag: string | null;
+  /** A hand-added entry with this viewer's IGN, which they can claim by joining. */
+  claim: { state: EntryState; pos: number | null } | null;
   /** An open fill ping this viewer may accept. */
   ping: (FillPing & { slotTag: string }) | null;
   /** Only present while the viewer has "Who's training" open (V9). */

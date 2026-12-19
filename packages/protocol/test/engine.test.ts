@@ -239,6 +239,29 @@ describe('fill pings', () => {
   });
 });
 
+describe('claiming a hand-added entry', () => {
+  it('joining with the same IGN takes over that entry and its place', () => {
+    let s = run(q(), 'x', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'add_player', ign: 'Pclaim', job: 'Page', level: 10 }).state;
+    s = run(s, 'y', { a: 'join' }).state;
+    const v = memberView(s, { userId: 'claim', ign: 'pclaim', watchParty: false, isSubscriber: false, now: t });
+    expect(v.claim).toEqual({ state: 'waiting', pos: 2 });
+    s = apply(s, { userId: 'claim', profile: { userId: 'claim', ign: 'Pclaim', job: 'Cleric', level: 33, guild: 'G' } }, { a: 'join' }, ctx()).ok
+      ? (apply(s, { userId: 'claim', profile: { userId: 'claim', ign: 'Pclaim', job: 'Cleric', level: 33, guild: 'G' } }, { a: 'join' }, ctx()) as { state: QueueState }).state : s;
+    expect(waitingLine(s).map((x) => x.ign)).toEqual(['Px', 'Pclaim', 'Py']);
+    const mine = Object.values(s.entries).find((x) => x.ign === 'Pclaim')!;
+    expect(mine).toMatchObject({ userId: 'claim', job: 'Cleric', level: 33, guild: 'G' });
+    expect(memberView(s, { userId: 'claim', ign: 'Pclaim', watchParty: false, isSubscriber: false, now: t }).myPos).toBe(2);
+  });
+  it('a called hand-added player who claims gets alerts from then on', () => {
+    let s = run(q(), 'lead', { a: 'add_player', ign: 'Pcall', job: 'Page', level: 10 }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = (apply(s, { userId: 'call', profile: { userId: 'call', ign: 'Pcall', job: 'Page', level: 10, guild: null } }, { a: 'join' }, ctx()) as { state: QueueState }).state;
+    const r = run(s, 'lead', { a: 'no_show', entryId: Object.values(s.entries).find((x) => x.ign === 'Pcall')!.id });
+    expect(Object.values(r.state.entries).find((x) => x.ign === 'Pcall')!.userId).toBe('call');
+  });
+});
+
 describe('moving seated players between slots', () => {
   function two() {
     let s = run(q(), 'a', { a: 'join' }).state;

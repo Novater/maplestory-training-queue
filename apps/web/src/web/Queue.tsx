@@ -301,7 +301,15 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
             <p class="muted">Seated {e.seatedAt ? duration(serverNow() - e.seatedAt) : ''} ago{e.trainingMin ? ` · plan ${plannedLabel(e.trainingMin)}` : ''}</p>
           </div>
         )}
-        {!e && (
+        {!e && v.claim && v.status !== 'closed' && (
+          <div class="member-hero">
+            <div class="member-hero__label">{v.leaderIgn} added you to this queue as <b>{me.value?.profile?.ign}</b></div>
+            <div class="bigpos">{v.claim.pos ? `#${v.claim.pos}` : v.claim.state === 'party' ? 'In' : 'Up'}</div>
+            <p class="muted">{v.claim.state === 'waiting' ? 'That’s your place in line.' : v.claim.state === 'called' ? 'You’ve been called to a spot.' : 'You’re in the party.'} Claim it to see live updates and get alerts.</p>
+            <Button onClick={() => act({ a: 'join' })}>Claim my place</Button>
+          </div>
+        )}
+        {!e && !v.claim && (
           <div class="member-hero">
             <div class="member-hero__label">{v.counts.waiting} waiting · {v.counts.slots - v.counts.party - v.counts.called} open</div>
             {st.note && <p>{st.note}</p>}

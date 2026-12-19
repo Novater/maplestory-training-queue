@@ -337,6 +337,21 @@ describe('queue over WebSockets', () => {
     expect(last).toMatchObject({ t: 'nack', error: 'rate_limited' });
   });
 
+  it('a player the leader added by hand can claim their place after signing up', async () => {
+    await invite('TESTCD23');
+    const lead = await player('handlead');
+    const id = await createQueue(lead.cookie, 26);
+    const L = await socket(lead.cookie, `/ws/queue/${id}`);
+    expect((await L.act({ a: 'add_player', ign: 'Whisperer', job: 'Page', level: 30 })).t).toBe('ack');
+    const w = await player('whisperer');
+    const W = await socket(w.cookie, `/ws/queue/${id}`);
+    const snap = (await W.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap'; role: 'member' }>;
+    expect(snap.state.claim).toEqual({ state: 'waiting', pos: 1 });
+    expect((await W.act({ a: 'join' })).t).toBe('ack');
+    const d = (await W.next((m) => m.t === 'delta')) as Extract<ServerMsg, { t: 'delta' }>;
+    expect(d.ops).toContainEqual({ p: ['state', 'myPos'], v: 1 });
+  });
+
   it('one open queue per leader', async () => {
     await invite('TESTCD23');
     const lead = await player('greedy');

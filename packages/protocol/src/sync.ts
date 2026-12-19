@@ -89,6 +89,7 @@ export class QueueSync {
     const s = cur.state;
     switch (act.a) {
       case 'join':
+        if (s.claim) return cur; // claiming a hand-added entry: wait for the server
         if (s.me || s.status !== 'open' || !this.me.profile) return cur;
         return {
           role: 'member',
