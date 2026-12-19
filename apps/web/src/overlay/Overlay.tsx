@@ -37,7 +37,11 @@ export function Overlay() {
       if (!el) return;
       const host = inPip ? window.parent : window;
       try {
-        const want = Math.min(host.screen.availHeight - 40, Math.max(260, Math.ceil(el.getBoundingClientRect().height) + 2));
+        const mh = el.style.minHeight;
+        el.style.minHeight = '0px'; // measure the content, not the window (pip sets min-height: 100vh)
+        const h = Math.ceil(el.getBoundingClientRect().height) + 2;
+        el.style.minHeight = mh;
+        const want = Math.min(host.screen.availHeight - 40, Math.max(el.classList.contains('ov--mini') ? 40 : 200, h));
         if (Math.abs(host.innerHeight - want) > 24) host.resizeTo(host.outerWidth, want + (host.outerHeight - host.innerHeight));
       } catch { /* not allowed here (a normal tab) */ }
     }, 80);
@@ -79,28 +83,70 @@ export function Overlay() {
   const leader = v?.role === 'leader' ? v : null;
   useHotkeys(leader?.state ?? null, dlg, setDlg);
 
+  const mini = !!(settings.collapsed && m);
+  /** Fold to a one-line bar (and shrink the window), or open back up to the saved size. Runs on a click, so resizing is allowed. */
+  const toggleCollapse = (c: boolean) => {
+    update({ collapsed: c });
+    if (isTauri) return;
+    const host = inPip ? window.parent : window;
+    try {
+      const dw = host.outerWidth - host.innerWidth;
+      if (c) { localStorage.setItem('tq.ovWidth', String(host.innerWidth)); host.resizeTo(250 + dw, host.outerHeight); }
+      else host.resizeTo(Number(localStorage.getItem('tq.ovWidth')) || 380, host.outerHeight);
+    } catch { /* a normal tab can't be resized */ }
+  };
+
   const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m ? 'Training queue' : 'Training queue · sign in';
   return (
-    <div ref={panel} class={`ov${isTauri ? '' : ' browser'}`} style={{ '--alpha': String(settings.opacity) }}>
+    <div ref={panel} class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}`} style={{ '--alpha': String(settings.opacity) }}>
       <div class="ov__bar" data-tauri-drag-region>
         <Icon name="grip" small />
         <span class="ov__title" data-tauri-drag-region>{title}</span>
-        {m && <button class="ib" type="button" aria-label={settings.expanded ? 'Compact view' : 'Expanded view'} title={settings.expanded ? 'Compact view' : 'Expanded view'} onClick={() => update({ expanded: !settings.expanded })}><Icon name={settings.expanded ? 'collapse' : 'expand'} small /></button>}
+        {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
+        {m && !settings.collapsed && <button class="ib" type="button" aria-label={settings.expanded ? 'Compact view' : 'Expanded view'} title={settings.expanded ? 'Compact view' : 'Expanded view'} onClick={() => update({ expanded: !settings.expanded })}><Icon name={settings.expanded ? 'collapse' : 'expand'} small /></button>}
         <button class="ib" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
       <Stale />
-      {!isTauri && !inPip && m && hostWin.value === window && <BrowserBar />}
+      {!mini && !isTauri && !inPip && m && hostWin.value === window && <BrowserBar />}
       <div class="ov__body">
-        <Body m={m} expanded={settings.expanded} setDlg={setDlg} />
+        {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded={settings.expanded} setDlg={setDlg} />}
       </div>
-      {isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
+      {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
         : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span><span class="ov__foot-tag">Queue</span></div>
         : null}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}
     </div>
   );
+}
+
+/** The collapsed overlay: one line with what matters now. Click it to open back up. */
+function MiniBody({ onOpen }: { onOpen: () => void }) {
+  const v = shown.value;
+  useTick(true, 15_000);
+  const now = serverNow();
+  if (!v) return <button class="mini" type="button" onClick={onOpen}><span class="grow">Not in a queue</span><span class="muted small">Open</span></button>;
+  if (v.role === 'leader') {
+    const s = v.state;
+    const free = freeSlots(s).length, waiting = waitingLine(s).length, called = calledEntries(s).length;
+    const due = seatedEntries(s).filter((e) => e.trainingMin && e.seatedAt && e.seatedAt + e.trainingMin * 60_000 < now).length;
+    return (
+      <div class="mini">
+        <button class="mini__txt grow" type="button" title="Open the overlay" onClick={onOpen}>{`${free} open · ${waiting} waiting`}{called ? ` · ${called} called` : ''}{due ? <span class="late">{` · ${due} time up`}</span> : null}</button>
+        {free > 0 && waiting > 0 && <button class="b b--acc" type="button" onClick={() => callNextAndCopy()}>Call next</button>}
+      </div>
+    );
+  }
+  const e = v.state.me;
+  if (e?.state === 'called') return (
+    <div class="mini mini--hot">
+      <button class="mini__txt grow" type="button" onClick={onOpen}>You’re called!</button>
+      {e.ack ? <span class="small">On my way ✓</span> : <button class="b b--dark" type="button" onClick={() => act({ a: 'ack' })}>On my way</button>}
+    </div>
+  );
+  const txt = !e ? 'Not in line' : e.state === 'waiting' ? `#${v.state.myPos} in line${v.state.myEta ? ` · ${etaLabel(v.state.myEta, now)}` : ''}` : 'In the party';
+  return <button class="mini" type="button" onClick={onOpen}><span class="grow">{txt}</span><span class="muted small">Open</span></button>;
 }
 
 function Stale() {
@@ -438,7 +484,7 @@ function PartyList({ v }: { v: MemberView }) {
         <div class={`list-row${e.me ? ' list-row--me' : ''}`}>
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
-          <span class="want-tag">{e.want ?? 'Any'}</span>
+          {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
           <span class="muted small">{shortDur(now - e.joinedAt)}{e.eta ? ` · ${etaLabel(e.eta, now)}` : ''}</span>
         </div>
       ))}
@@ -523,7 +569,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           return (
             <div key={sl.id} {...dropProps(sl.id, null, null)}>
               <span class="r__edge r__edge--open" />
-              <div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Open · ${line.filter((e) => wantsSlot(e, sl)).length} waiting for it · ${subscribers} subscribed`}</div></div>
+              <div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Open · ${line.filter((e) => wantsSlot(e, sl)).length} waiting`}</div></div>
               <button class="b b--out" type="button" title="Someone not from the queue is in this spot" onClick={() => act({ a: 'seat_random', slotId: sl.id })}>+ Random</button>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
                 : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
@@ -551,7 +597,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
+            <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}</div><div class="r__meta">{!isMe && !isLead && <OverlayDot userId={h.userId} hand short />}{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
@@ -566,7 +612,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             ) : (
               <button class={`r__right r__time${due ? ' late' : ''}`} type="button" title="Set or extend the expected training time"
                 onClick={() => { const t = !(open && sub === 'time'); setMenuFor(t ? h.id : null); setSub(t ? 'time' : null); }}>
-                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${isLead ? 'Leader · ' : ''}${inFor} · set time`}
+                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${inFor} · set time`}
               </button>
             )}
             {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Cover: someone fills this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
@@ -610,9 +656,9 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <Icon name="grip" small class="grip" />
           <span class="list-row__n">{i + 1}</span>
-          <span class="grow ellipsis"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand />
-          <span class="want-tag">{e.want ?? 'Any'}</span>
-          <span class="muted small" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
+          <span class="grow lname"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand short />
+          {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
+          <span class="muted small nowrap" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>
       ))}

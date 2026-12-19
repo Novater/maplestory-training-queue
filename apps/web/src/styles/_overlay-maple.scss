@@ -264,3 +264,32 @@ body { font-size: 12px; line-height: 15px; }
 
 .wi { display: inline-flex; gap: 3px; flex: none; }
 .wi .b { padding: 0 6px; min-width: 0; font-family: ui-monospace, monospace; text-transform: none; }
+
+// Party rows: the name shrinks (with …) before the presence badge or timer does.
+.r__name { display: flex; align-items: center; min-width: 0; gap: 0; }
+.r__name > .copyname { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+.r__name > .copyname { white-space: nowrap; text-overflow: ellipsis; display: inline-flex; }
+.r__name .ovdot { flex: none; margin-left: 4px; }
+.r__right { flex: none; }
+.copyname__t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copyname__icon { flex: none; }
+// Long text wraps instead of hiding behind "…" (names still truncate).
+.r__meta { white-space: normal; overflow: visible; text-overflow: clip; }
+.r__meta .ovdot { margin: 0 4px 0 0; vertical-align: 1px; }
+.list-row .lname { min-width: 56px; overflow: hidden; }
+.list-row .lname .copyname { max-width: 100%; }
+.list-row .ovdot, .list-row .want-tag, .list-row .nowrap { flex: none; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+.r--open .r__name, .r:has(.r__edge--open) .r__name { white-space: normal; }
+.list-row { min-width: 0; }
+.list-row .ib { flex: none; }
+.list-row { gap: 5px; }
+
+// Collapsed overlay: one line.
+.ov--mini .ov__body { padding: 3px 5px; }
+.mini { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; padding: 0; font: inherit; font-size: 11px; font-weight: 700; color: inherit; text-align: left; cursor: pointer; min-height: 22px; }
+.mini__txt { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mini .b { flex: none; }
+.mini--hot { background: #fff3c4; border-radius: 3px; padding: 0 4px; }
+.mini .late { color: #c5221f; }
+body.pip .ov.ov--mini { min-height: 0; }

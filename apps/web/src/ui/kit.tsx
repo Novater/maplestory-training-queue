@@ -234,8 +234,8 @@ import { appUsers, copyCmd, copyName, overlayUsers } from '../lib/store';
  * For the leader: can this player see alerts right now? overlay (green), app open (blue),
  * offline (grey: whisper them), or added by hand (not on the app).
  */
-export function OverlayDot({ userId, hand }: { userId: string | null; hand?: boolean }) {
-  if (!userId) return hand ? <span class="ovdot ovdot--hand" title="Added by hand: not on the app, so no alerts. Whisper them in game.">not on app</span> : null;
+export function OverlayDot({ userId, hand, short }: { userId: string | null; hand?: boolean; short?: boolean }) {
+  if (!userId) return hand ? <span class="ovdot ovdot--hand" title="Added by hand: not on the app, so no alerts. Whisper them in game.">{short ? 'no app' : 'not on app'}</span> : null;
   if (overlayUsers.value.has(userId)) return <span class="ovdot" title="Has the overlay open on this queue">overlay</span>;
   if (appUsers.value.has(userId)) return <span class="ovdot ovdot--app" title="Has the site open, so they get alerts, but not the overlay">app</span>;
   return <span class="ovdot ovdot--off" title="Nothing open right now: they won't see alerts. Whisper them in game.">offline</span>;
@@ -271,7 +271,7 @@ export function WhisperInvite({ ign, web }: { ign: string; web?: boolean }) {
 export function CopyName({ ign, children }: { ign: string; children?: preact.ComponentChildren }) {
   return (
     <button type="button" class="copyname" title={`Click to copy “${copyCmd(ign)}”`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}
-      onMouseDown={(e) => e.stopPropagation()}>{children ?? ign}<Icon name="copy" small class="copyname__icon" /></button>
+      onMouseDown={(e) => e.stopPropagation()}><span class="copyname__t">{children ?? ign}</span><Icon name="copy" small class="copyname__icon" /></button>
   );
 }
 
