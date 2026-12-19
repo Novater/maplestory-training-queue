@@ -159,3 +159,43 @@ a { color: #1f63b5; }
   box-shadow: inset 1px 1px 0 #f7f5f0, inset -1px -1px 0 #cfcabe; }
 .list-row + .list-row, .party-row + .party-row { margin-top: 3px; }
 .list-row .ib, .party-row .ib { width: 22px; height: 22px; color: $ink2; }
+
+// Compact: keep the window look, but dense enough to sit beside the game.
+body { font-size: 12px; line-height: 15px; }
+.ov { border-width: 2px; border-radius: 7px; }
+.ov__bar { height: 22px; margin: 2px 2px 0; padding: 0 2px 0 6px; }
+.ov__title { font-size: 10px; letter-spacing: 1px; }
+.ov__bar .ib { width: 16px; height: 16px; }
+.ov__bar .ib .icon { width: 10px; height: 10px; }
+.ov__body { padding: 5px 6px 6px; gap: 4px; }
+.ov__sec { font-size: 10px; margin-top: 1px; }
+.ov__sec > span:first-child { padding: 1px 7px 1px; font-size: 10px; border-radius: 4px 4px 0 0; }
+.ov__sec > span + span { padding-bottom: 2px; }
+.r { min-height: 0; padding: 2px 4px; gap: 5px; }
+.r__name { font-size: 11px; line-height: 14px; }
+.r__meta { font-size: 10px; line-height: 12px; }
+.r__right { font-size: 10px; }
+.r__edge { width: 3px; }
+.list-row, .party-row { min-height: 0; padding: 1px 4px; font-size: 11px; }
+.list-row + .list-row, .party-row + .party-row { margin-top: 2px; }
+.list-row .ib, .party-row .ib, .r .ib { width: 18px; height: 18px; }
+.r .ib .icon, .list-row .ib .icon { width: 12px; height: 12px; }
+.b { height: 20px; padding: 0 6px; font-size: 9.5px; letter-spacing: 0.2px; border-radius: 3px; }
+.b:has(.b__key) { min-height: 22px; padding: 1px 6px; line-height: 10px; }
+.b__key { font-size: 8.5px; line-height: 9px; }
+.brow { gap: 4px; }
+.pill { height: 16px; font-size: 10px; padding: 0 5px; }
+.pos-big b { font-size: 22px; line-height: 26px; }
+.called { padding: 3px 5px; gap: 3px; }
+.banner { margin: -5px -6px 0; padding: 5px 6px; gap: 4px; }
+.banner__title { font-size: 13px; line-height: 17px; }
+.cd { font-size: 16px; }
+.toggle-row { height: 20px; font-size: 11px; }
+.ov__browserbar { padding: 3px 6px; font-size: 11px; margin: 2px 2px 0; }
+.ov__foot { margin: 0 2px 2px; padding: 2px 4px; }
+.ov__coin { width: 12px; height: 12px; }
+.ov__me { height: 16px; font-size: 11px; padding: 0 6px; }
+.ov__foot-tag { font-size: 9px; }
+.move-select--compact { height: 20px; font-size: 10px; }
+.mdc-text-field--outlined { height: 36px !important; }
+.select { height: 30px; font-size: 12px; }
