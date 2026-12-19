@@ -55,6 +55,10 @@ export const waitingLine = (s: QueueState): Entry[] =>
     .filter((e) => e.state === 'waiting')
     .sort((a, b) => a.order - b.order || a.joinedAt - b.joinedAt);
 
+/** Party members in a spot (a leader can be in the party without one). */
+export const seatedEntries = (s: QueueState): Entry[] =>
+  Object.values(s.entries).filter((e) => e.state === 'party' && !!e.slotId);
+
 export const partyEntries = (s: QueueState): Entry[] =>
   Object.values(s.entries).filter((e) => e.state === 'party');
 
@@ -191,7 +195,7 @@ function autoCall(s: QueueState, now: number, effects: Effect[]) {
 
 /** Seats in this queue plus other queues on the channel, for one guild. */
 function guildSeats(s: QueueState, guild: string, ctx: EngineCtx, excludeEntry?: string) {
-  const here = partyEntries(s).filter(
+  const here = seatedEntries(s).filter(
     (e) => e.id !== excludeEntry && e.guild && e.guild.toLowerCase() === guild.toLowerCase(),
   ).length;
   return here + (ctx.guildSeatsElsewhere ? ctx.guildSeatsElsewhere(guild) : 0);
@@ -203,7 +207,7 @@ export function createQueue(
   id: string,
   leader: Profile,
   preset: MapPreset,
-  opts: { world: string; channel: number; note?: string; graceSec?: number; guildLimit?: number | null },
+  opts: { world: string; channel: number; note?: string; graceSec?: number; guildLimit?: number | null; leaderTakesSpot?: boolean },
   ctx: EngineCtx,
 ): QueueState {
   const now = ctx.now;
@@ -225,7 +229,7 @@ export function createQueue(
   };
   const leaderEntry = blankEntry(`u:${leader.userId}`, leader, now, 0);
   leaderEntry.state = 'party';
-  leaderEntry.slotId = 's1';
+  leaderEntry.slotId = opts.leaderTakesSpot === false ? null : 's1';
   leaderEntry.seatedAt = now;
   const s: QueueState = {
     id,
@@ -247,7 +251,7 @@ export function createQueue(
 // ---------- applying an action ----------
 
 const LEADER_ONLY = new Set<Action['a']>([
-  'call_next', 'seat', 'seat_random', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
+  'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'set_status', 'update',
   'transfer_leader', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
@@ -338,6 +342,27 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       e.seatedAt = now;
       e.calledSlot = null;
       log(s, now, `${lIgn} seated ${e.ign} in ${slot.tag}${e.fill ? ' (fill)' : ''}`);
+      break;
+    }
+
+    case 'leader_spot': {
+      const lead = entryOfUser(s, s.leaderId);
+      if (!lead || lead.state !== 'party') return fail('not_party');
+      if (act.slotId === null) {
+        if (!lead.slotId) break;
+        const tag = s.slots[lead.slotId]?.tag ?? 'their spot';
+        lead.slotId = null;
+        log(s, now, `${lIgn} stepped out of ${tag} and stays in the party`);
+        autoCall(s, now, effects);
+        break;
+      }
+      const to = s.slots[act.slotId];
+      if (!to) return fail('bad_slot');
+      if (lead.slotId === to.id) break;
+      if (slotHolder(s, to.id)) return fail('slot_taken');
+      if (to.reservedGuild && (!lead.guild || lead.guild.toLowerCase() !== to.reservedGuild.toLowerCase())) return fail('slot_reserved');
+      lead.slotId = to.id;
+      log(s, now, `${lIgn} took ${to.tag}`);
       break;
     }
 

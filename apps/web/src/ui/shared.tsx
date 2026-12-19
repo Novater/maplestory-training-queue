@@ -13,6 +13,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const [mapId, setMapId] = useState(maps.value[0]?.id ?? '');
   const [channel, setChannel] = useState('1');
   const [note, setNote] = useState('');
+  const [takesSpot, setTakesSpot] = useState(true);
   const [busy, setBusy] = useState(false);
   const ch = Number(channel);
   const chOk = Number.isInteger(ch) && ch >= 1 && ch <= LIMITS.channelMax;
@@ -21,7 +22,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const submit = async () => {
     if (!chOk || !mapId) return;
     setBusy(true);
-    const id = await createQueue(mapId, ch, note);
+    const id = await createQueue(mapId, ch, note, takesSpot);
     setBusy(false);
     if (id) onCreated(id);
   };
@@ -40,6 +41,10 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
       {map && <p class="small muted">Slots from the preset: {map.slots.map((s) => s.tag).join(' · ')}. You can change them after opening.</p>}
       <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
       {dupe && <p class="field__error">{dupe.leaderIgn} already has an open queue for this map on Ch {ch}.</p>}
+      <div role="radiogroup" aria-label="Your place in the party">
+        <label class="radio-row"><input type="radio" name="spot" checked={takesSpot} onChange={() => setTakesSpot(true)} /><span>I’m training in one of the spots</span></label>
+        <label class="radio-row"><input type="radio" name="spot" checked={!takesSpot} onChange={() => setTakesSpot(false)} /><span>I’m in the party but not in a spot <span class="small muted">(e.g. buffing)</span></span></label>
+      </div>
       <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. level 50+, no leech, rotate every 30 min" grabsFocus={overlay} />
     </Dialog>
   );
@@ -195,3 +200,17 @@ export function SeatDialog({ entry, state, onClose, overlay }: { entry: Entry; s
     </Dialog>
   );
 }
+
+/** For a leader in the party without a spot: take a free one. */
+export function TakeSpot({ s, compact }: { s: QueueState; compact?: boolean }) {
+  const free = freeSlots(s);
+  if (!free.length) return <span class="small muted">No free spot</span>;
+  return (
+    <select class={compact ? 'select move-select move-select--compact' : 'select move-select'} style={{ width: 'auto' }} aria-label="Take a spot" value=""
+      onChange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) act({ a: 'leader_spot', slotId: v }); }}>
+      <option value="">Take a spot…</option>
+      {free.map((x) => <option value={x.id}>{x.tag}</option>)}
+    </select>
+  );
+}
+

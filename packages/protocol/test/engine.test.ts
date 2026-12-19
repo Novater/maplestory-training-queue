@@ -262,6 +262,33 @@ describe('claiming a hand-added entry', () => {
   });
 });
 
+describe('leader in the party without a spot', () => {
+  it('can open without a spot, take one later, and step out again', () => {
+    let s = createQueue('q2', prof('lead', 'Brightvane'), preset, { world: 'Classic', channel: 4, leaderTakesSpot: false }, ctx());
+    expect(e(s, 'lead')).toMatchObject({ state: 'party', slotId: null });
+    expect(freeSlots(s)).toHaveLength(3);
+    expect(memberView(s, { userId: 'x', watchParty: true, isSubscriber: false, now: t }).counts).toMatchObject({ party: 0, extra: 1 });
+    s = run(s, 'lead', { a: 'leader_spot', slotId: 's3' }).state;
+    expect(e(s, 'lead').slotId).toBe('s3');
+    expect(err(s, 'lead', { a: 'leader_spot', slotId: 's3' })).toBe('ok');
+    s = run(s, 'lead', { a: 'leader_spot', slotId: null }).state;
+    expect(e(s, 'lead').slotId).toBeNull();
+    expect(e(s, 'lead').seatedAt).not.toBeNull();
+  });
+  it("doesn't count toward the guild limit or block a spot", () => {
+    let s = createQueue('q3', prof('lead', 'Brightvane'), preset, { world: 'Classic', channel: 4, leaderTakesSpot: false }, ctx());
+    s = run(s, 'a', { a: 'join' }, {}, 'Brightvane').state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect(run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state.entries['u:a'].state).toBe('party');
+  });
+  it('only the leader can change it, and only into a free spot', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state; // a called to s2
+    expect(err(s, 'a', { a: 'leader_spot', slotId: null })).toBe('not_leader');
+    expect(err(s, 'lead', { a: 'leader_spot', slotId: 's2' })).toBe('slot_taken');
+  });
+});
+
 describe('randoms', () => {
   it('fills an open slot with a placeholder that blocks calls and can be removed', () => {
     let s = run(q(), 'lead', { a: 'seat_random', slotId: 's2' }).state;

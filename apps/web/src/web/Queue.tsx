@@ -1,10 +1,10 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, partyEntries, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
+import { calledEntries, entryOfUser, seatedEntries, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, closeQueue, me, openQueue, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
 import { Button, Countdown, Icon, IconButton, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog } from '../ui/shared';
+import { AddPlayerDialog, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 
 export function QueuePage({ id }: { id: string }) {
@@ -58,8 +58,10 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const [dragId, setDragId] = useState<string | null>(null);
   const [lineDrag, setLineDrag] = useState<string | null>(null);
   const slots = sortedSlots(s);
-  const party = partyEntries(s).length;
+  const party = seatedEntries(s).length;
   const called = calledEntries(s).length;
+  const me = entryOfUser(s, s.leaderId);
+  const noSpot = me?.state === 'party' && !me.slotId;
   const line = waitingLine(s);
   const free = slots.length - party - called;
   const st = s.settings;
@@ -90,6 +92,12 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <Button icon="arrow" onClick={() => act({ a: 'call_next' })} disabled={!free || !line.length} title="N in the overlay">Call next</Button>
               <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
             </div>
+            {noSpot && (
+              <div class="your-queue" style={{ marginBottom: 0 }}>
+                <div class="grow"><b style={{ fontWeight: 500 }}>You’re in the party without a spot</b><div class="small muted">All {slots.length} spots are free for the queue.</div></div>
+                <TakeSpot s={s} />
+              </div>
+            )}
             <p class="small muted" style={{ marginTop: '-8px' }}>Drag a seated player onto another spot to move them, or onto someone to swap.</p>
             <div class="slots">
               {slots.map((sl) => (
@@ -218,6 +226,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         </div>
       )}
       <MoveTo s={s} holder={holder} />
+      {isLeader && <Button kind="text" onClick={() => act({ a: 'leader_spot', slotId: null })} title="Stay in the party but free this spot for the queue">Step out of my spot</Button>}
       {!isLeader && !holder.fill && holder.userId && (
         <Button kind="text" onClick={() => { if (confirm(`Make ${holder.ign} the leader? You lose the leader controls.`)) act({ a: 'transfer_leader', entryId: holder.id }); }}>Make leader</Button>
       )}
@@ -380,7 +389,7 @@ export function WhosTraining({ v, openByDefault = false }: { v: MemberView; open
   return (
     <section class="card" aria-label="Who’s training">
       <button type="button" class="collapse-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called}</span>
+        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called + (v.counts.extra ?? 0)}</span>
         <Icon name={open ? 'up' : 'down'} small />
       </button>
       {open && rows.map((m) => (

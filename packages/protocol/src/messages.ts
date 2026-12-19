@@ -16,6 +16,8 @@ export type Action =
   | { a: 'call_next'; slotId?: string }
   | { a: 'ack' }
   | { a: 'seat'; entryId: string; slotId?: string }
+  /** Leader takes a free spot (slotId) or steps out of theirs and stays in the party (null). */
+  | { a: 'leader_spot'; slotId: string | null }
   /** Mark an open slot as taken by a random (someone not from the queue). */
   | { a: 'seat_random'; slotId: string }
   /** Move a seated player to another slot; swaps if someone is seated there. */

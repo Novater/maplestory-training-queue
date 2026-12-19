@@ -1,7 +1,7 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, freeSlots, partyEntries, slotHolder, sortedSlots, waitingLine } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { codeSignIn, getProviders, type MeInfo } from '../lib/api';
@@ -11,7 +11,7 @@ import {
   serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { Icon, TextField, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, RemoveDialog, SeatDialog } from '../ui/shared';
+import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -305,7 +305,7 @@ function PartyList({ v }: { v: MemberView }) {
   return (
     <section aria-label="Who’s training">
       <button class="toggle-row" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called}</span>
+        <span class="grow" style={{ textAlign: 'left' }}>Who’s training · {v.counts.party + v.counts.called + (v.counts.extra ?? 0)}</span>
         <Icon name={open ? 'up' : 'down'} small />
       </button>
       {open && rows.map((p) => (
@@ -323,9 +323,11 @@ function PartyList({ v }: { v: MemberView }) {
 function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subscribers: number; expanded: boolean; setDlg: (d: Dlg) => void }) {
   const slots = sortedSlots(s);
   const line = waitingLine(s);
-  const party = partyEntries(s).length;
+  const party = seatedEntries(s).length;
   const called = calledEntries(s);
   const free = freeSlots(s);
+  const lead = entryOfUser(s, s.leaderId);
+  const noSpot = lead?.state === 'party' && !lead.slotId;
   useTick(called.length > 0);
   const now = serverNow();
   const canCall = free.length > 0 && line.length > 0;
@@ -358,6 +360,13 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   return (
     <>
       <div class="ov__sec"><span>Slots</span><span>{party} seated · {called.length} called · {free.length} open</span></div>
+      {noSpot && (
+        <div class="r">
+          <span class="r__edge" />
+          <div class="r__main"><div class="r__name">{lead!.ign} (you)</div><div class="r__meta">Leader · in the party, no spot</div></div>
+          <TakeSpot s={s} compact />
+        </div>
+      )}
       {slots.map((sl) => {
         const h = slotHolder(s, sl.id);
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
@@ -399,6 +408,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             ) : (
               <span class="r__right">{isMe ? `Leader · ${inFor}` : <>{inFor}{h.trainingMin ? <span class="muted"> / {plannedLabel(h.trainingMin)}</span> : null}</>}</span>
             )}
+            {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => act({ a: 'leader_spot', slotId: null })}>Step out</button>}
             {!isMe && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party" onClick={() => setDlg({ k: 'remove', e: h })}><Icon name="person-remove" small /></button>}
           </div>
         );

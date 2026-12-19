@@ -113,7 +113,8 @@ export interface MemberView {
   status: QueueStatus;
   settings: QueueSettings;
   leaderIgn: string;
-  counts: { slots: number; party: number; called: number; waiting: number };
+  /** party: seated in a spot; extra: in the party without a spot (e.g. a leader who buffs). */
+  counts: { slots: number; party: number; called: number; waiting: number; extra: number };
   me: Entry | null;
   /** 1-based place in the waiting line, or null. */
   myPos: number | null;

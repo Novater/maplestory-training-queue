@@ -95,8 +95,8 @@ export class QueueObject extends DurableObject<Env> {
     const url = new URL(req.url);
     if (url.pathname === '/init' && req.method === 'POST') {
       if (this.state) return new Response('exists', { status: 409 });
-      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string };
-      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note }, { now: Date.now(), newId: () => randomId(8) });
+      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string; leaderTakesSpot?: boolean };
+      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note, leaderTakesSpot: b.leaderTakesSpot !== false }, { now: Date.now(), newId: () => randomId(8) });
       this.v = 1;
       this.save(null, s);
       this.state = s;

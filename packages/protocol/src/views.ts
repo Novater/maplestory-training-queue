@@ -1,4 +1,4 @@
-import { activePing, calledEntries, entryOfUser, handAddedEntry, leaderIgnOf, partyEntries, waitingLine } from './engine';
+import { activePing, calledEntries, entryOfUser, handAddedEntry, leaderIgnOf, partyEntries, seatedEntries, waitingLine } from './engine';
 import type { MemberView, PartyMember, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
@@ -20,7 +20,7 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
       job: e.job,
       level: e.level,
       guild: e.guild,
-      slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : '',
+      slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : 'in party, no spot',
       seatedAt: e.seatedAt,
       trainingMin: e.trainingMin,
       fill: e.fill,
@@ -47,7 +47,8 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
 export function memberView(s: QueueState, v: ViewerCtx): MemberView {
   const me = entryOfUser(s, v.userId) ?? null;
   const line = waitingLine(s);
-  const party = partyEntries(s).length;
+  const party = seatedEntries(s).length;
+  const extra = partyEntries(s).length - party;
   const called = calledEntries(s).length;
   const ping = activePing(s, v.now);
   let pingFor: MemberView['ping'] = null;
@@ -64,7 +65,7 @@ export function memberView(s: QueueState, v: ViewerCtx): MemberView {
     settings: s.settings,
     leaderIgn: leaderIgnOf(s),
     claim: handAdded ? { state: handAdded.state, pos: handAdded.state === 'waiting' ? line.findIndex((e) => e.id === handAdded.id) + 1 : null } : null,
-    counts: { slots: Object.keys(s.slots).length, party, called, waiting: line.length },
+    counts: { slots: Object.keys(s.slots).length, party, called, waiting: line.length, extra },
     me,
     myPos: me && me.state === 'waiting' ? line.findIndex((e) => e.id === me.id) + 1 : null,
     myCalledTag: me && me.state === 'called' && me.calledSlot ? s.slots[me.calledSlot]?.tag ?? null : null,
@@ -84,7 +85,7 @@ export function summary(s: QueueState): QueueSummary {
     leaderIgn: leaderIgnOf(s),
     status: s.status,
     slots: Object.keys(s.slots).length,
-    party: partyEntries(s).length,
+    party: seatedEntries(s).length,
     waiting: waitingLine(s).length,
     updatedAt: s.updatedAt,
   };
@@ -94,7 +95,7 @@ export function summary(s: QueueState): QueueSummary {
 export function guildSeatCounts(s: QueueState): Record<string, number> {
   const out: Record<string, number> = {};
   if (s.status === 'closed') return out;
-  for (const e of partyEntries(s)) {
+  for (const e of seatedEntries(s)) {
     if (!e.guild) continue;
     const g = e.guild.toLowerCase();
     out[g] = (out[g] ?? 0) + 1;

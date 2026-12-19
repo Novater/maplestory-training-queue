@@ -123,3 +123,4 @@ body.pip .ov { border-radius: 0; border: 0; max-width: none; margin: 0; }
 .list-row--drop { outline: 2px dashed #8ab4f8; outline-offset: 1px; border-radius: 4px; background: rgba(138, 180, 248, 0.15); }
 .b:has(.b__key) { height: auto; min-height: 32px; padding: 4px 10px; flex-direction: column; gap: 0; line-height: 14px; }
 .b__key { font-size: 10px; font-weight: 400; letter-spacing: 0.3px; text-transform: none; opacity: 0.8; }
+.move-select--compact { height: 28px; font-size: 11px; padding: 0 4px; width: auto; }
