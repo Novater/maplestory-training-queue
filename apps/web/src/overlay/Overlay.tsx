@@ -544,14 +544,10 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
         const open = menuFor === h.id;
         const due = !!(h.trainingMin && h.seatedAt && leftLabel(h.seatedAt + h.trainingMin * 60_000, now).late);
-        const toggle = (e: MouseEvent) => {
-          if ((e.target as HTMLElement).closest('button, select, a')) return; // buttons in the row do their own thing
-          setMenuFor(open ? null : h.id); setSub(null);
-        };
         return (
           <Fragment key={sl.id}>
-          <div {...dropProps(sl.id, h.id, h.state)} class={`${dropProps(sl.id, h.id, h.state).class} r--tap${open ? ' r--open' : ''}${due ? ' r--due' : ''}`} onClick={toggle}
-            draggable title="Tap for options · drag onto another spot to move or swap"
+          <div {...dropProps(sl.id, h.id, h.state)} class={`${dropProps(sl.id, h.id, h.state).class}${open ? ' r--open' : ''}${due ? ' r--due' : ''}`}
+            draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
             <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
@@ -567,16 +563,20 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
                 <button class="b b--out" type="button" onClick={() => act({ a: 'release_fill', entryId: h.id })}>Release</button>
               </>
             ) : (
-              <span class={`r__right${due ? ' late' : ''}`}>{h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${isLead ? 'Leader · ' : ''}${inFor}`}</span>
+              <button class={`r__right r__time${due ? ' late' : ''}`} type="button" title="Set or extend the expected training time"
+                onClick={() => { const t = !(open && sub === 'time'); setMenuFor(t ? h.id : null); setSub(t ? 'time' : null); }}>
+                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${isLead ? 'Leader · ' : ''}${inFor} · set time`}
+              </button>
             )}
-            <Icon name={open ? 'up' : 'down'} small />
+            {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Cover: someone fills this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
+            {!isLead && !h.covering && <button class={`ib${open && sub === 'swap' ? ' ib--on' : ''}`} type="button" aria-label={`Swap ${h.ign} out`} title="Swap out for someone (or drag someone from the line onto this row)"
+              onClick={() => { const t = !(open && sub === 'swap'); setMenuFor(t ? h.id : null); setSub(t ? 'swap' : null); }}><Icon name="swap" small /></button>}
+            {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next (undo for 5 seconds)" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
+            {(isMe || (owner && !isLead && h.userId && !h.fill)) && <button class={`ib${open && sub === null ? ' ib--on' : ''}`} type="button" aria-label={`More for ${h.ign}`} title="More"
+              onClick={() => { const t = !(open && sub === null); setMenuFor(t ? h.id : null); setSub(null); }}><Icon name="more" small /></button>}
           </div>
-          {open && (
+          {open && sub === null && (
             <div class="row-menu">
-              {!h.covering && <button class={`b ${sub === 'time' ? 'b--you' : 'b--out'}`} type="button" onClick={() => setSub(sub === 'time' ? null : 'time')}>Time</button>}
-              {!h.covering && !h.fill && <button class="b b--out" type="button" onClick={() => { setMenuFor(null); setDlg({ k: 'cover', e: h }); }}>Cover</button>}
-              {!isLead && !h.covering && <button class={`b ${sub === 'swap' ? 'b--you' : 'b--out'}`} type="button" onClick={() => setSub(sub === 'swap' ? null : 'swap')}>Swap</button>}
-              {!isLead && !h.covering && <button class="b b--err" type="button" onClick={() => { setMenuFor(null); removeAndCall(s, h); }}>Remove</button>}
               {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_spot', slotId: null }); }}>Step out</button>}
               {owner && !isLead && h.userId && !h.fill && (
                 <>
