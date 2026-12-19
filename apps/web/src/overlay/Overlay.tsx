@@ -101,10 +101,11 @@ export function Overlay() {
       const el = panel.current;
       if (!el) return;
       try {
-        const mh = el.style.minHeight;
-        el.style.minHeight = '0px';
+        // Measure at the width the window is about to have: a 250px-wide view wraps more and is taller.
+        const mh = el.style.minHeight, ow = el.style.width;
+        el.style.minHeight = '0px'; el.style.width = `${w}px`;
         const h = Math.ceil(el.getBoundingClientRect().height) + 2;
-        el.style.minHeight = mh;
+        el.style.minHeight = mh; el.style.width = ow;
         lastFit = Date.now();
         host.resizeTo(w + (host.outerWidth - host.innerWidth), Math.min(host.screen.availHeight - 40, h) + (host.outerHeight - host.innerHeight));
       } catch { /* a normal tab can't be resized */ }
@@ -503,14 +504,16 @@ function PartyList({ v }: { v: MemberView }) {
       })}
       <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line</span><span>{b.line.length} waiting</span></div>
       {b.line.length === 0 && <p class="small muted">Nobody waiting.</p>}
+      <div class="line-scroll">
       {b.line.map((e, i) => (
-        <div class={`list-row${e.me ? ' list-row--me' : ''}`}>
+        <div class={`list-row${e.me ? ' list-row--me' : ''}`} ref={e.me ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
           {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
           <span class="muted small">{shortDur(now - e.joinedAt)}{e.eta ? ` · ${etaLabel(e.eta, now)}` : ''}</span>
         </div>
       ))}
+      </div>
     </>
   );
 }
@@ -670,7 +673,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
       <div class="ov__sec" style={{ marginTop: '4px' }}><span>Waiting line</span><span>{line.length} waiting</span></div>
       {line.length > 0 && <p class="small muted drag-hint">Drag up or down to reorder, or onto a spot to seat or swap them in.</p>}
       {line.length === 0 && <p class="small muted">Nobody waiting.</p>}
-      {line.slice(0, 8).map((e, i) => (
+      <div class="line-scroll">
+      {line.map((e, i) => (
         <div key={e.id} class={`list-row${lineOver === i ? ' list-row--drop' : ''}`} draggable title="Drag up or down to reorder"
           onDragStart={(ev: DragEvent) => { ev.dataTransfer?.setData('text/plain', e.id); setLineDrag(e.id); }}
           onDragEnd={() => { setLineDrag(null); setLineOver(null); }}
@@ -685,7 +689,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>
       ))}
-      {line.length > 8 && <p class="small muted">+{line.length - 8} more</p>}
+      </div>
       <div class="brow">
         <button class="b b--acc" type="button" disabled={!canCall} onClick={() => callNextAndCopy()}>Call next<Key k="N" /></button>
         <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player<Key k="A" /></button>
