@@ -17,6 +17,13 @@ export function SignIn() {
 
   useEffect(() => { void getProviders().then(setProviders).catch(() => setProviders({ google: false, discord: false, dev: false })); }, []);
   const norm = normalizeInvite(code);
+  // An invite link (…/?invite=CODE) signs in with one click: submit it straight away,
+  // and take the code out of the address bar.
+  useEffect(() => {
+    if (!params.get('invite')) return;
+    history.replaceState(null, '', location.pathname);
+    if (norm) void submit();
+  }, []);
   const codeError = code && code.replace(/[\s-]/g, '').length >= INVITE_LEN && !norm ? 'Codes use letters and digits, without 0, O, 1, I or L.' : null;
 
   const submit = async () => {

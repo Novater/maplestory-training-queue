@@ -4,6 +4,9 @@ import { api, getMaps } from '../lib/api';
 import { errText, maps, toast } from '../lib/store';
 import { Button, IconButton, Select, TextField, clockTime } from '../ui/kit';
 
+/** One-click invite: opening it signs the player in (and, for a one-use code, keeps working as their sign-in link). */
+const inviteLink = (code: string) => `${location.origin}/?invite=${code}`;
+
 interface Invite { code: string; usesLeft: number; expiresAt: number; grantsAdmin: number }
 
 export function Admin() {
@@ -16,8 +19,8 @@ export function Admin() {
   const make = async () => {
     try {
       const r = await api<Invite>('/api/admin/invites', { method: 'POST', json: { uses: Number(uses), days: Number(days), admin } });
-      await navigator.clipboard?.writeText(r.code).catch(() => undefined);
-      toast(`Invite ${r.code} created and copied.`);
+      await navigator.clipboard?.writeText(inviteLink(r.code)).catch(() => undefined);
+      toast(`Invite link copied. Send it to the player privately.`);
       load();
     } catch (e) { toast(errText(e)); }
   };
@@ -32,13 +35,19 @@ export function Admin() {
               <div class="grow"><TextField label="Days valid" type="number" value={days} onInput={setDays} min={1} max={90} /></div>
             </div>
             <label class="radio-row"><input type="checkbox" checked={admin} onChange={() => setAdmin(!admin)} /><span>Makes the player an admin</span></label>
-            <Button type="submit">Create invite</Button>
+            <Button type="submit">Create invite link</Button>
+            <p class="small muted">The link is copied for you. Opening it signs the player in. For a one-use invite, the same link (or its code) is their sign-in key on any device, so they can bookmark it.</p>
           </form>
           <table class="table">
-            <thead><tr><th>Code</th><th>Uses left</th><th>Expires</th></tr></thead>
+            <thead><tr><th>Code</th><th>Uses left</th><th>Expires</th><th /></tr></thead>
             <tbody>
               {invites.map((i) => (
-                <tr><td class="mono"><b>{i.code}</b>{i.grantsAdmin ? ' · admin' : ''}</td><td>{i.usesLeft}</td><td>{new Date(i.expiresAt).toLocaleDateString()} {clockTime(i.expiresAt)}</td></tr>
+                <tr>
+                  <td class="mono"><b>{i.code}</b>{i.grantsAdmin ? ' · admin' : ''}</td>
+                  <td>{i.usesLeft}</td>
+                  <td>{new Date(i.expiresAt).toLocaleDateString()} {clockTime(i.expiresAt)}</td>
+                  <td>{i.usesLeft > 0 && <Button kind="text" onClick={() => void navigator.clipboard?.writeText(inviteLink(i.code)).then(() => toast('Invite link copied.'))}>Copy link</Button>}</td>
+                </tr>
               ))}
             </tbody>
           </table>

@@ -74,6 +74,8 @@ Cloudflare pulls the code from GitHub and deploys on every push to `main`. No Gi
 
 ## Signing in with codes
 
+**Invite links.** On the Admin page, **Create invite link** copies a link like `https://<app>/?invite=K7Q2XMPA`. Opening it signs the player straight in. For a one-use invite, the same link also signs them in on any other device, so they can bookmark it. Each invite in the list has a **Copy link** button.
+
 - **One-use invite (the default):** the player types the code once to join. From then on, the same code is their sign-in key on any device, including the overlay app.
 - **Shared invite (more than one use):** each player who joins with it gets their own new key, shown once to save.
 - **Lost keys:**
