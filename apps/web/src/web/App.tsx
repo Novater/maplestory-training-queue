@@ -36,7 +36,7 @@ function TopBar() {
       <a href="/" class="appbar__title" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}>Training queue</a>
       <span class="grow" />
       {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
-      <Button kind="text" class="on-bar" onClick={() => setChoose(true)} title="Show the queue on top of the game">Overlay</Button>
+      <Button kind="text" class="on-bar" onClick={() => (m.overlayDownloadUrl ? setChoose(true) : void openOverlayWindow())} title="Show the queue in a small window on top of the game">Overlay</Button>
       {m.profile && (
         <a class="appbar__me" href="/profile" title="Your profile">
           <span class="avatar">{m.profile.ign[0]}</span>
