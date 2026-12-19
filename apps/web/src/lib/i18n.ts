@@ -53,6 +53,8 @@ const VI: Record<string, string> = {
   'How it works: player and party leader guides': 'Cách sử dụng: hướng dẫn người chơi và đội trưởng',
   'Player guide: 8 steps with screenshots of the overlay': 'Hướng dẫn người chơi: 8 bước kèm ảnh chụp overlay',
   'Party leader guide: 8 steps with screenshots of the overlay': 'Hướng dẫn đội trưởng: 8 bước kèm ảnh chụp overlay',
+  'Resume queue': 'Mở lại hàng chờ',
+ ' Everyone in it was told.': ' Mọi người trong hàng đã được báo.', 'Find or start another queue': 'Tìm hoặc tạo hàng chờ khác',
   'Waiting line': 'Hàng chờ',
   'Drag up or down to reorder, or onto a spot to seat or swap them in.': 'Kéo lên hoặc xuống để sắp xếp, hoặc kéo vào một vị trí để xếp chỗ hoặc đổi người.',
   'Tip: click a name to copy “/w Name” for a whisper.': 'Mẹo: bấm vào tên để sao chép “/w Tên” và nhắn mật.', 'Waiting line · drag to reorder': 'Hàng chờ · kéo để sắp xếp', 'Nobody waiting.': 'Không ai đang chờ.',

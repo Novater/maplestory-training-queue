@@ -185,6 +185,11 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
       {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
       {!m.currentQueueId || !v ? (
         m.currentQueueId ? <p class="muted">Loading your queue…</p> : <Picker expanded={expanded} setDlg={setDlg} />
+      ) : v.role === 'leader' && v.state.status === 'closed' ? (
+        <div class="closed-note">
+          <p><b>This queue is closed.</b> Everyone in it was told.</p>
+          <button class="b b--acc" type="button" onClick={() => { closeQueue(); if (me.value) me.value = { ...me.value, currentQueueId: null }; }}>Find or start another queue</button>
+        </div>
       ) : v.role === 'leader' ? (
         <LeaderPanel s={v.state} subscribers={v.subscribers} expanded={expanded} setDlg={setDlg} />
       ) : (
@@ -832,6 +837,14 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
               <option value="en">English</option><option value="vi">Tiếng Việt</option>
             </select>
           </label>
+          {shown.value?.role === 'leader' && shown.value.state.leaderId === me.value?.userId && (
+            <div class="brow">
+              {shown.value.state.status === 'open'
+                ? <button class="b b--out" type="button" onClick={() => { act({ a: 'set_status', status: 'paused' }); onClose(); }}>Pause (no new joins)</button>
+                : <button class="b b--out" type="button" onClick={() => { act({ a: 'set_status', status: 'open' }); onClose(); }}>Resume queue</button>}
+              <button class="b b--err" type="button" onClick={() => { if (confirm(t('Close the queue? Everyone in it is told.'))) { act({ a: 'set_status', status: 'closed' }); onClose(); } }}>Close queue</button>
+            </div>
+          )}
           {shown.value?.role === 'leader' && (
             <label class="row" style={{ gap: '8px' }}><span class="small">Click a name to copy</span>
               <select class="select" style={{ width: 'auto', height: '24px' }} value={copyMode.value} onChange={(e) => setCopyMode((e.target as HTMLSelectElement).value as 'w' | 'invite')}>
