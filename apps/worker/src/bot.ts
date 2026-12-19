@@ -1,0 +1,390 @@
+// The Discord bot's side of the conversation: slash commands, buttons, the sign-up form and
+// autocomplete. Discord sends each one here (POST /discord/interactions), signed with the app's key.
+// Every queue change goes to the queue's Durable Object, exactly like an action from the overlay,
+// so overlays update live and the rules are the same.
+
+import { IGN_RE, LIMITS, type Profile } from '@tq/protocol';
+import { type Lang, botReady, langOf, row } from './discord';
+import { type Env, randomId } from './env';
+
+const EPHEMERAL = 64;
+const clean = (t: unknown, max: number) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+
+// ---------- text ----------
+
+const B = {
+  en: {
+    noQueues: 'No queues are open right now.', openQueues: 'Open queues', joinBtn: (ch: number) => `Join Ch ${ch}`,
+    pickSpot: (ch: number) => `Which spot do you want in Ch ${ch}?`, anySpot: 'Any spot',
+    inLine: (pos: number, ch: number, map: string, eta: string) => `You’re **#${pos}** in line for Ch ${ch} · ${map}${eta}.`,
+    called: (tag: string, ch: number) => `You’re called to **${tag}**! Head to Ch ${ch}.`,
+    inParty: (tag: string, ch: number, left: string) => `You’re in the party: **${tag}** · Ch ${ch}${left}.`,
+    inPartyNoSpot: (ch: number) => `You’re in the party for Ch ${ch}.`,
+    leading: (ch: number) => `You’re leading Ch ${ch}. Run it from the overlay.`,
+    notIn: 'You’re not in a queue. Use /queues or /join.', leave: 'Leave', left: 'You left the queue.',
+    inOther: (ch: number) => `You’re already in the queue for Ch ${ch}. Use /leave first.`,
+    signupTitle: 'Your character', ignLabel: 'IGN (your in-game name)', guildLabel: 'Guild (optional)',
+    badIgn: 'That IGN doesn’t look right: letters and numbers only, up to 12 characters.',
+    ignTaken: 'That IGN is already registered. If it’s yours, sign in on the site, then use /link here.',
+    linked: (ign: string) => `This Discord is linked to **${ign}**.`,
+    linkHow: 'Already have a character on the site? Sign in there, then tap below to link this Discord. After that the bot knows who you are, and you can sign in on any device with Discord.',
+    linkBtn: 'Link on the website', linkOff: 'Linking isn’t set up yet. Ask an admin.',
+    following: (ch: number) => `You’ll get a DM when Ch ${ch} needs someone to fill a spot.`,
+    unfollowed: (ch: number) => `You stopped following Ch ${ch}.`,
+    gotFill: (tag: string, ch: number) => `You got it! Head to Ch ${ch} · **${tag}**.`,
+    whisper: (ign: string) => `Whisper the leader in game:\n\`/w ${ign}\``,
+    onTheWay: 'On your way ✓', noQueue: 'That queue isn’t open any more.', setupFirst: 'Create your character first with /join.',
+    approx: (m: string) => ` · ${m}`, upNext: 'up next', inMin: (m: number) => (m < 60 ? `~in ${m}m` : `~in ${Math.floor(m / 60)}h ${m % 60}m`),
+    leftMin: (m: number) => ` · ${m}m left`,
+    err: (c: string) => ({
+      not_open: 'That queue isn’t taking new players right now.', closed: 'That queue is closed.', already_in: 'You’re already in this queue.',
+      not_in: 'You’re not in that queue.', line_full: 'The line is full.', ign_taken: 'Someone with your IGN is already in this queue.',
+      guild_limit: 'Your guild has reached its limit on this channel.', not_eligible: 'That spot isn’t for you.', slot_taken: 'Too late: someone took it.',
+      no_ping: 'That ping has ended.', ping_expired: 'That ping has ended.', not_called: 'You’re not being called right now.',
+      leader_cannot_leave: 'You’re the leader: hand over or close the queue in the overlay.', rate_limited: 'Slow down a little and try again.',
+    } as Record<string, string>)[c] ?? `Couldn’t do that (${c}).`,
+  },
+  vi: {
+    noQueues: 'Hiện chưa có hàng chờ nào mở.', openQueues: 'Hàng chờ đang mở', joinBtn: (ch: number) => `Vào Kênh ${ch}`,
+    pickSpot: (ch: number) => `Bạn muốn vị trí nào ở Kênh ${ch}?`, anySpot: 'Vị trí bất kỳ',
+    inLine: (pos: number, ch: number, map: string, eta: string) => `Bạn đứng **#${pos}** trong hàng chờ Kênh ${ch} · ${map}${eta}.`,
+    called: (tag: string, ch: number) => `Bạn được gọi vào **${tag}**! Hãy tới Kênh ${ch}.`,
+    inParty: (tag: string, ch: number, left: string) => `Bạn đang trong tổ đội: **${tag}** · Kênh ${ch}${left}.`,
+    inPartyNoSpot: (ch: number) => `Bạn đang trong tổ đội Kênh ${ch}.`,
+    leading: (ch: number) => `Bạn đang làm đội trưởng Kênh ${ch}. Hãy điều hành bằng overlay.`,
+    notIn: 'Bạn chưa vào hàng chờ nào. Dùng /queues hoặc /join.', leave: 'Rời đi', left: 'Bạn đã rời hàng chờ.',
+    inOther: (ch: number) => `Bạn đang ở hàng chờ Kênh ${ch}. Hãy dùng /leave trước.`,
+    signupTitle: 'Nhân vật của bạn', ignLabel: 'IGN (tên nhân vật trong game)', guildLabel: 'Bang hội (không bắt buộc)',
+    badIgn: 'IGN không hợp lệ: chỉ chữ và số, tối đa 12 ký tự.',
+    ignTaken: 'IGN này đã được đăng ký. Nếu là của bạn, hãy đăng nhập trên web rồi dùng /link ở đây.',
+    linked: (ign: string) => `Discord này đã liên kết với **${ign}**.`,
+    linkHow: 'Đã có nhân vật trên web? Đăng nhập ở đó, rồi bấm bên dưới để liên kết Discord này. Sau đó bot sẽ nhận ra bạn, và bạn có thể đăng nhập bằng Discord trên mọi thiết bị.',
+    linkBtn: 'Liên kết trên web', linkOff: 'Chưa thiết lập liên kết. Hãy hỏi quản trị viên.',
+    following: (ch: number) => `Bạn sẽ nhận tin nhắn khi Kênh ${ch} cần người lấp chỗ.`,
+    unfollowed: (ch: number) => `Bạn đã ngừng theo dõi Kênh ${ch}.`,
+    gotFill: (tag: string, ch: number) => `Bạn đã nhận! Hãy tới Kênh ${ch} · **${tag}**.`,
+    whisper: (ign: string) => `Nhắn mật đội trưởng trong game:\n\`/w ${ign}\``,
+    onTheWay: 'Đang tới ✓', noQueue: 'Hàng chờ đó không còn mở.', setupFirst: 'Hãy tạo nhân vật trước bằng /join.',
+    approx: (m: string) => ` · ${m}`, upNext: 'kế tiếp', inMin: (m: number) => (m < 60 ? `~sau ${m}m` : `~sau ${Math.floor(m / 60)}h ${m % 60}m`),
+    leftMin: (m: number) => ` · còn ${m}m`,
+    err: (c: string) => ({
+      not_open: 'Hàng chờ đó đang không nhận người mới.', closed: 'Hàng chờ đó đã đóng.', already_in: 'Bạn đã ở trong hàng chờ này.',
+      not_in: 'Bạn không ở trong hàng chờ đó.', line_full: 'Hàng chờ đã đầy.', ign_taken: 'Đã có người cùng IGN trong hàng chờ này.',
+      guild_limit: 'Bang hội của bạn đã đạt giới hạn ở kênh này.', not_eligible: 'Vị trí đó không dành cho bạn.', slot_taken: 'Trễ rồi: đã có người nhận.',
+      no_ping: 'Lời gọi đó đã kết thúc.', ping_expired: 'Lời gọi đó đã kết thúc.', not_called: 'Bạn hiện không được gọi.',
+      leader_cannot_leave: 'Bạn là đội trưởng: hãy chuyển quyền hoặc đóng hàng chờ trong overlay.', rate_limited: 'Chậm lại một chút rồi thử lại.',
+    } as Record<string, string>)[c] ?? `Không làm được (${c}).`,
+  },
+};
+
+// ---------- the commands (registered from the admin page) ----------
+
+export const COMMANDS = [
+  { name: 'queues', description: 'See the open training queues', description_localizations: { vi: 'Xem các hàng chờ luyện cấp đang mở' } },
+  {
+    name: 'join', description: 'Join a training queue', description_localizations: { vi: 'Vào một hàng chờ luyện cấp' },
+    options: [
+      { type: 3, name: 'queue', description: 'Channel, map or leader', description_localizations: { vi: 'Kênh, bản đồ hoặc đội trưởng' }, required: true, autocomplete: true },
+      { type: 3, name: 'spot', description: 'The spot you want (or any)', description_localizations: { vi: 'Vị trí bạn muốn (hoặc bất kỳ)' }, required: false, autocomplete: true },
+    ],
+  },
+  { name: 'status', description: 'Your place in line', description_localizations: { vi: 'Thứ tự của bạn trong hàng' } },
+  { name: 'leave', description: 'Leave your queue', description_localizations: { vi: 'Rời hàng chờ' } },
+  {
+    name: 'follow', description: 'Get a DM when a queue needs someone to fill a spot', description_localizations: { vi: 'Nhận tin nhắn khi hàng chờ cần người lấp chỗ' },
+    options: [{ type: 3, name: 'queue', description: 'Channel, map or leader', description_localizations: { vi: 'Kênh, bản đồ hoặc đội trưởng' }, required: true, autocomplete: true }],
+  },
+  { name: 'link', description: 'Link this Discord to your character on the site', description_localizations: { vi: 'Liên kết Discord này với nhân vật trên web' } },
+];
+
+// ---------- helpers ----------
+
+const hex = (h: string) => new Uint8Array((h.match(/../g) ?? []).map((b) => parseInt(b, 16)));
+
+async function verified(env: Env, req: Request, body: string): Promise<boolean> {
+  const sig = req.headers.get('x-signature-ed25519');
+  const ts = req.headers.get('x-signature-timestamp');
+  if (!sig || !ts || !env.DISCORD_PUBLIC_KEY) return false;
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // stale or replayed
+  const data = new TextEncoder().encode(ts + body);
+  for (const alg of [{ name: 'Ed25519' }, { name: 'NODE-ED25519', namedCurve: 'NODE-ED25519' }]) {
+    try {
+      const key = await crypto.subtle.importKey('raw', hex(env.DISCORD_PUBLIC_KEY), alg as any, false, ['verify']);
+      return await crypto.subtle.verify(alg.name, key, hex(sig), data);
+    } catch { /* try the older name */ }
+  }
+  return false;
+}
+
+const reply = (content: string, components: unknown[] = [], ephemeral = true) =>
+  Response.json({ type: 4, data: { content, components, flags: ephemeral ? EPHEMERAL : 0, allowed_mentions: { parse: [] } } });
+const update = (content: string, components: unknown[] = []) =>
+  Response.json({ type: 7, data: { content, components, allowed_mentions: { parse: [] } } });
+const btn = (label: string, custom_id: string, style = 2) => ({ type: 2, style, label: label.slice(0, 80), custom_id });
+
+interface BotUser { id: string; ign: string | null; guild: string | null; world: string }
+const profileOf = (u: BotUser): Profile | null => (u.ign ? { userId: u.id, ign: u.ign, guild: u.guild } : null);
+
+async function userFor(env: Env, discordId: string): Promise<BotUser | null> {
+  return env.DB.prepare("SELECT u.id, u.ign, u.guild, u.world FROM accounts a JOIN users u ON u.id = a.user_id WHERE a.provider = 'discord' AND a.provider_id = ?")
+    .bind(discordId).first<BotUser>();
+}
+
+interface QRow { id: string; channel: number; map_name: string; leader_ign: string; status: string; types: string | null; waiting: number; party: number; slots: number }
+const queueRow = (env: Env, id: string) => env.DB.prepare('SELECT id, channel, map_name, leader_ign, status, types, waiting, party, slots FROM queues WHERE id = ?').bind(id).first<QRow>();
+const openQueues = (env: Env) =>
+  env.DB.prepare("SELECT id, channel, map_name, leader_ign, status, types, waiting, party, slots FROM queues WHERE world = ? AND status != 'closed' ORDER BY channel LIMIT 25").bind(env.WORLD).all<QRow>();
+const typesOf = (q: QRow): string[] => { try { return JSON.parse(q.types ?? '[]'); } catch { return []; } };
+const currentQueue = (env: Env, userId: string) =>
+  env.DB.prepare("SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1").bind(userId).first<{ id: string }>();
+
+async function toQueue(env: Env, queueId: string, path: '/act' | '/status', body: unknown): Promise<any> {
+  const r = await env.QUEUE.get(env.QUEUE.idFromName(queueId)).fetch(`https://queue${path}`, { method: 'POST', body: JSON.stringify(body) });
+  return r.json().catch(() => ({ ok: false, error: 'no_queue' }));
+}
+const act = (env: Env, queueId: string, u: BotUser, a: unknown) => toQueue(env, queueId, '/act', { userId: u.id, profile: profileOf(u), act: a, via: 'discord' });
+
+/** One line about where this player stands, from the queue's own view for them. */
+function describe(l: Lang, view: any, q: QRow): string {
+  const t = B[l];
+  if (!view || view.role === 'leader') return view ? t.leading(q.channel) : t.notIn;
+  const v = view.state;
+  const me = v.me;
+  if (!me) return t.notIn;
+  const now = Date.now();
+  if (me.state === 'waiting') {
+    const m = v.myEta ? Math.max(0, Math.round((v.myEta.at - now) / 60_000)) : null;
+    return t.inLine(v.myPos ?? 0, q.channel, q.map_name, m === null ? '' : t.approx(m <= 0 ? t.upNext : t.inMin(m)));
+  }
+  if (me.state === 'called') return t.called(v.myCalledTag ?? '', q.channel);
+  const slot = v.board?.slots?.find((s: any) => s.who?.me);
+  if (!slot) return t.inPartyNoSpot(q.channel);
+  const left = me.trainingMin && me.seatedAt ? t.leftMin(Math.max(0, Math.round((me.seatedAt + me.trainingMin * 60_000 - now) / 60_000))) : '';
+  return t.inParty(slot.tag, q.channel, left);
+}
+
+function signupModal(l: Lang, pending: string) {
+  const t = B[l];
+  return Response.json({
+    type: 9,
+    data: {
+      custom_id: `signup|${pending}`.slice(0, 100),
+      title: t.signupTitle,
+      components: [
+        row({ type: 4, custom_id: 'ign', label: t.ignLabel, style: 1, min_length: 2, max_length: LIMITS.ignMax, required: true }),
+        row({ type: 4, custom_id: 'guild', label: t.guildLabel, style: 1, max_length: LIMITS.guildMax, required: false }),
+      ],
+    },
+  });
+}
+
+// ---------- actions ----------
+
+async function doJoin(env: Env, l: Lang, u: BotUser, queueId: string, want: string | null): Promise<Response> {
+  const t = B[l];
+  const q = await queueRow(env, queueId);
+  if (!q || q.status === 'closed') return reply(t.noQueue);
+  const cur = await currentQueue(env, u.id);
+  if (cur && cur.id !== queueId) {
+    const other = await queueRow(env, cur.id);
+    return reply(t.inOther(other?.channel ?? 0));
+  }
+  const r = await act(env, queueId, u, { a: 'join', want: want && want !== 'any' ? want : null });
+  if (!r.ok && r.error !== 'already_in') return reply(t.err(r.error));
+  const view = r.ok ? r.view : (await toQueue(env, queueId, '/status', { userId: u.id, profile: profileOf(u) })).view;
+  return reply(describe(l, view, q), [row(btn(t.leave, `leave|${queueId}`, 4), btn('↻', 'status'))]);
+}
+
+async function doFollow(env: Env, l: Lang, u: BotUser, queueId: string): Promise<Response> {
+  const t = B[l];
+  const q = await queueRow(env, queueId);
+  if (!q || q.status === 'closed') return reply(t.noQueue);
+  const had = await env.DB.prepare('SELECT 1 AS x FROM subscriptions WHERE user_id = ? AND queue_id = ?').bind(u.id, queueId).first();
+  await env.DB.prepare(had ? 'DELETE FROM subscriptions WHERE user_id = ? AND queue_id = ?' : 'INSERT OR IGNORE INTO subscriptions (user_id, queue_id, created_at) VALUES (?, ?, ?)')
+    .bind(...(had ? [u.id, queueId] : [u.id, queueId, Date.now()])).run();
+  await syncSubscribers(env, u.id, queueId, !had);
+  return reply(had ? t.unfollowed(q.channel) : t.following(q.channel));
+}
+
+async function syncSubscribers(env: Env, userId: string, queueId: string, on: boolean) {
+  const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM subscriptions WHERE queue_id = ?').bind(queueId).first<{ n: number }>();
+  await env.QUEUE.get(env.QUEUE.idFromName(queueId)).fetch('https://queue/subscribers', { method: 'POST', body: JSON.stringify({ userId, on, count: c?.n ?? 0 }) });
+}
+
+async function doFill(env: Env, l: Lang, u: BotUser, queueId: string, pingId: string): Promise<Response> {
+  const t = B[l];
+  const q = await queueRow(env, queueId);
+  if (!q || q.status === 'closed') return reply(t.noQueue);
+  // Tapping "Take the spot" in the channel counts as following the queue (that's who a fill ping is for).
+  const cur = await currentQueue(env, u.id);
+  if (cur && cur.id !== queueId) { const other = await queueRow(env, cur.id); return reply(t.inOther(other?.channel ?? 0)); }
+  if (!cur) {
+    await env.DB.prepare('INSERT OR IGNORE INTO subscriptions (user_id, queue_id, created_at) VALUES (?, ?, ?)').bind(u.id, queueId, Date.now()).run();
+    await syncSubscribers(env, u.id, queueId, true);
+  }
+  const r = await act(env, queueId, u, { a: 'accept_fill', pingId });
+  if (!r.ok) return reply(t.err(r.error));
+  return reply(t.gotFill(r.view?.state?.myCalledTag ?? '', q.channel));
+}
+
+async function runPending(env: Env, l: Lang, u: BotUser, pending: string[]): Promise<Response> {
+  const [code, queueId, arg] = pending;
+  if (code === 'j' && queueId) return doJoin(env, l, u, queueId, arg ?? null);
+  if (code === 'f' && queueId) return doFollow(env, l, u, queueId);
+  if (code === 'p' && queueId && arg) return doFill(env, l, u, queueId, arg);
+  return reply(B[l].linked(u.ign ?? ''));
+}
+
+async function statusReply(env: Env, l: Lang, u: BotUser | null): Promise<Response> {
+  const t = B[l];
+  if (!u) return reply(t.notIn);
+  const cur = await currentQueue(env, u.id);
+  if (!cur) return reply(t.notIn);
+  const q = await queueRow(env, cur.id);
+  if (!q) return reply(t.notIn);
+  const r = await toQueue(env, cur.id, '/status', { userId: u.id, profile: profileOf(u) });
+  const leading = r.view?.role === 'leader';
+  return reply(describe(l, r.view, q), leading ? [] : [row(btn(t.leave, `leave|${cur.id}`, 4), btn('↻', 'status'))]);
+}
+
+async function queueChoices(env: Env, typed: string) {
+  const rows = (await openQueues(env)).results;
+  const f = typed.toLowerCase().trim();
+  return rows
+    .map((q) => ({ name: `Ch ${q.channel} · ${q.map_name} · ${q.leader_ign} (${q.waiting} waiting)`.slice(0, 100), value: q.id, hay: `${q.channel} ch ${q.channel} ${q.map_name} ${q.leader_ign}`.toLowerCase() }))
+    .filter((c) => !f || c.hay.includes(f))
+    .slice(0, 25)
+    .map(({ name, value }) => ({ name, value }));
+}
+
+// ---------- the endpoint ----------
+
+export async function interactions(env: Env, req: Request, ctx: ExecutionContext): Promise<Response> {
+  if (!botReady(env)) return new Response('bot not set up', { status: 503 });
+  const body = await req.text();
+  if (!(await verified(env, req, body))) return new Response('bad signature', { status: 401 });
+  const i = JSON.parse(body) as any;
+  if (i.type === 1) return Response.json({ type: 1 }); // Discord checking the endpoint
+  const discordId: string | undefined = (i.member?.user ?? i.user)?.id;
+  if (!discordId) return reply('?');
+  const l = langOf(i.locale);
+  const t = B[l];
+  ctx.waitUntil(env.DB.prepare('INSERT INTO discord_prefs (discord_id, locale, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET locale = excluded.locale, updated_at = excluded.updated_at')
+    .bind(discordId, i.locale ?? null, Date.now()).run().catch(() => undefined));
+  const u = await userFor(env, discordId);
+  const ready = u && u.ign ? u : null;
+  const inDm = !i.guild_id;
+
+  // Autocomplete: queues, and the spot types of the chosen queue.
+  if (i.type === 4) {
+    const opts: any[] = i.data?.options ?? [];
+    const focused = opts.find((o) => o.focused);
+    if (focused?.name === 'spot') {
+      const qid = opts.find((o) => o.name === 'queue')?.value;
+      const q = qid ? await queueRow(env, String(qid)) : null;
+      const choices = [{ name: t.anySpot, value: 'any' }, ...(q ? typesOf(q).map((x) => ({ name: x, value: x })) : [])];
+      return Response.json({ type: 8, data: { choices } });
+    }
+    return Response.json({ type: 8, data: { choices: await queueChoices(env, String(focused?.value ?? '')) } });
+  }
+
+  // Slash commands
+  if (i.type === 2) {
+    const name = i.data?.name;
+    const opt = (n: string) => (i.data?.options ?? []).find((o: any) => o.name === n)?.value as string | undefined;
+    if (name === 'queues') {
+      const rows = (await openQueues(env)).results;
+      if (!rows.length) return reply(t.noQueues);
+      const lines = rows.map((q) => `• **Ch ${q.channel}** · ${q.map_name} · ${q.leader_ign} · ${q.party}/${q.slots} · ${q.waiting} waiting${q.status === 'paused' ? ' · ⏸' : ''}`);
+      const buttons = rows.filter((q) => q.status === 'open').slice(0, 5).map((q) => btn(t.joinBtn(q.channel), `join|${q.id}`, 1));
+      return reply(`**${t.openQueues}**\n${lines.join('\n')}`.slice(0, 1900), buttons.length ? [row(...buttons)] : []);
+    }
+    if (name === 'join') {
+      const qid = opt('queue') ?? '';
+      const want = opt('spot') ?? null;
+      if (!ready) return signupModal(l, `j|${qid}|${want ?? ''}`);
+      return doJoin(env, l, ready, qid, want);
+    }
+    if (name === 'status') return statusReply(env, l, ready);
+    if (name === 'leave') {
+      if (!ready) return reply(t.notIn);
+      const cur = await currentQueue(env, ready.id);
+      if (!cur) return reply(t.notIn);
+      const r = await act(env, cur.id, ready, { a: 'leave' });
+      return reply(r.ok ? t.left : t.err(r.error));
+    }
+    if (name === 'follow') {
+      const qid = opt('queue') ?? '';
+      if (!ready) return signupModal(l, `f|${qid}`);
+      return doFollow(env, l, ready, qid);
+    }
+    if (name === 'link') {
+      if (ready) return reply(t.linked(ready.ign!));
+      if (!env.DISCORD_CLIENT_SECRET) return reply(t.linkOff);
+      return reply(t.linkHow, [row({ type: 2, style: 5, label: t.linkBtn, url: `${env.APP_URL}/auth/discord/start?link=1` })]);
+    }
+    return reply('?');
+  }
+
+  // Buttons
+  if (i.type === 3) {
+    const [kind, qid, arg] = String(i.data?.custom_id ?? '').split('|');
+    if (kind === 'noop') return Response.json({ type: 6 });
+    if (kind === 'status') return statusReply(env, l, ready);
+    if (kind === 'lead') { const q = await queueRow(env, qid); return reply(t.whisper(q?.leader_ign ?? '')); }
+    if (kind === 'join') {
+      const q = await queueRow(env, qid);
+      if (!q || q.status === 'closed') return reply(t.noQueue);
+      const types = typesOf(q);
+      if (types.length > 1) return reply(t.pickSpot(q.channel), [row(...[...types.slice(0, 4).map((x) => btn(x, `jw|${qid}|${x}`, 1)), btn(t.anySpot, `jw|${qid}|any`)])]);
+      if (!ready) return signupModal(l, `j|${qid}|`);
+      return doJoin(env, l, ready, qid, null);
+    }
+    if (kind === 'jw') { if (!ready) return signupModal(l, `j|${qid}|${arg ?? ''}`); return doJoin(env, l, ready, qid, arg ?? null); }
+    if (kind === 'follow') { if (!ready) return signupModal(l, `f|${qid}`); return doFollow(env, l, ready, qid); }
+    if (kind === 'fill') { if (!ready) return signupModal(l, `p|${qid}|${arg}`); return doFill(env, l, ready, qid, arg); }
+    if (!ready) return reply(t.setupFirst);
+    if (kind === 'ack') {
+      const r = await act(env, qid, ready, { a: 'ack' });
+      if (!r.ok) return reply(t.err(r.error));
+      const comps = (i.message?.components ?? []).map((rw: any) => ({ ...rw, components: rw.components.map((c: any) => (c.custom_id?.startsWith('ack|') ? { ...c, label: t.onTheWay, custom_id: 'noop', disabled: true } : c)) }));
+      return inDm ? update(i.message?.content ?? '', comps) : reply(t.onTheWay);
+    }
+    if (kind === 'leave') {
+      const r = await act(env, qid, ready, { a: 'leave' });
+      if (!r.ok) return reply(t.err(r.error));
+      return inDm && i.message ? update(t.left) : reply(t.left);
+    }
+    return reply('?');
+  }
+
+  // The "your character" form (first time someone uses the bot)
+  if (i.type === 5) {
+    const parts = String(i.data?.custom_id ?? '').split('|');
+    if (parts[0] !== 'signup') return reply('?');
+    const field = (id: string) => (i.data?.components ?? []).flatMap((r: any) => r.components ?? []).find((c: any) => c.custom_id === id)?.value;
+    const ign = clean(field('ign'), LIMITS.ignMax);
+    const guild = clean(field('guild') ?? '', LIMITS.guildMax) || null;
+    if (!IGN_RE.test(ign)) return reply(t.badIgn);
+    const world = u?.world ?? env.WORLD;
+    const taken = await env.DB.prepare('SELECT id FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(world, ign.toLowerCase(), u?.id ?? '').first();
+    if (taken) return reply(t.ignTaken);
+    let me: BotUser;
+    if (u) {
+      await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, u.id).run();
+      me = { ...u, ign, guild };
+    } else {
+      const id = randomId(14);
+      const now = Date.now();
+      try {
+        await env.DB.batch([
+          env.DB.prepare('INSERT INTO users (id, role, world, ign, ign_lower, guild, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, 'member', world, ign, ign.toLowerCase(), guild, now),
+          env.DB.prepare("INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES ('discord', ?, ?, ?)").bind(discordId, id, now),
+        ]);
+      } catch { return reply(t.ignTaken); }
+      me = { id, ign, guild, world };
+    }
+    return runPending(env, l, me, parts.slice(1));
+  }
+  return reply('?');
+}

@@ -183,16 +183,17 @@ export function RemoveDialog({ entry, state, now, onClose, overlay }: { entry: E
 /** M17: choose who gets the fill ping. */
 export function PingDialog({ slotId, state, onClose, overlay, subscribers }: { slotId: string; state: QueueState; onClose: () => void; overlay?: boolean; subscribers: number }) {
   const waiting = Object.values(state.entries).filter((e) => e.state === 'waiting' && e.userId).length;
-  const [aud, setAud] = useState<'line' | 'subscribers' | 'both'>(waiting ? 'both' : 'subscribers');
+  const bot = !!me.value?.discordBot; // with the Discord bot, a ping also goes to the Discord channel
+  const [aud, setAud] = useState<'line' | 'subscribers' | 'both'>(waiting || bot ? 'both' : 'subscribers');
   const tag = state.slots[slotId]?.tag ?? '';
   return (
     <Dialog title={`Ping for a fill: ${tag}`} onClose={onClose} releaseOnClose={overlay} onSubmit={() => { act({ a: 'ping_fill', slotId, audience: aud }); onClose(); }} actions={<>
       <Button kind="text" onClick={onClose}>Cancel</Button>
-      <Button type="submit" you disabled={(aud === 'line' && !waiting) || (aud === 'subscribers' && !subscribers)}>Send ping</Button>
+      <Button type="submit" you disabled={(aud === 'line' && !waiting) || (aud === 'subscribers' && !subscribers && !bot) || (aud === 'both' && !waiting && !subscribers && !bot)}>Send ping</Button>
     </>}>
       <p class="small muted">The first to accept is called to this spot with the normal grace timer. The ping lasts 2 minutes.</p>
       <div role="radiogroup" aria-label="Send to">
-        {([['both', `The line and subscribers (${waiting + subscribers})`], ['line', `The line (${waiting})`], ['subscribers', `Subscribers (${subscribers})`]] as const).map(([id, label]) => (
+        {([['both', bot ? `Everyone: the line, subscribers and the Discord channel (${waiting + subscribers}+)` : `The line and subscribers (${waiting + subscribers})`], ['line', `The line (${waiting})`], ['subscribers', bot ? `Subscribers and the Discord channel (${subscribers}+)` : `Subscribers (${subscribers})`]] as const).map(([id, label]) => (
           <label class="radio-row"><input type="radio" name="aud" checked={aud === id} onChange={() => setAud(id)} /><span>{label}</span></label>
         ))}
       </div>

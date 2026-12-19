@@ -18,6 +18,11 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
+  /** The Discord bot (same Discord application as the sign-in). */
+  DISCORD_BOT_TOKEN?: string;
+  DISCORD_PUBLIC_KEY?: string;
+  /** Only for local tests: a stand-in for Discord's API. */
+  DISCORD_API?: string;
 }
 
 export interface UserRow {

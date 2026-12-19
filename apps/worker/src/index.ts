@@ -2,6 +2,8 @@
 // WebSocket to its queue object, the lobby or the player's inbox.
 
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
+import { COMMANDS, interactions } from './bot';
+import { botReady, botSettings, discord, post } from './discord';
 import { codeSignIn, currentUser, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
@@ -37,7 +39,7 @@ function withCors(req: Request, res: Response): Response {
 }
 
 export default {
-  async fetch(req: Request, rawEnv: Env): Promise<Response> {
+  async fetch(req: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     // Without a configured APP_URL, the app lives wherever it was reached (e.g. workers.dev).
     const env: Env = rawEnv.APP_URL ? rawEnv : { ...rawEnv, APP_URL: url.origin };
@@ -55,6 +57,7 @@ export default {
         },
       });
     }
+    if (path === '/discord/interactions' && req.method === 'POST') return interactions(env, req, ctx).catch((e) => { console.error(e); return new Response('error', { status: 500 }); });
     return withCors(req, await route(req, env, url, path));
   },
 } satisfies ExportedHandler<Env>;
@@ -224,6 +227,43 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
         return json(req.method === 'POST' ? { token, uses: 0, createdAt: now } : null);
       }
     }
+    if (path === '/api/admin/discord' && req.method === 'GET') {
+      const st = await botSettings(env);
+      const perms = 2048 + 16384 + 65536 + 131072; // send messages, embed links, read history, mention the ping role
+      return json({
+        ready: botReady(env),
+        appId: env.DISCORD_CLIENT_ID ?? null,
+        signIn: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
+        interactionsUrl: `${env.APP_URL}/discord/interactions`,
+        redirectUrl: `${env.APP_URL}/auth/discord/callback`,
+        inviteUrl: env.DISCORD_CLIENT_ID ? `https://discord.com/oauth2/authorize?client_id=${env.DISCORD_CLIENT_ID}&scope=bot+applications.commands&permissions=${perms}` : null,
+        ...st,
+      });
+    }
+    if (path === '/api/admin/discord' && req.method === 'PUT') {
+      const b = await body<{ channelId?: string; roleId?: string }>(req);
+      const snow = (v: unknown) => { const x = String(v ?? '').trim(); return x === '' ? '' : /^\d{15,22}$/.test(x) ? x : null; };
+      const ch = snow(b?.channelId), role = snow(b?.roleId);
+      if (ch === null || role === null) return errorJson(400, 'bad_input');
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO settings (k, v) VALUES ('discord_channel', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ch),
+        env.DB.prepare("INSERT INTO settings (k, v) VALUES ('discord_role', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(role),
+        env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, 'discord_settings', JSON.stringify({ ch, role }), Date.now()),
+      ]);
+      return json({ ok: true });
+    }
+    if (path === '/api/admin/discord/commands' && req.method === 'POST') {
+      if (!botReady(env)) return errorJson(400, 'bot_not_ready');
+      const r = await discord(env, 'PUT', `/applications/${env.DISCORD_CLIENT_ID}/commands`, COMMANDS);
+      return r ? json({ ok: true, count: Array.isArray(r) ? r.length : COMMANDS.length }) : errorJson(502, 'discord_error');
+    }
+    if (path === '/api/admin/discord/test' && req.method === 'POST') {
+      if (!botReady(env)) return errorJson(400, 'bot_not_ready');
+      const st = await botSettings(env);
+      if (!st.channelId) return errorJson(400, 'no_channel');
+      const id = await post(env, st.channelId, { content: 'Training Queue bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
+      return id ? json({ ok: true }) : errorJson(502, 'discord_error');
+    }
     if (path === '/api/admin/reset-key' && req.method === 'POST') {
       const b = await body<{ ign?: string; userId?: string }>(req);
       const ign = clean(b?.ign ?? '', LIMITS.ignMax).toLowerCase();
@@ -311,6 +351,7 @@ async function meInfo(env: Env, me: UserRow) {
     linked: accounts.results.map((r) => r.provider),
     providers: providers(env),
     overlayDownloadUrl: env.OVERLAY_DOWNLOAD_URL || null,
+    discordBot: botReady(env),
   };
 }
 

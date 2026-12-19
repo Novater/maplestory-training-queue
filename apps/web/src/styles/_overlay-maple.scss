@@ -329,3 +329,5 @@ body.pip .ov.ov--mini { min-height: 0; }
 .line-scroll::-webkit-scrollbar { width: 6px; }
 .line-scroll::-webkit-scrollbar-thumb { background: #b9b1a0; border-radius: 3px; }
 .line-scroll > * { flex: none; }
+.ovdot--discord { background: #eef0ff; color: #4752c4; border-color: #b9bff5; }
+.ovdot--discord::before { background: #5865f2; }

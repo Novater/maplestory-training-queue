@@ -8,6 +8,7 @@ import {
   type Presence,
   type ClientMsg,
   type Effect,
+  type ErrorCode,
   type InboxNote,
   LIMITS,
   type MapPreset,
@@ -17,6 +18,7 @@ import {
   VIEW_DIFF_DEPTH,
   apply,
   createQueue,
+  entryOfUser,
   diff,
   guildSeatCounts,
   projectFor,
@@ -24,6 +26,12 @@ import {
 } from '@tq/protocol';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
+import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, dm, edit, fillPost, post, tx } from './discord';
+
+/** A Discord DM or post the bot may edit later. */
+interface Sent { ch: string; msg: string }
+/** A "you're up" DM, edited when the player is seated, marked no-show or leaves. */
+interface CallDm extends Sent { userId: string; lang: Lang; channel: number; slotTag: string }
 
 interface Attachment extends Viewer {
   watchParty: boolean;
@@ -46,6 +54,16 @@ export class QueueObject extends DurableObject<Env> {
   /** Who got the current fill ping, so they can be told when it's over. */
   private pingTargets: string[] = [];
   private rate = new Map<WebSocket, number[]>();
+  // ---- Discord ----
+  /** Players here who linked Discord (the bot can DM them). */
+  private discordLinked = new Set<string>();
+  /** Players who joined through the bot: told by DM when they're removed or the queue closes. */
+  private viaDiscord: string[] = [];
+  private callDms: Record<string, CallDm> = {};
+  private fillSent: { pingId: string; posts: Sent[] } | null = null;
+  private board: Sent | null = null;
+  private boardPending = false;
+  private closedAt: number | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -67,7 +85,12 @@ export class QueueObject extends DurableObject<Env> {
     if (!meta.id) return;
     const entries: QueueState['entries'] = {};
     for (const row of this.ctx.storage.sql.exec<{ id: string; v: string }>('SELECT id, v FROM entries')) entries[row.id] = JSON.parse(row.v);
-    const { _v, _subs, _pingTargets, ...rest } = meta;
+    const { _v, _subs, _pingTargets, _dj, _dms, _fill, _board, _closedAt, ...rest } = meta;
+    this.viaDiscord = (_dj as string[]) ?? [];
+    this.callDms = (_dms as Record<string, CallDm>) ?? {};
+    this.fillSent = (_fill as typeof this.fillSent) ?? null;
+    this.board = (_board as Sent | null) ?? null;
+    this.closedAt = (_closedAt as number | null) ?? null;
     this.state = { ...(rest as Omit<QueueState, 'entries'>), entries } as QueueState;
     this.v = (_v as number) ?? 0;
     this.subscribers = (_subs as number) ?? 0;
@@ -92,6 +115,9 @@ export class QueueObject extends DurableObject<Env> {
     }
     put('_v', this.v);
     put('_pingTargets', this.pingTargets);
+  }
+  private putMeta(k: string, v: unknown) {
+    this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', k, JSON.stringify(v));
   }
 
   // ---------- HTTP from the Worker ----------
@@ -128,6 +154,19 @@ export class QueueObject extends DurableObject<Env> {
       }
       if (this.state) this.broadcast(this.state, this.state, Date.now(), prevSubs);
       return new Response('ok');
+    }
+    if (url.pathname === '/act' && req.method === 'POST') {
+      // An action from the Discord bot, on behalf of a player. Same rules and the same live
+      // updates to every open overlay as an action sent from the app.
+      if (!this.state) return Response.json({ ok: false, error: 'no_queue' });
+      const b = (await req.json()) as { userId: string; profile: Profile | null; act: Action; via?: 'discord' };
+      const r = await this.run({ userId: b.userId, profile: b.profile }, b.act, Date.now(), false, b.via);
+      return Response.json(r.ok ? { ok: true, view: this.viewFor(b.userId, b.profile) } : { ok: false, error: r.error });
+    }
+    if (url.pathname === '/status') {
+      if (!this.state) return Response.json({ ok: false, error: 'no_queue' });
+      const b = (await req.json()) as { userId: string; profile: Profile | null };
+      return Response.json({ ok: true, view: this.viewFor(b.userId, b.profile) });
     }
     if (url.pathname === '/summary') {
       return this.state ? Response.json(summary(this.state)) : new Response('not found', { status: 404 });
@@ -183,7 +222,8 @@ export class QueueObject extends DurableObject<Env> {
     }
     for (const [u, on] of this.appOpen) if (on) app.add(u);
     for (const u of overlay) app.delete(u);
-    return { overlay: [...overlay].sort(), app: [...app].sort() };
+    const discord = [...this.discordLinked].filter((u) => !overlay.has(u) && !app.has(u)).sort();
+    return { overlay: [...overlay].sort(), app: [...app].sort(), ...(discord.length ? { discord } : {}) };
   }
 
   /** Ask players' alerts connections whether they have the app open. */
@@ -196,9 +236,11 @@ export class QueueObject extends DurableObject<Env> {
         return [u, ((await r.json()) as { online: boolean }).online] as const;
       } catch { return [u, false] as const; }
     }));
+    const links = botReady(this.env) ? await discordLinks(this.env, todo).catch(() => new Map()) : new Map();
     if (!this.state) return;
     const prev = this.presence();
     for (const [u, on] of res) this.appOpen.set(u, on);
+    for (const u of todo) { if (links.has(u)) this.discordLinked.add(u); else this.discordLinked.delete(u); }
     this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
   }
 
@@ -259,35 +301,57 @@ export class QueueObject extends DurableObject<Env> {
   }
 
   private async act(ws: WebSocket, att: Attachment, seq: number, act: Action, now: number) {
+    const r = await this.run({ userId: att.userId, profile: att.profile }, act, now, att.isSubscriber, undefined, ws, seq);
+    if (!r.ok) this.send(ws, { t: 'nack', seq, error: r.error });
+  }
+
+  /** Run one action: check the rules, save, send every viewer their update, then side effects. */
+  private async run(actor: { userId: string; profile: Profile | null }, act: Action, now: number, subscriberHint: boolean, via?: 'discord', ws?: WebSocket, seq?: number): Promise<{ ok: true } | { ok: false; error: ErrorCode }> {
     // Look up the facts the rules need before running them.
     let elsewhere: Record<string, number> = {};
     if (act?.a === 'seat' || act?.a === 'move_slot' || ((act?.a === 'add_player' || act?.a === 'add_member') && act.slotId)) elsewhere = await this.guildSeatsElsewhere();
-    let isSubscriber = att.isSubscriber;
-    if (act?.a === 'accept_fill') isSubscriber = await this.isSubscriber(att.userId);
+    let isSubscriber = subscriberHint;
+    if (act?.a === 'accept_fill') isSubscriber = await this.isSubscriber(actor.userId);
     let memberProfile: Profile | null = null;
     if (act?.a === 'add_member' && typeof act.userId === 'string')
       memberProfile = await this.env.DB.prepare('SELECT id AS userId, ign, guild FROM users WHERE id = ? AND world = ? AND ign IS NOT NULL')
         .bind(act.userId, this.state!.settings.world).first<Profile>();
     // Re-read: another message may have changed the queue while we waited on the database.
     const base = this.state!;
-    const r = apply(base, { userId: att.userId, profile: att.profile }, act, {
+    const r = apply(base, actor, act, {
       now,
       newId: () => randomId(8),
       guildSeatsElsewhere: (g) => elsewhere[g.toLowerCase()] ?? 0,
       isSubscriber,
       memberProfile,
     });
-    if (!r.ok) { this.send(ws, { t: 'nack', seq, error: r.error }); return; }
+    if (!r.ok) return { ok: false, error: r.error };
+    let next = r.state;
+    const prevPresence = this.presence(); // before marking anyone reachable on Discord, so the change is sent
+    if (via) {
+      // Joined through the bot: mark the entry so the leader sees they're reached on Discord.
+      const e = entryOfUser(next, actor.userId);
+      if (e && e.via !== via) next = { ...next, entries: { ...next.entries, [e.id]: { ...e, via } } };
+      if (!this.viaDiscord.includes(actor.userId)) { this.viaDiscord.push(actor.userId); this.putMeta('_dj', this.viaDiscord); }
+      this.discordLinked.add(actor.userId);
+    }
     this.v += 1;
     const effects = r.effects;
-    this.save(base, r.state);
-    this.state = r.state;
-    this.broadcast(base, r.state, now);
-    this.send(ws, { t: 'ack', seq });
+    this.save(base, next);
+    this.state = next;
+    this.broadcast(base, next, now, this.subscribers, prevPresence);
+    if (ws && seq !== undefined) this.send(ws, { t: 'ack', seq });
     await this.runEffects(effects);
-    await this.afterChange(base, r.state);
-    const joined = Object.values(r.state.entries).filter((e) => e.userId && !base.entries[e.id]).map((e) => e.userId!);
+    await this.afterChange(base, next);
+    const joined = Object.values(next.entries).filter((e) => e.userId && !base.entries[e.id]).map((e) => e.userId!);
     if (joined.length) this.ctx.waitUntil(this.checkApps(joined));
+    return { ok: true };
+  }
+
+  /** What the bot tells a player about their place (the same view the overlay shows them). */
+  private viewFor(userId: string, profile: Profile | null) {
+    const now = Date.now();
+    return projectFor(this.state!, { userId, ign: profile?.ign ?? null, watchParty: false, isSubscriber: false, now }, this.subscribers, this.presence());
   }
 
   async webSocketClose(ws: WebSocket) {
@@ -315,6 +379,98 @@ export class QueueObject extends DurableObject<Env> {
     await Promise.all(ids.map((u) =>
       this.env.INBOX.get(this.env.INBOX.idFromName(u)).fetch('https://inbox/note', { method: 'POST', body: JSON.stringify(note) }).catch(() => undefined),
     ));
+    if (botReady(this.env) && ids.length) this.ctx.waitUntil(this.discordNotify(ids, note).catch(() => undefined));
+  }
+
+  // ---------- Discord ----------
+
+  /** Reach players on Discord who can't see the alert in the app right now. */
+  private async discordNotify(ids: string[], note: InboxNote) {
+    const p = this.presence();
+    const inApp = new Set([...p.overlay, ...p.app]);
+    if (note.k === 'called') {
+      const links = await discordLinks(this.env, ids.filter((u) => !inApp.has(u)));
+      for (const [u, l] of links) {
+        const e = this.state && entryOfUser(this.state, u);
+        if (!e) continue;
+        const sent = await dm(this.env, l.discordId, calledDm(l.lang, note, e.ack));
+        if (sent) { this.callDms[e.id] = { ...sent, userId: u, lang: l.lang, channel: note.channel, slotTag: note.slotTag }; this.putMeta('_dms', this.callDms); }
+      }
+    } else if (note.k === 'fill_ping') {
+      const links = await discordLinks(this.env, ids.filter((u) => !inApp.has(u)));
+      const posts: Sent[] = [];
+      for (const [, l] of links) {
+        const sent = await dm(this.env, l.discordId, fillPost(l.lang, note, null));
+        if (sent) posts.push(sent);
+      }
+      this.fillSent = { pingId: note.pingId, posts: [...(this.fillSent?.pingId === note.pingId ? this.fillSent.posts : []), ...posts] };
+      this.putMeta('_fill', this.fillSent);
+    } else if (note.k === 'closed' || note.k === 'removed') {
+      const links = await discordLinks(this.env, ids.filter((u) => this.viaDiscord.includes(u) && !inApp.has(u)));
+      for (const [, l] of links) await dm(this.env, l.discordId, { content: note.k === 'closed' ? tx(l.lang).closed(note.channel, note.mapName) : tx(l.lang).removed(note.channel) });
+    }
+  }
+
+  /** A fill ping also goes to the queue channel (with the opt-in role), once. */
+  private async fillToChannel(note: Extract<InboxNote, { k: 'fill_ping' }>) {
+    const st = await botSettings(this.env);
+    if (!st.channelId) return;
+    const id = await post(this.env, st.channelId, fillPost('en', note, st.roleId));
+    if (!id) return;
+    const posts = this.fillSent?.pingId === note.pingId ? this.fillSent.posts : [];
+    this.fillSent = { pingId: note.pingId, posts: [...posts, { ch: st.channelId, msg: id }] };
+    this.putMeta('_fill', this.fillSent);
+  }
+
+  /** The ping is over (taken, cancelled or expired): take the button off every copy. */
+  private async fillOver(pingId: string, filled: boolean) {
+    const f = this.fillSent;
+    if (!f || f.pingId !== pingId) return;
+    this.fillSent = null;
+    this.putMeta('_fill', null);
+    const t = tx('en');
+    await Promise.all(f.posts.map((p) => edit(this.env, p.ch, p.msg, { content: filled ? t.filled : t.pingEnded, components: [] })));
+  }
+
+  /** Edit "you're up" DMs once the call is settled (seated, no-show, left). */
+  private async settleCallDms(prev: QueueState | null, s: QueueState) {
+    const done = Object.entries(this.callDms).filter(([id]) => s.entries[id]?.state !== 'called');
+    if (!done.length) return;
+    for (const [id] of done) delete this.callDms[id];
+    this.putMeta('_dms', this.callDms);
+    await Promise.all(done.map(([id, d]) => {
+      const e = s.entries[id];
+      const t = tx(d.lang);
+      const before = prev?.entries[id];
+      const text = e?.state === 'party' ? t.seated(e.slotId ? s.slots[e.slotId]?.tag ?? d.slotTag : d.slotTag, d.channel)
+        : e?.state === 'waiting' ? t.noShow(d.channel)
+        : before?.ack === false && !e ? t.noShow(d.channel) : t.left(d.channel);
+      return edit(this.env, d.ch, d.msg, { content: text, components: [] });
+    }));
+  }
+
+  /** Keep the queue's live board in the Discord channel up to date (at most every few seconds). */
+  private async scheduleBoard() {
+    if (!botReady(this.env) || this.boardPending) return;
+    this.boardPending = true;
+    const at = Date.now() + 3000;
+    const cur = await this.ctx.storage.getAlarm();
+    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+  }
+
+  private async updateBoard() {
+    const s = this.state;
+    if (!s) return;
+    const st = await botSettings(this.env);
+    if (!st.channelId) return;
+    const msg = boardMsg(s, Date.now());
+    if (this.board && this.board.ch === st.channelId) {
+      if (await edit(this.env, this.board.ch, this.board.msg, msg)) { if (s.status === 'closed') { this.board = null; this.putMeta('_board', null); } return; }
+    }
+    if (s.status === 'closed') return;
+    const id = await post(this.env, st.channelId, msg);
+    this.board = id ? { ch: st.channelId, msg: id } : null;
+    this.putMeta('_board', this.board);
   }
 
   private async runEffects(effects: Effect[]) {
@@ -322,6 +478,9 @@ export class QueueObject extends DurableObject<Env> {
       if (ef.e === 'notify') {
         if (ef.note.k === 'ping_over') {
           // Tell everyone who got the ping that the spot is taken or the ping was cancelled.
+          const pingId = ef.note.pingId;
+          const filled = !!this.state && !this.state.ping && Object.values(this.state.entries).some((e) => e.fill && e.state === 'called');
+          if (botReady(this.env)) this.ctx.waitUntil(this.fillOver(pingId, filled).catch(() => undefined));
           await this.notify(this.pingTargets, ef.note);
           this.pingTargets = [];
           this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_pingTargets', '[]');
@@ -338,6 +497,7 @@ export class QueueObject extends DurableObject<Env> {
         this.pingTargets = targets;
         this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_pingTargets', JSON.stringify(targets));
         await this.notify(targets, ef.note);
+        if (botReady(this.env) && ef.note.k === 'fill_ping') { const n = ef.note; this.ctx.waitUntil(this.fillToChannel(n).catch(() => undefined)); }
       }
     }
   }
@@ -377,7 +537,15 @@ export class QueueObject extends DurableObject<Env> {
     }
     if (s.status === 'closed' && prev?.status !== 'closed') {
       stmts.push(db.prepare('DELETE FROM subscriptions WHERE queue_id = ?').bind(s.id));
-      await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
+      this.closedAt = Date.now();
+      this.putMeta('_closedAt', this.closedAt);
+      // Don't push back a sooner alarm (a board refresh): alarm() sets the seven-day one after it.
+      const cur = await this.ctx.storage.getAlarm();
+      if (!cur) await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
+    }
+    if (botReady(this.env)) {
+      this.ctx.waitUntil(this.settleCallDms(prev, s).catch(() => undefined));
+      await this.scheduleBoard();
     }
     await db.batch(stmts);
     // Lobby: only when the card would look different.
@@ -391,7 +559,13 @@ export class QueueObject extends DurableObject<Env> {
 
   /** Seven days after closing, the queue's storage is deleted. */
   async alarm() {
+    // Board refresh (also after the object was asleep and forgot it had one pending).
+    this.boardPending = false;
+    if (botReady(this.env) && this.state && (this.state.status !== 'closed' || this.board)) await this.updateBoard().catch(() => undefined);
     if (this.state?.status === 'closed') {
+      // The board refresh may have used this alarm: wait out the full seven days.
+      const until = (this.closedAt ?? this.state.updatedAt) + CLOSED_KEEP_MS;
+      if (Date.now() < until) { await this.ctx.storage.setAlarm(until); return; }
       for (const ws of this.ctx.getWebSockets()) { this.send(ws, { t: 'gone' }); ws.close(1000, 'gone'); }
       await this.ctx.storage.deleteAll();
       this.state = null;

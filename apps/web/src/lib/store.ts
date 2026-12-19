@@ -187,11 +187,16 @@ export const appUsers = computed(() => {
   const v = shown.value;
   return new Set(v?.role === 'leader' ? (v.presence?.app ?? []).filter((u) => u !== v.state.leaderId) : []);
 });
+/** Players the Discord bot can reach by DM (not in the app right now). */
+export const discordUsers = computed(() => {
+  const v = shown.value;
+  return new Set(v && v.role === 'leader' ? v.presence?.discord ?? [] : []);
+});
 /** For the leader: players in the queue with nothing open, who won't see alerts. */
 export const offlineCount = computed(() => {
   const v = shown.value;
   if (v?.role !== 'leader') return 0;
-  return Object.values(v.state.entries).filter((e) => e.userId && e.userId !== v.state.leaderId && !overlayUsers.value.has(e.userId) && !appUsers.value.has(e.userId)).length;
+  return Object.values(v.state.entries).filter((e) => e.userId && e.userId !== v.state.leaderId && !overlayUsers.value.has(e.userId) && !appUsers.value.has(e.userId) && !discordUsers.value.has(e.userId)).length;
 });
 
 export function openQueue(id: string) {

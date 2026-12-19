@@ -55,6 +55,7 @@ export function Admin() {
         <MapEditor />
       </div>
       <GroupLink />
+      <DiscordBot />
       <Players />
     </div>
   );
@@ -220,6 +221,55 @@ function GroupLink() {
           </>
         ) : (
           <div class="btn-row"><Button onClick={() => void make()}>Create group link</Button></div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface BotInfo { ready: boolean; appId: string | null; signIn: boolean; interactionsUrl: string; redirectUrl: string; inviteUrl: string | null; channelId: string | null; roleId: string | null }
+
+/** Set up the Discord bot: what's still missing, the bot's channel and ping role, commands, a test message. */
+function DiscordBot() {
+  const [info, setInfo] = useState<BotInfo | null>(null);
+  const [ch, setCh] = useState('');
+  const [role, setRole] = useState('');
+  const load = () => void api<BotInfo>('/api/admin/discord').then((r) => { setInfo(r); setCh(r.channelId ?? ''); setRole(r.roleId ?? ''); }).catch((e) => toast(errText(e)));
+  useEffect(load, []);
+  const copy = (t: string) => void navigator.clipboard?.writeText(t).then(() => toast('Copied.'));
+  const save = async () => {
+    try { await api('/api/admin/discord', { method: 'PUT', json: { channelId: ch, roleId: role } }); toast('Saved.'); load(); }
+    catch (e) { toast(errText(e)); }
+  };
+  const call = async (path: string, ok: string) => {
+    try { await api(path, { method: 'POST' }); toast(ok); }
+    catch (e) { toast(errText(e)); }
+  };
+  const step = (done: boolean, text: preact.ComponentChildren) => <li class={done ? 'done' : ''}><span class="check">{done ? '✓' : '•'}</span><span>{text}</span></li>;
+  return (
+    <div class="card" style={{ marginTop: '24px' }}>
+      <div class="card__head"><h2>Discord bot</h2>{info && <span class={`small ${info.ready ? '' : 'muted'}`}>{info.ready ? 'Connected' : 'Not set up yet'}</span>}</div>
+      <div class="card__pad stack" style={{ paddingTop: 0 }}>
+        <p class="small muted">Players can join queues with /join in your Discord server and get “you’re up” as a Discord DM. Live queue boards and fill pings post in the channel you choose.</p>
+        {!info ? <p class="small muted">Loading…</p> : (
+          <>
+            <ol class="setup-steps">
+              {step(!!info.appId, <>In the Discord Developer Portal, create an application. In the Cloudflare dashboard (Workers → training-queue → Settings → Variables and Secrets), add <b>DISCORD_CLIENT_ID</b> (Application ID), <b>DISCORD_PUBLIC_KEY</b> (Public Key) and <b>DISCORD_BOT_TOKEN</b> (Bot → Reset Token) as secrets.</>)}
+              {step(info.ready, <>In the Developer Portal, set <b>Interactions Endpoint URL</b> to <span class="mono">{info.interactionsUrl}</span> <Button kind="text" onClick={() => copy(info.interactionsUrl)}>Copy</Button></>)}
+              {step(info.signIn, <>For “Continue with Discord” and /link: add <b>DISCORD_CLIENT_SECRET</b> too, and under OAuth2 add the redirect <span class="mono">{info.redirectUrl}</span> <Button kind="text" onClick={() => copy(info.redirectUrl)}>Copy</Button></>)}
+              {step(false, <>Invite the bot to your server: {info.inviteUrl ? <a href={info.inviteUrl} target="_blank" rel="noopener">Add to server</a> : <span class="muted">(after the first step)</span>}</>)}
+              {step(false, <>Register the commands: <Button kind="outlined" disabled={!info.ready} onClick={() => void call('/api/admin/discord/commands', 'Commands registered. They can take a minute to show up in Discord.')}>Register /join, /queues and more</Button></>)}
+            </ol>
+            <div class="row">
+              <div class="grow"><TextField label="Channel ID for boards and fill pings" value={ch} onInput={setCh} /></div>
+              <div class="grow"><TextField label="Ping role ID (optional)" value={role} onInput={setRole} /></div>
+            </div>
+            <p class="small muted">In Discord, turn on Developer Mode (Settings → Advanced), then right-click a channel or role and choose Copy ID. If you use a ping role, make it mentionable, and players can give it to themselves to opt in.</p>
+            <div class="btn-row">
+              <Button onClick={() => void save()}>Save</Button>
+              <Button kind="outlined" disabled={!info.ready || !info.channelId} onClick={() => void call('/api/admin/discord/test', 'Test message sent. Check the channel.')}>Send a test message</Button>
+            </div>
+          </>
         )}
       </div>
     </div>

@@ -2,6 +2,8 @@ import type { MapPreset, Profile } from '@tq/protocol';
 import { apiBase, getToken, isTauri } from './platform';
 
 export interface MeInfo {
+  /** The Discord bot is set up (fill pings also go to the Discord channel). */
+  discordBot?: boolean;
   userId: string;
   admin: boolean;
   world: string;
@@ -69,6 +71,9 @@ export function signInUrl(provider: 'google' | 'discord', invite: string) {
 }
 
 export const ERRORS: Record<string, string> = {
+  bot_not_ready: 'The Discord bot isn’t set up yet: add its secrets in Cloudflare first.',
+  no_channel: 'Save a channel ID first.',
+  discord_error: 'Discord didn’t accept that. Check the bot token, that the bot is in your server, and that it can post in the channel.',
   invite_required: 'That account hasn’t joined yet. Enter your invite code first.',
   bad_invite: 'That invite code isn’t valid or has been used up.',
   sign_in_expired: 'Sign-in took too long. Try again.',

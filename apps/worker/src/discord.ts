@@ -1,0 +1,176 @@
+// Talking to Discord: the bot's REST calls, the messages it posts, and its text in English and Vietnamese.
+// Everything here is a no-op until the bot is set up (DISCORD_BOT_TOKEN and friends).
+
+import { type Board, type QueueState, boardFor, entryOfUser, leaderIgnOf, lineEtas, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
+import type { Env } from './env';
+
+export type Lang = 'en' | 'vi';
+export const langOf = (locale?: string | null): Lang => (locale?.toLowerCase().startsWith('vi') ? 'vi' : 'en');
+
+export const botReady = (env: Env) => !!(env.DISCORD_BOT_TOKEN && env.DISCORD_PUBLIC_KEY && env.DISCORD_CLIENT_ID);
+const api = (env: Env) => (env.DISCORD_API || 'https://discord.com/api/v10').replace(/\/$/, '');
+
+export interface Msg {
+  content?: string;
+  embeds?: unknown[];
+  components?: unknown[];
+  allowed_mentions?: { parse?: string[]; roles?: string[]; users?: string[] };
+  flags?: number;
+}
+
+/** One call to Discord's API as the bot. Retries once on a rate limit. Returns null on failure. */
+export async function discord<T = any>(env: Env, method: string, path: string, body?: unknown): Promise<T | null> {
+  if (!env.DISCORD_BOT_TOKEN) return null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let r: Response;
+    try {
+      r = await fetch(api(env) + path, {
+        method,
+        headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json', 'user-agent': 'DiscordBot (training-queue, 1)' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch { return null; }
+    if (r.status === 429 && attempt === 0) {
+      const j = (await r.json().catch(() => ({}))) as { retry_after?: number };
+      await new Promise((res) => setTimeout(res, Math.min(5000, (j.retry_after ?? 1) * 1000)));
+      continue;
+    }
+    if (!r.ok) return null;
+    return r.status === 204 ? ({} as T) : ((await r.json().catch(() => ({}))) as T);
+  }
+  return null;
+}
+
+/** Send someone a DM. Returns where it went, so it can be edited later. */
+export async function dm(env: Env, discordId: string, msg: Msg): Promise<{ ch: string; msg: string } | null> {
+  const ch = await discord<{ id: string }>(env, 'POST', '/users/@me/channels', { recipient_id: discordId });
+  if (!ch?.id) return null;
+  const m = await discord<{ id: string }>(env, 'POST', `/channels/${ch.id}/messages`, { allowed_mentions: { parse: [] }, ...msg });
+  return m?.id ? { ch: ch.id, msg: m.id } : null;
+}
+export async function post(env: Env, channelId: string, msg: Msg): Promise<string | null> {
+  const m = await discord<{ id: string }>(env, 'POST', `/channels/${channelId}/messages`, { allowed_mentions: { parse: [] }, ...msg });
+  return m?.id ?? null;
+}
+export async function edit(env: Env, channelId: string, messageId: string, msg: Msg): Promise<boolean> {
+  return !!(await discord(env, 'PATCH', `/channels/${channelId}/messages/${messageId}`, { allowed_mentions: { parse: [] }, ...msg }));
+}
+
+// ---------- settings set on the admin page ----------
+
+export interface BotSettings { channelId: string | null; roleId: string | null }
+export async function botSettings(env: Env): Promise<BotSettings> {
+  const rows = await env.DB.prepare("SELECT k, v FROM settings WHERE k IN ('discord_channel', 'discord_role')").all<{ k: string; v: string }>().catch(() => ({ results: [] as { k: string; v: string }[] }));
+  const get = (k: string) => rows.results.find((r) => r.k === k)?.v || null;
+  return { channelId: get('discord_channel'), roleId: get('discord_role') };
+}
+
+/** Discord account and language for app users who linked Discord. */
+export async function discordLinks(env: Env, userIds: string[]): Promise<Map<string, { discordId: string; lang: Lang }>> {
+  const out = new Map<string, { discordId: string; lang: Lang }>();
+  const ids = [...new Set(userIds)].slice(0, 90);
+  if (!ids.length) return out;
+  const rows = await env.DB.prepare(
+    `SELECT a.user_id AS userId, a.provider_id AS discordId, p.locale AS locale FROM accounts a LEFT JOIN discord_prefs p ON p.discord_id = a.provider_id
+     WHERE a.provider = 'discord' AND a.user_id IN (${ids.map(() => '?').join(',')})`,
+  ).bind(...ids).all<{ userId: string; discordId: string; locale: string | null }>().catch(() => ({ results: [] as { userId: string; discordId: string; locale: string | null }[] }));
+  for (const r of rows.results) out.set(r.userId, { discordId: r.discordId, lang: langOf(r.locale) });
+  return out;
+}
+
+// ---------- text ----------
+
+const T = {
+  en: {
+    youreUp: 'You’re up!', comeBy: (t: number) => `Come <t:${Math.floor(t / 1000)}:R>.`, whisper: 'Whisper the leader:',
+    onMyWay: 'On my way', cantMake: 'Can’t make it', leaderName: 'Leader’s name', onTheWay: 'On your way ✓',
+    seated: (tag: string, ch: number) => `✅ You’re in **${tag}** · Ch ${ch}. Have fun!`, noShow: (ch: number) => `⌛ You were marked as a no-show for Ch ${ch}.`,
+    left: (ch: number) => `You left the queue for Ch ${ch}.`, removed: (ch: number) => `The leader took you out of the queue for Ch ${ch}.`,
+    closed: (ch: number, map: string) => `The queue for Ch ${ch} · ${map} closed.`,
+    fillNeeded: (tag: string, ch: number, map: string, leader: string) => `**${tag} needed now** in Ch ${ch} · ${map} (leader ${leader}). First to tap gets it.`,
+    take: 'Take the spot', filled: 'Filled ✓', pingEnded: 'This ping has ended.',
+    join: 'Join', status: 'My status', follow: 'Follow (fill pings)',
+    party: 'Party', line: 'Line', waiting: (n: number) => `${n} waiting`, open: 'open', called: 'called', left2: 'left', nobody: 'Nobody waiting.',
+    paused: 'Paused: not taking new players.', closedBoard: 'This queue is closed.', leader: 'Leader', live: 'Updates live',
+    inMin: (m: number) => (m <= 0 ? 'up next' : m < 60 ? `~in ${m}m` : `~in ${Math.floor(m / 60)}h ${m % 60}m`),
+  },
+  vi: {
+    youreUp: 'Đến lượt bạn!', comeBy: (t: number) => `Hãy tới <t:${Math.floor(t / 1000)}:R>.`, whisper: 'Nhắn mật đội trưởng:',
+    onMyWay: 'Đang tới', cantMake: 'Không tới được', leaderName: 'Tên đội trưởng', onTheWay: 'Đang tới ✓',
+    seated: (tag: string, ch: number) => `✅ Bạn đã vào **${tag}** · Kênh ${ch}. Chúc vui!`, noShow: (ch: number) => `⌛ Bạn bị đánh dấu không đến ở Kênh ${ch}.`,
+    left: (ch: number) => `Bạn đã rời hàng chờ Kênh ${ch}.`, removed: (ch: number) => `Đội trưởng đã cho bạn ra khỏi hàng chờ Kênh ${ch}.`,
+    closed: (ch: number, map: string) => `Hàng chờ Kênh ${ch} · ${map} đã đóng.`,
+    fillNeeded: (tag: string, ch: number, map: string, leader: string) => `**Cần ${tag} ngay** ở Kênh ${ch} · ${map} (đội trưởng ${leader}). Ai bấm trước sẽ được.`,
+    take: 'Nhận vị trí', filled: 'Đã có người ✓', pingEnded: 'Lời gọi này đã kết thúc.',
+    join: 'Vào hàng', status: 'Trạng thái của tôi', follow: 'Theo dõi (gọi lấp chỗ)',
+    party: 'Tổ đội', line: 'Hàng chờ', waiting: (n: number) => `${n} đang chờ`, open: 'trống', called: 'đã gọi', left2: 'còn', nobody: 'Chưa ai chờ.',
+    paused: 'Tạm dừng: không nhận người mới.', closedBoard: 'Hàng chờ này đã đóng.', leader: 'Đội trưởng', live: 'Cập nhật trực tiếp',
+    inMin: (m: number) => (m <= 0 ? 'kế tiếp' : m < 60 ? `~sau ${m}m` : `~sau ${Math.floor(m / 60)}h ${m % 60}m`),
+  },
+};
+export const tx = (l: Lang) => T[l];
+
+// ---------- messages ----------
+
+const btn = (label: string, custom_id: string, style = 2, disabled = false) => ({ type: 2, style, label, custom_id, disabled });
+export const row = (...components: unknown[]) => ({ type: 1, components });
+
+export function calledDm(l: Lang, n: { queueId: string; mapName: string; channel: number; slotTag: string; calledAt: number; graceSec: number; leaderIgn: string }, acked = false): Msg {
+  const t = tx(l);
+  return {
+    content: `**${t.youreUp}** Ch ${n.channel} · ${n.mapName} · **${n.slotTag}**\n${t.comeBy(n.calledAt + n.graceSec * 1000)} ${t.whisper} \`/w ${n.leaderIgn}\``,
+    components: [row(
+      acked ? btn(t.onTheWay, `noop`, 3, true) : btn(t.onMyWay, `ack|${n.queueId}`, 3),
+      btn(t.cantMake, `leave|${n.queueId}`, 4),
+      btn(t.leaderName, `lead|${n.queueId}`, 2),
+    )],
+  };
+}
+
+export function fillPost(l: Lang, n: { queueId: string; pingId: string; mapName: string; channel: number; slotTag: string; leaderIgn: string }, roleId: string | null): Msg {
+  const t = tx(l);
+  return {
+    content: `${roleId ? `<@&${roleId}> ` : ''}${t.fillNeeded(n.slotTag, n.channel, n.mapName, n.leaderIgn)}`,
+    components: [row(btn(t.take, `fill|${n.queueId}|${n.pingId}`, 1))],
+    allowed_mentions: roleId ? { roles: [roleId] } : { parse: [] },
+  };
+}
+
+const mins = (ms: number) => Math.max(0, Math.round(ms / 60_000));
+
+/** The live board message for one queue. */
+export function boardMsg(s: QueueState, now: number): Msg {
+  const t = tx('en');
+  const title = `Ch ${s.settings.channel} · ${s.settings.mapName}`;
+  if (s.status === 'closed') return { embeds: [{ title, description: t.closedBoard, color: 0x9e9e9e }], components: [] };
+  const b: Board = boardFor(s, '', now);
+  const etas = lineEtas(s, now);
+  const party = sortedSlots(s).map((sl) => {
+    const h = slotHolder(s, sl.id);
+    if (!h) return `\`${sl.tag}\` · *${t.open}*`;
+    if (h.state === 'called') return `\`${sl.tag}\` · ${h.ign} (${t.called})`;
+    const away = h.covering ? s.entries[h.covering.forId] : undefined;
+    const p = away ?? h;
+    const left = p.trainingMin && p.seatedAt ? ` · ${mins(p.seatedAt + p.trainingMin * 60_000 - now)}m ${t.left2}` : '';
+    return `\`${sl.tag}\` · ${h.ign}${h.covering ? ` (for ${away?.ign ?? ''})` : ''}${left}`;
+  });
+  const line = waitingLine(s);
+  const lineTxt = line.length
+    ? line.slice(0, 15).map((e, i) => `${i + 1}. ${e.ign}${e.want ? ` · ${e.want}` : ''}${etas[e.id] ? ` · ${t.inMin(mins(etas[e.id].at - now))}` : ''}`).join('\n') + (line.length > 15 ? `\n+${line.length - 15}` : '')
+    : `*${t.nobody}*`;
+  const desc = [
+    s.status === 'paused' ? `⏸ ${t.paused}\n` : '',
+    `**${t.party}** (${b.slots.filter((x) => x.who).length}/${b.slots.length})`,
+    ...party,
+    '',
+    `**${t.line}** (${t.waiting(line.length)})`,
+    lineTxt,
+  ].join('\n').slice(0, 4000);
+  const leader = leaderIgnOf(s);
+  return {
+    embeds: [{ title, description: desc, color: 0xe0457b, footer: { text: `${t.leader}: ${leader} · ${t.live}` }, timestamp: new Date(now).toISOString() }],
+    components: [row(btn(t.join, `join|${s.id}`, 1, s.status !== 'open'), btn(t.status, 'status', 2), btn(t.follow, `follow|${s.id}`, 2))],
+  };
+}
+
+export const myEntry = entryOfUser;

@@ -51,6 +51,8 @@ export interface Entry {
   want?: string | null;
   /** Co-leader: in the party (usually without a spot) with the leader's controls. */
   colead?: true;
+  /** How they joined, if not through the app: 'discord' = the Discord bot (they get calls by DM). */
+  via?: 'discord';
   /** Temporarily away: someone is covering their spot until `until`; they keep their place. */
   away?: { slotId: string; until: number; coverId: string };
   /** Covering a spot for someone who is away, until `until`. fromLine: came from the waiting line. */
@@ -183,7 +185,8 @@ export interface Eta { at: number; approx: boolean }
 export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean }
 export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[] }
 
-export interface Presence { overlay: string[]; app: string[] }
+/** overlay/app: who can see alerts now; discord: who else the Discord bot can reach by DM. */
+export interface Presence { overlay: string[]; app: string[]; discord?: string[] }
 
 export interface MapPreset {
   id: string;

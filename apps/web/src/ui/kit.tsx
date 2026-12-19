@@ -232,7 +232,7 @@ export function Countdown({ until, now, class: cls }: { until: number; now: () =
 }
 
 
-import { appUsers, copyCmd, copyName, overlayUsers } from '../lib/store';
+import { appUsers, copyCmd, copyName, discordUsers, overlayUsers } from '../lib/store';
 /**
  * For the leader: can this player see alerts right now? overlay (green), app open (blue),
  * offline (grey: whisper them), or added by hand (not on the app).
@@ -241,6 +241,7 @@ export function OverlayDot({ userId, hand, short }: { userId: string | null; han
   if (!userId) return hand ? <span class="ovdot ovdot--hand" title="Added by hand: not on the app, so no alerts. Whisper them in game.">{short ? 'no app' : 'not on app'}</span> : null;
   if (overlayUsers.value.has(userId)) return <span class="ovdot" title="Has the overlay open on this queue">overlay</span>;
   if (appUsers.value.has(userId)) return <span class="ovdot ovdot--app" title="Has the site open, so they get alerts, but not the overlay">app</span>;
+  if (discordUsers.value.has(userId)) return <span class="ovdot ovdot--discord" title="On Discord: the bot DMs them when they're called">discord</span>;
   return <span class="ovdot ovdot--off" title="Nothing open right now: they won't see alerts. Whisper them in game.">offline</span>;
 }
 
