@@ -20,10 +20,14 @@ export class LobbyObject extends DurableObject<Env> {
   private async ensure() {
     if (this.loaded) return;
     const rows = await this.env.DB.prepare(
-      `SELECT id, world, channel, map_id AS mapId, map_name AS mapName, leader_ign AS leaderIgn, status, slots, party, waiting, updated_at AS updatedAt
+      `SELECT id, world, channel, map_id AS mapId, map_name AS mapName, leader_ign AS leaderIgn, status, slots, party, waiting, updated_at AS updatedAt, types
        FROM queues WHERE status != 'closed' AND updated_at > ?`,
-    ).bind(Date.now() - STALE_MS).all<QueueSummary>();
-    for (const q of rows.results) this.queues.set(q.id, q);
+    ).bind(Date.now() - STALE_MS).all<Omit<QueueSummary, 'types'> & { types: string | null }>();
+    for (const q of rows.results) {
+      let types: string[] = [];
+      try { types = q.types ? (JSON.parse(q.types) as string[]) : []; } catch { /* old row */ }
+      this.queues.set(q.id, { ...q, types });
+    }
     this.loaded = true;
   }
 

@@ -1,4 +1,4 @@
-import { activePing, calledEntries, entryOfUser, handAddedEntry, leaderIgnOf, partyEntries, seatedEntries, waitingLine } from './engine';
+import { activePing, calledEntries, entryOfUser, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
 import type { MemberView, PartyMember, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
@@ -50,7 +50,7 @@ export function memberView(s: QueueState, v: ViewerCtx): MemberView {
   let pingFor: MemberView['ping'] = null;
   if (ping) {
     const eligible =
-      (me && me.state === 'waiting' && ping.audience !== 'subscribers') ||
+      (me && me.state === 'waiting' && ping.audience !== 'subscribers' && !!s.slots[ping.slotId] && wantsSlot(me, s.slots[ping.slotId])) ||
       (!me && v.isSubscriber && ping.audience !== 'line');
     if (eligible) pingFor = { ...ping, slotTag: s.slots[ping.slotId]?.tag ?? '' };
   }
@@ -63,7 +63,8 @@ export function memberView(s: QueueState, v: ViewerCtx): MemberView {
     claim: handAdded ? { state: handAdded.state, pos: handAdded.state === 'waiting' ? line.findIndex((e) => e.id === handAdded.id) + 1 : null } : null,
     counts: { slots: Object.keys(s.slots).length, party, called, waiting: line.length, extra },
     me,
-    myPos: me && me.state === 'waiting' ? line.findIndex((e) => e.id === me.id) + 1 : null,
+    myPos: me && me.state === 'waiting' ? linePosition(s, me) : null,
+    types: spotTypes(s),
     myCalledTag: me && me.state === 'called' && me.calledSlot ? s.slots[me.calledSlot]?.tag ?? null : null,
     ping: pingFor,
     party: v.watchParty ? partyList(s) : null,
@@ -84,6 +85,7 @@ export function summary(s: QueueState): QueueSummary {
     party: seatedEntries(s).length,
     waiting: waitingLine(s).length,
     updatedAt: s.updatedAt,
+    types: spotTypes(s),
   };
 }
 

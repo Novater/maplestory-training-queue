@@ -1,5 +1,5 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, entryOfUser, seatedEntries, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
+import { calledEntries, entryOfUser, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, closeQueue, me, openQueue, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
@@ -119,7 +119,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
             <div class="slots">
               {slots.map((sl) => (
                 <SlotCard key={sl.id} s={s} slotId={sl.id} holder={slotHolder(s, sl.id) ?? null} now={now}
-                  onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} canCall={!!line.length}
+                  onRemove={(e) => setDlg({ k: 'remove', e })} onPing={() => setDlg({ k: 'ping', slotId: sl.id })} onSeatElsewhere={(e) => setDlg({ k: 'seat', e })} canCall={line.some((e) => wantsSlot(e, sl))}
                   dragId={dragId} setDragId={setDragId} lineDrag={lineDrag} setLineDrag={setLineDrag} />
               ))}
             </div>
@@ -288,7 +288,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
       <span class="pos">{pos}</span>
       <div class="grow">
         <div class="lrow__name ellipsis">{e.ign}{e.addedBy ? <span class="muted small"> · added</span> : ''}</div>
-        <div class="lrow__meta ellipsis">{e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
+        <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
       <IconButton small icon="down" label={`Move ${e.ign} down`} disabled={last} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos })} />
@@ -304,7 +304,7 @@ function MemberPage({ v }: { v: MemberView }) {
   const subscribed = !!me.value?.subscriptions.includes(v.id);
   return (
     <>
-      <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`Led by ${v.leaderIgn} · ${v.status[0].toUpperCase()}${v.status.slice(1)} · ${v.counts.party}/${v.counts.slots} slots filled`} />
+      <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`Led by ${v.leaderIgn} · ${v.status[0].toUpperCase()}${v.status.slice(1)} · ${v.counts.party}/${v.counts.slots} spots filled`} />
       <StaleNotice />
       <div class="page page--narrow">
         <MemberBody v={v} subscribed={subscribed} />
@@ -315,6 +315,8 @@ function MemberPage({ v }: { v: MemberView }) {
 
 export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boolean }) {
   const [training, setTraining] = useState('');
+  const [want, setWant] = useState('');
+  const types = v.types ?? [];
   const e = v.me;
   const st = v.settings;
   const otherQueue = me.value?.currentQueueId && me.value.currentQueueId !== v.id;
@@ -339,8 +341,9 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
       {e?.state !== 'called' && <div class="card">
         {e?.state === 'waiting' && (
           <div class="member-hero">
-            <div class="member-hero__label">Your place in line</div>
+            <div class="member-hero__label">Your place in line{e.want ? ` for ${e.want}` : ''}</div>
             <div class="bigpos" aria-live="polite">#{v.myPos}</div>
+            {types.length > 1 && <WantSelect types={types} value={e.want ?? ''} onChange={(w) => act({ a: 'set_want', want: w || null })} label="Waiting for" />}
             <p class="muted">We’ll alert you here and in the overlay when you’re called.</p>
           </div>
         )}
@@ -366,7 +369,8 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
             {v.status !== 'open' ? <p class="muted">{v.status === 'paused' ? 'Paused: the leader isn’t taking new players right now.' : 'This queue is closed.'}</p>
               : otherQueue ? <p class="muted">You’re in another queue. <a href={`/q/${me.value!.currentQueueId}`}>Open it</a></p>
               : (
-                <form class="stack" style={{ width: '100%', maxWidth: '320px' }} onSubmit={(ev) => { ev.preventDefault(); act({ a: 'join', trainingMin: training ? Number(training) : null }); }}>
+                <form class="stack" style={{ width: '100%', maxWidth: '320px' }} onSubmit={(ev) => { ev.preventDefault(); act({ a: 'join', trainingMin: training ? Number(training) : null, want: want || null }); }}>
+                  {types.length > 1 && <WantSelect types={types} value={want} onChange={setWant} label="Spot you want" />}
                   <TextField label="Planned training time, minutes (optional)" type="number" inputMode="numeric" value={training} onInput={setTraining} min={1} max={600} />
                   <Button type="submit" full>Join the line</Button>
                 </form>
@@ -382,6 +386,19 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
       </div>}
       <WhosTraining v={v} />
     </div>
+  );
+}
+
+/** Pick the spot type to wait for: one of this queue's types, or any spot. */
+export function WantSelect({ types, value, onChange, label }: { types: string[]; value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <label class="want-select">
+      <span class="select-label">{label}</span>
+      <select class="select" value={value} onChange={(ev) => onChange((ev.target as HTMLSelectElement).value)}>
+        <option value="">Any spot</option>
+        {types.map((t) => <option value={t}>{t}</option>)}
+      </select>
+    </label>
   );
 }
 

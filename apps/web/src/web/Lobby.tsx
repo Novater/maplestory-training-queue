@@ -95,7 +95,7 @@ function QueueRow({ q, subscribed, mine }: { q: QueueSummary; subscribed: boolea
       <div class="qrow__wait">{q.waiting} waiting</div>
       {mine
         ? <Button kind="outlined" href={`/q/${q.id}`}>Open</Button>
-        : <Button title="Joins the line and opens the overlay on top of the game" onClick={() => { if (overlaySupported()) void openOverlayWindow(); go(`/q/${q.id}?join=1`); }}>Join</Button>}
+        : <Button title="Joins the line and opens the overlay on top of the game" onClick={() => { if (overlaySupported()) void openOverlayWindow(); go(`/q/${q.id}${(q.types?.length ?? 0) > 1 ? '' : '?join=1'}`); }}>Join</Button>}
       <IconButton icon={subscribed ? 'bell-on' : 'bell'} on={subscribed} label={subscribed ? `Unsubscribe from ${q.mapName} Ch ${q.channel}` : `Subscribe to ${q.mapName} Ch ${q.channel} for fill pings`} onClick={() => void setSubscribed(q.id, !subscribed)} />
     </div>
   );

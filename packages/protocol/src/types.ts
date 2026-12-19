@@ -47,6 +47,8 @@ export interface Entry {
   fillOrigin: 'line' | 'subscribers' | null;
   /** A "random": someone in the spot who isn't from the queue; a placeholder. */
   random?: true;
+  /** The spot type this player is waiting for (e.g. "Octo"); null or missing = any spot. */
+  want?: string | null;
 }
 
 export interface QueueSettings {
@@ -109,6 +111,8 @@ export interface MemberView {
   leaderIgn: string;
   /** party: seated in a spot; extra: in the party without a spot (e.g. a leader who buffs). */
   counts: { slots: number; party: number; called: number; waiting: number; extra: number };
+  /** Spot types you can queue for. */
+  types: string[];
   me: Entry | null;
   /** 1-based place in the waiting line, or null. */
   myPos: number | null;
@@ -136,6 +140,8 @@ export interface QueueSummary {
   party: number;
   waiting: number;
   updatedAt: number;
+  /** Spot types players can queue for (from the spot names). */
+  types?: string[];
 }
 
 export interface MapPreset {

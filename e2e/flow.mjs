@@ -51,12 +51,14 @@ const m1 = await player('tidewren', code, 'Tidewren', 'Cleric', 58, 'Oakhollow')
 await m1.page.getByText('Perilous Descent').first().waitFor();
 await m1.page.screenshot({ path: `${SHOTS}/1-lobby.png` });
 await m1.page.locator('.qrow', { hasText: `Ashwind${RUN}` }).getByRole('button', { name: 'Join', exact: true }).click();
+await m1.page.getByRole('button', { name: 'Join the line' }).click(); // picks the spot type here (Any by default)
 await m1.page.getByText('Your place in line').first().waitFor();
 const pos1 = await m1.page.locator('.bigpos').textContent();
 check('member joins in one tap and sees only their position', pos1 === '#1', pos1);
 
 const m2 = await player('quillon', code, 'Quillon', 'Fighter', 55, null, { width: 390, height: 844 });
 await m2.page.locator('.qrow', { hasText: `Ashwind${RUN}` }).getByRole('button', { name: 'Join', exact: true }).click();
+await m2.page.getByRole('button', { name: 'Join the line' }).click();
 await m2.page.getByText('Your place in line').first().waitFor();
 check('second member is #2', (await m2.page.locator('.bigpos').textContent()) === '#2');
 await m2.page.screenshot({ path: `${SHOTS}/2-member-phone.png` });

@@ -11,7 +11,9 @@ import type { Op } from './diff';
 
 /** Actions a client sends to its queue object. */
 export type Action =
-  | { a: 'join'; trainingMin?: number | null }
+  | { a: 'join'; trainingMin?: number | null; want?: string | null }
+  /** Change the spot type you're waiting for, keeping your place. */
+  | { a: 'set_want'; want: string | null }
   | { a: 'leave' }
   | { a: 'call_next'; slotId?: string }
   | { a: 'ack' }
@@ -92,6 +94,7 @@ export type ErrorCode =
   | 'not_called'
   | 'no_free_slot'
   | 'no_waiting'
+  | 'no_waiting_for_spot'
   | 'slot_taken'
   | 'slot_reserved'
   | 'guild_limit'
@@ -124,6 +127,7 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   not_called: 'That player hasn’t been called.',
   no_free_slot: 'Every party spot is taken or has someone on the way.',
   no_waiting: 'Nobody is waiting.',
+  no_waiting_for_spot: 'Nobody in line is waiting for this kind of spot. Ping for a fill, or drag someone in.',
   slot_taken: 'That party spot is taken.',
   slot_reserved: 'That party spot is reserved for another guild.',
   guild_limit: 'That guild is at its spot limit on this channel.',

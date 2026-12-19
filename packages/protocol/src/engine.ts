@@ -87,6 +87,30 @@ const ignInUse = (s: QueueState, ign: string) =>
 
 export const freeSlots = (s: QueueState): Slot[] => sortedSlots(s).filter((sl) => !slotHolder(s, sl.id));
 
+/** A spot's type, from its name: "Octo spot 2" → "Octo", "Duskmander 3" → "Duskmander". */
+export const spotType = (tag: string): string => tag.replace(/\s*(spot)?\s*#?\d+\s*$/i, '').trim() || tag.trim();
+
+/** The spot types in this queue, in spot order. */
+export const spotTypes = (s: QueueState): string[] => [...new Set(sortedSlots(s).map((x) => spotType(x.tag)))];
+
+/** Does this waiting player want this spot? (No preference = any spot.) */
+export const wantsSlot = (e: Entry, slot: Slot): boolean => !e.want || e.want.toLowerCase() === spotType(slot.tag).toLowerCase();
+
+/** Match a requested type to this queue's types (case-insensitive); null = any; undefined = not a type here. */
+const canonType = (s: QueueState, want: string | null | undefined): string | null | undefined => {
+  if (want == null || want === '') return null;
+  return spotTypes(s).find((t) => t.toLowerCase() === String(want).toLowerCase());
+};
+
+/** People waiting ahead of this entry for a spot it could also take. */
+export function linePosition(s: QueueState, e: Entry): number {
+  const line = waitingLine(s);
+  const i = line.findIndex((x) => x.id === e.id);
+  if (i < 0) return 0;
+  const competes = (x: Entry) => !e.want || !x.want || x.want.toLowerCase() === e.want.toLowerCase();
+  return line.slice(0, i).filter(competes).length + 1;
+}
+
 export const activePing = (s: QueueState, now: number) =>
   s.ping && s.ping.expiresAt > now ? s.ping : null;
 
@@ -172,10 +196,24 @@ export function leaderIgnOf(s: QueueState): string {
 function callNext(s: QueueState, now: number, slotId?: string, skipEntryId?: string): { called: Entry; slot: Slot } | ErrorCode {
   const free = freeSlots(s);
   if (!free.length) return 'no_free_slot';
-  const slot = slotId ? free.find((x) => x.id === slotId) : free[0];
-  if (!slot) return s.slots[slotId!] ? 'slot_taken' : 'bad_slot';
-  const next = waitingLine(s).find((e) => e.id !== skipEntryId);
-  if (!next) return 'no_waiting';
+  const line = waitingLine(s).filter((e) => e.id !== skipEntryId);
+  let slot: Slot | undefined;
+  let next: Entry | undefined;
+  if (slotId) {
+    slot = free.find((x) => x.id === slotId);
+    if (!slot) return s.slots[slotId] ? 'slot_taken' : 'bad_slot';
+    if (!line.length) return 'no_waiting';
+    next = line.find((e) => wantsSlot(e, slot!));
+    if (!next) return 'no_waiting_for_spot';
+  } else {
+    // The first person in line who wants any free spot, into the first such spot.
+    if (!line.length) return 'no_waiting';
+    for (const e of line) {
+      const sl = free.find((x) => wantsSlot(e, x));
+      if (sl) { next = e; slot = sl; break; }
+    }
+    if (!next || !slot) return 'no_waiting_for_spot';
+  }
   next.state = 'called';
   next.calledAt = now;
   next.calledSlot = slot.id;
@@ -298,18 +336,34 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         mine.ign = actor.profile.ign;
         mine.guild = actor.profile.guild;
         if (act.trainingMin != null && Number.isInteger(act.trainingMin) && act.trainingMin >= 1 && act.trainingMin <= LIMITS.trainingMaxMin) mine.trainingMin = act.trainingMin;
+        const w = canonType(s, act.want);
+        if (w !== undefined && mine.state === 'waiting') mine.want = w;
         log(s, now, `${mine.ign} claimed their place`);
         break;
       }
       if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
+      const want = canonType(s, act.want);
+      if (want === undefined) return fail('bad_input');
       const e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
+      e.want = want;
       const tm = act.trainingMin;
       if (tm != null) {
         if (!Number.isInteger(tm) || tm < 1 || tm > LIMITS.trainingMaxMin) return fail('bad_input');
         e.trainingMin = tm;
       }
       s.entries[e.id] = e;
-      log(s, now, `${e.ign} joined the line`);
+      log(s, now, `${e.ign} joined the line${want ? ` for ${want}` : ''}`);
+      break;
+    }
+
+    case 'set_want': {
+      const e = entryOfUser(s, actor.userId);
+      if (!e) return fail('not_in');
+      if (e.state !== 'waiting') return fail('bad_input');
+      const want = canonType(s, act.want);
+      if (want === undefined) return fail('bad_input');
+      e.want = want;
+      log(s, now, `${e.ign} is now waiting for ${want ?? 'any spot'}`);
       break;
     }
 
@@ -605,7 +659,8 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       s.ping = ping;
       const who = act.audience === 'both' ? 'the line and subscribers' : act.audience === 'line' ? 'the line' : 'subscribers';
       log(s, now, `${lIgn} pinged ${who} to fill ${slot.tag}`);
-      const lineUserIds = act.audience === 'subscribers' ? [] : waitingLine(s).map((e) => e.userId).filter((u): u is string => !!u);
+      // Only people in line who'd take this kind of spot are pinged.
+      const lineUserIds = act.audience === 'subscribers' ? [] : waitingLine(s).filter((e) => wantsSlot(e, slot)).map((e) => e.userId).filter((u): u is string => !!u);
       effects.push({
         e: 'fill_ping',
         audience: act.audience,
@@ -631,7 +686,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const slot = s.slots[ping.slotId];
       let e = entryOfUser(s, actor.userId);
       if (e) {
-        if (e.state !== 'waiting' || ping.audience === 'subscribers') return fail('not_eligible');
+        if (e.state !== 'waiting' || ping.audience === 'subscribers' || !wantsSlot(e, slot)) return fail('not_eligible');
         e.fillOrigin = 'line';
       } else {
         if (ping.audience === 'line' || !ctx.isSubscriber) return fail('not_eligible');

@@ -243,3 +243,6 @@ button { font-family: inherit; }
 .home__note { opacity: .7; margin: 0; }
 .home__status { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.12); width: 100%; opacity: .8; }
 .home__alt { text-align: center; margin-top: 20px; }
+
+.want-select { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 320px; margin: 8px auto 0; text-align: left; }
+.want-chip { font-weight: 500; color: #1a73e8; }

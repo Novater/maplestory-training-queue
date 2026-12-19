@@ -8,6 +8,8 @@ import {
   memberView,
   projectFor,
   QueueSync,
+  spotType,
+  spotTypes,
   VIEW_DIFF_DEPTH,
   waitingLine,
   type Action,
@@ -506,5 +508,56 @@ describe('add straight to the party', () => {
     // The leader's guild Brightvane already holds one spot, with a limit of one per guild.
     expect(err(s, 'lead', { a: 'add_player', ign: 'Other', guild: 'Brightvane', slotId: 's2' })).toBe('guild_limit');
     expect(err(s, 'lead', { a: 'add_member', userId: 'c', slotId: 's2' }, { memberProfile: prof('c', 'Brightvane') })).toBe('guild_limit');
+  });
+});
+
+describe('queue for a spot type', () => {
+  // The test preset: Octo 1, Octo 2, Dusk 1 → types Octo and Dusk.
+  it('derives types from spot names', () => {
+    expect(spotType('Octo spot 2')).toBe('Octo');
+    expect(spotType('Duskmander 3')).toBe('Duskmander');
+    expect(spotType('Top')).toBe('Top');
+    expect(spotTypes(q())).toEqual(['Octo', 'Dusk']);
+  });
+  it('calls only players who want that type (or any), keeping line order', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join', want: 'octo' }).state; // case-insensitive
+    s = run(s, 'b', { a: 'join', want: 'Dusk' }).state;
+    s = run(s, 'c', { a: 'join' }).state; // any
+    expect(e(s, 'a').want).toBe('Octo');
+    // Dusk 1 opens: a wants Octo, so b is called.
+    s = run(s, 'lead', { a: 'call_next', slotId: 's3' }).state;
+    expect(e(s, 'b').state).toBe('called');
+    // Octo 2 opens: a is first.
+    s = run(s, 'lead', { a: 'call_next', slotId: 's2' }).state;
+    expect(e(s, 'a').state).toBe('called');
+  });
+  it('refuses to call for a spot nobody wants; plain call next finds a match', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join', want: 'Dusk' }).state;
+    expect(err(s, 'lead', { a: 'call_next', slotId: 's2' })).toBe('no_waiting_for_spot');
+    s = run(s, 'lead', { a: 'call_next' }).state; // picks Dusk 1 for a
+    expect(e(s, 'a')).toMatchObject({ state: 'called', calledSlot: 's3' });
+  });
+  it('positions count only people competing for the same spots; set_want keeps your place', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join', want: 'Octo' }).state;
+    s = run(s, 'b', { a: 'join', want: 'Octo' }).state;
+    s = run(s, 'c', { a: 'join', want: 'Dusk' }).state;
+    s = run(s, 'd', { a: 'join' }).state;
+    const pos = (who: string) => memberView(s, { userId: who, ign: null, watchParty: false, isSubscriber: false, now: t }).myPos;
+    expect([pos('a'), pos('b'), pos('c'), pos('d')]).toEqual([1, 2, 1, 4]);
+    s = run(s, 'b', { a: 'set_want', want: 'Dusk' }).state;
+    expect([pos('b'), pos('c')]).toEqual([1, 2]);
+    expect(err(s, 'b', { a: 'set_want', want: 'Nope' })).toBe('bad_input');
+    expect(err(s, 'x', { a: 'join', want: 'Nope' })).toBe('bad_input');
+  });
+  it('fill pings go only to people in line who want that spot type', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join', want: 'Octo' }).state;
+    s = run(s, 'b', { a: 'join', want: 'Dusk' }).state;
+    const r = run(s, 'lead', { a: 'ping_fill', slotId: 's3', audience: 'line' });
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'fill_ping', lineUserIds: ['b'] }));
+    expect(err(r.state, 'a', { a: 'accept_fill', pingId: r.state.ping!.id })).toBe('not_eligible');
   });
 });

@@ -1,8 +1,9 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
-import { calledEntries, entryOfUser, freeSlots, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
 import { hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
@@ -206,6 +207,7 @@ function OverlaySignIn() {
 function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => void }) {
   useEffect(() => useLobbyFeed(), []);
   const [q, setQ] = useState('');
+  const [choosing, setChoosing] = useState<string | null>(null);
   const subs = me.value!.subscriptions;
   const needle = q.trim().toLowerCase();
   const list = [...lobby.value.values()]
@@ -221,15 +223,21 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
       {list.map((x) => {
         const sub = subs.includes(x.id);
         return (
-          <div class="r" key={x.id}>
+          <Fragment key={x.id}>
+          <div class="r">
             <span class="r__edge r__edge--open" />
             <div class="r__main">
               <div class="r__name">Ch {x.channel} · {x.mapName}</div>
               <div class="r__meta">{x.leaderIgn} · {x.party}/{x.slots} · {x.waiting} waiting</div>
             </div>
             <button class="ib" type="button" aria-label={sub ? 'Unsubscribe' : 'Subscribe for fill pings'} title={sub ? 'Subscribed' : 'Subscribe for fill pings'} onClick={() => void setSubscribed(x.id, !sub)}><Icon name={sub ? 'bell-on' : 'bell'} small /></button>
-            <button class="b b--acc" type="button" onClick={() => { openQueue(x.id); joinWhenReady(x.id); }}>Join</button>
+            <button class="b b--acc" type="button" onClick={() => {
+              if ((x.types?.length ?? 0) > 1) setChoosing(choosing === x.id ? null : x.id);
+              else { openQueue(x.id); joinWhenReady(x.id, null); }
+            }}>Join</button>
           </div>
+          {choosing === x.id && <WantPick types={x.types!} onPick={(w) => { setChoosing(null); openQueue(x.id); joinWhenReady(x.id, w); }} />}
+          </Fragment>
         );
       })}
       <button class="b b--out" type="button" onClick={() => setDlg({ k: 'new' })}>New queue</button>
@@ -238,7 +246,7 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
 }
 
 /** The socket opens asynchronously; send the join once the snapshot is in. */
-function joinWhenReady(id: string) {
+function joinWhenReady(id: string, want: string | null) {
   let n = 0;
   const t = window.setInterval(() => {
     n += 1;
@@ -246,7 +254,7 @@ function joinWhenReady(id: string) {
     if (queueId.value !== id || n > 40) return window.clearInterval(t);
     if (v && v.role === 'member') {
       window.clearInterval(t);
-      if (!v.state.me) act({ a: 'join' });
+      if (!v.state.me) act({ a: 'join', want });
     }
   }, 50);
 }
@@ -265,11 +273,13 @@ function MemberPanel({ v }: { v: MemberView }) {
     );
   }
   if (!e) {
+    const types = v.types ?? [];
     return (
       <>
         <p class="small muted">You’re not in this queue{v.status !== 'open' ? ` (${v.status})` : ''}.</p>
+        {v.status === 'open' && types.length > 1 && <WantPick types={types} onPick={(w) => act({ a: 'join', want: w })} />}
         <div class="brow">
-          {v.status === 'open' && <button class="b b--acc" type="button" onClick={() => act({ a: 'join' })}>Join</button>}
+          {v.status === 'open' && types.length <= 1 && <button class="b b--acc" type="button" onClick={() => act({ a: 'join' })}>Join</button>}
           <button class="b b--out" type="button" onClick={() => { closeQueue(); me.value = { ...me.value!, currentQueueId: null }; }}>Back</button>
         </div>
       </>
@@ -288,6 +298,12 @@ function MemberPanel({ v }: { v: MemberView }) {
       {e.state === 'waiting' && (
         <div class="row">
           <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line</span></div>
+          {(v.types?.length ?? 0) > 1 && (
+            <select class="select want-mini" aria-label="Spot you're waiting for" value={e.want ?? ''} onChange={(ev) => act({ a: 'set_want', want: (ev.target as HTMLSelectElement).value || null })}>
+              <option value="">Any spot</option>
+              {v.types.map((t) => <option value={t}>{t}</option>)}
+            </select>
+          )}
           <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
         </div>
       )}
@@ -401,7 +417,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           return (
             <div key={sl.id} {...dropProps(sl.id, null, null)}>
               <span class="r__edge r__edge--open" />
-              <div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Open · line ${line.length} · ${subscribers} subscribed`}</div></div>
+              <div class="r__main"><div class="r__name">{sl.tag}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : `Open · ${line.filter((e) => wantsSlot(e, sl)).length} waiting for it · ${subscribers} subscribed`}</div></div>
               <button class="b b--out" type="button" title="Someone not from the queue is in this spot" onClick={() => act({ a: 'seat_random', slotId: sl.id })}>+ Random</button>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
                 : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
@@ -450,6 +466,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}</span>
+          <span class="want-tag">{e.want ?? 'Any'}</span>
           <span class="muted small">{e.guild ? `${e.guild} · ` : ''}{shortDur(now - e.joinedAt)}</span>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>
@@ -501,6 +518,17 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
 }
 
 /** The key that does the same thing while the overlay has focus. */
+/** Choose which kind of spot to queue for. */
+function WantPick({ types, onPick }: { types: string[]; onPick: (want: string | null) => void }) {
+  return (
+    <div class="want-pick">
+      <span class="small muted">Queue for:</span>
+      {types.map((t) => <button class="b b--acc" type="button" onClick={() => onPick(t)}>{t}</button>)}
+      <button class="b b--out" type="button" onClick={() => onPick(null)}>Any spot</button>
+    </div>
+  );
+}
+
 /** One click: take the player out of the party and call the next in line to that spot. */
 function removeAndCall(s: QueueState, h: Entry) {
   const next = waitingLine(s)[0];

@@ -288,14 +288,14 @@ export class QueueObject extends DurableObject<Env> {
     const stmts: D1PreparedStatement[] = [];
     const leaderIgn = sum.leaderIgn;
     if (!prev) {
-      stmts.push(db.prepare(`INSERT INTO queues (id, world, channel, map_id, map_name, leader_id, leader_ign, status, slots, party, waiting, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`)
-        .bind(s.id, s.settings.world, s.settings.channel, s.settings.mapId, s.settings.mapName, s.leaderId, leaderIgn, s.status, sum.slots, sum.party, sum.waiting, s.createdAt, s.updatedAt));
+      stmts.push(db.prepare(`INSERT INTO queues (id, world, channel, map_id, map_name, leader_id, leader_ign, status, slots, party, waiting, created_at, updated_at, types)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at, types = excluded.types`)
+        .bind(s.id, s.settings.world, s.settings.channel, s.settings.mapId, s.settings.mapName, s.leaderId, leaderIgn, s.status, sum.slots, sum.party, sum.waiting, s.createdAt, s.updatedAt, JSON.stringify(sum.types ?? [])));
     } else {
-      stmts.push(db.prepare(`UPDATE queues SET channel = ?, leader_id = ?, leader_ign = ?, status = ?, slots = ?, party = ?, waiting = ?, updated_at = ?,
+      stmts.push(db.prepare(`UPDATE queues SET channel = ?, leader_id = ?, leader_ign = ?, status = ?, slots = ?, party = ?, waiting = ?, updated_at = ?, types = ?,
         closed_at = CASE WHEN ? = 'closed' THEN COALESCE(closed_at, ?) ELSE NULL END WHERE id = ?`)
-        .bind(s.settings.channel, s.leaderId, leaderIgn, s.status, sum.slots, sum.party, sum.waiting, s.updatedAt, s.status, s.updatedAt, s.id));
+        .bind(s.settings.channel, s.leaderId, leaderIgn, s.status, sum.slots, sum.party, sum.waiting, s.updatedAt, JSON.stringify(sum.types ?? []), s.status, s.updatedAt, s.id));
     }
     // Guild seats for this queue (the channel-wide guild limit).
     const before = prev ? JSON.stringify(guildSeatCounts(prev)) + prev.settings.channel : '';
