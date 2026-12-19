@@ -465,7 +465,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDragLeave={() => setLineOver(null)}
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <span class="list-row__n">{i + 1}</span>
-          <span class="grow ellipsis">{e.ign}<OverlayDot userId={e.userId} /></span>
+          <span class="grow ellipsis">{e.ign}</span><OverlayDot userId={e.userId} />
           <span class="want-tag">{e.want ?? 'Any'}</span>
           <span class="muted small">{e.guild ? `${e.guild} · ` : ''}{shortDur(now - e.joinedAt)}</span>
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>

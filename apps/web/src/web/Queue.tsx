@@ -288,7 +288,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
       onDrop={(ev: DragEvent) => { ev.preventDefault(); setOver(false); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: pos - 1 }); setLineDrag(null); }}>
       <span class="pos">{pos}</span>
       <div class="grow">
-        <div class="lrow__name ellipsis">{e.ign}<OverlayDot userId={e.userId} />{e.addedBy && !e.userId ? <span class="muted small"> · added</span> : ''}</div>
+        <div class="lrow__name lrow__name--flex"><span class="ellipsis">{e.ign}</span><OverlayDot userId={e.userId} />{e.addedBy && !e.userId ? <span class="muted small" style={{ whiteSpace: 'nowrap' }}>&nbsp;· added</span> : ''}</div>
         <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
