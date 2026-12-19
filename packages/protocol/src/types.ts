@@ -53,6 +53,8 @@ export interface Entry {
   colead?: true;
   /** How they joined, if not through the app: 'discord' = the Discord bot (they get calls by DM). */
   via?: 'discord';
+  /** When the leader last pinged them (one ping per 30 seconds). */
+  nudgedAt?: number;
   /** Temporarily away: someone is covering their spot until `until`; they keep their place. */
   away?: { slotId: string; until: number; coverId: string };
   /** Covering a spot for someone who is away, until `until`. fromLine: came from the waiting line. */

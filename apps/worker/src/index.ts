@@ -139,6 +139,19 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return json(rows.results);
   }
 
+  if (path === '/api/discord/link-code' && req.method === 'POST') {
+    // A short code to type in Discord (/link code:…), so the bot knows this Discord is you. 10 minutes.
+    const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    const code = [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
+    const expiresAt = Date.now() + 10 * 60_000;
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM link_codes WHERE user_id = ? OR expires_at < ?').bind(me.id, Date.now()),
+      env.DB.prepare('INSERT INTO link_codes (code, user_id, expires_at) VALUES (?, ?, ?)').bind(code, me.id, expiresAt),
+    ]);
+    return json({ code, expiresAt });
+  }
+
   if (path === '/api/key' && req.method === 'POST') {
     // A new personal sign-in key; the old one stops working.
     return json({ key: await issueKey(env, me.id) });

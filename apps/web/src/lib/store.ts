@@ -342,6 +342,11 @@ function onNote(a: Alert) {
       flashTitle('Fill needed');
       void systemNotify(`Fill needed in ${where}`, `${n.slotTag} · Accept in the ${isTauri ? 'overlay' : 'app'}`);
       break;
+    case 'nudge':
+      chime();
+      flashTitle('Leader pinged you');
+      void systemNotify(`${n.leaderIgn} is pinging you`, n.called ? `You're called to ${n.called} · ${where}` : n.pos ? `#${n.pos} in line · ${where}` : where);
+      break;
     case 'channel':
       chime();
       void systemNotify('Queue moved', `Now on Ch ${n.channel}, ${n.mapName}`);

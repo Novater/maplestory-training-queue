@@ -1,11 +1,10 @@
-// Run: node e2e/discord-mock.mjs &  then wrangler dev with --var DISCORD_API:http://127.0.0.1:8799 and a test DISCORD_PUBLIC_KEY whose private key is in DISCORD_TEST_KEY.
 // End-to-end: Discord bot <-> queue <-> leader's overlay, against a stand-in Discord API.
 import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH ?? 'playwright');
-const [LEAD] = process.argv.slice(2);
+const [LEAD, WEB] = process.argv.slice(2);
 const BASE = 'http://localhost:8787';
 const priv = crypto.createPrivateKey(fs.readFileSync(process.env.DISCORD_TEST_KEY ?? 'discord-test-key.pem'));
 let fails = 0;
@@ -60,6 +59,26 @@ const modal = (uid, cid, ign) => send(guild(uid, { custom_id: cid, components: [
 const m1 = await modal('111111111111111111', j1.j.data.custom_id, 'Discordo');
 check(/#1\*\* in line for Ch 5/.test(m1.j?.data?.content ?? ''), 'after the form they’re in line, and told their place', JSON.stringify(m1.j));
 
+// --- the join reply has a one-time "Open the overlay" link that signs them in
+const link = m1.j?.data?.components?.[0]?.components?.find((x) => x.style === 5)?.url ?? '';
+check(/\/auth\/magic\?t=/.test(link), 'the join reply has an “Open the overlay” link', JSON.stringify(m1.j?.data?.components));
+{
+  const c2 = await b.newContext({ viewport: { width: 1000, height: 700 } });
+  await c2.addInitScript(() => localStorage.setItem('tq.lang', 'en'));
+  const P = await c2.newPage();
+  await P.goto(link.replace(/^https?:\/\/[^/]+/, BASE)); await P.waitForTimeout(1500);
+  const me = await P.evaluate(() => fetch('/api/me').then((r) => r.json()));
+  check(me?.profile?.ign === 'Discordo' && me.currentQueueId === qid, 'opening it signs them in as their character, in their queue', JSON.stringify(me).slice(0, 120));
+  check(await P.getByRole('button', { name: /Open overlay/i }).count() > 0, 'and lands on the page with Open overlay');
+  await P.screenshot({ path: '/tmp/shots/magic-home.png' });
+  const c3 = await b.newContext();
+  const P3 = await c3.newPage();
+  await P3.goto(link.replace(/^https?:\/\/[^/]+/, BASE)); await P3.waitForTimeout(1200);
+  const me3 = await P3.evaluate(() => fetch('/api/me').then((r) => r.status));
+  check(me3 === 401 && /expired or was already used/.test(await P3.locator('body').innerText()), 'the same link can’t be used twice');
+  await c2.close(); await c3.close();
+}
+
 // --- the leader's overlay updates live, with the DISCORD badge
 await L.waitForTimeout(1500);
 const row = L.locator('.list-row', { hasText: 'Discordo' });
@@ -70,6 +89,51 @@ await L.screenshot({ path: '/tmp/shots/bot-leader.png' });
 // --- status, a second join is refused politely
 const st = await send(guild('111111111111111111', { name: 'status' }));
 check(/#1\*\* in line/.test(st.j?.data?.content ?? ''), '/status shows their place');
+
+// --- leader pings a Discord player from the waiting line
+await L.locator('.list-row', { hasText: 'Discordo' }).getByRole('button', { name: 'Ping Discordo' }).click();
+await wait(2000);
+let nlog = await mlog();
+check(nlog.some((x) => x.url === '/channels/dm-111111111111111111/messages' && /is pinging you/.test(x.body?.content ?? '') && /#1 in line/.test(x.body?.content ?? '')), 'the leader’s ping reaches a Discord player as a DM');
+
+// --- an existing site player links Discord with a code, then gets pinged in the overlay and on Discord
+const cw = await b.newContext({ viewport: { width: 380, height: 760 } });
+await cw.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+const W = await cw.newPage();
+await W.goto(BASE + '/overlay');
+await W.getByLabel('Your code').fill(WEB);
+await W.getByRole('button', { name: /Sign in/ }).click();
+const sv = W.getByRole('button', { name: 'I’ve saved it' });
+if (await sv.isVisible({ timeout: 2500 }).catch(() => false)) await sv.click();
+await W.getByLabel('IGN', { exact: true }).fill('Webby');
+await W.getByRole('button', { name: 'Save and find a queue' }).click();
+await W.getByText(/Not in a queue/).waitFor();
+const taken = await send(guild('444444444444444444', { name: 'join', options: [{ name: 'queue', value: qid, type: 3 }] }));
+const tk = await modal('444444444444444444', taken.j.data.custom_id, 'Webby');
+check(/Link Discord/.test(tk.j?.data?.content ?? ''), 'signing up in Discord with a taken IGN points to Link Discord', tk.j?.data?.content);
+await W.getByRole('button', { name: 'Settings' }).click();
+await W.getByRole('button', { name: 'Link Discord' }).click();
+const cmd = (await W.locator('.linkcode__cmd').innerText()).trim();
+await W.screenshot({ path: '/tmp/shots/link-code.png' });
+check(/^\/link code:[2-9A-Z]{6}$/.test(cmd), 'Link Discord in the overlay shows a /link code', cmd);
+const lk = await send(guild('444444444444444444', { name: 'link', options: [{ name: 'code', value: cmd.split(':')[1], type: 3 }] }));
+check(/Linked ✓.*Webby/.test(lk.j?.data?.content ?? ''), '/link with the code links this Discord to Webby', lk.j?.data?.content);
+const reuse = await send(guild('555555555555555555', { name: 'link', options: [{ name: 'code', value: cmd.split(':')[1], type: 3 }] }));
+check(/didn’t work/.test(reuse.j?.data?.content ?? ''), 'a code works only once');
+await W.keyboard.press('Escape').catch(() => {});
+await W.goto(BASE + '/overlay'); await W.waitForTimeout(1500);
+await W.getByLabel('Search map, channel or leader').fill('5');
+await W.locator('.r', { hasText: 'Ch 5' }).getByRole('button', { name: /^Join/ }).first().click();
+await W.getByRole('button', { name: 'Any spot', exact: true }).click().catch(() => {});
+await W.waitForTimeout(1500);
+await L.locator('.list-row', { hasText: 'Webby' }).getByRole('button', { name: 'Ping Webby' }).click();
+await W.waitForTimeout(2000);
+check(/Leadbot is pinging you/.test(await W.locator('.banner--nudge').innerText().catch(() => '')), 'the ping shows in the player’s overlay');
+await W.screenshot({ path: '/tmp/shots/nudge-overlay.png' });
+nlog = await mlog();
+check(nlog.some((x) => x.url === '/channels/dm-444444444444444444/messages' && /is pinging you/.test(x.body?.content ?? '')), '…and as a Discord DM, since they linked Discord');
+await W.getByRole('button', { name: 'Leave' }).first().click().catch(() => {});
+await cw.close();
 
 // --- call: DM with buttons
 await L.locator('button', { hasText: /Call next/i }).first().click();

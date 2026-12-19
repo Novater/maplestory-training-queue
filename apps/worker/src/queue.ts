@@ -26,7 +26,7 @@ import {
 } from '@tq/protocol';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
-import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, dm, edit, fillPost, post, tx } from './discord';
+import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, dm, edit, fillPost, post, row, tx } from './discord';
 
 /** A Discord DM or post the bot may edit later. */
 interface Sent { ch: string; msg: string }
@@ -405,6 +405,14 @@ export class QueueObject extends DurableObject<Env> {
       }
       this.fillSent = { pingId: note.pingId, posts: [...(this.fillSent?.pingId === note.pingId ? this.fillSent.posts : []), ...posts] };
       this.putMeta('_fill', this.fillSent);
+    } else if (note.k === 'nudge') {
+      // A leader's ping goes to Discord too, even if they have the app open.
+      const links = await discordLinks(this.env, ids);
+      for (const [, l] of links) {
+        const t = tx(l.lang);
+        const where = note.called ? t.nudgeCalled(note.called) : note.pos ? t.nudgePos(note.pos) : '';
+        await dm(this.env, l.discordId, { content: t.nudge(note.leaderIgn, note.channel, note.mapName, where), components: [row({ type: 2, style: 2, label: t.status, custom_id: 'status' })] });
+      }
     } else if (note.k === 'closed' || note.k === 'removed') {
       const links = await discordLinks(this.env, ids.filter((u) => this.viaDiscord.includes(u) && !inApp.has(u)));
       for (const [, l] of links) await dm(this.env, l.discordId, { content: note.k === 'closed' ? tx(l.lang).closed(note.channel, note.mapName) : tx(l.lang).removed(note.channel) });

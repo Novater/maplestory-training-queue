@@ -323,3 +323,6 @@ button { font-family: inherit; }
 .setup-steps .check { width: 18px; flex: none; text-align: center; color: #80868b; }
 .setup-steps li.done .check { color: #188038; font-weight: 700; }
 .setup-steps .mono { word-break: break-all; }
+.linkcode { display: flex; flex-direction: column; gap: 6px; }
+.linkcode__row { display: flex; gap: 8px; align-items: center; }
+.linkcode__cmd { flex: 1; font-size: 16px; letter-spacing: 0; padding: 8px 12px; }

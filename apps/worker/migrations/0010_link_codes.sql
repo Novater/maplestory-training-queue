@@ -1,0 +1,3 @@
+-- Short codes for linking Discord to an existing character: made on the site, typed in Discord as /link code:…
+CREATE TABLE IF NOT EXISTS link_codes (code TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS link_codes_user ON link_codes (user_id);

@@ -331,3 +331,8 @@ body.pip .ov.ov--mini { min-height: 0; }
 .line-scroll > * { flex: none; }
 .ovdot--discord { background: #eef0ff; color: #4752c4; border-color: #b9bff5; }
 .ovdot--discord::before { background: #5865f2; }
+.banner--nudge { background: #fff3c4; border-color: #e0a92a; }
+.linkcode { display: flex; flex-direction: column; gap: 4px; }
+.linkcode p { margin: 0; }
+.linkcode__row { display: flex; gap: 6px; align-items: center; }
+.linkcode__cmd { flex: 1; font-size: 12px; letter-spacing: 0; padding: 4px 8px; }

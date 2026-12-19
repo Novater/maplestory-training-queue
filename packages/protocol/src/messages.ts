@@ -16,6 +16,8 @@ export type Action =
   /** Change the spot type you're waiting for, keeping your place. */
   | { a: 'set_want'; want: string | null }
   | { a: 'leave' }
+  /** Leader: ping a player (an alert in their app, and a Discord DM if linked). */
+  | { a: 'nudge'; entryId: string }
   | { a: 'call_next'; slotId?: string }
   | { a: 'ack' }
   | { a: 'seat'; entryId: string; slotId?: string }
@@ -92,6 +94,7 @@ export type InboxNote =
   | { k: 'called'; queueId: string; mapName: string; channel: number; slotTag: string; calledAt: number; graceSec: number; leaderIgn: string; fill: boolean }
   | { k: 'fill_ping'; queueId: string; pingId: string; mapName: string; channel: number; slotTag: string; expiresAt: number; leaderIgn: string }
   | { k: 'ping_over'; queueId: string; pingId: string }
+  | { k: 'nudge'; queueId: string; mapName: string; channel: number; leaderIgn: string; pos: number | null; called: string | null }
   | { k: 'channel'; queueId: string; mapName: string; channel: number }
   | { k: 'closed'; queueId: string; mapName: string; channel: number }
   | { k: 'removed'; queueId: string; mapName: string; channel: number }

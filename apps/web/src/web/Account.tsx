@@ -6,6 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { ERRORS, api, codeSignIn, getProviders, groupJoin, signInUrl, type MeInfo } from '../lib/api';
 import { errText, loadMe, markPicked, me, toast } from '../lib/store';
 import { Button, LangToggle, TextField } from '../ui/kit';
+import { LinkDiscord } from '../ui/shared';
 import { showGuideAgain } from './Guide';
 import { go } from './router';
 
@@ -132,9 +133,10 @@ export function ProfileForm({ first }: { first?: boolean }) {
           <p class="small muted">
             Signed in with {me.value.linked.map((l) => (l === 'key' ? 'your code' : l)).join(' and ')}.{' '}
             {me.value.providers.google && !me.value.linked.includes('google') && <a href="/auth/google/start?link=1">Link Google</a>}{' '}
-            {me.value.providers.discord && !me.value.linked.includes('discord') && <a href="/auth/discord/start?link=1">Link Discord</a>}
+            {me.value.providers.discord && !me.value.linked.includes('discord') && <a href="/auth/discord/start?link=1">Sign in with Discord</a>}
           </p>
         )}
+        {!first && <LinkDiscord />}
       </form>
     </div>
   );

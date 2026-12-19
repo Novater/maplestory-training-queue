@@ -648,6 +648,20 @@ describe('covers', () => {
   });
 });
 
+describe('leader ping (nudge)', () => {
+  it('alerts the player, at most every 30 seconds, and only from a leader', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'nudge', entryId: 'u:b' });
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['b'], note: expect.objectContaining({ k: 'nudge', pos: 2 }) }));
+    expect(err(r.state, 'lead', { a: 'nudge', entryId: 'u:b' })).toBe('rate_limited');
+    expect(err(r.state, 'a', { a: 'nudge', entryId: 'u:b' })).toBe('not_leader');
+    t += 31_000;
+    expect(err(r.state, 'lead', { a: 'nudge', entryId: 'u:b' })).toBe('ok');
+  });
+});
+
 describe('nobody gets stuck invisible', () => {
   it('a co-leader in the party without a spot goes to the front of the line when demoted', () => {
     let s = q();

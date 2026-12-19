@@ -13,7 +13,7 @@ import {
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { AccountPicker, CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
+import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, leadersOffSpot } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -180,7 +180,7 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
   if (choosing.value && accounts.value.length > 1) return <AccountPicker overlay />;
   if (!m.profile) return <OverlayProfile />;
   const v = shown.value;
-  const otherAlerts = alerts.value.filter((a) => a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() && a.note.queueId !== queueId.value /* the queue view shows its own */ : a.note.k === 'called' && a.note.queueId !== queueId.value);
+  const otherAlerts = alerts.value.filter((a) => a.note.k === 'nudge' ? Date.now() - a.at < 10 * 60_000 : a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() && a.note.queueId !== queueId.value /* the queue view shows its own */ : a.note.k === 'called' && a.note.queueId !== queueId.value);
   return (
     <>
       {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
@@ -686,6 +686,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <span class="grow lname"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand short />
           {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
           <span class="muted small nowrap" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
+          {e.userId && <button class="ib" type="button" aria-label={`Ping ${e.ign}`} title={`Ping ${e.ign}: an alert in their overlay, and a Discord DM if linked`} onClick={() => nudge(e)}><Icon name="bell" small /></button>}
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>
       ))}
@@ -703,6 +704,12 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
 }
 
 
+/** Leader: ping a player (alert in their overlay, plus a Discord DM if they linked Discord). */
+function nudge(e: Entry) {
+  act({ a: 'nudge', entryId: e.id });
+  toast(`Pinged ${e.ign}`);
+}
+
 function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
   const left = (e.calledAt ?? 0) + s.settings.graceSec * 1000 - now;
   const tag = e.calledSlot ? s.slots[e.calledSlot]?.tag : '';
@@ -712,6 +719,7 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
         <div class="grow"><div class="r__name"><CopyName ign={e.ign} /><OverlayDot userId={e.userId} hand />{e.guild ? ` · ${e.guild}` : ''}{e.fill ? ' · fill' : ''}</div><div class="r__meta">Called to {tag}{e.ack ? ' · on the way' : ''}{e.skips ? ` · ${e.skips} skip` : ''}</div></div>
         <span class={`mono${left <= 0 ? ' late' : ''}`}>{left > 0 ? mmss(left) : 'Late'}</span>
         <WhisperInvite ign={e.ign} />
+        {e.userId && <button class="ib" type="button" aria-label={`Ping ${e.ign}`} title={`Ping ${e.ign} again: an alert in their overlay, and a Discord DM if linked`} onClick={() => nudge(e)}><Icon name="bell" small /></button>}
       </div>
       <div class="brow">
         <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat<Key k="S" /></button>
@@ -796,6 +804,19 @@ function AlertBanner({ a }: { a: Alert }) {
       </div>
     );
   }
+  if (n.k === 'nudge') {
+    return (
+      <div class="banner banner--nudge" role="alert">
+        <div class="banner__eyebrow">Ping from the leader</div>
+        <div class="banner__title">{n.leaderIgn} is pinging you</div>
+        <div class="small">{n.called ? `You’re called to ${n.called} · Ch ${n.channel}` : n.pos ? `You’re #${n.pos} in line · Ch ${n.channel}` : `Ch ${n.channel} · ${n.mapName}`}</div>
+        <div class="brow">
+          <button class="b b--dark" type="button" onClick={() => { copyName(n.leaderIgn, 'w'); dismissAlert(a.id); }}>Whisper {n.leaderIgn}</button>
+          <button class="b b--out" type="button" onClick={() => dismissAlert(a.id)}>OK</button>
+        </div>
+      </div>
+    );
+  }
   if (n.k !== 'called') return null;
   return (
     <div class="banner banner--you" role="alert">
@@ -862,6 +883,7 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
           )}
           <label class="radio-row"><input type="checkbox" checked={showKeys.value} onChange={() => update({ hints: !showKeys.value })} /><span>Show keyboard shortcut labels on buttons <span class="small muted">(N call next · S seat · X no-show · P ping · A add)</span></span></label>
           {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
+          {me.value && <LinkDiscord overlay />}
           {me.value && accounts.value.length > 1 && <button class="b b--out" type="button" onClick={() => { switchCharacter(); onClose(); }}>Switch character</button>}
           {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}
           <p class="small muted">Use the game in windowed or borderless mode; no overlay can draw over exclusive fullscreen. The overlay never reads or touches the game.</p>

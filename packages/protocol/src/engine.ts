@@ -310,6 +310,7 @@ export function createQueue(
 // ---------- applying an action ----------
 
 const LEADER_ONLY = new Set<Action['a']>([
+  'nudge',
   'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
   'transfer_leader', 'set_colead', 'leader_party', 'cover_start', 'cover_end', 'swap', 'set_training', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
@@ -582,6 +583,19 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       // The flow: the skipped player goes to the back and the next player is called.
       const r = callNext(s, now, slotId ?? undefined, e.id, lIgn);
       if (typeof r !== 'string') effects.push(...calledNote(s, r.called, r.slot, lIgn));
+      break;
+    }
+
+    case 'nudge': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (!e.userId) return fail('no_account');
+      if (e.nudgedAt && now - e.nudgedAt < 30_000) return fail('rate_limited');
+      e.nudgedAt = now;
+      log(s, now, `${lIgn} pinged ${e.ign}`);
+      const pos = e.state === 'waiting' ? waitingLine(s).findIndex((x) => x.id === e.id) + 1 : null;
+      const called = e.state === 'called' && e.calledSlot ? s.slots[e.calledSlot]?.tag ?? null : null;
+      effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'nudge', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn, pos, called } });
       break;
     }
 

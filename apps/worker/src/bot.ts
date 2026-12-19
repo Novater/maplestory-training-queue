@@ -26,9 +26,10 @@ const B = {
     inOther: (ch: number) => `You’re already in the queue for Ch ${ch}. Use /leave first.`,
     signupTitle: 'Your character', ignLabel: 'IGN (your in-game name)', guildLabel: 'Guild (optional)',
     badIgn: 'That IGN doesn’t look right: letters and numbers only, up to 12 characters.',
-    ignTaken: 'That IGN is already registered. If it’s yours, sign in on the site, then use /link here.',
+    ignTaken: 'That IGN is already registered. If it’s yours: in the overlay’s settings (or your profile on the site) tap **Link Discord**, then type the `/link code:…` it shows here.',
     linked: (ign: string) => `This Discord is linked to **${ign}**.`,
-    linkHow: 'Already have a character on the site? Sign in there, then tap below to link this Discord. After that the bot knows who you are, and you can sign in on any device with Discord.',
+    linkHow: 'Already have a character? In the overlay’s settings (or your profile on the site), tap **Link Discord**. You’ll get a code: type `/link code:ABC123` here with it. After that the bot knows who you are.',
+    linkOr: 'Or link by signing in with Discord on the site:', linkDone: (ign: string) => `Linked ✓ This Discord is now **${ign}**. Use /join to queue.`, badCode: 'That code didn’t work: it may have expired (codes last 10 minutes). Get a new one with Link Discord.',
     linkBtn: 'Link on the website', linkOff: 'Linking isn’t set up yet. Ask an admin.',
     following: (ch: number) => `You’ll get a DM when Ch ${ch} needs someone to fill a spot.`,
     unfollowed: (ch: number) => `You stopped following Ch ${ch}.`,
@@ -58,9 +59,10 @@ const B = {
     inOther: (ch: number) => `Bạn đang ở hàng chờ Kênh ${ch}. Hãy dùng /leave trước.`,
     signupTitle: 'Nhân vật của bạn', ignLabel: 'IGN (tên nhân vật trong game)', guildLabel: 'Bang hội (không bắt buộc)',
     badIgn: 'IGN không hợp lệ: chỉ chữ và số, tối đa 12 ký tự.',
-    ignTaken: 'IGN này đã được đăng ký. Nếu là của bạn, hãy đăng nhập trên web rồi dùng /link ở đây.',
+    ignTaken: 'IGN này đã được đăng ký. Nếu là của bạn: trong cài đặt overlay (hoặc hồ sơ trên web) bấm **Liên kết Discord**, rồi gõ lệnh `/link code:…` được hiển thị vào đây.',
     linked: (ign: string) => `Discord này đã liên kết với **${ign}**.`,
-    linkHow: 'Đã có nhân vật trên web? Đăng nhập ở đó, rồi bấm bên dưới để liên kết Discord này. Sau đó bot sẽ nhận ra bạn, và bạn có thể đăng nhập bằng Discord trên mọi thiết bị.',
+    linkHow: 'Đã có nhân vật? Trong cài đặt overlay (hoặc hồ sơ trên web), bấm **Liên kết Discord**. Bạn sẽ nhận một mã: gõ `/link code:ABC123` vào đây. Sau đó bot sẽ nhận ra bạn.',
+    linkOr: 'Hoặc liên kết bằng cách đăng nhập với Discord trên web:', linkDone: (ign: string) => `Đã liên kết ✓ Discord này giờ là **${ign}**. Dùng /join để vào hàng.`, badCode: 'Mã không dùng được: có thể đã hết hạn (mã dùng được 10 phút). Hãy lấy mã mới bằng Liên kết Discord.',
     linkBtn: 'Liên kết trên web', linkOff: 'Chưa thiết lập liên kết. Hãy hỏi quản trị viên.',
     following: (ch: number) => `Bạn sẽ nhận tin nhắn khi Kênh ${ch} cần người lấp chỗ.`,
     unfollowed: (ch: number) => `Bạn đã ngừng theo dõi Kênh ${ch}.`,
@@ -97,7 +99,10 @@ export const COMMANDS = [
     name: 'follow', description: 'Get a DM when a queue needs someone to fill a spot', description_localizations: { vi: 'Nhận tin nhắn khi hàng chờ cần người lấp chỗ' },
     options: [{ type: 3, name: 'queue', description: 'Channel, map or leader', description_localizations: { vi: 'Kênh, bản đồ hoặc đội trưởng' }, required: true, autocomplete: true }],
   },
-  { name: 'link', description: 'Link this Discord to your character on the site', description_localizations: { vi: 'Liên kết Discord này với nhân vật trên web' } },
+  {
+    name: 'link', description: 'Link this Discord to your character on the site', description_localizations: { vi: 'Liên kết Discord này với nhân vật trên web' },
+    options: [{ type: 3, name: 'code', description: 'The code from Link Discord in the overlay or on the site', description_localizations: { vi: 'Mã từ Liên kết Discord trong overlay hoặc trên web' }, required: false, min_length: 6, max_length: 6 }],
+  },
 ];
 
 // ---------- helpers ----------
@@ -325,9 +330,23 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
       return doFollow(env, l, ready, qid);
     }
     if (name === 'link') {
+      const code = String(opt('code') ?? '').trim().toUpperCase();
+      if (code) {
+        const hit = await env.DB.prepare('SELECT user_id FROM link_codes WHERE code = ? AND expires_at > ?').bind(code, Date.now()).first<{ user_id: string }>();
+        if (!hit) return reply(t.badCode);
+        const target = await env.DB.prepare('SELECT id, ign, guild, world FROM users WHERE id = ?').bind(hit.user_id).first<BotUser>();
+        if (!target) return reply(t.badCode);
+        // One Discord per character, and this Discord now points at that character.
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM link_codes WHERE code = ?').bind(code),
+          env.DB.prepare("DELETE FROM accounts WHERE provider = 'discord' AND (provider_id = ? OR user_id = ?)").bind(discordId, target.id),
+          env.DB.prepare("INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES ('discord', ?, ?, ?)").bind(discordId, target.id, Date.now()),
+        ]);
+        return reply(t.linkDone(target.ign ?? ''));
+      }
       if (ready) return reply(t.linked(ready.ign!));
-      if (!env.DISCORD_CLIENT_SECRET) return reply(t.linkOff);
-      return reply(t.linkHow, [row({ type: 2, style: 5, label: t.linkBtn, url: `${env.APP_URL}/auth/discord/start?link=1` })]);
+      const oauth = env.DISCORD_CLIENT_SECRET ? [row({ type: 2, style: 5, label: t.linkBtn, url: `${env.APP_URL}/auth/discord/start?link=1` })] : [];
+      return reply(oauth.length ? `${t.linkHow}\n${t.linkOr}` : t.linkHow, oauth);
     }
     return reply('?');
   }

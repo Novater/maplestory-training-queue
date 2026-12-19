@@ -73,7 +73,7 @@ function Snack() {
 
 /** Calls and fill pings from any queue, shown wherever the player is in the app. */
 function Alerts() {
-  const list = alerts.value.filter((a) => a.note.k === 'fill_ping' || a.note.k === 'channel' || a.note.k === 'closed' || a.note.k === 'removed' || (a.note.k === 'added' && queueId.value !== a.note.queueId) || (a.note.k === 'called' && queueId.value !== a.note.queueId));
+  const list = alerts.value.filter((a) => a.note.k === 'nudge' || a.note.k === 'fill_ping' || a.note.k === 'channel' || a.note.k === 'closed' || a.note.k === 'removed' || (a.note.k === 'added' && queueId.value !== a.note.queueId) || (a.note.k === 'called' && queueId.value !== a.note.queueId));
   if (!list.length) return null;
   return <div class="alerts">{list.map((a) => <AlertCard key={a.id} a={a} />)}</div>;
 }
@@ -98,6 +98,7 @@ function AlertCard({ a }: { a: Alert }) {
     n.k === 'called' ? `You’re up: ${where} · ${n.slotTag}` :
     n.k === 'channel' ? `Your queue moved to Ch ${n.channel} (${n.mapName})` :
     n.k === 'closed' ? `${where} was closed by the leader` :
+    n.k === 'nudge' ? `${n.leaderIgn} is pinging you: ${n.called ? `you’re called to ${n.called}` : n.pos ? `you’re #${n.pos} in line` : ''} · ${where}` :
     n.k === 'removed' ? `You were removed from ${where}` :
     n.k === 'added' ? (n.colead ? `${n.leaderIgn} made you a co-leader: ${where}` : `${n.leaderIgn} added you to the line: ${where}`) : '';
   return (

@@ -4,7 +4,7 @@ import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/pro
 import { freeSlots, LIMITS, sortedSlots, spotTypes, waitingLine } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
-import { act, createQueue, maps, me, shown } from '../lib/store';
+import { act, createQueue, errText, maps, me, shown, toast } from '../lib/store';
 import { Button, Dialog, Select, TextField } from './kit';
 
 /** Channels 1–40, for the channel dropdowns. */
@@ -343,6 +343,35 @@ export function TrainingPick({ e, now, onDone, compact }: { e: Entry; now: numbe
       <button class={compact ? 'b b--acc' : b} type="button" onClick={() => set(Math.min(600, base + 15))}>+15m</button>
       <button class={compact ? 'b b--acc' : b} type="button" onClick={() => set(Math.min(600, base + 30))}>+30m</button>
       {e.trainingMin && <button class={b} type="button" onClick={() => set(null)}>Clear</button>}
+    </div>
+  );
+}
+
+/** Link this character to Discord: a code to type in Discord as /link code:…, so the bot knows it's you. */
+export function LinkDiscord({ overlay }: { overlay?: boolean }) {
+  const [c, setC] = useState<{ code: string; expiresAt: number } | null>(null);
+  const m = me.value;
+  if (!m?.discordBot) return null;
+  if (m.linked.includes('discord') && !c) return <p class="small muted">Discord linked ✓ The bot DMs you when you’re called.</p>;
+  const get = async () => {
+    try { setC(await api<{ code: string; expiresAt: number }>('/api/discord/link-code', { method: 'POST' })); }
+    catch (e) { toast(errText(e)); }
+  };
+  const cmd = c ? `/link code:${c.code}` : '';
+  const copy = () => void navigator.clipboard?.writeText(cmd).then(() => toast('Copied. Paste it in Discord.'));
+  if (!c) {
+    return overlay
+      ? <button class="b b--out" type="button" onClick={() => void get()}>Link Discord</button>
+      : <Button kind="outlined" onClick={() => void get()}>Link Discord</Button>;
+  }
+  return (
+    <div class="linkcode">
+      <p class="small">In your Discord server, type:</p>
+      <div class="linkcode__row">
+        <span class="keybox mono linkcode__cmd" data-notranslate>{cmd}</span>
+        {overlay ? <button class="b b--acc" type="button" onClick={copy}>Copy</button> : <Button onClick={copy}>Copy</Button>}
+      </div>
+      <p class="small muted">Works for 10 minutes. After that, the bot knows this character is you and DMs you when you’re called.</p>
     </div>
   );
 }
