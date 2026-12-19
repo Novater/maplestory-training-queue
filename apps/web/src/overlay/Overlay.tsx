@@ -60,7 +60,7 @@ export function Overlay() {
   const leader = v?.role === 'leader' ? v : null;
   useHotkeys(leader?.state ?? null, dlg, setDlg);
 
-  const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? ' · leader' : ''}` : m ? 'Training queue' : 'Training queue · sign in';
+  const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m ? 'Training queue' : 'Training queue · sign in';
   return (
     <div ref={panel} class={`ov${isTauri ? '' : ' browser'}`} style={{ '--alpha': String(settings.opacity) }}>
       <div class="ov__bar" data-tauri-drag-region>
@@ -367,8 +367,10 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const party = seatedEntries(s).length;
   const called = calledEntries(s);
   const free = freeSlots(s);
+  const owner = me.value?.userId === s.leaderId; // co-leaders see this panel too
   const lead = entryOfUser(s, s.leaderId);
-  const noSpot = lead?.state === 'party' && !lead.slotId;
+  const noSpot = owner && lead?.state === 'party' && !lead.slotId;
+  const coleads = Object.values(s.entries).filter((e) => e.colead && !e.slotId);
   useTick(called.length > 0);
   const now = serverNow();
   const canCall = free.length > 0 && line.length > 0;
@@ -409,6 +411,14 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <TakeSpot s={s} compact />
         </div>
       )}
+      {coleads.map((c) => (
+        <div class="r" key={c.id}>
+          <span class="r__edge r__edge--you" />
+          <div class="r__main"><div class="r__name">{c.ign}{c.userId === me.value?.userId ? ' (you)' : <OverlayDot userId={c.userId} />}</div><div class="r__meta">Co-leader · in the party, no spot</div></div>
+          {owner && <button class="b b--out" type="button" onClick={() => act({ a: 'set_colead', entryId: c.id, on: false })}>Stop</button>}
+          <button class="ib" type="button" aria-label={`Remove ${c.ign} from party`} title="Remove from party" onClick={() => act({ a: 'remove_from_party', entryId: c.id, reason: 'done' })}><Icon name="person-remove" small /></button>
+        </div>
+      ))}
       {slots.map((sl) => {
         const h = slotHolder(s, sl.id);
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
@@ -434,13 +444,14 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             </div>
           );
         }
-        const isMe = h.userId === s.leaderId;
+        const isLead = h.userId === s.leaderId;
+        const isMe = isLead && owner;
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
         return (
           <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{sl.tag}{h.guild ? ` · ${h.guild}` : ''}</div></div>
+            <div class="r__main"><div class="r__name">{h.ign}{isMe ? ' (you)' : isLead ? ' (leader)' : <OverlayDot userId={h.userId} hand />}</div><div class="r__meta">{sl.tag}{h.colead ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</div></div>
             {h.fill ? (
               <>
                 <span class="pill">Fill · {inFor}</span>
@@ -448,10 +459,10 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
                 <button class="b b--out" type="button" onClick={() => act({ a: 'release_fill', entryId: h.id })}>Release</button>
               </>
             ) : (
-              <span class="r__right">{isMe ? `Leader · ${inFor}` : <>{inFor}{h.trainingMin ? <span class="muted"> / {plannedLabel(h.trainingMin)}</span> : null}</>}</span>
+              <span class="r__right">{isLead ? `Leader · ${inFor}` : <>{inFor}{h.trainingMin ? <span class="muted"> / {plannedLabel(h.trainingMin)}</span> : null}</>}</span>
             )}
             {isMe && <button class="b b--out" type="button" title="Stay in the party but free this spot" onClick={() => act({ a: 'leader_spot', slotId: null })}>Step out</button>}
-            {!isMe && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
+            {!isLead && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
           </div>
         );
       })}
@@ -480,7 +491,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         // Pausing is done on the web page; if it's paused, offer a way back here.
         <div class="brow"><button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'open' })}>Paused · Resume</button></div>
       )}
-      <HandOff s={s} />
+      {owner && <HandOff s={s} />}
     </>
   );
 }

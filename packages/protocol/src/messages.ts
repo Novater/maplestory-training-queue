@@ -30,7 +30,9 @@ export type Action =
   | { a: 'move'; entryId: string; toIndex: number }
   | { a: 'add_player'; ign: string; guild?: string | null; slotId?: string }
   /** Add a registered player: the queue object looks up their profile; the client's copy is ignored. */
-  | { a: 'add_member'; userId: string; slotId?: string }
+  | { a: 'add_member'; userId: string; slotId?: string; colead?: boolean }
+  /** Make a player in the queue a co-leader, or stop. Only the leader. */
+  | { a: 'set_colead'; entryId: string; on: boolean }
   | { a: 'set_status'; status: QueueStatus }
   | {
       a: 'update';
@@ -82,7 +84,7 @@ export type InboxNote =
   | { k: 'channel'; queueId: string; mapName: string; channel: number }
   | { k: 'closed'; queueId: string; mapName: string; channel: number }
   | { k: 'removed'; queueId: string; mapName: string; channel: number }
-  | { k: 'added'; queueId: string; mapName: string; channel: number; leaderIgn: string };
+  | { k: 'added'; queueId: string; mapName: string; channel: number; leaderIgn: string; colead?: boolean };
 
 export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number };
 

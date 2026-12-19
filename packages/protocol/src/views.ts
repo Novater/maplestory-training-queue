@@ -1,4 +1,4 @@
-import { activePing, calledEntries, entryOfUser, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
+import { activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot } from './engine';
 import type { MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
@@ -18,7 +18,7 @@ export function partyList(s: QueueState): Record<string, PartyMember> {
     out[e.id] = {
       ign: e.ign,
       guild: e.guild,
-      slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : 'in party, no spot',
+      slotTag: e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : e.colead ? 'co-leader' : 'in party, no spot',
       seatedAt: e.seatedAt,
       trainingMin: e.trainingMin,
       fill: e.fill,
@@ -109,7 +109,7 @@ export function projectFor(
   presence: Presence = { overlay: [], app: [] },
 ): { role: 'leader'; state: QueueState; subscribers: number; presence: Presence } | { role: 'member'; state: MemberView } {
   // presence: who can see alerts right now (user ids), for the leader.
-  if (v.userId === s.leaderId) return { role: 'leader', state: s, subscribers, presence };
+  if (v.userId === s.leaderId || isCoLeader(s, v.userId)) return { role: 'leader', state: s, subscribers, presence };
   return { role: 'member', state: memberView(s, v) };
 }
 

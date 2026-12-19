@@ -260,7 +260,7 @@ function onNote(a: Alert) {
       break;
     case 'added':
       chime();
-      void systemNotify(`${n.leaderIgn} added you to a queue`, `${where} · you'll be alerted when called`);
+      void systemNotify(n.colead ? `${n.leaderIgn} made you a co-leader` : `${n.leaderIgn} added you to a queue`, n.colead ? `${where} · you can run the queue` : `${where} · you'll be alerted when called`);
       if (me.value && !me.value.currentQueueId) me.value = { ...me.value, currentQueueId: n.queueId };
       break;
   }

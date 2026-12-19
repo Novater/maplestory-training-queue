@@ -49,6 +49,8 @@ export interface Entry {
   random?: true;
   /** The spot type this player is waiting for (e.g. "Octo"); null or missing = any spot. */
   want?: string | null;
+  /** Co-leader: in the party (usually without a spot) with the leader's controls. */
+  colead?: true;
 }
 
 export interface QueueSettings {

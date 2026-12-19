@@ -561,3 +561,37 @@ describe('queue for a spot type', () => {
     expect(err(r.state, 'a', { a: 'accept_fill', pingId: r.state.ping!.id })).toBe('not_eligible');
   });
 });
+
+describe('co-leaders', () => {
+  it('a co-leader joins the party without a spot and gets leader controls, except leader-only ones', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    const r = run(s, 'lead', { a: 'add_member', userId: 'c', colead: true }, { memberProfile: prof('c') });
+    s = r.state;
+    expect(e(s, 'c')).toMatchObject({ state: 'party', slotId: null, colead: true });
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['c'], note: expect.objectContaining({ k: 'added', colead: true }) }));
+    // All spots but the leader's stay open: 3 slots, co-leader takes none.
+    expect(freeSlots(s).length).toBe(2);
+    // Co-leader can run the queue...
+    s = run(s, 'c', { a: 'call_next', slotId: 's2' }).state;
+    expect(e(s, 'a').state).toBe('called');
+    expect(Object.values(s.log).at(-1)?.text).toMatch(/^Pc called Pa/);
+    // ...but not hand over leadership, pick co-leaders or close the queue.
+    expect(err(s, 'c', { a: 'transfer_leader', entryId: 'u:c' })).toBe('not_leader');
+    expect(err(s, 'c', { a: 'set_colead', entryId: 'u:a', on: true })).toBe('not_leader');
+    expect(err(s, 'c', { a: 'set_status', status: 'closed' })).toBe('not_leader');
+    expect(projectFor(s, { userId: 'c', ign: null, watchParty: false, isSubscriber: false, now: t }, 0).role).toBe('leader');
+  });
+  it('the leader can make an existing player co-leader and undo it; a co-leader can leave', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
+    expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: null, colead: true });
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: false }).state;
+    expect(e(s, 'a').colead).toBeUndefined();
+    expect(err(s, 'a', { a: 'call_next' })).toBe('not_leader');
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
+    s = run(s, 'a', { a: 'leave' }).state;
+    expect(e(s, 'a')).toBeUndefined();
+  });
+});

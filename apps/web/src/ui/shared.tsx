@@ -4,7 +4,7 @@ import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/pro
 import { freeSlots, LIMITS, sortedSlots } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
-import { act, createQueue, maps, shown } from '../lib/store';
+import { act, createQueue, maps, me, shown } from '../lib/store';
 import { Button, Dialog, Select, TextField } from './kit';
 
 /** Channels 1–40, for the channel dropdowns. */
@@ -73,9 +73,11 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot }: { onClose: ()
   const handOk = /^[A-Za-z0-9]{2,12}$/.test(ign);
   const ok = mode === 'app' ? !!pick && !inQueue.has(pick) : !!handOk;
   const free = st ? freeSlots(st) : [];
-  const slotId = where && free.some((x) => x.id === where) ? where : undefined;
+  const owner = !!st && me.value?.userId === st.leaderId;
+  const colead = mode === 'app' && owner && where === 'colead';
+  const slotId = !colead && where && free.some((x) => x.id === where) ? where : undefined;
   const add = (userId?: string) => {
-    if (userId) act({ a: 'add_member', userId, slotId });
+    if (userId) act({ a: 'add_member', userId, slotId, colead: colead || undefined });
     else act({ a: 'add_player', ign, guild: guild.trim() || null, slotId });
     onClose();
   };
@@ -83,7 +85,7 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot }: { onClose: ()
   return (
     <Dialog title="Add a player" onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
       <Button kind="text" onClick={onClose}>Cancel</Button>
-      <Button type="submit" disabled={!ok}>{slotId ? 'Add to party' : 'Add to line'}</Button>
+      <Button type="submit" disabled={!ok}>{colead ? 'Add as co-leader' : slotId ? 'Add to party' : 'Add to line'}</Button>
     </>}>
       <div class="seg" role="radiogroup" aria-label="Who are you adding?">
         <button type="button" role="radio" aria-checked={mode === 'app'} class={mode === 'app' ? 'seg__b seg__b--on' : 'seg__b'} onClick={() => setMode('app')}>Registered player</button>
@@ -116,8 +118,12 @@ export function AddPlayerDialog({ onClose, overlay, initialSlot }: { onClose: ()
           <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
         </>
       )}
-      <Select label="Put them in" value={slotId ?? ''} onChange={setWhere}
-        options={[{ value: '', label: 'End of the waiting line' }, ...free.map((x) => ({ value: x.id, label: `Party · ${x.tag}` }))]} />
+      <Select label="Put them in" value={colead ? 'colead' : slotId ?? ''} onChange={setWhere}
+        options={[
+          { value: '', label: 'End of the waiting line' },
+          ...free.map((x) => ({ value: x.id, label: `Party · ${x.tag}` })),
+          ...(mode === 'app' && owner ? [{ value: 'colead', label: 'Party · co-leader (no spot, helps run the queue)' }] : []),
+        ]} />
     </Dialog>
   );
 }

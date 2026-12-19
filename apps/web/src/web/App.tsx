@@ -92,7 +92,7 @@ function AlertCard({ a }: { a: Alert }) {
     n.k === 'channel' ? `Your queue moved to Ch ${n.channel} (${n.mapName})` :
     n.k === 'closed' ? `${where} was closed by the leader` :
     n.k === 'removed' ? `You were removed from ${where}` :
-    n.k === 'added' ? `${n.leaderIgn} added you to the line: ${where}` : '';
+    n.k === 'added' ? (n.colead ? `${n.leaderIgn} made you a co-leader: ${where}` : `${n.leaderIgn} added you to the line: ${where}`) : '';
   return (
     <div class="alert" role="alert">
       <div style={{ fontSize: '16px', fontWeight: 500, marginBottom: '12px' }}>{text}</div>

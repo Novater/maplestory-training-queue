@@ -193,7 +193,7 @@ export function leaderIgnOf(s: QueueState): string {
 }
 
 /** Calls the first waiting entry (optionally skipping one) to a free slot. */
-function callNext(s: QueueState, now: number, slotId?: string, skipEntryId?: string): { called: Entry; slot: Slot } | ErrorCode {
+function callNext(s: QueueState, now: number, slotId?: string, skipEntryId?: string, by = leaderIgnOf(s)): { called: Entry; slot: Slot } | ErrorCode {
   const free = freeSlots(s);
   if (!free.length) return 'no_free_slot';
   const line = waitingLine(s).filter((e) => e.id !== skipEntryId);
@@ -218,7 +218,7 @@ function callNext(s: QueueState, now: number, slotId?: string, skipEntryId?: str
   next.calledAt = now;
   next.calledSlot = slot.id;
   next.ack = false;
-  log(s, now, `${leaderIgnOf(s)} called ${next.ign} to ${slot.tag}`);
+  log(s, now, `${by} called ${next.ign} to ${slot.tag}`);
   return { called: next, slot };
 }
 
@@ -308,20 +308,32 @@ export function createQueue(
 
 const LEADER_ONLY = new Set<Action['a']>([
   'call_next', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
-  'transfer_leader', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
+  'transfer_leader', 'set_colead', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
+
+/** Actions only the leader (not a co-leader) can take. */
+const OWNER_ONLY = new Set<Action['a']>(['transfer_leader', 'set_colead']);
+
+/** Is this user a co-leader of the queue? */
+export const isCoLeader = (s: QueueState, userId: string): boolean => !!entryOfUser(s, userId)?.colead;
 
 export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCtx): Result {
   const now = ctx.now;
-  const isLeader = actor.userId === prev.leaderId;
+  const isOwner = actor.userId === prev.leaderId;
+  // Co-leaders share the leader's controls, except the ones only the leader has.
+  const isLeader = isOwner || isCoLeader(prev, actor.userId);
   if (LEADER_ONLY.has(act.a) && !isLeader) return fail('not_leader');
+  if (OWNER_ONLY.has(act.a) && !isOwner) return fail('not_leader');
+  if (act.a === 'set_status' && act.status === 'closed' && !isOwner) return fail('not_leader');
+  if (act.a === 'add_member' && act.colead && !isOwner) return fail('not_leader');
   if (prev.status === 'closed') return fail('closed');
 
   const s: QueueState = structuredClone(prev);
   // Drop an expired ping as part of any change.
   if (s.ping && s.ping.expiresAt <= now) s.ping = null;
   const effects: Effect[] = [];
-  const lIgn = leaderIgnOf(s);
+  // Who did it, for the log and notices: the leader, or the co-leader acting.
+  const lIgn = isOwner || !actor.profile ? leaderIgnOf(s) : actor.profile.ign;
   const ent = (id: string) => s.entries[id];
 
   switch (act.a) {
@@ -370,7 +382,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
     case 'leave': {
       const e = entryOfUser(s, actor.userId);
       if (!e) return fail('not_in');
-      if (isLeader) return fail('leader_cannot_leave');
+      if (isOwner) return fail('leader_cannot_leave');
       delete s.entries[e.id];
       log(s, now, e.state === 'party' ? `${e.ign} left the party` : `${e.ign} left the line`);
       autoCall(s, now, effects);
@@ -379,7 +391,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
 
     case 'call_next': {
       if (s.status !== 'open' && s.status !== 'paused') return fail('not_open');
-      const r = callNext(s, now, act.slotId);
+      const r = callNext(s, now, act.slotId, undefined, lIgn);
       if (typeof r === 'string') return fail(r);
       effects.push(...calledNote(s, r.called, r.slot, lIgn));
       break;
@@ -507,7 +519,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         log(s, now, `${e.ign} didn’t show (skip ${skips}), back of the line`);
       }
       // The flow: the skipped player goes to the back and the next player is called.
-      const r = callNext(s, now, slotId ?? undefined, e.id);
+      const r = callNext(s, now, slotId ?? undefined, e.id, lIgn);
       if (typeof r !== 'string') effects.push(...calledNote(s, r.called, r.slot, lIgn));
       break;
     }
@@ -576,6 +588,14 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         e.addedBy = actor.userId;
         s.entries[e.id] = e;
         if (!spot) log(s, now, `${lIgn} added ${p.ign} to the line`);
+      }
+      if (act.colead) {
+        // A co-leader: in the party without taking a spot (so the party can be one bigger).
+        e.colead = true;
+        if (e.state !== 'party') { e.state = 'party'; e.slotId = spot ? spot.id : null; e.seatedAt = now; e.calledSlot = null; }
+        log(s, now, `${lIgn} made ${p.ign} a co-leader`);
+        effects.push({ e: 'notify', userIds: [p.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn, colead: true } });
+        break;
       }
       if (spot && e.state !== 'party') {
         seatNow(e, spot, now);
@@ -647,6 +667,25 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (e.userId === s.leaderId) break;
       s.leaderId = e.userId;
       log(s, now, `${lIgn} handed leadership to ${e.ign}`);
+      break;
+    }
+
+    case 'set_colead': {
+      const e = ent(act.entryId);
+      if (!e) return fail('bad_entry');
+      if (!e.userId) return fail('no_account');
+      if (e.userId === s.leaderId) return fail('bad_input');
+      if (act.on) {
+        if (e.colead) break;
+        e.colead = true;
+        if (e.state !== 'party') { e.state = 'party'; e.slotId = null; e.seatedAt = now; e.calledSlot = null; e.calledAt = null; }
+        log(s, now, `${lIgn} made ${e.ign} a co-leader`);
+        effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn, colead: true } });
+      } else {
+        if (!e.colead) break;
+        delete e.colead;
+        log(s, now, `${e.ign} is no longer a co-leader`);
+      }
       break;
     }
 
