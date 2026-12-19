@@ -329,16 +329,18 @@ export function acceptFill(alert: Alert) {
 
 /** Copy a player's name (to whisper them in game). Works in the overlay window too. */
 export function copyName(ign: string) {
-  const done = () => toast(`Copied ${ign}: paste it in a whisper`);
+  // Ready to paste into chat: "/w Name " then type the message.
+  const text = `/w ${ign} `;
+  const done = () => toast(`Copied “/w ${ign}”: paste it in chat`);
   const fallback = () => {
     try {
       const t = document.createElement('textarea');
-      t.value = ign; t.style.position = 'fixed'; t.style.opacity = '0';
+      t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
       done();
-    } catch { toast(`Couldn’t copy. The name is ${ign}`); }
+    } catch { toast(`Couldn’t copy. Type: /w ${ign}`); }
   };
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(ign).then(done, fallback);
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback);
   else fallback();
 }
 

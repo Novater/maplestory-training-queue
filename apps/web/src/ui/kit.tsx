@@ -259,7 +259,7 @@ export function etaLabel(eta: { at: number; approx: boolean } | undefined | null
 /** A player's name that copies itself when clicked (to whisper them in game). */
 export function CopyName({ ign, children }: { ign: string; children?: preact.ComponentChildren }) {
   return (
-    <button type="button" class="copyname" title={`Copy “${ign}” to whisper`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}
+    <button type="button" class="copyname" title={`Copy “/w ${ign}” to whisper`} onClick={(e) => { e.stopPropagation(); copyName(ign); }}
       onMouseDown={(e) => e.stopPropagation()}>{children ?? ign}</button>
   );
 }
