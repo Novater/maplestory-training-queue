@@ -138,7 +138,8 @@ await lov.screenshot({ path: `${SHOTS}/10-overlay-leader.png` });
 check('leader overlay expanded view loads', true);
 // Hotkey: A opens Add player in the overlay.
 await lov.keyboard.press('a');
-await lov.getByText('Add a player by hand').first().waitFor();
+await lov.getByText('Add a player to the line').first().waitFor();
+await lov.getByRole('radio', { name: 'Not on the app' }).click();
 await lov.getByLabel('IGN', { exact: true }).fill('Sunnet');
 await lov.getByLabel('Job', { exact: true }).selectOption('Page');
 await lov.getByLabel('Level', { exact: true }).fill('52');
