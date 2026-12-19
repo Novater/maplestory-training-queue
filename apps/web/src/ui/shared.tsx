@@ -54,12 +54,13 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
 interface Registered { userId: string; ign: string; guild: string | null }
 
 /** Add a player to the line: someone registered in the app, or someone who isn't (by hand). */
-export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; overlay?: boolean }) {
+export function AddPlayerDialog({ onClose, overlay, initialSlot }: { onClose: () => void; overlay?: boolean; initialSlot?: string }) {
   const [mode, setMode] = useState<'app' | 'hand'>('app');
   const [players, setPlayers] = useState<Registered[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<string | null>(null);
+  const [where, setWhere] = useState(initialSlot ?? '');
   const [ign, setIgn] = useState('');
   const [guild, setGuild] = useState('');
   useEffect(() => {
@@ -71,16 +72,18 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
   const list = (players ?? []).filter((p) => !needle || p.ign.toLowerCase().includes(needle) || (p.guild ?? '').toLowerCase().includes(needle));
   const handOk = /^[A-Za-z0-9]{2,12}$/.test(ign);
   const ok = mode === 'app' ? !!pick && !inQueue.has(pick) : !!handOk;
-  const submit = () => {
-    if (!ok) return;
-    if (mode === 'app') act({ a: 'add_member', userId: pick! });
-    else act({ a: 'add_player', ign, guild: guild.trim() || null });
+  const free = st ? freeSlots(st) : [];
+  const slotId = where && free.some((x) => x.id === where) ? where : undefined;
+  const add = (userId?: string) => {
+    if (userId) act({ a: 'add_member', userId, slotId });
+    else act({ a: 'add_player', ign, guild: guild.trim() || null, slotId });
     onClose();
   };
+  const submit = () => { if (ok) add(mode === 'app' ? pick! : undefined); };
   return (
-    <Dialog title="Add a player to the line" onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
+    <Dialog title="Add a player" onClose={onClose} onSubmit={submit} releaseOnClose={overlay} actions={<>
       <Button kind="text" onClick={onClose}>Cancel</Button>
-      <Button type="submit" disabled={!ok}>Add to line</Button>
+      <Button type="submit" disabled={!ok}>{slotId ? 'Add to party' : 'Add to line'}</Button>
     </>}>
       <div class="seg" role="radiogroup" aria-label="Who are you adding?">
         <button type="button" role="radio" aria-checked={mode === 'app'} class={mode === 'app' ? 'seg__b seg__b--on' : 'seg__b'} onClick={() => setMode('app')}>Registered player</button>
@@ -88,7 +91,7 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
       </div>
       {mode === 'app' ? (
         <>
-          <p class="small muted">They go to the end of the line as themselves, get a notice, and are alerted when called.</p>
+          <p class="small muted">They join as themselves and get alerts like anyone who joined.</p>
           <TextField label="Search by IGN or guild" value={q} onInput={setQ} maxLength={24} autoFocus grabsFocus={overlay} />
           <div class="pick-list" role="listbox" aria-label="Registered players">
             {players === null ? <div class="small muted pick-list__empty">Loading players…</div>
@@ -98,7 +101,7 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
                 const there = inQueue.has(p.userId);
                 return (
                   <button type="button" role="option" aria-selected={pick === p.userId} disabled={there}
-                    class={pick === p.userId ? 'pick pick--on' : 'pick'} onClick={() => setPick(p.userId)} onDblClick={() => { if (!there) { act({ a: 'add_member', userId: p.userId }); onClose(); } }}>
+                    class={pick === p.userId ? 'pick pick--on' : 'pick'} onClick={() => setPick(p.userId)} onDblClick={() => { if (!there) add(p.userId); }}>
                     <span class="pick__name">{p.ign}</span>
                     {(p.guild || there) && <span class="pick__meta">{[p.guild, there ? 'already in this queue' : null].filter(Boolean).join(' · ')}</span>}
                   </button>
@@ -113,6 +116,8 @@ export function AddPlayerDialog({ onClose, overlay }: { onClose: () => void; ove
           <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus={overlay} />
         </>
       )}
+      <Select label="Put them in" value={slotId ?? ''} onChange={setWhere}
+        options={[{ value: '', label: 'End of the waiting line' }, ...free.map((x) => ({ value: x.id, label: `Party · ${x.tag}` }))]} />
     </Dialog>
   );
 }
@@ -211,15 +216,15 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
       <TextField label="Rules note" value={note} onInput={setNote} maxLength={LIMITS.noteMax} grabsFocus={overlay} />
       <label class="radio-row"><input type="checkbox" checked={auto} onChange={() => setAuto(!auto)} /><span><span style={{ display: 'block' }}>Auto-call</span><span class="small muted">When a spot frees up, call the next player without a click</span></span></label>
       <div class="stack" style={{ gap: '8px' }}>
-        <span class="select-label">Slots</span>
+        <span class="select-label">Party spots</span>
         {slots.map((s, i) => (
           <div class="row">
             <div class="grow"><TextField label={`Slot ${i + 1}`} value={s.tag} maxLength={LIMITS.tagMax} onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, tag: v } : x)))} grabsFocus={overlay} /></div>
             <div style={{ width: '130px' }}><TextField label="Reserved for" value={s.reservedGuild} maxLength={24} placeholder="Any guild" onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, reservedGuild: v } : x)))} grabsFocus={overlay} /></div>
-            <button type="button" class="icon-btn icon-btn--sm" aria-label="Remove slot" disabled={slots.length <= 1} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>×</button>
+            <button type="button" class="icon-btn icon-btn--sm" aria-label="Remove spot" disabled={slots.length <= 1} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        {slots.length < LIMITS.slotsMax && <Button kind="text" icon="plus" onClick={() => setSlots([...slots, { id: undefined, tag: `Spot ${slots.length + 1}`, reservedGuild: '' }])}>Add slot</Button>}
+        {slots.length < LIMITS.slotsMax && <Button kind="text" icon="plus" onClick={() => setSlots([...slots, { id: undefined, tag: `Spot ${slots.length + 1}`, reservedGuild: '' }])}>Add spot</Button>}
       </div>
     </Dialog>
   );

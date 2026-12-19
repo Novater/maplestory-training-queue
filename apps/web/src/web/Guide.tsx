@@ -89,7 +89,7 @@ export function Guide() {
           <ul class="guide__list">
             <li><b>Join</b> puts you in a queue’s line. You can be in one queue at a time.</li>
             <li>The <b>bell</b> subscribes you without joining: you get a ping when the leader needs someone to fill a spot, and the first to accept gets it.</li>
-            <li>Holding a spot yourself? <b>New queue</b> opens one; the map’s slots are set up for you.</li>
+            <li>Holding a spot yourself? <b>New queue</b> opens one; the map’s party spots are set up for you.</li>
           </ul>
           <p class="small muted" style={{ marginTop: '8px' }}>Your invite link is also your sign-in link. Keep it private, and use it to sign in on another device.</p>
         </>

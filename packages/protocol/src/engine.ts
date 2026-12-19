@@ -193,6 +193,24 @@ function autoCall(s: QueueState, now: number, effects: Effect[]) {
   }
 }
 
+/** Can this player take this open spot? (Free, guild reservation, channel guild limit.) */
+function spotCheck(s: QueueState, slotId: string, guild: string | null, ctx: EngineCtx, excludeEntry?: string): Slot | ErrorCode {
+  const slot = s.slots[slotId];
+  if (!slot) return 'bad_slot';
+  if (!freeSlots(s).some((x) => x.id === slot.id)) return 'slot_taken';
+  if (slot.reservedGuild && (!guild || guild.toLowerCase() !== slot.reservedGuild.toLowerCase())) return 'slot_reserved';
+  if (guild && s.settings.guildLimit != null && guildSeats(s, guild, ctx, excludeEntry) >= s.settings.guildLimit) return 'guild_limit';
+  return slot;
+}
+
+function seatNow(e: Entry, slot: Slot, now: number) {
+  e.state = 'party';
+  e.slotId = slot.id;
+  e.seatedAt = now;
+  e.calledAt = now;
+  e.calledSlot = null;
+}
+
 /** Seats in this queue plus other queues on the channel, for one guild. */
 function guildSeats(s: QueueState, guild: string, ctx: EngineCtx, excludeEntry?: string) {
   const here = seatedEntries(s).filter(
@@ -474,10 +492,13 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (!IGN_RE.test(ign)) return fail('bad_input');
       if (ignInUse(s, ign)) return fail('ign_taken');
       const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
+      const spot = act.slotId ? spotCheck(s, act.slotId, guild, ctx) : null;
+      if (typeof spot === 'string') return fail(spot);
       const e = blankEntry(`h:${ctx.newId()}`, { userId: null, ign, guild }, now, lastOrder(s) + 1);
       e.addedBy = actor.userId;
       s.entries[e.id] = e;
-      log(s, now, `${lIgn} added ${ign} by hand`);
+      if (spot) { seatNow(e, spot, now); log(s, now, `${lIgn} added ${ign} by hand to the party in ${spot.tag}`); }
+      else log(s, now, `${lIgn} added ${ign} by hand`);
       break;
     }
 
@@ -488,17 +509,27 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const pinfo = { userId: p.userId, ign: p.ign, guild: p.guild };
       // Already added by hand under the same IGN: link that entry to their account, keeping its place.
       const hand = handAddedEntry(s, p.ign);
+      const spot = act.slotId ? spotCheck(s, act.slotId, p.guild, ctx, hand?.id) : null;
+      if (typeof spot === 'string') return fail(spot);
+      let e: Entry;
       if (hand) {
         Object.assign(hand, pinfo);
+        e = hand;
         log(s, now, `${lIgn} linked ${p.ign} to their account`);
       } else {
         if (ignInUse(s, p.ign)) return fail('ign_taken');
-        const e = blankEntry(`u:${p.userId}`, pinfo, now, lastOrder(s) + 1);
+        e = blankEntry(`u:${p.userId}`, pinfo, now, lastOrder(s) + 1);
         e.addedBy = actor.userId;
         s.entries[e.id] = e;
-        log(s, now, `${lIgn} added ${p.ign} to the line`);
+        if (!spot) log(s, now, `${lIgn} added ${p.ign} to the line`);
       }
-      effects.push({ e: 'notify', userIds: [p.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn } });
+      if (spot && e.state !== 'party') {
+        seatNow(e, spot, now);
+        log(s, now, `${lIgn} added ${p.ign} to the party in ${spot.tag}`);
+        effects.push(...calledNote(s, e, spot, lIgn)); // "You're up", so they head over
+      } else {
+        effects.push({ e: 'notify', userIds: [p.userId], note: { k: 'added', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, leaderIgn: lIgn } });
+      }
       break;
     }
 

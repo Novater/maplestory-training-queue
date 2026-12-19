@@ -88,7 +88,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
         <div class="queue-grid">
           <div class="stack">
             <div class="row" style={{ flexWrap: 'wrap' }}>
-              <h2 class="section-title grow">Slots · {party} seated, {called} called, {free} open</h2>
+              <h2 class="section-title grow">Party · {party} in, {called} called, {free} open</h2>
               <Button icon="arrow" onClick={() => act({ a: 'call_next' })} disabled={!free || !line.length} title="N in the overlay">Call next</Button>
               <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
             </div>

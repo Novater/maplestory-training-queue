@@ -205,7 +205,7 @@ export class QueueObject extends DurableObject<Env> {
   private async act(ws: WebSocket, att: Attachment, seq: number, act: Action, now: number) {
     // Look up the facts the rules need before running them.
     let elsewhere: Record<string, number> = {};
-    if (act?.a === 'seat') elsewhere = await this.guildSeatsElsewhere();
+    if (act?.a === 'seat' || act?.a === 'move_slot' || ((act?.a === 'add_player' || act?.a === 'add_member') && act.slotId)) elsewhere = await this.guildSeatsElsewhere();
     let isSubscriber = att.isSubscriber;
     if (act?.a === 'accept_fill') isSubscriber = await this.isSubscriber(att.userId);
     let memberProfile: Profile | null = null;

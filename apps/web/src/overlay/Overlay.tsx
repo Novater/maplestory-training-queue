@@ -360,7 +360,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   }
   return (
     <>
-      <div class="ov__sec"><span>Slots</span><span>{party} seated · {called.length} called · {free.length} open</span></div>
+      <div class="ov__sec"><span>Party</span><span>{party} in · {called.length} called · {free.length} open</span></div>
       {noSpot && (
         <div class="r">
           <span class="r__edge" />

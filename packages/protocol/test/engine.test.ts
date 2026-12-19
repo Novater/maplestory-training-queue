@@ -486,3 +486,25 @@ describe('seat straight from the line', () => {
     expect(err(s, 'b', { a: 'seat', entryId: 'u:b', slotId: 's3' })).toBe('not_leader');
   });
 });
+
+describe('add straight to the party', () => {
+  it('a registered player goes into the chosen open spot and is told to head over', () => {
+    let s = q();
+    const r = run(s, 'lead', { a: 'add_member', userId: 'b', slotId: 's2' }, { memberProfile: prof('b') });
+    s = r.state;
+    expect(e(s, 'b')).toMatchObject({ state: 'party', slotId: 's2' });
+    expect(r.effects).toContainEqual(expect.objectContaining({ e: 'notify', userIds: ['b'], note: expect.objectContaining({ k: 'called', slotTag: 'Octo 2' }) }));
+  });
+  it('a hand-added player goes into the chosen spot; taken, reserved and guild-limited spots are refused', () => {
+    let s = q();
+    s = run(s, 'lead', { a: 'add_player', ign: 'Walkin', slotId: 's3' }).state;
+    const w = Object.values(s.entries).find((x) => x.ign === 'Walkin')!;
+    expect(w).toMatchObject({ state: 'party', slotId: 's3' });
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Other', slotId: 's3' })).toBe('slot_taken');
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Other', slotId: 's1' })).toBe('slot_taken');
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Other', slotId: 'nope' })).toBe('bad_slot');
+    // The leader's guild Brightvane already holds one spot, with a limit of one per guild.
+    expect(err(s, 'lead', { a: 'add_player', ign: 'Other', guild: 'Brightvane', slotId: 's2' })).toBe('guild_limit');
+    expect(err(s, 'lead', { a: 'add_member', userId: 'c', slotId: 's2' }, { memberProfile: prof('c', 'Brightvane') })).toBe('guild_limit');
+  });
+});

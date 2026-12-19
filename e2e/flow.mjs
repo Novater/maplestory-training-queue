@@ -42,7 +42,7 @@ await lead.page.getByLabel('Rules note (optional)').fill('Level 50+. No leech. C
 await lead.page.getByRole('button', { name: 'Open queue' }).click();
 await lead.page.waitForURL(/\/q\/[a-z0-9]+$/);
 const qid = lead.page.url().split('/q/')[1];
-await lead.page.getByText('Slots · 1 seated').first().waitFor();
+await lead.page.getByText('Party · 1 in').first().waitFor();
 check('leader opens a queue from a map preset', true, qid);
 
 const m1 = await player('tidewren', code, 'Tidewren', 'Cleric', 58, 'Oakhollow');
@@ -136,7 +136,7 @@ await lov.screenshot({ path: `${SHOTS}/10-overlay-leader.png` });
 check('leader overlay expanded view loads', true);
 // Hotkey: A opens Add player in the overlay.
 await lov.keyboard.press('a');
-await lov.getByText('Add a player to the line').first().waitFor();
+await lov.getByText('Add a player', { exact: true }).first().waitFor();
 await lov.getByRole('radio', { name: 'Not on the app' }).click();
 await lov.getByLabel('IGN', { exact: true }).fill('Sunnet');
 await lov.getByRole('button', { name: 'Add to line' }).click();

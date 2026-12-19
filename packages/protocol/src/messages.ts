@@ -25,9 +25,9 @@ export type Action =
   | { a: 'no_show'; entryId: string }
   | { a: 'remove'; entryId: string }
   | { a: 'move'; entryId: string; toIndex: number }
-  | { a: 'add_player'; ign: string; guild?: string | null }
+  | { a: 'add_player'; ign: string; guild?: string | null; slotId?: string }
   /** Add a registered player: the queue object looks up their profile; the client's copy is ignored. */
-  | { a: 'add_member'; userId: string }
+  | { a: 'add_member'; userId: string; slotId?: string }
   | { a: 'set_status'; status: QueueStatus }
   | {
       a: 'update';
@@ -122,18 +122,18 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   not_in: 'You’re not in this queue.',
   not_leader: 'Only the leader can do that.',
   not_called: 'That player hasn’t been called.',
-  no_free_slot: 'Every slot is taken or has someone on the way.',
+  no_free_slot: 'Every party spot is taken or has someone on the way.',
   no_waiting: 'Nobody is waiting.',
-  slot_taken: 'That slot is taken.',
-  slot_reserved: 'That slot is reserved for another guild.',
+  slot_taken: 'That party spot is taken.',
+  slot_reserved: 'That party spot is reserved for another guild.',
   guild_limit: 'That guild is at its spot limit on this channel.',
-  bad_slot: 'That slot doesn’t exist.',
+  bad_slot: 'That party spot doesn’t exist.',
   bad_entry: 'That player isn’t in the queue any more.',
   not_waiting: 'That player isn’t waiting.',
   not_party: 'That player isn’t in the party.',
   ign_taken: 'Someone with that IGN is already in this queue.',
   bad_input: 'Check the values and try again.',
-  slot_held: 'Someone is in that slot; free it first.',
+  slot_held: 'Someone is in that party spot; free it first.',
   leader_cannot_leave: 'Hand leadership to someone or close the queue first.',
   no_account: 'That player added by hand has no account to lead with.',
   no_ping: 'That fill ping is over.',

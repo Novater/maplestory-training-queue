@@ -88,25 +88,25 @@ function MapEditor() {
   };
   return (
     <div class="card">
-      <div class="card__head"><h2>Maps and slot presets</h2></div>
+      <div class="card__head"><h2>Maps and party presets</h2></div>
       <form class="card__pad stack" style={{ paddingTop: 0 }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <Select label="Map" value={sel} onChange={setSel} options={[...maps.value.map((m) => ({ value: m.id, label: m.name })), { value: 'new', label: '+ Add a new map' }]} />
         <TextField label="Map name" value={name} onInput={setName} maxLength={40} />
         <div class="stack" style={{ gap: '8px' }}>
-          <span class="select-label">Slots in the preset ({tags.length} of 8)</span>
+          <span class="select-label">Party spots in the preset ({tags.length} of 8)</span>
           {tags.map((t, i) => (
             <div class="row">
-              <div class="grow"><TextField label={`Slot ${i + 1}`} value={t} maxLength={24} onInput={(v) => setTags(tags.map((x, j) => (j === i ? v : x)))} /></div>
-              <IconButton small icon="close" label={`Remove slot ${i + 1}`} disabled={tags.length <= 1} onClick={() => setTags(tags.filter((_, j) => j !== i))} />
+              <div class="grow"><TextField label={`Spot ${i + 1}`} value={t} maxLength={24} onInput={(v) => setTags(tags.map((x, j) => (j === i ? v : x)))} /></div>
+              <IconButton small icon="close" label={`Remove spot ${i + 1}`} disabled={tags.length <= 1} onClick={() => setTags(tags.filter((_, j) => j !== i))} />
             </div>
           ))}
-          {tags.length < 8 && <Button kind="text" icon="plus" onClick={() => setTags([...tags, `Spot ${tags.length + 1}`])}>Add slot</Button>}
+          {tags.length < 8 && <Button kind="text" icon="plus" onClick={() => setTags([...tags, `Spot ${tags.length + 1}`])}>Add spot</Button>}
         </div>
         <div class="row">
           <Button type="submit" disabled={!name.trim() || !tags.some((t) => t.trim())}>{current ? 'Save map' : 'Add map'}</Button>
           {current && <Button kind="text" danger onClick={() => void remove()}>Delete map</Button>}
         </div>
-        <p class="small muted">Leaders start from this preset and can still change the slots for their own queue.</p>
+        <p class="small muted">Leaders start from this preset and can still change the party spots for their own queue.</p>
       </form>
     </div>
   );

@@ -42,7 +42,7 @@ export function Lobby() {
           <div class="card card__pad stack" style={{ gap: '12px' }}>
             <div>
               <h2 class="section-title">Hold a spot?</h2>
-              <p class="small muted">Pick a map and channel. Slots come from the map’s preset.</p>
+              <p class="small muted">Pick a map and channel. Party spots come from the map’s preset.</p>
             </div>
             <Button icon="plus" onClick={() => setCreating(true)} disabled={!!m.currentQueueId} title={m.currentQueueId ? 'Leave your current queue first' : undefined}>New queue</Button>
           </div>
@@ -63,7 +63,7 @@ export function Lobby() {
             <h2>Open queues</h2>
             {(['all', 'open-slot', 'subscribed'] as const).map((f) => (
               <button type="button" class={`filter${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : f === 'open-slot' ? 'Has open slot' : 'Subscribed'}
+                {f === 'all' ? 'All' : f === 'open-slot' ? 'Has open spot' : 'Subscribed'}
               </button>
             ))}
           </div>
