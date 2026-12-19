@@ -412,10 +412,10 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         <button class="b b--acc" type="button" disabled={!canCall} onClick={() => act({ a: 'call_next' })}>Call next<Key k="N" /></button>
         <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player<Key k="A" /></button>
       </div>
-      <div class="brow">
-        {s.status === 'open' ? <button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'paused' })}>Pause</button>
-          : <button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'open' })}>Resume</button>}
-      </div>
+      {s.status === 'paused' && (
+        // Pausing is done on the web page; if it's paused, offer a way back here.
+        <div class="brow"><button class="b b--out" type="button" onClick={() => act({ a: 'set_status', status: 'open' })}>Paused · Resume</button></div>
+      )}
       <HandOff s={s} />
     </>
   );
