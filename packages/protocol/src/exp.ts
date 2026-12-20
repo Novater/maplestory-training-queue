@@ -56,6 +56,13 @@ const agrees = (exp: number, lv: number, p: number) => { const x = (exp * 10000)
  * screen, number ÷ level-table must give the displayed percentage; that also confirms (or
  * works out) the level. With only the percentage, the level has to be read.
  */
+const total = (r: { lv: number; exp: number }) => CUM[r.lv] + r.exp;
+/** b follows on from a: no real drop, and no more than a normal step's gain (3% of a level). */
+function carriesOn(a: { lv: number; exp: number }, b: { lv: number; exp: number }): boolean {
+  const d = total(b) - total(a);
+  return d >= -noise(a.lv) * 2 && d <= TABLE[a.lv] * 0.03;
+}
+
 export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: string }): Reading | null {
   const take = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string' && x.length <= 16).slice(0, 6) : []);
   // Level text may have "?" for a digit the reader didn't recognise: "7?" means 70–79.
@@ -79,9 +86,14 @@ export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: s
       // Level digits misread outright: any level, as long as only one fits.
       if (!fit.length) for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && agrees(e, lv, p)) fit.push(lv);
       if (fit.length === 1 && (p > 0 || e > 0)) return { lv: fit[0], exp: e, exact: true };
-      // Several levels fit a small number: the one we already know wins.
-      if (near && fit.includes(near.lv)) return { lv: near.lv, exp: e, exact: true };
-      if (near && fit.includes(near.lv + 1)) return { lv: near.lv + 1, exp: e, exact: true };
+      // Several levels fit a small number (just after a level-up, say): the level that carries
+      // on from the last reading wins, then the one we already know, then the next one.
+      if (near) {
+        const on = fit.find((lv) => carriesOn(near, { lv, exp: e }));
+        if (on) return { lv: on, exp: e, exact: true };
+        if (fit.includes(near.lv)) return { lv: near.lv, exp: e, exact: true };
+        if (fit.includes(near.lv + 1)) return { lv: near.lv + 1, exp: e, exact: true };
+      }
     }
   }
   if (exps.length) {
@@ -94,7 +106,8 @@ export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: s
   }
   // Only the percentage. The level comes from the screen, or from what we knew a moment ago
   // (a big drop in the percentage then means a level-up).
-  if (!lvs.length && near) lvs = [near.lv];
+  // (A partly read level, "7?", still narrows it down.)
+  if (!lvs.length && near) { lvs = [near.lv, near.lv + 1].filter((l) => l <= 99 && fitsPat(l)); if (!lvs.length) lvs = [near.lv]; }
   if (!lvs.length) {
     // Only the percentage and a partly read level: fine if just one level fits the pattern.
     const only = pats.length ? Array.from({ length: 99 }, (_, i) => i + 1).filter(fitsPat) : [];
@@ -107,13 +120,12 @@ export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: s
     let lv = lvs[0];
     if (near && lv === near.lv && !take(raw?.lv).length && p + 5000 < shownPct(near.exp, near.lv) && near.lv < 99) lv = near.lv + 1;
     options.push({ lv, exp: Math.ceil((p * TABLE[lv]) / 10000), exact: false });
+    for (const other of lvs.slice(1)) options.push({ lv: other, exp: Math.ceil((p * TABLE[other]) / 10000), exact: false });
   }
   if (!options.length) return null;
   if (!near) return options[0];
   // Unclear digits: the guess that carries on from the last reading is the likely one.
-  const base = CUM[near.lv] + near.exp;
-  const fits = options.filter((o) => { const d = CUM[o.lv] + o.exp - base; return d >= -noise(near.lv) * 2 && d <= TABLE[near.lv] * 0.03; });
-  return fits[0] ?? options[0];
+  return options.find((o) => carriesOn(near, o)) ?? options[0];
 }
 
 // ---------------- per-player tracking ----------------
@@ -148,20 +160,24 @@ export function newTrack(now: number): ExpTrack {
   return { cur: null, pending: null, hist: [], g: 0, first: null, lastMsg: now, lost: false, best: 0, spark: [], sparkAt: now, levelUpAt: null, death: null };
 }
 
-const total = (r: Reading) => CUM[r.lv] + r.exp;
+
 /** Changes smaller than this are reading noise (percent cut-offs, number appearing or vanishing). */
 const noise = (lv: number) => Math.floor(TABLE[lv] * 0.0002) + 1;
 
-type Step = 'same' | 'gain' | 'levelup' | 'noise' | 'death' | 'odd';
+type Step = 'same' | 'gain' | 'levelup' | 'noise' | 'death' | 'jump' | 'odd';
 function step(a: Reading, b: Reading): { k: Step; d: number } {
   const d = total(b) - total(a);
   if (b.lv === a.lv) {
     if (d === 0) return { k: 'same', d };
-    if (d > 0) return { k: d <= TABLE[a.lv] * 0.03 ? 'gain' : 'odd', d };
+    if (d > 0) return { k: d <= TABLE[a.lv] * 0.03 ? 'gain' : 'jump', d };
     if (-d <= Math.max(noise(a.lv), TABLE[a.lv] * 0.01)) return { k: 'noise', d };
     return { k: -d <= TABLE[a.lv] * 0.15 ? 'death' : 'odd', d };
   }
-  if (b.lv === a.lv + 1 && d > 0 && b.exp <= TABLE[b.lv] * 0.25) return { k: 'levelup', d };
+  // A level-up gains what was left of the old level plus a little of the new one. A step that
+  // gains most of a level at once is a misread level, not EXP earned.
+  if (b.lv === a.lv + 1 && d > 0 && b.exp <= TABLE[b.lv] * 0.25 && d <= TABLE[a.lv] * 0.03 + b.exp) return { k: 'levelup', d };
+  // More than a normal step forward (readings were missed, or the level was misread before).
+  if (b.lv === a.lv + 1 && d > 0) return { k: 'jump', d };
   return { k: 'odd', d };
 }
 
@@ -211,6 +227,14 @@ function apply1(t: ExpTrack, r: Reading & { at: number }, s: { k: Step; d: numbe
     // Confirmed but not a normal step (another character, a skipped level): start over from here.
     start(t, r);
     t.best = 0; t.spark = []; t.death = null; t.levelUpAt = null;
+    return true;
+  }
+  if (s.k === 'jump') {
+    // A confirmed jump forward: carry on from here, in the same session, but don't count the
+    // jump as EXP earned just now (that's what sent EXP/hr sky-high after a misread level).
+    if (r.lv > prev.lv) t.levelUpAt = now;
+    t.cur = r;
+    push(t, now, 0);
     return true;
   }
   if (s.k === 'noise') {

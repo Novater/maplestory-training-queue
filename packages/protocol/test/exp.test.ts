@@ -197,3 +197,60 @@ describe('a Lv 50 Hunter on a Mac (reports from a tester)', () => {
     expect(resolveRead(R('??', '323,793', '45.62'))).toEqual({ lv: 50, exp: 323793, exact: true });
   });
 });
+
+describe('EXP/hr across a level-up', () => {
+  // A steady player levels up. Some level digits are still unknown to the reader ("5?"),
+  // and the number may be hidden. The level and EXP/hr must stay right throughout.
+  function sim(start: number, rate: number, lvText: (lv: number) => string[], showNum: boolean) {
+    const t = newTrack(0);
+    let lv = start, exp = Math.floor(expToNext(start) * 0.97);
+    let worst = 0, wrongLv = 0, levelled = false;
+    for (let s = 10; s <= 30 * 60; s += 10) {
+      exp += Math.round((rate / 3600) * 10);
+      if (exp >= expToNext(lv)) { exp -= expToNext(lv); lv++; levelled = true; }
+      const pct = Math.floor((exp * 10000) / expToNext(lv));
+      const p = `${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`;
+      trackRead(t, { lv: lvText(lv), exp: showNum ? [String(exp)] : [], pct: [p] }, s * 1000);
+      const v = expView(t, s * 1000, false);
+      if (!v) continue;
+      if (v.lv !== lv) wrongLv++;
+      if (v.rate !== null) worst = Math.max(worst, Math.abs(v.rate - rate) / rate);
+    }
+    return { worst, wrongLv, levelled };
+  }
+  const cases: Array<[string, number, number, (l: number) => string[], boolean]> = [
+    ['50→51, "1" unknown, number shown', 50, 90_000, (l) => [String(l).replace('1', '?')], true],
+    ['50→51, "1" unknown, % only', 50, 90_000, (l) => [String(l).replace('1', '?')], false],
+    ['72→73, "3" unknown, number shown', 72, 268_000, (l) => [String(l).replace('3', '?')], true],
+    ['72→73, "3" unknown, % only', 72, 268_000, (l) => [String(l).replace('3', '?')], false],
+    ['72→73, digits known, number shown', 72, 268_000, (l) => [String(l)], true],
+  ];
+  for (const [name, start, rate, lvText, showNum] of cases) {
+    it(name, () => {
+      const r = sim(start, rate, lvText, showNum);
+      expect(r.levelled).toBe(true);
+      expect(r.wrongLv).toBeLessThanOrEqual(1); // one reading while a level-up is confirmed
+      expect(r.worst).toBeLessThan(0.05);
+    });
+  }
+});
+
+describe('a jump forward after missed readings', () => {
+  it('keeps the session, and doesn’t count the jump as EXP/hr', () => {
+    const t = newTrack(0);
+    const T = expToNext(72);
+    const send = (at: number, lv: number, exp: number) => {
+      const p = Math.floor((exp * 10000) / expToNext(lv));
+      trackRead(t, { lv: [String(lv)], exp: [String(exp)], pct: [`${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`] }, at * 1000);
+    };
+    let e = 7000;
+    for (let s = 0; s <= 600; s += 10) { send(s, 72, e); e += 745; } // ~268k/hr
+    const since = expView(t, 600_000, true)!.me!.since;
+    // The overlay missed readings: next it sees 99.98%, then the next level.
+    send(610, 72, T - 400); send(612, 72, T - 400); send(614, 73, 2900); send(616, 73, 2900);
+    const v = expView(t, 616_000, true)!;
+    expect(v.lv).toBe(73);
+    expect(v.me!.since).toBe(since);
+    expect(v.rate!).toBeLessThan(400_000);
+  });
+});

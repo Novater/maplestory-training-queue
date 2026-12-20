@@ -69,12 +69,13 @@ await A.evaluate(({ FONT, LVF, png }) => {
     const wd = gl.reduce((m, g) => m + g[0].length + 1, -1);
     let at = alignRight ? x - wd : x;
     for (const g of gl) { g.forEach((row, r) => [...row].forEach((p, cc) => { if (p === '#') ctx.fillRect(at + cc, 463 + 105 + r - 1, 1, 1); })); at += g[0].length + 1; }
+    return at;
   };
   const draw = () => {
     if (w.__black) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 800, 600); return; } // full-screen mode: the browser gets black
     ctx.fillStyle = '#334'; ctx.fillRect(0, 0, 800, 463);
     ctx.drawImage(img, 0, 463);
-    for (let y = 103; y <= 115; y++) { const p = ctx.getImageData(466, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; ctx.fillRect(467, 463 + y, 30, 1); ctx.fillRect(501, 463 + y, 31, 1); }
+    for (let y = 103; y <= 115; y++) { const p = ctx.getImageData(436, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; ctx.fillRect(437, 463 + y, 60, 1); ctx.fillRect(501, 463 + y, 31, 1); }
     ctx.fillStyle = '#fff';
     const T = TT[w.__lv];
     // The level boxes: refill with the box's orange, then the digits (a digit the font lacks, like 3, as a block).
@@ -88,7 +89,13 @@ await A.evaluate(({ FONT, LVF, png }) => {
     });
     const pct = Math.floor((w.__exp * 10000) / T);
     text(w.__exp.toLocaleString('en-US'), 496, true);
-    text(`${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`, 502, false);
+    const end = text(`${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`, 502, false);
+    // Like the game, the closing bracket follows the text: move it when the % is wider.
+    if (end + 1 > 532) {
+      for (let y = 100; y <= 119; y++) { const q = ctx.getImageData(545, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${q[0]},${q[1]},${q[2]})`; ctx.fillRect(end, 463 + y, 545 - end, 1); }
+      ctx.drawImage(img, 532, 100, 6, 20, end + 1, 463 + 100, 6, 20);
+      ctx.fillStyle = '#fff';
+    }
   };
   img.onload = () => { draw(); setInterval(() => { if (!w.__freeze) w.__exp += 150; draw(); }, 2000); setInterval(draw, 250); };
   img.src = `data:image/png;base64,${png}`;
