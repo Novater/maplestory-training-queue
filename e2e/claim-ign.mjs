@@ -11,8 +11,9 @@ async function signIn(code) {
   await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
   const o = await c.newPage(); o.on('dialog', (d) => d.accept());
   await o.goto(BASE + '/overlay');
+  await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
   await o.getByLabel('Your code').fill(code);
-  await o.getByRole('button', { name: /Sign in/ }).click();
+  await o.getByRole('button', { name: 'Sign in', exact: true }).click();
   const s = o.getByRole('button', { name: 'I’ve saved it' });
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).waitFor();

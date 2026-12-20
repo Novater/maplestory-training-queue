@@ -2,7 +2,9 @@
 // Sessions are HMAC-signed tokens: an HTTP-only cookie on the web, a bearer token in the overlay.
 
 import { discord } from './discord';
-import { makeInviteCode, normalizeInvite } from '@tq/protocol';
+import { IGN_RE, LIMITS, makeInviteCode, normalizeInvite } from '@tq/protocol';
+
+const clean = (t: unknown, max: number) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 import { type Env, type UserRow, errorJson, json, randomId } from './env';
 
 const SESSION_DAYS = 30;
@@ -460,6 +462,53 @@ export async function codeSignIn(env: Env, req: Request): Promise<Response> {
   const token = await sessionToken(env, u);
   if (overlay) return json({ ok: true, token, newKey });
   return json({ ok: true, newKey }, 200, await signedInCookies(env, req, u));
+}
+
+/** Anyone with the site (or the Discord) can sign up with just an IGN, unless an admin turned it off. */
+export async function openSignup(env: Env): Promise<boolean> {
+  const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'open_signup'").first<{ v: string }>().catch(() => null);
+  return r?.v !== '0';
+}
+
+/**
+ * POST /auth/quick {ign, guild?, claim?}: the no-code start. A new IGN gets a new account. An IGN
+ * that already exists is offered back ("That's me"), and claiming it signs in to that account,
+ * except an admin's (they use their key) or one linked to Discord (Sign in with Discord instead).
+ */
+export async function quickStart(env: Env, req: Request): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as { ign?: string; guild?: string; claim?: boolean; client?: string } | null;
+  if (!(await openSignup(env))) return errorJson(403, 'signup_closed');
+  const ign = clean(body?.ign, LIMITS.ignMax);
+  const guild = clean(body?.guild ?? '', LIMITS.guildMax) || null;
+  if (!IGN_RE.test(ign)) return errorJson(400, 'bad_ign');
+  const overlay = body?.client === 'overlay';
+  const ip = req.headers.get('cf-connecting-ip') ?? 'local';
+  const now = Date.now();
+  const existing = await env.DB.prepare('SELECT id, role FROM users WHERE world = ? AND ign_lower = ?').bind(env.WORLD, ign.toLowerCase()).first<{ id: string; role: string }>();
+  let userId: string;
+  if (existing) {
+    const viaDiscord = await env.DB.prepare("SELECT 1 AS x FROM accounts WHERE user_id = ? AND provider = 'discord'").bind(existing.id).first();
+    if (existing.role === 'admin') return errorJson(409, 'ign_protected');
+    if (viaDiscord) return errorJson(409, 'ign_discord');
+    if (!body?.claim) return errorJson(409, 'ign_exists');
+    userId = existing.id;
+    if (guild) await env.DB.prepare('UPDATE users SET guild = ? WHERE id = ?').bind(guild, userId).run();
+  } else {
+    // A light per-address limit on new accounts.
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_attempts WHERE ip = ? AND at > ?').bind(ip, now - WINDOW_MS).first<{ n: number }>();
+    if ((recent?.n ?? 0) >= ATTEMPTS) return errorJson(429, 'too_many_attempts');
+    userId = randomId(14);
+    try {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO users (id, role, world, ign, ign_lower, guild, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(userId, 'member', env.WORLD, ign, ign.toLowerCase(), guild, now),
+        env.DB.prepare('INSERT INTO auth_attempts (ip, at) VALUES (?, ?)').bind(ip, now),
+      ]);
+    } catch { return errorJson(409, 'ign_exists'); }
+  }
+  const u = await env.DB.prepare('SELECT id, session_gen FROM users WHERE id = ?').bind(userId).first<{ id: string; session_gen: number }>();
+  if (!u) return errorJson(500, 'sign_in_failed');
+  if (overlay) return json({ ok: true, token: await sessionToken(env, u) });
+  return json({ ok: true }, 200, await signedInCookies(env, req, u));
 }
 
 /**

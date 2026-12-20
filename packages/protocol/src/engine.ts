@@ -80,6 +80,10 @@ export function slotHolder(s: QueueState, slotId: string): Entry | undefined {
 export const handAddedEntry = (s: QueueState, ign: string): Entry | undefined =>
   Object.values(s.entries).find((e) => !e.userId && !e.random && e.ign.toLowerCase() === ign.toLowerCase());
 
+/** Someone with this IGN already here (added by hand, or on another account, e.g. before a device switch). Joining takes it over. */
+const sameIgnEntry = (s: QueueState, ign: string, userId: string): Entry | undefined =>
+  Object.values(s.entries).find((e) => !e.random && e.userId !== userId && e.userId !== s.leaderId && e.ign.toLowerCase() === ign.toLowerCase());
+
 /** IGN already used by a real player in this queue (randoms don't count). */
 const ignInUse = (s: QueueState, ign: string) =>
   Object.values(s.entries).some((e) => !e.random && e.ign.toLowerCase() === ign.toLowerCase());
@@ -423,8 +427,8 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (s.status !== 'open') return fail('not_open');
       if (!actor.profile) return fail('no_profile');
       if (entryOfUser(s, actor.userId)) return fail('already_in');
-      // The leader added this player by hand: joining claims that entry, keeping its place.
-      const mine = handAddedEntry(s, actor.profile.ign);
+      // The leader added this player by hand (or it's them on another account): joining claims that entry, keeping its place.
+      const mine = handAddedEntry(s, actor.profile.ign) ?? sameIgnEntry(s, actor.profile.ign, actor.userId);
       if (mine) {
         mine.userId = actor.userId;
         mine.ign = actor.profile.ign;
@@ -966,7 +970,9 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       } else {
         if (ping.audience === 'line' || !ctx.isSubscriber) return fail('not_eligible');
         if (!actor.profile) return fail('no_profile');
-        if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
+        const old = handAddedEntry(s, actor.profile.ign) ?? sameIgnEntry(s, actor.profile.ign, actor.userId);
+        if (old && old.state !== 'waiting') return fail('ign_taken');
+        if (old) delete s.entries[old.id]; // the same person: the fill replaces their old line spot
         e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
         e.fillOrigin = 'subscribers';
         s.entries[e.id] = e;

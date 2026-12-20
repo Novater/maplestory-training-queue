@@ -26,6 +26,7 @@ export function Admin() {
   };
   return (
     <div class="page">
+      <OpenSignup />
       <div class="lobby-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <div class="card">
           <div class="card__head"><h2>Invite codes</h2></div>
@@ -273,6 +274,23 @@ function DiscordBot() {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Anyone with the site link (or the Discord) can join with just an IGN; turn off if it gets abused. */
+function OpenSignup() {
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => { void api<{ open: boolean }>('/api/admin/signup').then((r) => setOpen(r.open)).catch(() => setOpen(null)); }, []);
+  const set = async (v: boolean) => {
+    try { setOpen((await api<{ open: boolean }>('/api/admin/signup', { method: 'PUT', json: { open: v } })).open); toast(v ? 'Anyone with the link can join.' : 'Sign-up closed: new players need an invite code.'); }
+    catch (e) { toast(errText(e)); }
+  };
+  if (open === null) return null;
+  return (
+    <div class="card card__pad" style={{ marginBottom: '24px' }}>
+      <label class="radio-row"><input type="checkbox" checked={open} onChange={() => void set(!open)} />
+        <span><span style={{ display: 'block' }}>Open sign-up</span><span class="small muted">Anyone you share the site or Discord with can join with just their IGN, no code. Turn off to require invite codes again.</span></span></label>
     </div>
   );
 }

@@ -1,5 +1,6 @@
+import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
-import { acceptFill, accounts, alerts, choosing, dismissAlert, me, queueId, reconnecting, snack, switchCharacter, type Alert } from '../lib/store';
+import { acceptFill, accounts, alerts, choosing, dismissAlert, loadMe, me, queueId, reconnecting, snack, switchCharacter, toast, type Alert } from '../lib/store';
 import { AccountPicker, Button, Countdown, Dialog, LangToggle } from '../ui/kit';
 import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
@@ -25,6 +26,7 @@ export function App() {
   if (path.value === '/guide' || path.value.startsWith('/guide/')) return <>{m && <TopBar />}<GuidePage /><Snack /></>;
   const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
   const expired = new URLSearchParams(location.search).get('link') === 'expired';
+  if (landing.value) return <><OpenOverlayLanding /><Snack /></>;
   if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn note={expired ? 'That sign-in link has expired or was already used. In Discord, use /status to get a new one.' : undefined} />}<Snack /></>;
   if (choosing.value && accounts.value.length > 1) return <><TopBar /><div class="page"><AccountPicker /></div><Snack /></>;
   if (!m.profile) return <><TopBar /><ProfileForm first /><Snack /></>;
@@ -148,3 +150,28 @@ function OverlayChoice({ onClose }: { onClose: () => void }) {
 }
 
 export { openOverlayWindow } from '../lib/overlayWindow';
+
+/** Opened from Discord's pinned "Open the overlay": one button, then the overlay asks for the IGN itself. */
+const landing = signal(new URLSearchParams(location.search).get('open') === 'overlay');
+function leaveLanding() { landing.value = false; history.replaceState(null, '', '/'); }
+function OpenOverlayLanding() {
+  const [opened, setOpened] = useState(false);
+  const open = async () => {
+    const ok = await openOverlayWindow();
+    if (!ok) { toast('Your browser blocked the overlay window. Try again, or allow pop-ups for this site.'); return; }
+    setOpened(true);
+    // The overlay signs them in (same site, same cookies): follow along here.
+    const tick = async () => { try { await loadMe(); } catch { /* not yet */ } if (me.value?.profile) leaveLanding(); else setTimeout(() => void tick(), 2500); };
+    setTimeout(() => void tick(), 2500);
+  };
+  return (
+    <div class="signin">
+      <div class="card card__pad stack" style={{ textAlign: 'center' }}>
+        <h1 class="card__title">Training queue</h1>
+        <p class="muted">{opened ? 'The overlay is open. Enter your IGN there if it asks, then keep it on top of the game.' : 'Opens a small window that stays on top of the game.'}</p>
+        <Button you icon="expand" onClick={() => void open()}>{opened ? 'Open it again' : 'Open the overlay'}</Button>
+        <button class="linkish small" type="button" onClick={leaveLanding}>Use the website instead</button>
+      </div>
+    </div>
+  );
+}

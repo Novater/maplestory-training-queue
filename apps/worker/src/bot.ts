@@ -280,11 +280,12 @@ export function pinMessage(env: Env) {
   return {
     content: [
       '## 🍁 Training Queue',
-      'Queue for training spots without spamming chat. Tap **Open the overlay** to keep the queue on top of the game. The first time, just enter your IGN (guild optional).',
+      'Queue for training spots without spamming chat. Tap **Open the overlay** to keep the queue on top of the game. The first time, it just asks your IGN (guild optional).',
       '-# Xếp hàng vào vị trí luyện mà không cần spam chat. Bấm **Open the overlay** để giữ hàng chờ nằm trên game. Lần đầu, chỉ cần nhập IGN (bang hội không bắt buộc).',
       '-# Or use `/queues` and `/join` right here.',
     ].join('\n'),
-    components: [row(btn('Open the overlay', 'ov', 1), { type: 2, style: 5, label: 'How it works', url: `${env.APP_URL}/guide` })],
+    // A plain link: one tap opens the site's Open the overlay page, and the overlay asks for the IGN itself.
+    components: [row({ type: 2, style: 5, label: 'Open the overlay', url: `${env.APP_URL}/?open=overlay` }, { type: 2, style: 5, label: 'How it works', url: `${env.APP_URL}/guide` })],
   };
 }
 

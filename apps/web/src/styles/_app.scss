@@ -330,3 +330,5 @@ button { font-family: inherit; }
 .tp-custom__in { width: 72px; height: 32px; padding: 0 8px; border: 1px solid #dadce0; border-radius: 4px; font: inherit; }
 .claim-ign { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border: 1px solid #e0a92a; background: #fff8e1; border-radius: 8px; color: #3a332d; }
 .claim-ign .b { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 6px; border: 1px solid #c98f12; background: #f0b429; cursor: pointer; }
+.have-code > summary { cursor: pointer; color: #5f6368; margin: 4px 0 8px; }
+.have-code[open] > summary { margin-bottom: 12px; }

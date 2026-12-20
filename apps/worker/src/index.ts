@@ -5,7 +5,7 @@ import { releaseIgn } from './ign';
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
 import { COMMANDS, interactions, pinMessage } from './bot';
 import { botReady, botSettings, discord, post } from './discord';
-import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 
 export { QueueObject } from './queue';
@@ -81,7 +81,8 @@ async function route(req: Request, env: Env, url: URL, path: string): Promise<Re
 // ---------- /auth ----------
 
 async function authRoutes(env: Env, req: Request, path: string): Promise<Response> {
-  if (path === '/auth/providers') return json(providers(env));
+  if (path === '/auth/providers') return json({ ...providers(env), quick: await openSignup(env) });
+  if (path === '/auth/quick' && req.method === 'POST') return quickStart(env, req);
   if (path === '/auth/magic' && req.method === 'GET') return useMagicLink(env, req);
   if (path === '/auth/dev') return devSignIn(env, req);
   if (path === '/auth/code' && req.method === 'POST') {
@@ -284,6 +285,16 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       if (!st.channelId) return errorJson(400, 'no_channel');
       const id = await post(env, st.channelId, { content: 'Training Queue bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
       return id ? json({ ok: true }) : errorJson(502, 'discord_error');
+    }
+    if (path === '/api/admin/signup' && (req.method === 'GET' || req.method === 'PUT')) {
+      if (req.method === 'PUT') {
+        const b = await body<{ open: boolean }>(req);
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO settings (k, v) VALUES ('open_signup', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(b?.open ? '1' : '0'),
+          env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, b?.open ? 'signup_open' : 'signup_closed', '', Date.now()),
+        ]);
+      }
+      return json({ open: await openSignup(env) });
     }
     if (path === '/api/admin/discord/pin' && req.method === 'POST') {
       // A pinned message anyone can tap to open the overlay (the bot asks their IGN the first time).

@@ -3,12 +3,38 @@
 import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
 import { t } from '../lib/i18n';
 import { useEffect, useState } from 'preact/hooks';
-import { ApiError, ERRORS, api, codeSignIn, getProviders, groupJoin, signInUrl, type MeInfo } from '../lib/api';
+import { ApiError, ERRORS, api, codeSignIn, getProviders, groupJoin, quickStart, signInUrl, type MeInfo } from '../lib/api';
 import { errText, loadMe, markPicked, me, toast } from '../lib/store';
 import { Button, ClaimIgn, LangToggle, TextField } from '../ui/kit';
 import { LinkDiscord } from '../ui/shared';
 import { showGuideAgain } from './Guide';
 import { go } from './router';
+
+/** Start with just an IGN: no code, nothing to save. Used when an admin hasn't closed sign-up. */
+function QuickStart({ discord }: { discord: boolean }) {
+  const [ign, setIgn] = useState('');
+  const [guild, setGuild] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<{ code: string; text: string; ign: string } | null>(null);
+  const ok = /^[A-Za-z0-9]{2,12}$/.test(ign);
+  const go1 = async (claim = false) => {
+    setBusy(true); setErr(null);
+    try { await quickStart(ign, guild, claim, 'web'); markPicked(); await loadMe(); }
+    catch (e) { setErr({ code: e instanceof ApiError ? e.code : 'error', text: errText(e), ign }); }
+    finally { setBusy(false); }
+  };
+  const mine = err && err.ign === ign;
+  return (
+    <form class="stack" onSubmit={(e) => { e.preventDefault(); if (ok) void go1(); }}>
+      <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus help="Your in-game name: 2–12 letters or digits" />
+      <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} />
+      {mine && err.code === 'ign_exists' ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void go1(true)} />
+        : mine && err.code === 'ign_discord' && discord ? <div class="claim-ign"><span>{`${ign} signs in with Discord.`}</span><Button href={signInUrl('discord', '')}>Sign in with Discord</Button></div>
+        : err && <p class="field__error" role="alert">{err.text}</p>}
+      <Button type="submit" full disabled={!ok || busy}>Start</Button>
+    </form>
+  );
+}
 
 export function SignIn({ note }: { note?: string } = {}) {
   const params = new URLSearchParams(location.search);
@@ -48,35 +74,36 @@ export function SignIn({ note }: { note?: string } = {}) {
   if (newKey) return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
 
   const oauth = providers?.google;
+  const quick = !!providers?.quick;
+  const codeForm = (
+    <form class="stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <TextField class="code-input" label="Code" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} autoFocus={!quick} help="8 characters, e.g. K7Q2XMPA" error={codeError} />
+      <Button type="submit" full kind={quick ? 'outlined' : undefined} disabled={!norm || busy}>Sign in</Button>
+      {oauth && <Button full kind="outlined" href={signInUrl('google', norm ?? '')}>Continue with Google</Button>}
+      <p class="small muted">Keep your code private: anyone with it can sign in as you. Lost it? Ask an admin for a new one.</p>
+    </form>
+  );
   return (
     <div class="signin">
       <div style={{ textAlign: 'right' }}><LangToggle /></div>
-      <form class="card card__pad stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <div class="card card__pad stack">
         <div>
           {note && <p class="small" style={{ marginBottom: '4px', color: '#1a73e8' }}>{note}</p>}
-          <h1 class="card__title">{providers?.discord ? 'Sign in' : 'Sign in with your code'}</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>{providers?.discord ? 'Use Discord, or the code you were given.' : 'New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.'}</p>
+          <h1 class="card__title">{quick ? 'Join the training queue' : providers?.discord ? 'Sign in' : 'Sign in with your code'}</h1>
+          <p class="muted" style={{ marginTop: '4px' }}>{quick ? 'Just your IGN. Nothing to remember.' : providers?.discord ? 'Use Discord, or the code you were given.' : 'New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.'}</p>
         </div>
         {err && <div class="banner banner--warn" role="alert">{err}</div>}
+        {quick && <QuickStart discord={!!providers?.discord} />}
         {providers?.discord && (
           <>
-            <Button full href={signInUrl('discord', norm ?? '')}>Sign in with Discord</Button>
-            <p class="small muted" style={{ marginTop: '-4px' }}>Easiest: no code needed if you’re in our Discord server, and it works on every device.</p>
-            <div class="divider" />
+            {quick && <div class="divider" />}
+            <Button full kind={quick ? 'outlined' : undefined} href={signInUrl('discord', norm ?? '')}>Sign in with Discord</Button>
+            {!quick && <p class="small muted" style={{ marginTop: '-4px' }}>Easiest: no code needed if you’re in our Discord server, and it works on every device.</p>}
           </>
         )}
-        <TextField class="code-input" label="Code" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} autoFocus help="8 characters, e.g. K7Q2XMPA" error={codeError} />
-        <Button type="submit" full disabled={!norm || busy}>Sign in</Button>
-        {oauth && (
-          <>
-            <div class="divider" />
-            {providers!.google && <Button full kind="outlined" href={signInUrl('google', norm ?? '')}>Continue with Google</Button>}
-
-          </>
-        )}
-        <p class="small muted">Keep your code private: anyone with it can sign in as you. Lost it? Ask an admin for a new one.</p>
+        {quick ? <details class="have-code"><summary class="small">Have a code or key?</summary>{codeForm}</details> : <>{providers?.discord && <div class="divider" />}{codeForm}</>}
         <p class="small"><a href="/guide">How it works: player and party leader guides</a></p>
-      </form>
+      </div>
       {providers?.dev && (
         <form class="card card__pad stack" style={{ marginTop: '16px' }} onSubmit={(e) => { e.preventDefault(); if (devName) location.href = `/auth/dev?name=${encodeURIComponent(devName)}${norm ? `&invite=${norm}` : ''}`; }}>
           <TextField label="Test account name (local dev only)" value={devName} onInput={setDevName} maxLength={20} />

@@ -23,25 +23,25 @@ await fetch(BASE + '/api/profile', { method: 'PUT', headers: { cookie, 'content-
 const pr = await (await fetch(BASE + '/api/admin/discord/pin', { method: 'POST', headers: { cookie } })).json();
 const log = await mlog();
 const posted = log.find((x) => x.method === 'POST' && /\/messages$/.test(x.url) && /Training Queue/.test(x.body?.content ?? ''));
-check(!!posted && posted.body.components?.[0]?.components?.[0]?.custom_id === 'ov', 'the admin page posts the message with an Open the overlay button', JSON.stringify(pr));
+check(!!posted && /\/\?open=overlay$/.test(posted.body.components?.[0]?.components?.[0]?.url ?? ''), 'the admin page posts the message with an Open the overlay button', JSON.stringify(pr));
 check(pr.pinned && log.some((x) => x.method === 'PUT' && /\/pins\//.test(x.url)), 'and pins it');
 
 // A brand-new Discord user taps it: just the IGN form, then a sign-in link to the overlay
-const a = await send(g('333333333333333333', { custom_id: 'ov' }, 3));
+const a = await send(g('373737373737373737', { custom_id: 'ov' }, 3));
 check(a?.type === 9 && a.data.custom_id === 'signup|o', 'a new user tapping it gets only the IGN + guild form', JSON.stringify(a));
-const a2 = await modal('333333333333333333', 'signup|o', 'Pinny');
+const a2 = await modal('373737373737373737', 'signup|o', 'Pinny');
 const linkBtn = a2?.data?.components?.[0]?.components?.[0];
 check(/Ready, \*\*Pinny\*\*/.test(a2?.data?.content ?? '') && /\/auth\/magic\?t=/.test(linkBtn?.url ?? ''), 'after the form they get a one-tap link that signs them in to open the overlay', JSON.stringify(a2));
-const again = await send(g('333333333333333333', { custom_id: 'ov' }, 3));
+const again = await send(g('373737373737373737', { custom_id: 'ov' }, 3));
 check(/Ready, \*\*Pinny\*\*/.test(again?.data?.content ?? ''), 'next time it skips the form');
 
 // Someone else (same person, other Discord) picks the same IGN: offered "That's me"
-const b1 = await modal('444444444444444444', 'signup|o', 'pinny');
+const b1 = await modal('474747474747474747', 'signup|o', 'pinny');
 const claimBtn = b1?.data?.components?.[0]?.components?.[0];
 check(/already on another account/.test(b1?.data?.content ?? '') && claimBtn?.custom_id?.startsWith('claim|pinny|'), 'a taken IGN offers “Yes, that’s me”', JSON.stringify(b1));
-const b2 = await send(g('444444444444444444', { custom_id: claimBtn.custom_id }, 3));
+const b2 = await send(g('474747474747474747', { custom_id: claimBtn.custom_id }, 3));
 check(/Ready, \*\*pinny\*\*/.test(b2?.data?.content ?? ''), 'tapping it moves the IGN and continues to the overlay link', JSON.stringify(b2));
-const c1 = await modal('555555555555555555', 'signup|o', 'AdminGuy');
-const c2 = await send(g('555555555555555555', { custom_id: c1.data.components[0].components[0].custom_id }, 3));
+const c1 = await modal('575757575757575757', 'signup|o', 'AdminGuy');
+const c2 = await send(g('575757575757575757', { custom_id: c1.data.components[0].components[0].custom_id }, 3));
 check(/admin account/.test(c2?.data?.content ?? ''), 'an admin’s IGN can’t be taken', JSON.stringify(c2));
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

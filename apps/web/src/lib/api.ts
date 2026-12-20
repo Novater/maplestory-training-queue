@@ -11,7 +11,7 @@ export interface MeInfo {
   currentQueueId: string | null;
   subscriptions: string[];
   linked: string[];
-  providers: { code?: boolean; google: boolean; discord: boolean; dev: boolean };
+  providers: { code?: boolean; quick?: boolean; google: boolean; discord: boolean; dev: boolean };
   overlayDownloadUrl: string | null;
 }
 
@@ -50,6 +50,10 @@ export const switchAccount = (userId: string) => api<{ ok: true }>('/auth/switch
 export const codeSignIn = (code: string, client: 'web' | 'overlay') =>
   api<{ ok: true; token?: string; newKey: string | null }>('/auth/code', { method: 'POST', json: { code, client } });
 
+/** The no-code start: just an IGN (and guild). claim = "that IGN is me". */
+export const quickStart = (ign: string, guild: string, claim: boolean, client: 'web' | 'overlay') =>
+  api<{ ok: true; token?: string }>('/auth/quick', { method: 'POST', json: { ign, guild, claim, client } });
+
 /** Sign up with the shared group link (each person gets their own key). */
 export const groupJoin = (token: string, client: 'web' | 'overlay') =>
   api<{ ok: true; token?: string; newKey: string }>('/auth/join', { method: 'POST', json: { token, client } });
@@ -81,6 +85,8 @@ export const ERRORS: Record<string, string> = {
   sign_in_cancelled: 'Sign-in was cancelled.',
   sign_in_failed: 'Sign-in didn’t work. Try again.',
   ign_taken: 'That IGN is already on another account.',
+  ign_discord: 'That IGN signs in with Discord. Use Sign in with Discord.',
+  signup_closed: 'Sign-up is closed right now. Ask an admin for an invite code.',
   ign_protected: 'That IGN belongs to an admin account. Ask an admin.',
   ign_in_queue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue, or ask the leader.',
   not_in_server: 'Your Discord account isn’t in our Discord server. Join the server first, or use an invite code.',

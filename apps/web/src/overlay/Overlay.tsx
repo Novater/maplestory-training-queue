@@ -6,7 +6,7 @@ import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, LEAD_WANT,
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiError, api, codeSignIn, getProviders, signInUrl, type MeInfo } from '../lib/api';
+import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
 import { chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
@@ -245,6 +245,10 @@ function OverlaySignIn() {
   const [api, setApi] = useState(loadSettings().apiBase);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [needServer, setNeedServer] = useState(false);
+  const [useCode, setUseCode] = useState(false);
+  const [ign, setIgn] = useState('');
+  const [guild, setGuild] = useState('');
+  const [qErr, setQErr] = useState<{ code: string; text: string; ign: string } | null>(null);
   useEffect(() => {
     void getProviders().then((p) => { setProv(p); setNeedServer(false); }).catch(() => setNeedServer(isTauri));
   }, [api]);
@@ -289,6 +293,31 @@ function OverlaySignIn() {
         <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://training-queue.example.workers.dev" />
         <button class="b b--acc" type="button" onClick={() => { saveSettings({ ...loadSettings(), apiBase: api }); setApi(api + ''); }}>Connect</button>
       </div>
+    );
+  }
+  if (prov?.quick && !useCode) {
+    const ok = /^[A-Za-z0-9]{2,12}$/.test(ign);
+    const start = async (claim = false) => {
+      setBusy(true); setQErr(null);
+      try { const r = await quickStart(ign, guild, claim, isTauri ? 'overlay' : 'web'); markPicked(); if (r.token) await setToken(r.token); await done(); }
+      catch (e) { setQErr({ code: e instanceof ApiError ? e.code : 'error', text: errText(e), ign }); }
+      finally { setBusy(false); }
+    };
+    const mine = qErr && qErr.ign === ign;
+    return (
+      <form class="signin" onSubmit={(e) => { e.preventDefault(); if (ok) void start(); }}>
+        <div class="ov__sec"><span>Join the training queue</span></div>
+        <p class="small muted">Just your IGN. Nothing to remember.</p>
+        <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} grabsFocus />
+        <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus />
+        {mine && qErr.code === 'ign_exists' ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void start(true)} />
+          : mine && qErr.code === 'ign_discord' ? <p class="small" role="alert">{`${ign} signs in with Discord.`}</p>
+          : qErr && <p class="small" role="alert" style={{ color: '#f28b82' }}>{qErr.text}</p>}
+        <button class="b b--acc" type="submit" disabled={busy || !ok}>Start</button>
+        {prov.discord && (isTauri ? <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('discord')}>Sign in with Discord</button>
+          : <button class="b b--out" type="button" onClick={() => discordPopup()}>Sign in with Discord</button>)}
+        <button class="linkish small" type="button" onClick={() => setUseCode(true)}>Have a code or key?</button>
+      </form>
     );
   }
   return (

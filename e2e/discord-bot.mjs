@@ -34,7 +34,8 @@ await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorag
 const L = await c.newPage();
 L.on('dialog', (d) => d.accept());
 await L.goto(BASE + '/overlay');
-await L.getByLabel('Your code').fill(LEAD);
+await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
+  await L.getByLabel('Your code').fill(LEAD);
 await L.getByRole('button', { name: 'Sign in', exact: true }).click();
 const save = L.getByRole('button', { name: 'I’ve saved it' });
 if (await save.isVisible({ timeout: 2500 }).catch(() => false)) await save.click();
