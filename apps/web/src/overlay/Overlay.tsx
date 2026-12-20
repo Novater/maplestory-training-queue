@@ -40,6 +40,7 @@ function fitWindow(el: HTMLElement | null, host: Window) {
     const h = Math.ceil(el.getBoundingClientRect().height) + 2;
     el.style.minHeight = mh; el.style.width = ow;
     const wantH = Math.min(host.screen.availHeight - 40, Math.max(el.classList.contains('ov--mini') ? 40 : 200, h));
+    try { localStorage.setItem('tq.ovSize', JSON.stringify({ w, h: wantH })); } catch { /* private mode */ } // the next window opens at this size
     if (Math.abs(host.innerHeight - wantH) <= 24 && Math.abs(host.innerWidth - w) <= 4) return;
     lastFit = Date.now();
     setW = w;
@@ -73,7 +74,10 @@ export function Overlay() {
     document.addEventListener('pointerup', fit, true);
     document.addEventListener('keyup', fit, true);
     host.addEventListener('resize', onResize);
-    return () => { document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); host.removeEventListener('resize', onResize); };
+    // Right after opening, try to fit once the overlay has drawn (browsers that still count the
+    // click that opened the window allow it; the others fit on the first click).
+    const early = [window.setTimeout(() => fitWindow(panel.current, host), 900), window.setTimeout(() => fitWindow(panel.current, host), 2500)];
+    return () => { early.forEach(clearTimeout); document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); host.removeEventListener('resize', onResize); };
   }, []);
   useEffect(() => { if (leading) showKeys.value = settings.hints ?? leadSessions() <= 5; }, [leading, settings.hints]);
 

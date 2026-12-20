@@ -2,7 +2,7 @@
 // overlay page inside it. Browsers without it get a small popup window.
 import { signal } from '@preact/signals';
 
-type DPiP = { window: Window | null; requestWindow: (o: { width: number; height: number }) => Promise<Window> };
+type DPiP = { window: Window | null; requestWindow: (o: { width: number; height: number; preferInitialWindowPlacement?: boolean }) => Promise<Window> };
 const dpip = () => (window as unknown as { documentPictureInPicture?: DPiP }).documentPictureInPicture;
 
 /** True where the overlay can stay on top of the game (desktop Chrome and Edge). */
@@ -17,8 +17,10 @@ export const overlayOpen = signal(false);
  */
 export async function openOverlayWindow(): Promise<boolean> {
   const d = dpip();
+  let size = { w: 380, h: 520 };
+  try { const v = JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'); if (v?.w >= 200 && v?.h >= 40) size = v; } catch { /* first time */ }
   if (!d) {
-    const w = window.open('/overlay.html', 'tq-overlay', 'popup,width=400,height=600');
+    const w = window.open('/overlay.html', 'tq-overlay', `popup,width=${size.w},height=${size.h}`);
     return !!w;
   }
   try {
@@ -29,7 +31,9 @@ export async function openOverlayWindow(): Promise<boolean> {
       overlayOpen.value = true;
       return true;
     }
-    const win = await d.requestWindow({ width: 380, height: 520 });
+    // Open at the size the overlay last fitted itself to (it can only resize after a click
+    // inside it), not the browser's remembered size for this kind of window.
+    const win = await d.requestWindow({ width: size.w, height: size.h, preferInitialWindowPlacement: true });
     win.document.title = 'Training queue';
     win.document.body.style.cssText = 'margin:0;background:#1e2026;overflow:hidden';
     const frame = win.document.createElement('iframe');

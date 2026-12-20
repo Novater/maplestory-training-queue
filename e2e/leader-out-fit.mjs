@@ -14,7 +14,7 @@ await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorag
 const opener = await c.newPage();
 await opener.goto(BASE + '/');
 // The overlay in a pop-up window (which, like the always-on-top window, can be resized by the page).
-const [L] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov', 'popup,width=700,height=700'))]);
+let [L] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov', 'popup,width=700,height=700'))]);
 await L.waitForLoadState();
 await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
 await L.getByLabel('Your code').fill(LC);
@@ -34,6 +34,22 @@ await L.locator('.dlg select').nth(1).selectOption('7');
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 
+// Opening the overlay again: the window opens at the size it last fitted to, and fits itself
+// without waiting for a click.
+const saved = await L.evaluate(() => JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'));
+check(saved && Math.abs(saved.w - 380) <= 4 && saved.h > 100, 'the overlay remembers the size it fitted to', JSON.stringify(saved));
+await L.close();
+const [L2] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov2', 'popup,width=700,height=900'))]);
+await L2.waitForLoadState();
+await L2.getByText('Waiting line', { exact: true }).first().waitFor();
+await L2.waitForTimeout(3000);
+const h2 = await L2.evaluate(() => [window.innerWidth, window.innerHeight, Math.ceil(document.querySelector('.ov').getBoundingClientRect().height)]);
+check(Math.abs(h2[0] - 380) <= 4 && Math.abs(h2[1] - h2[2]) <= 30, 'a newly opened overlay fits itself without a click (no empty space below)', JSON.stringify(h2));
+await L2.close();
+const [L3] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov3', 'popup,width=700,height=700'))]);
+await L3.waitForLoadState();
+await L3.getByText('Waiting line', { exact: true }).first().waitFor();
+L = L3;
 // Leader controls: training in a spot.
 const leadRow = L.locator('.r--leader', { hasText: 'Leaddo' }).first();
 check(await leadRow.getByRole('button', { name: 'Out', exact: true }).isVisible(), 'a leader in a spot has the Out button on the Leaders row');
