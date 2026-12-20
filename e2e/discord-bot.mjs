@@ -88,7 +88,7 @@ check(/On the way/.test(await L.locator('.r', { hasText: 'Discordo' }).first().i
 // --- seated: the DM is edited
 await wait(2500);
 log = await mlog();
-check(log.some((x) => x.method === 'PATCH' && x.url.startsWith('/channels/dm-111111111111111111/') && /You’re in/.test(x.body?.content ?? '')), 'seating them edits the DM to “You’re in”');
+check(log.some((x) => x.method === 'PATCH' && x.url.startsWith('/channels/dm-111111111111111111/') && /(You’re| is) in \*\*/.test(x.body?.content ?? '')), 'seating them edits the DM to “You’re in”');
 
 // --- live board in the channel
 await wait(3500);
