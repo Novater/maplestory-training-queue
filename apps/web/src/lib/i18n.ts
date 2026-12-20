@@ -292,6 +292,8 @@ const VI: Record<string, string> = {
 // Patterns for text with names, numbers or times in it. Tried in order on the whole text, then
 // on each " · " part.
 const VI_RX: Array<[RegExp, string]> = [
+  [/^You reached Lv (\d+)!$/, 'Bạn đã lên cấp $1!'], [/^(.+) reached Lv (\d+)!$/, '$1 đã lên cấp $2!'],
+  [/^Copied “gz (.+)!” — paste it in game chat\.$/, 'Đã chép “gz $1!” — dán vào khung chat trong game.'],
   [/^You’re in (.+) · Ch (\d+) \(you lead it\)\.$/, 'Bạn đang ở $1 · Kênh $2 (bạn là đội trưởng).'],
   [/^You’re in (.+) · Ch (\d+)\.$/, 'Bạn đang ở $1 · Kênh $2.'],
   [/^You still lead (.+)\. Close it first to open a new one\.$/, 'Bạn vẫn đang dẫn $1. Hãy đóng nó trước khi mở hàng mới.'],

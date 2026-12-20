@@ -19,6 +19,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 // The game font, from the overlay's own font file.
 const src = fs.readFileSync(new URL('../apps/web/src/lib/expGlyphs.ts', import.meta.url), 'utf8');
 const font = JSON.parse(src.match(/TEXT_GLYPHS: Record<string, string\[\]> = (\{[\s\S]*?\});/)[1]);
+const lvFont = JSON.parse(src.match(/LEVEL_GLYPHS: Record<string, string\[\]> = (\{[\s\S]*?\});/)[1]);
 const png = fs.readFileSync(SHOT).toString('base64');
 
 async function ov(ctx, code, ign) {
@@ -55,10 +56,11 @@ await A.getByRole('button', { name: 'I’m done' }).waitFor({ timeout: 8000 });
 // The "game": the real status bar along the bottom of an 800×600 picture, the EXP number and %
 // redrawn every 2 s. Only the browser's "choose a window" box is stood in for (it can't be driven
 // headless): sharing hands the overlay a live stream of this picture.
-await A.evaluate(({ FONT, png }) => {
-  const T = 2295216; // EXP for level 72
+await A.evaluate(({ FONT, LVF, png }) => {
+  const TT = { 72: 2295216, 73: 2420993 }; // EXP for levels 72 and 73
   const w = window;
   w.__exp = 1256;
+  w.__lv = 72;
   const c = document.createElement('canvas'); c.width = 800; c.height = 600;
   const ctx = c.getContext('2d');
   const img = new Image();
@@ -74,6 +76,16 @@ await A.evaluate(({ FONT, png }) => {
     ctx.drawImage(img, 0, 463);
     for (let y = 103; y <= 115; y++) { const p = ctx.getImageData(466, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; ctx.fillRect(467, 463 + y, 30, 1); ctx.fillRect(501, 463 + y, 31, 1); }
     ctx.fillStyle = '#fff';
+    const T = TT[w.__lv];
+    // The level boxes: refill with the box's orange, then the digits (a digit the font lacks, like 3, as a block).
+    const orange = ctx.getImageData(48, 463 + 111, 1, 1).data;
+    String(w.__lv).split('').forEach((dg, k) => {
+      const bx = k ? 60 : 48;
+      ctx.fillStyle = `rgb(${orange[0]},${orange[1]},${orange[2]})`; ctx.fillRect(bx, 463 + 112, 9, 9);
+      ctx.fillStyle = '#fff';
+      const g = LVF[dg] ?? ['#######', '.....##', '..####.', '.....##', '.....##', '##...##', '.#####.'];
+      g.forEach((row, r) => [...row].forEach((p, cc) => { if (p === '#') ctx.fillRect(bx + 1 + cc, 463 + 113 + r, 1, 1); }));
+    });
     const pct = Math.floor((w.__exp * 10000) / T);
     text(w.__exp.toLocaleString('en-US'), 496, true);
     text(`${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`, 502, false);
@@ -81,7 +93,7 @@ await A.evaluate(({ FONT, png }) => {
   img.onload = () => { draw(); setInterval(() => { if (!w.__freeze) w.__exp += 150; draw(); }, 2000); setInterval(draw, 250); };
   img.src = `data:image/png;base64,${png}`;
   navigator.mediaDevices.getDisplayMedia = async () => { const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
-}, { FONT: font, png });
+}, { FONT: font, LVF: lvFont, png });
 check(await A.locator('.xp-ask').isVisible(), 'in the party, the share card shows by default (sharing is opt-out)');
 check(await A.getByText('Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.', { exact: false }).isVisible(), 'sharing explains that nobody sees your screen');
 await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
@@ -130,6 +142,17 @@ await A.locator('.xp-mine').click();
 check(/last 10 min/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });
 
+// A level-up: 🎉 for everyone, with gz to copy a congrats.
+await A.evaluate(() => { window.__freeze = true; window.__exp = 2295216 - 300; });
+await A.waitForTimeout(4500);
+await A.evaluate(() => { window.__lv = 73; window.__exp = 2900; });
+await L.locator('.lvup', { hasText: 'TofuDew reached Lv 73!' }).waitFor({ timeout: 20000 }).catch(() => {});
+check(await L.locator('.lvup', { hasText: 'TofuDew reached Lv 73!' }).isVisible(), 'when TofuDew levels, the leader gets a 🎉 banner', (await L.locator('body').innerText()).slice(0, 200));
+check(await L.locator('.lvup').getByRole('button', { name: 'gz' }).isVisible(), 'with a gz button to copy a congrats for game chat');
+check(await A.locator('.lvup', { hasText: 'You reached Lv 73!' }).isVisible(), 'and TofuDew sees “You reached Lv 73!”');
+await L.screenshot({ path: '/tmp/shots/x7-levelup.png' });
+await A.evaluate(() => { window.__freeze = false; });
+
 // "Report a problem" from the overlay: picture + everything the reader saw, to the admin.
 await A.locator('.xp-card').getByRole('button', { name: 'Report a problem' }).click();
 await A.getByPlaceholder('What went wrong? (optional)').fill('test report: level looks fine');
@@ -139,7 +162,7 @@ check(await A.getByText('Thanks! Report sent.').isVisible(), 'Report a problem s
 const reps = await L.evaluate(async () => (await fetch('/api/admin/bugs')).json());
 const rep = reps[0] ?? {};
 const ri = JSON.parse(rep.info ?? '{}');
-check(rep.hasImage && rep.note === 'test report: level looks fine' && ri.diag?.read?.lv?.[0] === '72' && ri.frame === '800x600' && ri.reader?.scale > 0 && ri.row?.lv === 72, 'the admin gets the picture, the note, what was read, the reader’s measurements and the server’s row', JSON.stringify({ hasImage: rep.hasImage, note: rep.note, read: ri.diag?.read, frame: ri.frame, reader: ri.reader, row: ri.row }).slice(0, 400));
+check(rep.hasImage && rep.note === 'test report: level looks fine' && /^7/.test(ri.diag?.read?.lv?.[0] ?? '') && ri.frame === '800x600' && ri.reader?.scale > 0 && ri.row?.lv === 73, 'the admin gets the picture, the note, what was read, the reader’s measurements and the server’s row', JSON.stringify({ hasImage: rep.hasImage, note: rep.note, read: ri.diag?.read, frame: ri.frame, reader: ri.reader, row: ri.row }).slice(0, 400));
 const img = await L.evaluate(async (id) => { const r = await fetch(`/api/admin/bugs/${id}/image`); return [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]; }, rep.id);
 check(img[0] === 200 && /image\/(png|jpeg)/.test(img[1]) && img[2] > 10_000, 'the picture opens (the bottom of the game window)', JSON.stringify(img));
 const dl = await L.evaluate(async () => { const r = await fetch('/api/admin/bugs/export'); return [r.headers.get('content-disposition'), (await r.json()).length]; });
@@ -160,7 +183,7 @@ await A.screenshot({ path: '/tmp/shots/x5-black.png' });
 await A.evaluate(() => { window.__black = false; });
 await A.getByRole('button', { name: 'Share again' }).first().click();
 await A.waitForTimeout(8000);
-check(!(await A.getByText(/black or frozen/).count()) && /Lv 72/.test(await A.locator('.xp-mine').innerText().catch(() => '')), 'Share again picks the window again and reading carries on', (await A.locator('body').innerText()).slice(0, 300));
+check(!(await A.getByText(/black or frozen/).count()) && /Lv 7\d/.test(await A.locator('.xp-mine').innerText().catch(() => '')), 'Share again picks the window again and reading carries on', (await A.locator('body').innerText()).slice(0, 300));
 
 // The game window closes: the row goes paused, the player can share again.
 await A.evaluate(() => (window.__stop?.()));

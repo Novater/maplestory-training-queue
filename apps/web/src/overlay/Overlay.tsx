@@ -14,7 +14,7 @@ import {
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
-import { earningExp, ExpLine, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { earningExp, LevelUpBanners, ExpLine, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -245,12 +245,13 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
 /** "★ Mochiko reached Lv 52!" for everyone in the party. */
 function ExpToasts() {
   const v = shown.value;
+  const mine = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
   useLevelUps((eid) => {
     if (!v) return undefined;
     if (v.role === 'leader') return v.state.entries[eid]?.ign;
     return v.state.board?.slots.find((x) => x.who?.eid === eid)?.who?.ign ?? v.state.board?.leaders.find((l) => l.eid === eid)?.ign;
-  });
-  return null;
+  }, mine);
+  return <LevelUpBanners />;
 }
 
 /** First-time setup right in the overlay: just the in-game name and an optional guild. */

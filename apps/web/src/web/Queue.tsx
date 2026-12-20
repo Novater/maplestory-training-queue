@@ -1,6 +1,6 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
-import { earningExp, ExpLine, LvBadge, PartyRate } from '../ui/exp';
+import { earningExp, ExpLine, LevelUpBanners, LvBadge, PartyRate, useLevelUps } from '../ui/exp';
 import { calledEntries, entryOfUser, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
@@ -29,7 +29,19 @@ export function QueuePage({ id }: { id: string }) {
 
   if (queueGone.value) return <div class="page"><div class="card empty">This queue no longer exists. <a href="/">Back to home</a></div></div>;
   if (!v) return <div class="page"><div class="card empty">Loading queue…</div></div>;
-  return <>{v.role === 'leader' ? <LeaderView s={v.state} subscribers={v.subscribers} /> : <MemberPage v={v.state} />}<OverlayNudge leader={v.role === 'leader'} /></>;
+  return <>{v.role === 'leader' ? <LeaderView s={v.state} subscribers={v.subscribers} /> : <MemberPage v={v.state} />}<OverlayNudge leader={v.role === 'leader'} /><WebLevelUps /></>;
+}
+
+/** 🎉 when someone in the party levels up (from their shared EXP). */
+function WebLevelUps() {
+  const v = shown.value;
+  const mine = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
+  useLevelUps((eid) => {
+    if (!v) return undefined;
+    if (v.role === 'leader') return v.state.entries[eid]?.ign;
+    return v.state.board?.slots.find((x) => x.who?.eid === eid)?.who?.ign ?? v.state.board?.leaders.find((l) => l.eid === eid)?.ign;
+  }, mine);
+  return <LevelUpBanners web />;
 }
 
 /** While a queue is open here and the overlay isn't, offer it: that's where people should play from. */

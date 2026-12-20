@@ -75,6 +75,27 @@ export function chime() {
   } catch { /* no audio */ }
 }
 
+/** A short rising fanfare for a level-up in the party. */
+export function fanfare() {
+  if (!loadSettings().sound) return;
+  try {
+    audio ??= new AudioContext();
+    const t = audio.currentTime;
+    for (const [f, at, len] of [[523, 0, 0.12], [659, 0.11, 0.12], [784, 0.22, 0.12], [1047, 0.33, 0.45]] as const) {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(0.22, t + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
+      o.connect(g).connect(audio.destination);
+      o.start(t + at);
+      o.stop(t + at + len + 0.05);
+    }
+  } catch { /* no audio */ }
+}
+
 /** A louder, longer three-tone alarm for being called, so it can't be missed. */
 export function callAlarm() {
   if (!loadSettings().sound) return;

@@ -2,10 +2,11 @@
 // Every number here is the server's checked value.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
 import { learnLevel } from '../lib/expRead';
-import { loadSettings } from '../lib/platform';
+import { fanfare, loadSettings } from '../lib/platform';
 import { canShareScreen, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
@@ -62,8 +63,11 @@ export function PartyRate({ eids }: { eids: Array<string | undefined> }) {
   return n >= 2 ? <span class="xp-total" title="Added up from everyone sharing EXP">{`${fmtRate(sum).replace('/hr', ' EXP/hr')} together`}</span> : null;
 }
 
-/** Level-up toasts for the whole party. */
-export function useLevelUps(nameOf: (eid: string) => string | undefined) {
+/** Level-ups in the party right now, newest first (cleared after a while or when closed). */
+export const levelUps = signal<Array<{ id: string; name: string; lv: number; me: boolean; at: number }>>([]);
+
+/** A level-up in the party: a 🎉 banner and a fanfare for everyone watching. */
+export function useLevelUps(nameOf: (eid: string) => string | undefined, mine?: string | null) {
   const seen = useRef<Record<string, number>>({});
   const rows = expRows.value;
   useEffect(() => {
@@ -71,10 +75,34 @@ export function useLevelUps(nameOf: (eid: string) => string | undefined) {
       if (r.up && seen.current[id] !== r.up) {
         const first = seen.current[id] === undefined;
         seen.current[id] = r.up;
-        if (!first || Date.now() - r.up < 15_000) { const n = nameOf(id); if (n) toast(`★ ${n} reached Lv ${r.lv}!`); }
+        if (!first || Date.now() - r.up < 15_000) {
+          const n = nameOf(id);
+          if (!n) continue;
+          levelUps.value = [{ id: `${id}:${r.up}`, name: n, lv: r.lv, me: id === mine, at: Date.now() }, ...levelUps.value].slice(0, 3);
+          fanfare();
+          setTimeout(() => { levelUps.value = levelUps.value.filter((x) => Date.now() - x.at < 29_000); }, 30_000);
+        }
       }
     }
   }, [rows]);
+}
+
+/** The 🎉 banners, with "gz" to copy a congrats for game chat. */
+export function LevelUpBanners({ web }: { web?: boolean }) {
+  const list = levelUps.value;
+  if (!list.length) return null;
+  return (
+    <div class={web ? 'lvup-stack lvup-stack--web' : 'lvup-stack'} role="status">
+      {list.map((x) => (
+        <div class="lvup" key={x.id}>
+          <span class="lvup__burst" aria-hidden="true">🎉</span>
+          <span class="grow">{x.me ? `You reached Lv ${x.lv}!` : `${x.name} reached Lv ${x.lv}!`}</span>
+          {!x.me && <button class="b b--acc" type="button" title="Copies a congrats to paste in game chat" onClick={() => { void navigator.clipboard?.writeText(`gz ${x.name}!`).then(() => toast(`Copied “gz ${x.name}!” — paste it in game chat.`)).catch(() => undefined); }}>gz</button>}
+          <button class="ib" type="button" aria-label="Close" onClick={() => { levelUps.value = levelUps.value.filter((y) => y.id !== x.id); }}>×</button>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** "Not now" for this stay in the party (asked again next time you're seated). */
