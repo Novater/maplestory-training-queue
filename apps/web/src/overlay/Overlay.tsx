@@ -14,7 +14,7 @@ import {
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
-import { earningExp, LevelUpBanners, ExpLine, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { earningExp, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -71,6 +71,17 @@ const inPip = new URLSearchParams(location.search).get('pip') === '1';
 /** On a phone the overlay is the whole page (there's no game to sit on top of). */
 const phone = !isTauri && !inPip && isPhone();
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
+
+/** A row's label chip (pink: you, blue: party, lime: open, yellow: your turn or leaders, grey: off, red: problem). */
+function K({ c, children, title }: { c: 'pk' | 'bl' | 'gr' | 'yl' | 'gy' | 'rd'; children: preact.ComponentChildren; title?: string }) {
+  // A spot's chip drops the word "spot" ("Octo 2"); screen readers still hear the full name.
+  if (typeof children === 'string' && / spot\b/i.test(children)) {
+    // Long names shorten to their first four letters ("Duskmander spot 1" → "Dusk 1").
+    const short = children.replace(/ spot\b/i, '').replace(/^(\S{4})\S{3,}/, '$1');
+    return <span class={`r__k k--${c}`} title={title ?? children}><span aria-hidden="true">{short}</span><span class="sr">{children}</span></span>;
+  }
+  return <span class={`r__k k--${c}`} title={title}>{children}</span>;
+}
 
 type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add'; replace?: Entry } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
 
@@ -504,8 +515,9 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
       )}
       {e.state === 'called' && <CalledBanner e={e} v={v} />}
       {e.state === 'waiting' && (
-        <div class="row">
-          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line</span></div>
+        <div class="row kv">
+          <K c="pk">In line</K>
+          <div class="pos-big kv__v grow" aria-live="polite"><b>#{v.myPos}</b><span>in line</span></div>
           {((v.types?.length ?? 0) > 1 || e.want === LEAD_WANT) && (
             <select class="select want-mini" aria-label="Spot you're waiting for" value={e.want ?? ''} onChange={(ev) => act({ a: 'set_want', want: (ev.target as HTMLSelectElement).value || null })}>
               <option value="">Any spot</option>
@@ -532,8 +544,9 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
         </div>
       )}
       {e.state === 'party' && (
-        <div class="row">
-          <div class="grow"><b style={{ fontWeight: 500 }}>{e.away ? 'Away · your spot is covered' : e.covering ? 'Covering a spot' : 'In the party'}</b>{e.fill ? ' (fill)' : ''}{e.away ? <div class="small muted">Back by {new Date(e.away.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}; you keep your place</div> : e.covering ? <div class="small muted">Until {new Date(e.covering.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div> : null}<div class="small muted">{e.seatedAt ? duration(serverNow() - e.seatedAt) : ''}{e.trainingMin ? ` of ${plannedLabel(e.trainingMin)}` : ''}</div></div>
+        <div class="row kv">
+          <K c={e.away || e.covering ? 'gy' : 'pk'}>{e.away ? 'Away' : e.covering ? 'Covering' : 'Training'}</K>
+          <div class="grow kv__v kv__v--col"><b style={{ fontWeight: 600 }}>{e.away ? 'Away · your spot is covered' : e.covering ? 'Covering a spot' : 'In the party'}</b>{e.fill ? ' (fill)' : ''}{e.away ? <div class="small muted">Back by {new Date(e.away.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}; you keep your place</div> : e.covering ? <div class="small muted">Until {new Date(e.covering.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div> : null}<div class="small muted">{e.seatedAt ? duration(serverNow() - e.seatedAt) : ''}{e.trainingMin ? ` of ${plannedLabel(e.trainingMin)}` : ''}</div></div>
           <button class="b b--out" type="button" title="Leave the party: your spot goes to the next player" onClick={() => act({ a: 'leave' })}>I’m done</button>
         </div>
       )}
@@ -586,15 +599,14 @@ function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
   return (
     <div class={`banner banner--you${e.ack ? '' : ' banner--ring'}`} role="alert">
       <div class="banner__eyebrow">You’re up{e.fill ? ' · fill' : ''}</div>
-      <div class="banner__title">Go to Ch {v.settings.channel} · {v.myCalledTag}</div>
+      <div class="kv"><K c="yl">Spot</K><div class="kv__v banner__title">Go to Ch {v.settings.channel} · {v.myCalledTag}</div></div>
+      <div class="kv"><K c="yl">Leader</K><div class="kv__v"><span class="grow ellipsis">{v.leaderIgn}</span><button class="b b--mini" type="button" title="Copy the leader's name to whisper them" aria-label={`Copy leader’s name (${v.leaderIgn})`} onClick={() => copyName(v.leaderIgn, 'w')}>Copy</button></div></div>
+      <div class="kv"><K c="yl">Time</K><div class="kv__v"><span class={`cd${left > 0 ? '' : ' late'}`}>{left > 0 ? mmss(left) : 'Late'}</span><span class="cd-bar"><i style={{ width: `${Math.max(0, Math.min(100, (left / (v.settings.graceSec * 1000)) * 100))}%` }} /></span></div></div>
       <div class="small">{v.leaderIgn} will invite you. Arrive within the timer.</div>
       <div class="row">
-        <span class="cd">{left > 0 ? mmss(left) : 'Late'}</span>
-        <span class="grow" />
         {e.ack ? <button class="b b--dark" type="button" disabled>On my way ✓</button> : <button class="b b--dark" type="button" onClick={() => act({ a: 'ack' })}>On my way</button>}
         <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
       </div>
-      <button class="b b--out" type="button" title="Copy the leader's name to whisper them" onClick={() => copyName(v.leaderIgn, 'w')}>Copy leader’s name ({v.leaderIgn})</button>
     </div>
   );
 }
@@ -640,24 +652,24 @@ function PartyList({ v }: { v: MemberView }) {
       {b.leaders.length > 0 && <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>run the queue</span></div>}
       {b.leaders.map((l) => (
         <div class={`r r--leader${l.spot ? ' r--leader-spot' : ''}${l.me ? ' r--me' : ''}`}>
-          <span class="r__edge r__edge--leader" />
-          <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpLine eid={l.eid} />}</div>
+          <K c={l.me ? 'pk' : 'yl'}>{l.role === 'leader' ? 'Leader' : 'Co-lead'}</K>
+          <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpGauge eid={l.eid} gz={l.me ? undefined : l.ign} />}</div>
         </div>
       ))}
       <div class="ov__sec"><span>Party</span><span><PartyRate eids={[...b.slots.map((x) => x.who?.eid), ...b.leaders.filter((l) => !l.spot).map((l) => l.eid)]} />{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
       {b.slots.map((sl) => {
         const w = sl.who;
         if (!w) return (
-          <div class="r"><span class="r__edge r__edge--open" /><div class="r__main"><div class="r__name">{sl.tag}{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}</div><div class="r__meta">{sl.guild ? `Open · ${sl.guild} called first` : 'Open'}</div></div></div>
+          <div class="r r--open-spot"><K c="gr">{sl.tag}</K><div class="r__main"><div class="r__name"><span class="okb">OPEN</span>{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}</div>{sl.guild && <div class="r__meta">{`${sl.guild} called first`}</div>}</div></div>
         );
         const t = w.since ? now - w.since : 0;
         return (
           <div class={`r${w.me ? ' r--me' : ''}`}>
-            <span class={`r__edge${w.state === 'called' ? ' r__edge--you' : ''}`} />
+            <K c={w.me ? 'pk' : w.state === 'called' ? 'yl' : 'bl'}>{sl.tag}</K>
             <div class="r__main">
               <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}</div>
-              <div class="r__meta">{sl.tag}{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</div>
-              <ExpLine eid={w.eid} />
+              {(sl.guild || w.covering || w.leader || w.colead || w.fill || w.guild) && <div class="r__meta">{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{[w.covering ? `covering for ${w.covering.forIgn} (away)` : '', w.leader ? 'leader' : w.colead ? 'co-leader' : '', w.fill ? 'fill' : '', w.guild ?? ''].filter(Boolean).join(' · ')}</div>}
+              <ExpGauge eid={w.eid} gz={w.me ? undefined : w.ign} />
             </div>
             <span class={`r__right${w.trainingMin && w.since && leftLabel(w.since + w.trainingMin * 60_000, now).late ? ' late' : ''}`}>{w.state === 'called' ? 'on the way' : w.covering ? (w.covering.until > now ? `back in ${mmss(w.covering.until - now)}` : 'back any time') : w.trainingMin && w.since ? leftLabel(w.since + w.trainingMin * 60_000, now).text : shortDur(t)}</span>
           </div>
@@ -739,8 +751,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         const spot = l.entry?.slotId ? s.slots[l.entry.slotId]?.tag : null;
         return (
           <div class={`r r--leader${spot ? ' r--leader-spot' : ''}`} key={l.userId}>
-            <span class="r__edge r__edge--leader" />
-            <div class="r__main"><div class="r__name">{!spot && <LvBadge eid={l.entry?.id} />}{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div>{!spot && <ExpLine eid={l.entry?.id} />}</div>
+            <K c={you ? 'pk' : 'yl'}>{l.role === 'Co-leader' ? 'Co-lead' : l.role}</K>
+            <div class="r__main"><div class="r__name">{!spot && <LvBadge eid={l.entry?.id} />}{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div>{!spot && <ExpGauge eid={l.entry?.id} gz={you ? undefined : l.ign} />}</div>
             {spot ? null : l.entry && <TakeSpot s={s} compact userId={l.userId} />}
             {l.entry
               ? <button class="b b--out" type="button" title={spot ? 'Out of the party, freeing their spot; still runs the queue' : 'Out of the party; still runs the queue'} onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
@@ -767,8 +779,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           return (
             <Fragment key={sl.id}>
             <div {...dropProps(sl.id, null, null)} class={`${dropProps(sl.id, null, null).class} r--free`}>
-              <span class={`r__edge r__edge--open${sl.reservedGuild ? ' r__edge--guild' : ''}`} />
-              <div class="r__main"><div class="r__name"><span class="okb">OPEN</span>{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{meta}</div></div>
+              <K c="gr">{sl.tag}</K>
+              <div class="r__main"><div class="r__name"><span class="okb">OPEN</span>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{meta}</div></div>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
                 : next ? <button class="b b--acc call-btn" type="button" title={`Call ${next.ign} to ${sl.tag} (copies their name to whisper)`} onClick={() => callNextAndCopy(sl.id)}><span class="ellipsis">Call {next.ign}</span></button>
                 : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
@@ -788,8 +800,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           return (
             <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
               onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
-              <span class="r__edge r__edge--open" />
-              <div class="r__main"><div class="r__name">{h.ign}</div><div class="r__meta">{sl.tag} · not from the queue</div></div>
+              <K c="gy">{sl.tag}</K>
+              <div class="r__main"><div class="r__name">{h.ign}</div><div class="r__meta">not from the queue</div></div>
               <button class="ib" type="button" aria-label={`Free ${sl.tag}`} title="Free this spot" onClick={() => act({ a: 'remove_from_party', entryId: h.id, reason: 'done' })}><Icon name="close" small /></button>
             </div>
           );
@@ -808,8 +820,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div {...dropProps(sl.id, h.id, h.state)} class={`${dropProps(sl.id, h.id, h.state).class}${open ? ' r--open' : ''}${due ? ' r--due' : ''}`}
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
-            <span class="r__edge" />
-            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}</div><div class="r__meta">{!isMe && !isLead && <OverlayDot userId={h.userId} hand short />}{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div><ExpLine eid={h.id} /></div>
+            <K c={isMe ? 'pk' : due ? 'yl' : h.covering || h.fill ? 'gy' : 'bl'} title={due ? 'Their planned time is up' : undefined}>{sl.tag}</K>
+            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}</div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild) && <div class="r__meta">{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>

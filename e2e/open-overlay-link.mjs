@@ -17,7 +17,7 @@ await F.getByLabel('IGN', { exact: true }).fill('Landy');
 await pop.screenshot({ path: '/tmp/shots/land2.png' });
 await F.getByRole('button', { name: 'Start', exact: true }).click();
 await F.getByText(/Not in a queue/).waitFor({ timeout: 8000 }).catch(() => {});
-check(/Not in a queue/.test(await F.locator('body').innerText()), 'after Start the overlay is ready to pick a queue');
+check(/Not in a queue/i.test(await F.locator('body').innerText()), 'after Start the overlay is ready to pick a queue');
 await p.waitForTimeout(4000);
 check(!(await p.getByRole('button', { name: /Open (the overlay|it again)/ }).count()), 'the website tab follows along and leaves the landing page');
 await b.close();

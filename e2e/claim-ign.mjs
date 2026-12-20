@@ -36,7 +36,7 @@ check(await yes.isVisible(), 'a taken IGN offers “Yes, that’s me”');
 await B.screenshot({ path: '/tmp/shots/c1-claim.png' });
 await yes.click();
 await B.getByText(/Not in a queue/).waitFor({ timeout: 5000 }).catch(() => {});
-check(/Not in a queue/.test(await B.locator('body').innerText()), 'claiming it signs the new account in with that IGN');
+check(/Not in a queue/i.test(await B.locator('body').innerText()), 'claiming it signs the new account in with that IGN');
 const meA = await A.evaluate(async () => (await fetch('/api/me')).json());
 check(!meA.profile, 'the old account gave up the name', JSON.stringify(meA.profile));
 await B.getByRole('button', { name: /^Account/i }).count();

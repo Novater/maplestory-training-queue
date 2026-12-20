@@ -55,6 +55,36 @@ export function ExpLine({ eid }: { eid?: string }) {
   );
 }
 
+/** Overlay rows: the level and EXP/hr, a game-style EXP gauge with the %, and time to the next level. */
+export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
+  const r = eid ? expRows.value[eid] : undefined;
+  if (!r) return null;
+  const now = Date.now();
+  const off = r.st !== 'live';
+  const up = !!r.up && now - r.up < 10 * 60_000;
+  return (
+    <div class={`xg${off ? ' xg--off' : ''}${up ? ' xg--up' : ''}`} title="EXP read from their game, checked by the server">
+      <div class="xg__top">
+        <span class="lvb">{`Lv ${r.lv}`}</span>
+        {up && <span class="xp__up" title="Levelled up in the last 10 minutes">▲</span>}
+        <span class="xp__rate">
+          {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}
+        </span>
+        {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
+      </div>
+      <span class="xg__bar" role="img" aria-label={`EXP ${pctText(r.pct)}`}><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /><span class="xp__pct">{pctText(r.pct)}</span></span>
+      {(r.eta && !off) || (up && gz) ? (
+        <div class="xg__sub">
+          <span class="xp__eta">{r.eta && !off ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span>
+          {up && gz && <button class="b b--mini" type="button" title="Copies a congrats to paste in game chat" onClick={() => copyGz(gz)}>GZ</button>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const copyGz = (name: string) => { void navigator.clipboard?.writeText(`gz ${name}!`).then(() => toast(`Copied “gz ${name}!” — paste it in game chat.`)).catch(() => undefined); };
+
 /** "7.4M EXP/hr together" for the Party header. */
 export function PartyRate({ eids }: { eids: Array<string | undefined> }) {
   let sum = 0;
@@ -80,28 +110,65 @@ export function useLevelUps(nameOf: (eid: string) => string | undefined, mine?: 
           if (!n) continue;
           levelUps.value = [{ id: `${id}:${r.up}`, name: n, lv: r.lv, me: id === mine, at: Date.now() }, ...levelUps.value].slice(0, 3);
           fanfare();
-          setTimeout(() => { levelUps.value = levelUps.value.filter((x) => Date.now() - x.at < 29_000); }, 30_000);
+          const key = `${id}:${r.up}`;
+          setTimeout(() => { levelUps.value = levelUps.value.filter((x) => x.id !== key); }, id === mine ? 8_000 : 20_000);
         }
       }
     }
   }, [rows]);
 }
 
-/** The 🎉 banners, with "gz" to copy a congrats for game chat. */
+/** The level-up moment. The website shows 🎉 banners; the overlay shows a glowing band with the new
+ *  level, light rays and a golden maple leaf (an original drawing), and a GZ button for a teammate. */
 export function LevelUpBanners({ web }: { web?: boolean }) {
   const list = levelUps.value;
   if (!list.length) return null;
-  return (
-    <div class={web ? 'lvup-stack lvup-stack--web' : 'lvup-stack'} role="status">
+  const close = (id: string) => { levelUps.value = levelUps.value.filter((y) => y.id !== id); };
+  if (web) return (
+    <div class="lvup-stack lvup-stack--web" role="status">
       {list.map((x) => (
         <div class="lvup" key={x.id}>
           <span class="lvup__burst" aria-hidden="true">🎉</span>
           <span class="grow">{x.me ? `You reached Lv ${x.lv}!` : `${x.name} reached Lv ${x.lv}!`}</span>
-          {!x.me && <button class="b b--acc" type="button" title="Copies a congrats to paste in game chat" onClick={() => { void navigator.clipboard?.writeText(`gz ${x.name}!`).then(() => toast(`Copied “gz ${x.name}!” — paste it in game chat.`)).catch(() => undefined); }}>gz</button>}
-          <button class="ib" type="button" aria-label="Close" onClick={() => { levelUps.value = levelUps.value.filter((y) => y.id !== x.id); }}>×</button>
+          {!x.me && <button class="b b--acc" type="button" title="Copies a congrats to paste in game chat" onClick={() => copyGz(x.name)}>gz</button>}
+          <button class="ib" type="button" aria-label="Close" onClick={() => close(x.id)}>×</button>
         </div>
       ))}
     </div>
+  );
+  const x = list[0];
+  return (
+    <div class={`lvup-fx${x.me ? '' : ' lvup-fx--mate'}`} role="status" key={x.id}>
+      <div class="lvup-fx__rays" aria-hidden="true" />
+      <GoldLeaf />
+      <div class="lvup">
+        <span class="sr">{x.me ? `You reached Lv ${x.lv}!` : `${x.name} reached Lv ${x.lv}!`}</span>
+        <div class="lvup__lvl" aria-hidden="true">{`Level ${x.lv}`}</div>
+        <div class="lvup__gold" aria-hidden="true">{x.me ? 'Your level increased.' : `${x.name}’s level increased.`}</div>
+        {!x.me && <button class="b b--acc lvup__gz" type="button" title="Copies a congrats to paste in game chat" onClick={() => copyGz(x.name)}>{`gz ${x.name}! ▸`}</button>}
+        <button class="lvup__x" type="button" aria-label="Close" onClick={() => close(x.id)}>×</button>
+      </div>
+    </div>
+  );
+}
+
+const LEAF = 'M57.8 72.7 C55.3 73.6 54.1 75.7 49.7 77.2 C45.3 78.8 39.7 80.2 35.9 80.3 C32.0 80.4 33.5 78.8 30.6 77.7 C27.6 76.7 22.0 77.2 21.2 75.1 C20.4 73.1 24.0 70.3 26.6 67.5 C29.2 64.8 36.1 64.4 34.4 61.3 C32.7 58.2 21.1 55.1 18.0 52.0 C15.0 48.9 19.9 49.8 19.1 45.8 C18.3 41.8 12.3 34.8 14.1 31.9 C15.9 28.9 24.5 32.2 28.1 31.0 C31.7 29.8 28.5 24.1 32.4 25.9 C36.2 27.8 44.6 41.2 47.4 40.3 C50.1 39.4 45.1 25.2 46.2 21.4 C47.2 17.5 49.6 23.7 52.4 21.0 C55.2 18.3 57.0 8.0 60.0 8.0 C63.0 8.0 64.8 18.3 67.6 21.0 C70.4 23.7 72.8 17.5 73.8 21.4 C74.9 25.2 69.9 39.4 72.6 40.3 C75.4 41.2 83.8 27.8 87.6 25.9 C91.5 24.1 88.3 29.8 91.9 31.0 C95.5 32.2 104.1 28.9 105.9 31.9 C107.7 34.8 101.7 41.8 100.9 45.8 C100.1 49.8 105.0 48.9 102.0 52.0 C98.9 55.1 87.3 58.2 85.6 61.3 C83.9 64.4 90.8 64.8 93.4 67.5 C96.0 70.3 99.6 73.1 98.8 75.1 C98.0 77.2 92.4 76.7 89.4 77.7 C86.5 78.8 88.0 80.4 84.1 80.3 C80.3 80.2 74.7 78.8 70.3 77.2 C65.9 75.7 64.7 73.6 62.2 72.7 C59.7 71.8 60.3 71.8 57.8 72.7 Z';
+const VEINS = 'M60 66 C60 50 60 36 60.0 19.2 M60 66 C68 58 76 50 95.8 38.9 M60 66 C52 58 44 50 24.2 38.9 M60 68 C68 68 76 70 90.1 72.6 M60 68 C52 68 44 70 29.9 72.6';
+const STEM = 'M60 66 C60 84 58 98 50 112';
+/** An original golden maple leaf, glowing. */
+function GoldLeaf() {
+  return (
+    <svg class="lvup-fx__leaf" viewBox="-15 -10 150 150" aria-hidden="true">
+      <defs>
+        <radialGradient id="lvleaf" cx="50%" cy="58%" r="62%"><stop offset="0" stop-color="#ffffff" /><stop offset=".28" stop-color="#fffbe0" /><stop offset=".65" stop-color="#ffe27a" /><stop offset="1" stop-color="#f2a91a" /></radialGradient>
+        <filter id="lvleafb" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" /></filter>
+      </defs>
+      <path d={LEAF} fill="#fff0a0" stroke="#fff0a0" stroke-width="9" stroke-linejoin="round" filter="url(#lvleafb)" opacity=".85" />
+      <path d={STEM} stroke="#ffe27a" stroke-width="4.5" stroke-linecap="round" fill="none" />
+      <path d={LEAF} fill="url(#lvleaf)" stroke="#fff6cf" stroke-width="2.5" stroke-linejoin="round" />
+      <path d={VEINS} stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".85" />
+      <ellipse cx="60" cy="64" rx="20" ry="22" fill="#ffffff" opacity=".6" filter="url(#lvleafb)" />
+    </svg>
   );
 }
 

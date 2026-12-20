@@ -29,7 +29,7 @@ await L.getByLabel(/Call players automatically/).uncheck(); // this test calls p
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const open = () => L.locator('.r--free').first();
-const tag = await open().locator('.r__name').evaluate((n) => [...n.childNodes].filter((c) => !(c.classList && c.classList.contains('okb'))).map((c) => c.textContent).join('').trim());
+const tag = (await open().locator('.r__k .sr').textContent()).trim(); // the spot's full name, e.g. "Octo spot 2"
 await open().getByRole('button', { name: /^More for/ }).click();
 await L.getByRole('button', { name: 'Reserve for guild…' }).click();
 await L.getByLabel('Guild').fill('Dewdrop');

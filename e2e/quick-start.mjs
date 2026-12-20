@@ -49,7 +49,7 @@ await O.getByLabel('IGN', { exact: true }).fill('Ovy');
 await O.screenshot({ path: '/tmp/shots/q4-overlay.png' });
 await O.getByRole('button', { name: 'Start', exact: true }).click();
 await O.getByText(/Not in a queue/).waitFor({ timeout: 8000 }).catch(() => {});
-check(/Not in a queue/.test(await O.locator('body').innerText()), 'the overlay signs up with just an IGN too');
+check(/Not in a queue/i.test(await O.locator('body').innerText()), 'the overlay signs up with just an IGN too');
 
 // 4. admin's IGN is protected
 const R = await ctx();

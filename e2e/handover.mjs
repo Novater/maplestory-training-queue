@@ -59,7 +59,7 @@ await A.waitForTimeout(1500);
 check(!(await A.getByText('Your planned time is up').isVisible()), '+1h keeps them in and the prompt goes away');
 await A.getByRole('button', { name: 'I’m done' }).first().click();
 await A.getByText(/Not in a queue/).waitFor({ timeout: 8000 }).catch(() => {});
-check(/Not in a queue/.test(await A.locator('body').innerText()), 'I’m done takes them out of the party');
+check(/Not in a queue/i.test(await A.locator('body').innerText()), 'I’m done takes them out of the party');
 await L.waitForTimeout(1000);
 check(!(await L.locator('.r:not(.r--leader)', { hasText: 'Alphaa' }).count()), 'and their spot is free for the next player');
 await b.close();

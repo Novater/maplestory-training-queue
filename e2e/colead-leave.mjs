@@ -39,7 +39,7 @@ check(await me.getByRole('button', { name: 'Leave queue' }).isVisible(), 'a co-l
 check(!(await L.locator('.r--leader', { hasText: 'Leaddo' }).getByRole('button', { name: 'Leave queue' }).count()), 'the leader doesn’t (they close or hand over the queue instead)');
 await me.getByRole('button', { name: 'Leave queue' }).click();
 await A.getByText(/Not in a queue/).waitFor({ timeout: 8000 }).catch(() => {});
-check(/Not in a queue/.test(await A.locator('body').innerText()), 'Leave queue takes the co-leader out of the queue entirely');
+check(/Not in a queue/i.test(await A.locator('body').innerText()), 'Leave queue takes the co-leader out of the queue entirely');
 await L.waitForTimeout(1200);
 check(!(await L.locator('.r--leader', { hasText: 'Coleo' }).count()), 'and they’re gone from the leader’s Leaders list');
 await b.close();
