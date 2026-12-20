@@ -216,7 +216,6 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
           {canCall && <Button kind="outlined" onClick={() => callNextAndCopy(slotId)}>Call next</Button>}
           {pinging ? <Button kind="text" onClick={() => act({ a: 'cancel_ping' })}>Cancel ping</Button> : <Button kind="outlined" you onClick={onPing}>Ping for fill</Button>}
         </div>
-        <Button kind="text" icon="plus" class="slot__random" onClick={() => act({ a: 'seat_random', slotId })} title="Someone not from the queue is in this spot">Random</Button>
       </div>
     );
   }

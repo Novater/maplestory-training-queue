@@ -682,7 +682,6 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             <div {...dropProps(sl.id, null, null)}>
               <span class={`r__edge r__edge--open${sl.reservedGuild ? ' r__edge--guild' : ''}`} />
               <div class="r__main"><div class="r__name">{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : sl.reservedGuild ? (members ? `Open · ${members} ${sl.reservedGuild} waiting` : `Open · no ${sl.reservedGuild} waiting · ${wanting.length} in line`) : `Open · ${wanting.length} waiting`}</div></div>
-              <button class="b b--out" type="button" title="Someone not from the queue is in this spot" onClick={() => act({ a: 'seat_random', slotId: sl.id })}>+ Random</button>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
                 : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>{sl.reservedGuild ? 'Ping' : 'Ping for fill'}{free[0]?.id === sl.id && <Key k="P" />}</button>}
               <button class={`ib${rOpen ? ' ib--on' : ''}`} type="button" aria-label={`More for ${sl.tag}`} title="Reserve this spot for a guild" onClick={() => { setMenuFor(rOpen ? null : `slot:${sl.id}`); setSub(null); }}><Icon name="more" small /></button>
