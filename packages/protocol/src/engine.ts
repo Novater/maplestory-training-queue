@@ -96,6 +96,9 @@ export const spotTypes = (s: QueueState): string[] => [...new Set(sortedSlots(s)
 /** "Queue as leader": waits to be brought into the party as a co-leader, never called to a spot. */
 export const LEAD_WANT = 'Leader';
 
+/** How long after an auto-seat the leader can still mark someone a no-show. */
+export const ON_WAY_MS = 5 * 60_000;
+
 export const wantsSlot = (e: Entry, slot: Slot): boolean => e.want !== LEAD_WANT && (!e.want || e.want.toLowerCase() === spotType(slot.tag).toLowerCase());
 
 /** Match a requested type to this queue's types (case-insensitive); null = any; undefined = not a type here. */
@@ -173,6 +176,7 @@ function toBack(s: QueueState, e: Entry) {
   e.calledSlot = null;
   e.seatedAt = null;
   e.slotId = null;
+  e.onWayAt = undefined;
   e.ack = false;
   e.fill = false;
   e.fillOrigin = null;
@@ -292,6 +296,7 @@ export function createQueue(
     note: clean(opts.note ?? '', LIMITS.noteMax),
     graceSec: opts.graceSec ?? 180,
     autoCall: false,
+    autoSeat: true,
   };
   const leaderEntry = blankEntry(`u:${leader.userId}`, leader, now, 0);
   leaderEntry.state = 'party';
@@ -485,7 +490,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         const holder = slotHolder(s, e.calledSlot);
         if (!holder || holder.id === e.id) {
           const tag = s.slots[e.calledSlot]?.tag ?? '';
-          e.state = 'party'; e.slotId = e.calledSlot; e.seatedAt = now; e.calledSlot = null;
+          e.state = 'party'; e.slotId = e.calledSlot; e.seatedAt = now; e.calledSlot = null; e.onWayAt = now;
           log(s, now, `${e.ign} was seated in ${tag} (auto-seat)`);
         }
       }
@@ -597,8 +602,11 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
     case 'no_show': {
       const e = ent(act.entryId);
       if (!e) return fail('bad_entry');
-      if (e.state !== 'called') return fail('not_called');
-      const slotId = e.calledSlot;
+      // Auto-seated on "On my way" but never arrived: still a no-show for a few minutes.
+      const onWay = e.state === 'party' && !!e.onWayAt && now - e.onWayAt < ON_WAY_MS && !!e.slotId;
+      if (e.state !== 'called' && !onWay) return fail('not_called');
+      const slotId = onWay ? e.slotId : e.calledSlot;
+      if (onWay) { e.slotId = null; e.seatedAt = null; e.onWayAt = undefined; }
       const wasFill = e.fill && e.fillOrigin === 'subscribers';
       e.skips += 1;
       const skips = e.skips;

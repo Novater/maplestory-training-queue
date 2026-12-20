@@ -97,7 +97,7 @@ describe('call, seat, no-show', () => {
     expect(err(s, 'lead', { a: 'call_next' })).toBe('no_free_slot');
   });
   it('seat moves a called player into the slot', () => {
-    let s = run(q(), 'a', { a: 'join' }).state;
+    let s = run(run(q(), 'lead', { a: 'update', autoSeat: false }).state, 'a', { a: 'join' }).state;
     s = run(s, 'lead', { a: 'call_next' }).state;
     s = run(s, 'a', { a: 'ack' }).state;
     expect(e(s, 'a').ack).toBe(true);
@@ -864,6 +864,21 @@ describe('training time and ETAs', () => {
     expect([e(s, 'a').state, e(s, 'a').slotId]).toEqual(['party', null]);
     expect(s.coLeads?.a).toBe('Pa');
   });
+  it('new queues auto-seat on “On my way”, and the leader can still mark a no-show for 5 minutes', () => {
+    let s = q();
+    expect(s.settings.autoSeat).toBe(true);
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    const slot = e(s, 'a').calledSlot;
+    s = run(s, 'a', { a: 'ack' }).state;
+    expect([e(s, 'a').state, e(s, 'a').slotId, e(s, 'a').onWayAt]).toEqual(['party', slot, t]);
+    s = run(s, 'lead', { a: 'no_show', entryId: 'u:a' }, { now: t + 60_000 }).state;
+    expect(e(s, 'a').state).toBe('waiting');
+    expect([e(s, 'b').state, e(s, 'b').calledSlot]).toEqual(['called', slot]);
+    s = run(s, 'b', { a: 'ack' }).state;
+    expect(err(s, 'lead', { a: 'no_show', entryId: 'u:b' }, { now: t + 6 * 60_000 })).toBe('not_called');
+  });
   it('learns this queue’s real session length for players with no time set', () => {
     let s = run(q(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;
     expect(assumedMin(s)).toBe(120);
@@ -899,7 +914,7 @@ describe('QueueSync', () => {
 
 describe('auto-seat', () => {
   it('seats a called player when they tap On my way, if the leader turned it on', () => {
-    let s = q();
+    let s = run(q(), 'lead', { a: 'update', autoSeat: false }).state;
     s = run(s, 'a', { a: 'join' }).state;
     s = run(s, 'lead', { a: 'call_next', slotId: 's2' }).state;
     s = run(s, 'a', { a: 'ack' }).state;

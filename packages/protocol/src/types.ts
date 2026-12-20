@@ -59,6 +59,8 @@ export interface Entry {
   away?: { slotId: string; until: number; coverId: string };
   /** Covering a spot for someone who is away, until `until`. fromLine: came from the waiting line. */
   covering?: { forId: string; until: number; fromLine?: true };
+  /** Seated automatically on "On my way" at this time (they may not be there yet). */
+  onWayAt?: number;
 }
 
 export interface QueueSettings {
@@ -69,7 +71,7 @@ export interface QueueSettings {
   note: string;
   graceSec: number;
   autoCall: boolean;
-  /** Seat a called player as soon as they tap "On my way". */
+  /** Seat a called player as soon as they tap "On my way". On by default for new queues. */
   autoSeat?: boolean;
 }
 

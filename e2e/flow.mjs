@@ -79,11 +79,10 @@ check('member alert latency under 300 ms', other < 300, `${other} ms`);
 void tOwn;
 await m1.page.screenshot({ path: `${SHOTS}/4-member-called.png` });
 await m1.page.getByRole('button', { name: 'On my way' }).click();
-await lead.page.locator('.slot__note', { hasText: 'on the way' }).waitFor();
-check('On my way shows for the leader', true);
-await lead.page.getByRole('button', { name: 'Seat', exact: true }).click();
 await m1.page.getByText('You’re in the party').first().waitFor();
-check('seat moves the member into the party', true);
+check('On my way seats the member straight away (auto-seat is on by default)', true);
+await lead.page.getByRole('button', { name: 'No-show', exact: true }).first().waitFor();
+check('the leader can still mark a no-show while they’re on the way', true);
 check('member #2 moves up to #1', (await m2.page.locator('.bigpos').textContent()) === '#1');
 
 // Who's training on the member view.

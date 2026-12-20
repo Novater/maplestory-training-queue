@@ -1,6 +1,6 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
-import { calledEntries, entryOfUser, isCoLeader, lineEtas, LEAD_WANT, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, isCoLeader, lineEtas, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
@@ -251,7 +251,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         </div>
         <div class="slot__name">{holder.ign}<OverlayDot userId={holder.userId} /></div>
         <div class="slot__meta">Not from the queue · {inFor}</div>
-        <MoveTo s={s} holder={holder} />
+      <MoveTo s={s} holder={holder} />
       </div>
     );
   }
@@ -281,6 +281,12 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         <div class="slot__actions">
           <span class={`small${holder.covering.until < serverNow() ? ' late' : ' muted'}`}>Covering for <b>{s.entries[holder.covering.forId]?.ign}</b> (away) · {holder.covering.until < serverNow() ? 'time’s up' : `back by ${clockTime(holder.covering.until)}`}</span>
           <Button onClick={() => act({ a: 'cover_end', entryId: holder.id })}>Back now</Button>
+        </div>
+      )}
+        {!!holder.onWayAt && serverNow() - holder.onWayAt < ON_WAY_MS && !holder.covering && !holder.fill && (
+        <div class="slot__actions">
+          <span class="small muted">Seated on “On my way”: may not be here yet</span>
+          <Button kind="outlined" onClick={() => act({ a: 'no_show', entryId: holder.id })} title="They never arrived: back of the line, and the next player is called">No-show</Button>
         </div>
       )}
       <MoveTo s={s} holder={holder} />

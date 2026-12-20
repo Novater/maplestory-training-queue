@@ -2,7 +2,7 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, LEAD_WANT, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, LEAD_WANT, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -665,6 +665,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         const rowLeader = !!h.userId && !h.covering && (isLead || isCoLeader(s, h.userId));
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
         const open = menuFor === h.id;
+        const onWay = !!h.onWayAt && now - h.onWayAt < ON_WAY_MS && !h.covering && !h.fill;
         const due = !!(h.trainingMin && h.seatedAt && leftLabel(h.seatedAt + h.trainingMin * 60_000, now).late);
         return (
           <Fragment key={sl.id}>
@@ -684,6 +685,11 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
                 <button class="b b--you" type="button" onClick={() => act({ a: 'promote_fill', entryId: h.id })}>Keep</button>
                 <button class="b b--out" type="button" onClick={() => act({ a: 'release_fill', entryId: h.id })}>Release</button>
               </>
+            ) : onWay ? (
+              <>
+                <span class="pill" title="Seated when they tapped “On my way”: they may not be here yet">On the way</span>
+                <button class="b b--out" type="button" title="They never arrived: back of the line, and the next player is called" onClick={() => actUndoable([{ a: 'no_show', entryId: h.id }], `${h.ign} marked no-show`)}>No-show</button>
+              </>
             ) : (
               <button class={`r__right r__time${due ? ' late' : ''}`} type="button" title="Set or extend the expected training time"
                 onClick={() => { const t = !(open && sub === 'time'); setMenuFor(t ? h.id : null); setSub(t ? 'time' : null); }}>
@@ -691,14 +697,13 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
               </button>
             )}
             {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Cover: someone fills this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
-            {!isLead && !h.covering && <button class={`ib${open && sub === 'swap' ? ' ib--on' : ''}`} type="button" aria-label={`Swap ${h.ign} out`} title="Swap out for someone (or drag someone from the line onto this row)"
-              onClick={() => { const t = !(open && sub === 'swap'); setMenuFor(t ? h.id : null); setSub(t ? 'swap' : null); }}><Icon name="swap" small /></button>}
             {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next (undo for 5 seconds)" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
-            {(isMe || rowLeader || (owner && !isLead && h.userId && !h.fill)) && <button class={`ib${open && sub === null ? ' ib--on' : ''}`} type="button" aria-label={`More for ${h.ign}`} title="More"
+            {(isMe || rowLeader || (!isLead && !h.covering) || (owner && !isLead && h.userId && !h.fill)) && <button class={`ib${open && sub === null ? ' ib--on' : ''}`} type="button" aria-label={`More for ${h.ign}`} title="More"
               onClick={() => { const t = !(open && sub === null); setMenuFor(t ? h.id : null); setSub(null); }}><Icon name="more" small /></button>}
           </div>
           {open && sub === null && (
             <div class="row-menu">
+              {!isLead && !h.covering && <button class="b b--out" type="button" title="Swap them out for someone in the line (or drag someone from the line onto this row)" onClick={() => setSub('swap')}>Swap with…</button>}
               {rowLeader && (
                 <>
                   <button class="b b--out" type="button" title="Stays in the party and keeps leading; frees this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_spot', userId: h.userId!, slotId: null }); }}>Off spot</button>
