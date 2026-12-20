@@ -118,7 +118,7 @@ function OverlayHero() {
       <div class="overlay-hero overlay-hero--muted">
         <div class="grow">
           <div class="overlay-hero__title">Play with the overlay</div>
-          <div class="small muted">On your gaming PC, open this site in <b>Chrome or Edge</b> to get a small window that stays on top of the game.</div>
+          <div class="small muted">{/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent) ? 'Safari can’t keep the overlay on top of the game. ' : 'This browser can’t keep the overlay on top of the game. '}Open this site in <b>Chrome or Edge</b> to get a small window that stays on top.</div>
         </div>
       </div>
     );

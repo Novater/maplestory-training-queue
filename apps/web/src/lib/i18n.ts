@@ -27,6 +27,9 @@ export function setLang(l: Lang) {
 
 const VI: Record<string, string> = {
   // EXP sharing
+  "On a Mac, play the game in a window, not full screen (the green button): the overlay can’t show over full-screen apps.": "Trên Mac, hãy chơi game ở chế độ cửa sổ, không toàn màn hình (nút màu xanh lá): overlay không hiện được trên ứng dụng toàn màn hình.",
+  "Safari can’t keep this on top of the game. Open the site in Chrome or Edge.": "Safari không giữ được cửa sổ này nằm trên game. Hãy mở trang bằng Chrome hoặc Edge.",
+  "This browser can’t keep this on top of the game. Open the site in Chrome or Edge.": "Trình duyệt này không giữ được cửa sổ này nằm trên game. Hãy mở trang bằng Chrome hoặc Edge.",
   "Close or leave it to open a new one.": "Đóng hoặc rời hàng đó để mở hàng mới.",
   "You’re in a queue already.": "Bạn đang ở trong một hàng chờ rồi.",
   "Share again": "Chia sẻ lại",

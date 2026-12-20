@@ -157,6 +157,7 @@ export function Overlay() {
       </div>
       <Stale />
       {!mini && !isTauri && !inPip && m && hostWin.value === window && <BrowserBar />}
+      {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body">
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded={settings.expanded} setDlg={setDlg} />}
       </div>
@@ -1083,6 +1084,20 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
 
 /** No-install option: keep the overlay on top of the game in a small always-on-top
  *  browser window (Document Picture-in-Picture, Chrome and Edge). */
+const isMac = /Macintosh|Mac OS X/.test(navigator.userAgent);
+/** On a Mac, a full-screen game sits in its own Space, where the always-on-top window can't appear. */
+function MacTip() {
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('tq.hideMacTip') === '1'; } catch { return false; } });
+  if (hidden) return null;
+  const hide = () => { setHidden(true); try { localStorage.setItem('tq.hideMacTip', '1'); } catch { /* private mode */ } };
+  return (
+    <div class="ov__browserbar">
+      <span class="grow">On a Mac, play the game in a window, not full screen (the green button): the overlay can’t show over full-screen apps.</span>
+      <button class="ib" type="button" aria-label="Hide this tip" title="Hide" onClick={hide}><Icon name="close" small /></button>
+    </div>
+  );
+}
+
 function BrowserBar() {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('tq.hidePopBar') === '1'; } catch { return false; } });
   if (hidden) return null;
@@ -1095,7 +1110,7 @@ function BrowserBar() {
           <button class="b b--acc" type="button" onClick={() => void popOut()}>Pop out</button>
         </>
       ) : (
-        <span class="grow">To keep this on top of the game, open it in Chrome or Edge, or use the desktop app.</span>
+        <span class="grow">{/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent) ? 'Safari can’t keep this on top of the game. Open the site in Chrome or Edge.' : 'This browser can’t keep this on top of the game. Open the site in Chrome or Edge.'}</span>
       )}
       <button class="ib" type="button" aria-label="Hide this tip" title="Hide" onClick={hide}><Icon name="close" small /></button>
     </div>
