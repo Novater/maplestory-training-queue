@@ -499,6 +499,22 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       break;
     }
 
+    case 'colead_quit': {
+      // A co-leader leaves the queue for good: stops co-leading and leaves the party or line.
+      // (Plain "leave" / I'm done keeps a co-leader running the queue from outside the party.)
+      if (isOwner) return fail('leader_cannot_leave');
+      if (!isCoLeader(s, actor.userId)) return fail('not_in');
+      const e = entryOfUser(s, actor.userId);
+      const ign = s.coLeads?.[actor.userId] ?? e?.ign ?? 'A co-leader';
+      const rest = { ...(s.coLeads ?? {}) };
+      delete rest[actor.userId];
+      s.coLeads = rest;
+      if (e) delete s.entries[e.id];
+      log(s, now, `${ign} stopped co-leading and left the queue`);
+      autoCall(s, now, effects);
+      break;
+    }
+
     case 'extend': {
       // A player in the party: "Still training" adds time to their plan (from now, if it already ran out).
       const e = entryOfUser(s, actor.userId);

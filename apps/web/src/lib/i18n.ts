@@ -27,6 +27,8 @@ export function setLang(l: Lang) {
 
 const VI: Record<string, string> = {
   // EXP sharing
+  "Leave queue": "Rời hàng chờ",
+  "Leave this queue? You stop co-leading and leave the party.": "Rời hàng chờ này? Bạn sẽ thôi làm phó đội trưởng và rời tổ đội.",
   "Report a problem": "Báo lỗi",
   "Report a problem with EXP reading": "Báo lỗi đọc EXP",
   "Sends a picture of the bottom of your game window (the status bar, maybe chat above it), what the overlay read, and your window size and browser.": "Gửi hình phần dưới cửa sổ game (thanh trạng thái, có thể cả khung chat), những gì overlay đọc được, kích thước cửa sổ và trình duyệt.",

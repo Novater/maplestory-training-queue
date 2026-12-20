@@ -728,6 +728,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
               ? <button class="b b--out" type="button" title={spot ? 'Out of the party, freeing their spot; still runs the queue' : 'Out of the party; still runs the queue'} onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
               : <button class="b b--out" type="button" title="Into the party without a spot" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })}>Join party</button>}
             {owner && l.role === 'Co-leader' && <button class="b b--out" type="button" title="Stop co-leading" onClick={() => act({ a: 'set_colead', userId: l.userId, on: false })}>Stop</button>}
+            {you && !owner && <button class="b b--out" type="button" title="Stop co-leading and leave this queue" onClick={() => { if (confirm('Leave this queue? You stop co-leading and leave the party.')) act({ a: 'colead_quit' }); }}>Leave queue</button>}
           </div>
         );
       })}

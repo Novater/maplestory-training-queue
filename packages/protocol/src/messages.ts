@@ -17,6 +17,8 @@ export type Action =
   /** Change the spot type you're waiting for, keeping your place. */
   | { a: 'set_want'; want: string | null }
   | { a: 'leave' }
+  /** A co-leader leaves the queue for good (stops co-leading, out of the party or line). */
+  | { a: 'colead_quit' }
   /** Leader: ping a player (an alert in their app, and a Discord DM if linked). */
   | { a: 'nudge'; entryId: string }
   | { a: 'call_next'; slotId?: string }

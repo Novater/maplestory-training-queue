@@ -627,6 +627,23 @@ describe('co-leaders', () => {
     s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
     s = run(s, 'a', { a: 'leave' }).state;
     expect(e(s, 'a')).toBeUndefined();
+    expect(s.coLeads?.a).toBe('Pa'); // I'm done: still co-leading from outside the party
+    // Leave the queue: stops co-leading, out of the queue entirely.
+    s = run(s, 'a', { a: 'colead_quit' }).state;
+    expect(s.coLeads?.a).toBeUndefined();
+    expect(err(s, 'a', { a: 'call_next' })).toBe('not_leader');
+  });
+  it('a co-leader outside the party can leave too', () => {
+    let s = q();
+    s = run(s, 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
+    s = run(s, 'a', { a: 'leader_party', userId: 'a', inParty: false }).state;
+    expect(e(s, 'a')).toBeUndefined();
+    expect(s.coLeads?.a).toBe('Pa');
+    s = run(s, 'a', { a: 'colead_quit' }).state;
+    expect(s.coLeads?.a).toBeUndefined();
+    expect(err(s, 'lead', { a: 'colead_quit' })).toBe('leader_cannot_leave');
+    expect(err(s, 'b', { a: 'colead_quit' })).toBe('not_in');
   });
 });
 

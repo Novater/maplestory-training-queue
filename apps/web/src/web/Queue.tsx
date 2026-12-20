@@ -129,6 +129,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
                     ? <Button kind="text" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })} title={spot ? 'Out of the party, freeing their spot; still runs the queue' : 'Out of the party; still runs the queue'}>Out of party</Button>
                     : <Button kind="text" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })} title="Into the party without a spot">Join party</Button>}
                   {owner && l.role === 'Co-leader' && <Button kind="text" onClick={() => act({ a: 'set_colead', userId: l.userId, on: false })}>Stop co-leading</Button>}
+                  {you && !owner && <Button kind="text" title="Stop co-leading and leave this queue" onClick={() => { if (confirm(t('Leave this queue? You stop co-leading and leave the party.'))) act({ a: 'colead_quit' }); }}>Leave queue</Button>}
                 </div>
               );
             })}
