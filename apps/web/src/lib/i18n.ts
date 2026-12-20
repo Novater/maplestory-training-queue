@@ -335,6 +335,7 @@ const VI_RX: Array<[RegExp, string]> = [
   [/^(.+) marked no-show and taken out of the line$/, '$1 không tới, đã đưa ra khỏi hàng'],
   [/^You missed your turn in Ch (\d+), so you were taken out of the line\. Rejoin any time\.$/, 'Bạn đã lỡ lượt ở Kênh $1 nên đã bị đưa ra khỏi hàng. Có thể vào lại bất cứ lúc nào.'],
   [/^(.+) signs in with Discord\.$/, '$1 đăng nhập bằng Discord.'],
+  [/^(.+) signs in with Discord \(so nobody else can use that name\)\.$/, '$1 đăng nhập bằng Discord (để không ai khác dùng được tên này).'],
   [/^Is (.+) you, on another device or an earlier invite\?$/, '$1 có phải là bạn, trên thiết bị khác hoặc lời mời trước?'],
   [/^Yes, that’s me: use (.+)$/, 'Đúng, là tôi: dùng $1'],
   [/^Open · no (.+) waiting · (\d+) in line$/, 'Mở · không có $1 đang chờ · $2 trong hàng'],

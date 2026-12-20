@@ -285,6 +285,8 @@ function OverlayProfile() {
 
 /** Sign in with Discord in a new tab; this window picks up the session when it's done. */
 function discordPopup() {
+  // On a phone, sign in in this tab (a second tab is easy to lose); Discord sends you back here.
+  if (phone) { location.href = signInUrl('discord', '', '/overlay'); return; }
   window.open(signInUrl('discord', ''), '_blank');
   const until = Date.now() + 5 * 60_000;
   const tick = async () => {
@@ -367,7 +369,12 @@ function OverlaySignIn() {
         <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} grabsFocus />
         <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus />
         {mine && qErr.code === 'ign_exists' ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void start(true)} />
-          : mine && qErr.code === 'ign_discord' ? <p class="small" role="alert">{`${ign} signs in with Discord.`}</p>
+          : mine && qErr.code === 'ign_discord' ? (
+            <div class="claim-ign" role="alert">
+              <p class="small">{`${ign} signs in with Discord (so nobody else can use that name).`}</p>
+              {prov.discord && <button class="b b--you" type="button" onClick={() => discordPopup()}>Sign in with Discord</button>}
+            </div>
+          )
           : qErr && <p class="small" role="alert" style={{ color: '#f28b82' }}>{qErr.text}</p>}
         <button class="b b--acc" type="submit" disabled={busy || !ok}>Start</button>
         {prov.discord && (isTauri ? <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('discord')}>Sign in with Discord</button>
