@@ -99,5 +99,22 @@ await L4.getByText('Waiting line', { exact: true }).first().waitFor();
 await L4.waitForTimeout(300);
 const fit4 = await L4.evaluate(() => [window.innerHeight, Math.min(screen.availHeight - 40, Math.ceil(document.querySelector('.ov').getBoundingClientRect().height))]);
 check(Math.abs(fit4[0] - fit4[1]) <= 30, 'after growing for something temporary, a reopened overlay opens at the overlay’s normal height', JSON.stringify({ grown, fit4 }));
+// Content changes without a click (someone joins, a notice appears): the window follows by itself.
+const h0 = await L4.evaluate(() => window.innerHeight);
+await L4.evaluate(() => { const d = document.createElement('div'); d.id = 'grow'; d.style.height = '150px'; document.querySelector('.ov__body').appendChild(d); });
+await L4.waitForTimeout(900);
+const h1 = await L4.evaluate(() => window.innerHeight);
+await L4.evaluate(() => document.getElementById('grow')?.remove());
+await L4.waitForTimeout(900);
+const h2b = await L4.evaluate(() => window.innerHeight);
+check(h1 >= Math.min(h0 + 120, 560 - 5) && Math.abs(h2b - h0) <= 30, 'when the content grows or shrinks without a click, the window follows', JSON.stringify({ h0, h1, h2b }));
+await L4.close();
+// Inside the always-on-top window the overlay fills it: spare room is overlay, not a blue gap.
+const P = await c.newPage();
+await P.setViewportSize({ width: 380, height: 800 });
+await P.goto(BASE + '/overlay.html?pip=1');
+await P.getByText('Waiting line', { exact: true }).first().waitFor();
+const fill = await P.evaluate(() => [window.innerHeight, Math.round(document.querySelector('.ov').getBoundingClientRect().height), document.body.classList.contains('pip')]);
+check(fill[2] && Math.abs(fill[0] - fill[1]) <= 2, 'in the always-on-top window, the overlay fills the whole window (no blue gap)', JSON.stringify(fill));
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

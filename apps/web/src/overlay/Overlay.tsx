@@ -100,10 +100,18 @@ export function Overlay() {
     host.addEventListener('pagehide', onHide);
     // Also now and then while open, in case the close isn't seen.
     const keep = window.setInterval(onHide, 15_000);
+    // Whenever what's shown changes size, try to fit (pop-up windows and the desktop app allow it;
+    // the always-on-top window only after a click, and then the next click does it).
+    let roTimer = 0;
+    const ro = new ResizeObserver(() => { clearTimeout(roTimer); roTimer = window.setTimeout(() => fitWindow(panel.current, host), 250); });
+    const body = panel.current?.querySelector('.ov__body');
+    if (body) Array.from(body.children).forEach((c) => ro.observe(c));
+    const mo = new MutationObserver(() => { ro.disconnect(); const b = panel.current?.querySelector('.ov__body'); if (b) Array.from(b.children).forEach((c) => ro.observe(c)); });
+    if (panel.current) mo.observe(panel.current, { childList: true, subtree: true });
     // Right after opening, try to fit once the overlay has drawn (browsers that still count the
     // click that opened the window allow it; the others fit on the first click).
     const early = [window.setTimeout(() => fitWindow(panel.current, host), 900), window.setTimeout(() => fitWindow(panel.current, host), 2500)];
-    return () => { early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); host.removeEventListener('resize', onResize); };
+    return () => { ro.disconnect(); mo.disconnect(); clearTimeout(roTimer); early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); host.removeEventListener('resize', onResize); };
   }, []);
   useEffect(() => { if (leading) showKeys.value = settings.hints ?? leadSessions() <= 5; }, [leading, settings.hints]);
 

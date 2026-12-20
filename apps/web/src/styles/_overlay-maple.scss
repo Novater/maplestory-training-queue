@@ -31,7 +31,9 @@ body { font-family: Tahoma, Verdana, 'Segoe UI', system-ui, sans-serif; color: $
 }
 body.browser .ov { --alpha: 1 !important; }
 body.pip, body.browser { background: $frame-lo; }
-body.pip .ov { border-radius: 0; border-width: 3px; box-shadow: inset 0 0 0 1px $frame-hi; min-height: 100vh; }
+body.pip .ov { border-radius: 0; border-width: 3px; box-shadow: inset 0 0 0 1px $frame-hi; min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; }
+// Spare room goes inside the overlay (the footer stays at the bottom), never a blue gap.
+body.pip .ov__body { flex: 1 0 auto; }
 
 // Title bar: white, spaced uppercase title, small square buttons on the right.
 .ov__bar {
