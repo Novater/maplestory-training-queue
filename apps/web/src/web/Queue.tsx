@@ -1,6 +1,6 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
-import { calledEntries, entryOfUser, isCoLeader, lineEtas, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, isCoLeader, lineEtas, LEAD_WANT, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
@@ -150,7 +150,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <div class="card__head"><h2>Waiting line</h2><span class="small muted">{line.length} waiting</span></div>
               {line.length === 0 && <div class="empty small">Nobody waiting. Ping subscribers to fill an open spot.</div>}
               {line.length > 0 && <p class="small muted drag-hint" style={{ padding: '0 16px' }}>Drag up or down to reorder, or onto a spot to seat or swap them in.</p>}
-              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} eta={etas[e.id]} />)}
+              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} eta={etas[e.id]} owner={owner} />)}
             </div>
             <div class="card card__pad stack" style={{ gap: '8px' }}>
               <h2 style={{ fontSize: '16px', fontWeight: 500 }}>Rules</h2>
@@ -312,7 +312,7 @@ export function MoveTo({ s, holder, compact }: { s: QueueState; holder: Entry; c
   );
 }
 
-const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag, eta }: { e: Entry; pos: number; last: boolean; now: number; lineDrag: string | null; setLineDrag: (id: string | null) => void; eta?: { at: number; approx: boolean } }) {
+const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag, eta, owner }: { owner: boolean; e: Entry; pos: number; last: boolean; now: number; lineDrag: string | null; setLineDrag: (id: string | null) => void; eta?: { at: number; approx: boolean } }) {
   // Drag rows to reorder the line (desktop); the arrows still work everywhere.
   const [over, setOver] = useState(false);
   return (
@@ -327,6 +327,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
         <div class="lrow__name lrow__name--flex"><span class="ellipsis"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand /></div>
         <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{eta ? ` · ${etaLabel(eta, now)}` : ''}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
+      {e.want === LEAD_WANT && e.userId && owner && <Button kind="text" onClick={() => act({ a: 'set_colead', entryId: e.id, on: true })} title={`Bring ${e.ign} into the party as a co-leader, without a spot`}>Bring in</Button>}
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
       <IconButton small icon="down" label={`Move ${e.ign} down`} disabled={last} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos })} />
       <IconButton small icon="close" label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })} />
@@ -382,7 +383,7 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
             <div class="member-hero__label">Your place in line{e.want ? ` for ${e.want}` : ''}</div>
             <div class="bigpos" aria-live="polite">#{v.myPos}</div>
             {v.myEta && <p class="muted" style={{ margin: 0 }}>You’re up {etaLabel(v.myEta, serverNow())} · around {clockTime(v.myEta.at)}</p>}
-            {types.length > 1 && <WantSelect types={types} value={e.want ?? ''} onChange={(w) => act({ a: 'set_want', want: w || null })} label="Waiting for" />}
+            {<WantSelect types={types} value={e.want ?? ''} onChange={(w) => act({ a: 'set_want', want: w || null })} label="Waiting for" />}
             <p class="muted">We’ll alert you here and in the overlay when you’re called.</p>
           </div>
         )}
@@ -409,7 +410,7 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
               : otherQueue ? <p class="muted">You’re in another queue. <a href={`/q/${me.value!.currentQueueId}`}>Open it</a></p>
               : (
                 <form class="stack" style={{ width: '100%', maxWidth: '320px' }} onSubmit={(ev) => { ev.preventDefault(); act({ a: 'join', trainingMin: training ? Number(training) : null, want: want || null }); }}>
-                  {types.length > 1 && <WantSelect types={types} value={want} onChange={setWant} label="Spot you want" />}
+                  {<WantSelect types={types} value={want} onChange={setWant} label="Spot you want" />}
                   <TextField label="Planned training time, minutes (optional)" type="number" inputMode="numeric" value={training} onInput={setTraining} min={1} max={600} />
                   <Button type="submit" full>Join the line</Button>
                 </form>
@@ -443,7 +444,8 @@ export function WantSelect({ types, value, onChange, label }: { types: string[];
       <span class="select-label">{label}</span>
       <select class="select" value={value} onChange={(ev) => onChange((ev.target as HTMLSelectElement).value)}>
         <option value="">Any spot</option>
-        {types.map((t) => <option value={t}>{t}</option>)}
+        {types.length > 1 && types.map((t) => <option value={t}>{t}</option>)}
+        <option value={LEAD_WANT}>As leader</option>
       </select>
     </label>
   );

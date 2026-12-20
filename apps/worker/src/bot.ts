@@ -16,7 +16,7 @@ const clean = (t: unknown, max: number) => String(t ?? '').replace(/[\u0000-\u00
 const B = {
   en: {
     noQueues: 'No queues are open right now.', openQueues: 'Open queues', joinBtn: (ch: number) => `Join Ch ${ch}`,
-    pickSpot: (ch: number) => `Which spot do you want in Ch ${ch}?`, anySpot: 'Any spot',
+    pickSpot: (ch: number) => `Which spot do you want in Ch ${ch}?`, anySpot: 'Any spot', asLeader: 'As leader (no spot)',
     inLine: (pos: number, ch: number, map: string, eta: string) => `You’re **#${pos}** in line for Ch ${ch} · ${map}${eta}.`,
     called: (tag: string, ch: number) => `You’re called to **${tag}**! Head to Ch ${ch}.`,
     inParty: (tag: string, ch: number, left: string) => `You’re in the party: **${tag}** · Ch ${ch}${left}.`,
@@ -49,7 +49,7 @@ const B = {
   },
   vi: {
     noQueues: 'Hiện chưa có hàng chờ nào mở.', openQueues: 'Hàng chờ đang mở', joinBtn: (ch: number) => `Vào Kênh ${ch}`,
-    pickSpot: (ch: number) => `Bạn muốn vị trí nào ở Kênh ${ch}?`, anySpot: 'Vị trí bất kỳ',
+    pickSpot: (ch: number) => `Bạn muốn vị trí nào ở Kênh ${ch}?`, anySpot: 'Vị trí bất kỳ', asLeader: 'Làm đội trưởng (không chiếm vị trí)',
     inLine: (pos: number, ch: number, map: string, eta: string) => `Bạn đứng **#${pos}** trong hàng chờ Kênh ${ch} · ${map}${eta}.`,
     called: (tag: string, ch: number) => `Bạn được gọi vào **${tag}**! Hãy tới Kênh ${ch}.`,
     inParty: (tag: string, ch: number, left: string) => `Bạn đang trong tổ đội: **${tag}** · Kênh ${ch}${left}.`,
@@ -293,7 +293,7 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
     if (focused?.name === 'spot') {
       const qid = opts.find((o) => o.name === 'queue')?.value;
       const q = qid ? await queueRow(env, String(qid)) : null;
-      const choices = [{ name: t.anySpot, value: 'any' }, ...(q ? typesOf(q).map((x) => ({ name: x, value: x })) : [])];
+      const choices = [{ name: t.anySpot, value: 'any' }, ...(q ? typesOf(q).map((x) => ({ name: x, value: x })) : []), { name: t.asLeader, value: 'Leader' }];
       return Response.json({ type: 8, data: { choices } });
     }
     return Response.json({ type: 8, data: { choices: await queueChoices(env, String(focused?.value ?? '')) } });

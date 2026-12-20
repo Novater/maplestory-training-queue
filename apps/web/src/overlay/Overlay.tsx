@@ -2,7 +2,7 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, LEAD_WANT, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -329,12 +329,12 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
                     if (many && !known) setChoosing(choosing === x.id ? null : x.id);
                     else { openQueue(x.id); joinWhenReady(x.id, known); }
                   }}>{known ? `Join · ${known}` : 'Join'}</button>
-                  {known && <button class="ib" type="button" aria-label="Choose a different spot type" title="Choose a different spot type" onClick={() => setChoosing(choosing === x.id ? null : x.id)}><Icon name="down" small /></button>}
+                  {(known || !many) && <button class="ib" type="button" aria-label="More ways to join" title={known ? 'Choose a different spot type, or queue as leader' : 'Queue as leader'} onClick={() => setChoosing(choosing === x.id ? null : x.id)}><Icon name="down" small /></button>}
                 </>
               );
             })()}
           </div>
-          {choosing === x.id && <WantPick types={x.types!} onPick={(w) => { setChoosing(null); rememberWant(w); openQueue(x.id); joinWhenReady(x.id, w); }} />}
+          {choosing === x.id && <WantPick types={x.types ?? []} onPick={(w) => { setChoosing(null); rememberWant(w); openQueue(x.id); joinWhenReady(x.id, w); }} />}
           </Fragment>
         );
       })}
@@ -381,6 +381,7 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
         {v.status === 'open' && types.length > 1 && <WantPick types={types} onPick={(w) => { rememberWant(w); act({ a: 'join', want: w }); }} />}
         <div class="brow">
           {v.status === 'open' && types.length <= 1 && <button class="b b--acc" type="button" onClick={() => act({ a: 'join' })}>Join</button>}
+          {v.status === 'open' && types.length <= 1 && <button class="b b--out" type="button" title="Wait to join the party as a co-leader, without taking a training spot" onClick={() => act({ a: 'join', want: LEAD_WANT })}>Join as leader</button>}
           <button class="b b--out" type="button" onClick={() => { closeQueue(); me.value = { ...me.value!, currentQueueId: null }; }}>Back</button>
         </div>
         <PartyList v={v} />
@@ -400,15 +401,17 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
       {e.state === 'waiting' && (
         <div class="row">
           <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line{v.myEta ? <span class="small muted">{` · ${etaLabel(v.myEta, serverNow()) === 'up next' ? 'up next' : `up ${etaLabel(v.myEta, serverNow())}`}`}</span> : null}</span></div>
-          {(v.types?.length ?? 0) > 1 && (
+          {((v.types?.length ?? 0) > 1 || e.want === LEAD_WANT) && (
             <select class="select want-mini" aria-label="Spot you're waiting for" value={e.want ?? ''} onChange={(ev) => act({ a: 'set_want', want: (ev.target as HTMLSelectElement).value || null })}>
               <option value="">Any spot</option>
-              {v.types.map((t) => <option value={t}>{t}</option>)}
+              {(v.types ?? []).length > 1 && v.types.map((t) => <option value={t}>{t}</option>)}
+              <option value={LEAD_WANT}>As leader</option>
             </select>
           )}
           <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave</button>
         </div>
       )}
+      {e.state === 'waiting' && e.want === LEAD_WANT && <p class="small muted prio-note"><span class="want-tag lead-tag">Leader</span> <span>You’re waiting to lead. The leader brings you in as a co-leader, without a spot.</span></p>}
       {e.state === 'waiting' && (() => {
         const mine = v.board?.slots.filter((x) => priorityOf(e.guild, [x.guild])) ?? [];
         return mine.length ? <p class="small muted prio-note"><span class="want-tag guild-tag">{mine[0].guild} priority</span> <span>{`${mine.map((x) => x.tag).join(', ')} ${mine.length > 1 ? 'call' : 'calls'} ${mine[0].guild} first, so you may be called sooner.`}</span></p> : null;
@@ -452,7 +455,7 @@ function usePlayerAlerts(v: MemberView) {
 /** The spot type a player last queued for, so Join can be one tap. */
 const WANT_KEY = 'tq.want';
 function lastWant(): string | null { try { return localStorage.getItem(WANT_KEY); } catch { return null; } }
-function rememberWant(w: string | null) { try { if (w) localStorage.setItem(WANT_KEY, w); else localStorage.removeItem(WANT_KEY); } catch { /* private mode */ } }
+function rememberWant(w: string | null) { if (w === LEAD_WANT) return; try { if (w) localStorage.setItem(WANT_KEY, w); else localStorage.removeItem(WANT_KEY); } catch { /* private mode */ } }
 
 function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
   useTick(true);
@@ -543,7 +546,7 @@ function PartyList({ v }: { v: MemberView }) {
         <div class={`list-row${e.me ? ' list-row--me' : ''}`} ref={e.me ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
           <span class="list-row__n">{i + 1}</span>
           <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
-          {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
+          {e.want && e.want !== 'Any' && <span class={`want-tag${e.want === LEAD_WANT ? ' lead-tag' : ''}`}>{e.want}</span>}
           {(() => { const p = priorityOf(e.guild, b.slots.map((x) => x.guild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
           <span class="muted small">{shortDur(now - e.joinedAt)}{e.eta ? ` · ${etaLabel(e.eta, now)}` : ''}</span>
         </div>
@@ -567,7 +570,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
 
   useTick(called.length > 0 || Object.values(s.entries).some((e) => e.covering));
   const now = serverNow();
-  const canCall = free.length > 0 && line.length > 0;
+  const canCall = line.some((e) => free.some((f) => wantsSlot(e, f)));
   // Drag a seated row onto another spot's row to move them there, or to swap.
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -735,7 +738,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <Icon name="grip" small class="grip" />
           <span class="list-row__n">{i + 1}</span>
           <span class="grow lname"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand short />
-          {e.want && e.want !== 'Any' && <span class="want-tag">{e.want}</span>}
+          {e.want && e.want !== 'Any' && !(e.want === LEAD_WANT && owner && e.userId) && <span class={`want-tag${e.want === LEAD_WANT ? ' lead-tag' : ''}`} title={e.want === LEAD_WANT ? 'Queued to lead: never called to a spot' : undefined}>{e.want}</span>}
+          {e.want === LEAD_WANT && owner && e.userId && <button class="b b--acc" type="button" title={`Bring ${e.ign} into the party as a co-leader, without a spot`} onClick={() => act({ a: 'set_colead', entryId: e.id, on: true })}>Bring in</button>}
           {(() => { const p = priorityOf(e.guild, Object.values(s.slots).map((x) => x.reservedGuild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
           <span class="muted small nowrap" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
           {e.userId && <button class="ib" type="button" aria-label={`Ping ${e.ign}`} title={`Ping ${e.ign}: an alert in their overlay, and a Discord DM if linked`} onClick={() => nudge(e)}><Icon name="bell" small /></button>}
@@ -788,7 +792,8 @@ function WantPick({ types, onPick }: { types: string[]; onPick: (want: string | 
     <div class="want-pick">
       <span class="small muted">Queue for:</span>
       {types.map((t) => <button class="b b--acc" type="button" onClick={() => onPick(t)}>{t}</button>)}
-      <button class="b b--out" type="button" onClick={() => onPick(null)}>Any spot</button>
+      {types.length > 1 && <button class="b b--out" type="button" onClick={() => onPick(null)}>Any spot</button>}
+      <button class="b b--out" type="button" title="Wait to join the party as a co-leader, without taking a training spot" onClick={() => onPick(LEAD_WANT)}>As leader</button>
     </div>
   );
 }

@@ -852,6 +852,18 @@ describe('training time and ETAs', () => {
     const etas = lineEtas(s, t);
     expect(etas['u:c'].at - etas['u:b'].at).toBeGreaterThanOrEqual(63 * 60_000);
   });
+  it('someone queued as leader is never called to a spot; the leader brings them in as co-leader', () => {
+    let s = run(q(), 'a', { a: 'join', want: 'leader' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    expect(e(s, 'a').want).toBe('Leader');
+    expect(lineEtas(s, t)['u:a']).toBeUndefined();
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    expect([e(s, 'a').state, e(s, 'b').state]).toEqual(['waiting', 'called']);
+    expect(err(s, 'lead', { a: 'call_next' })).toBe('no_waiting_for_spot');
+    s = run(s, 'lead', { a: 'set_colead', entryId: 'u:a', on: true }).state;
+    expect([e(s, 'a').state, e(s, 'a').slotId]).toEqual(['party', null]);
+    expect(s.coLeads?.a).toBe('Pa');
+  });
   it('learns this queue’s real session length for players with no time set', () => {
     let s = run(q(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;
     expect(assumedMin(s)).toBe(120);

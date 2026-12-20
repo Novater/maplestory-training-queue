@@ -93,11 +93,15 @@ export const spotType = (tag: string): string => tag.replace(/\s*(spot)?\s*#?\d+
 export const spotTypes = (s: QueueState): string[] => [...new Set(sortedSlots(s).map((x) => spotType(x.tag)))];
 
 /** Does this waiting player want this spot? (No preference = any spot.) */
-export const wantsSlot = (e: Entry, slot: Slot): boolean => !e.want || e.want.toLowerCase() === spotType(slot.tag).toLowerCase();
+/** "Queue as leader": waits to be brought into the party as a co-leader, never called to a spot. */
+export const LEAD_WANT = 'Leader';
+
+export const wantsSlot = (e: Entry, slot: Slot): boolean => e.want !== LEAD_WANT && (!e.want || e.want.toLowerCase() === spotType(slot.tag).toLowerCase());
 
 /** Match a requested type to this queue's types (case-insensitive); null = any; undefined = not a type here. */
 const canonType = (s: QueueState, want: string | null | undefined): string | null | undefined => {
   if (want == null || want === '') return null;
+  if (String(want).toLowerCase() === LEAD_WANT.toLowerCase()) return LEAD_WANT;
   return spotTypes(s).find((t) => t.toLowerCase() === String(want).toLowerCase());
 };
 
@@ -114,7 +118,8 @@ export function linePosition(s: QueueState, e: Entry): number {
   const line = waitingLine(s);
   const i = line.findIndex((x) => x.id === e.id);
   if (i < 0) return 0;
-  const competes = (x: Entry) => !e.want || !x.want || x.want.toLowerCase() === e.want.toLowerCase();
+  const lead = (x: Entry) => x.want === LEAD_WANT;
+  const competes = (x: Entry) => (lead(e) || lead(x) ? lead(e) && lead(x) : !e.want || !x.want || x.want.toLowerCase() === e.want.toLowerCase());
   return line.slice(0, i).filter(competes).length + 1;
 }
 
@@ -436,7 +441,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         e.trainingMin = tm;
       }
       s.entries[e.id] = e;
-      log(s, now, `${e.ign} joined the line${want ? ` for ${want}` : ''}`);
+      log(s, now, want === LEAD_WANT ? `${e.ign} queued to lead (no spot)` : `${e.ign} joined the line${want ? ` for ${want}` : ''}`);
       break;
     }
 
