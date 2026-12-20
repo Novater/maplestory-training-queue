@@ -333,7 +333,7 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   if (dumping) {
     for (const p of pairs) {
       const inside = readText(p.a.x + 2 * s, p.b.x - s).gl.map((g) => asText(g.g));
-      const before = readText(p.a.x - 40 * s, p.a.x - 0.5 * s).gl.map((g) => asText(g.g));
+      const before = readText(p.a.x - 56 * s, p.a.x - 0.5 * s).gl.map((g) => asText(g.g));
       dumping.pairs.push({ inside, before });
     }
     readLevel(img, top, bot, s, pairs[0].a.x);
@@ -355,7 +355,7 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   }
   if (!pair) { why ||= 'brackets found, but no % inside them'; return null; }
   // The number sits just left of "[", up to the EXP label (a gap of 4+ pixels).
-  const span = 40;
+  const span = 56; // a six-digit number with its comma ("329,712") is ~42 game pixels wide
   const xa = pair.a.x - span * s;
   const { gl, cols } = readText(xa, pair.a.x - 0.5 * s);
   // Walk left while the characters look like the number's (the bold EXP label doesn't).

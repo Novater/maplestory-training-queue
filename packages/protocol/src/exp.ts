@@ -43,8 +43,13 @@ function parsePct(s: string): number | null {
   const v = Number(m[1]) * 100 + Number(m[2]); // hundredths of a percent
   return v <= 10000 ? v : null;
 }
-/** The game shows the percentage cut off (not rounded) to two decimals. */
+/** The percentage as we show it (two decimals, cut off). */
 const shownPct = (exp: number, lv: number) => Math.floor((exp * 10000) / TABLE[lv]);
+/**
+ * Does this number match the percentage the game showed? The game rounds to two decimals
+ * (329,712 of 709,716 = 46.4569% shows as 46.46%); accept a cut-off reading as well.
+ */
+const agrees = (exp: number, lv: number, p: number) => { const x = (exp * 10000) / TABLE[lv]; return Math.floor(x) === p || Math.round(x) === p; };
 
 /**
  * Turn the raw text into one reading, or null when nothing checks out. With the number on
@@ -63,16 +68,16 @@ export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: s
   if (!pcts.length) return fail('no EXP % was read');
   for (const p of pcts) {
     for (const e of exps) {
-      for (const lv of lvs) if (e < TABLE[lv] && shownPct(e, lv) === p) return { lv, exp: e, exact: true };
+      for (const lv of lvs) if (e < TABLE[lv] && agrees(e, lv, p)) return { lv, exp: e, exact: true };
     }
   }
   // Number and percentage agree but the level digits didn't: the table says which level it is.
   for (const p of pcts) {
     for (const e of exps) {
       const fit = [];
-      for (let lv = 1; lv <= 99; lv++) if (fitsPat(lv) && e < TABLE[lv] && shownPct(e, lv) === p) fit.push(lv);
+      for (let lv = 1; lv <= 99; lv++) if (fitsPat(lv) && e < TABLE[lv] && agrees(e, lv, p)) fit.push(lv);
       // Level digits misread outright: any level, as long as only one fits.
-      if (!fit.length) for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && shownPct(e, lv) === p) fit.push(lv);
+      if (!fit.length) for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && agrees(e, lv, p)) fit.push(lv);
       if (fit.length === 1 && (p > 0 || e > 0)) return { lv: fit[0], exp: e, exact: true };
       // Several levels fit a small number: the one we already know wins.
       if (near && fit.includes(near.lv)) return { lv: near.lv, exp: e, exact: true };
@@ -81,7 +86,7 @@ export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: s
   }
   if (exps.length) {
     // A number was read but nothing agreed: a misread, or a level that's not clear yet.
-    const anyFit = exps.some((e) => pcts.some((p) => { for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && shownPct(e, lv) === p) return true; return false; }));
+    const anyFit = exps.some((e) => pcts.some((p) => { for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && agrees(e, lv, p)) return true; return false; }));
     if (anyFit) return fail('the level digits can’t be read yet and the EXP fits more than one level');
     // A garbled number (a blurry window): with the level read, the percentage alone will do.
     // Less precise, and still checked against the readings before it.

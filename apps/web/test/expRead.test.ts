@@ -62,6 +62,14 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
     expect(r.read.lv[0]).toBe('72');
     expect(resolveRead(r.read)).toEqual({ lv: 72, exp: 33064, exact: true });
   });
+  // A tester's Mac (Retina, game window 2674 wide): Lv 50 Hunter, six-digit EXP.
+  for (const [n, exp] of [['mac1', 329712], ['mac2', 328126], ['mac3', 323793]] as const) {
+    it(`a Mac tester’s window (${n}): Lv 50 · ${exp.toLocaleString('en-US')}`, () => {
+      const r = readBar(load(n))!;
+      expect(r.read.lv[0]).toBe('50');
+      expect(resolveRead(r.read)).toEqual({ lv: 50, exp, exact: true });
+    });
+  }
   it('reads again from the spot it found, and is quick', () => {
     const img = load('w1663_lv72');
     const first = readBar(img)!;

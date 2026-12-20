@@ -189,3 +189,11 @@ describe('level digits the reader doesn’t know yet', () => {
     expect(t.why).toMatch(/second reading/);
   });
 });
+
+describe('a Lv 50 Hunter on a Mac (reports from a tester)', () => {
+  it('329,712 [46.46%] is Lv 50: the game rounds the % (46.4569 → 46.46), and the level comes from the table', () => {
+    expect(resolveRead(R('??', '329,712', '46.46'))).toEqual({ lv: 50, exp: 329712, exact: true });
+    expect(resolveRead(R('??', '328,126', '46.23'))).toEqual({ lv: 50, exp: 328126, exact: true });
+    expect(resolveRead(R('??', '323,793', '45.62'))).toEqual({ lv: 50, exp: 323793, exact: true });
+  });
+});
