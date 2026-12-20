@@ -108,21 +108,22 @@ describe('call, seat, no-show', () => {
     expect(e(s, 'a')).toMatchObject({ state: 'party', slotId: 's2' });
     expect(e(s, 'a').seatedAt).not.toBeNull();
   });
-  it('no-show sends the player to the back, counts the skip and calls the next', () => {
+  it('no-show takes the player out of the queue, tells them, and calls the next', () => {
     let s = q();
     for (const p of ['a', 'b']) s = run(s, p, { a: 'join' }).state;
     s = run(s, 'lead', { a: 'call_next' }).state;
     const r = run(s, 'lead', { a: 'no_show', entryId: 'u:a' });
     s = r.state;
-    expect(e(s, 'a')).toMatchObject({ state: 'waiting', skips: 1 });
+    expect(e(s, 'a')).toBeUndefined();
     expect(e(s, 'b')).toMatchObject({ state: 'called', calledSlot: 's2' });
-    expect(waitingLine(s).map((x) => x.userId)).toEqual(['a']);
+    expect(r.effects.some((x) => x.e === 'notify' && x.note.k === 'removed' && x.note.noShow && x.userIds.includes('a'))).toBe(true);
   });
-  it('no-show with nobody else waiting does not re-call the same player', () => {
+  it('no-show with nobody else waiting leaves the spot open', () => {
     let s = run(q(), 'a', { a: 'join' }).state;
     s = run(s, 'lead', { a: 'call_next' }).state;
     s = run(s, 'lead', { a: 'no_show', entryId: 'u:a' }).state;
-    expect(e(s, 'a').state).toBe('waiting');
+    expect(e(s, 'a')).toBeUndefined();
+    expect(freeSlots(s).length).toBe(2);
   });
 });
 
@@ -285,8 +286,9 @@ describe('claiming a hand-added entry', () => {
     let s = run(q(), 'lead', { a: 'add_player', ign: 'Pcall' }).state;
     s = run(s, 'lead', { a: 'call_next' }).state;
     s = (apply(s, { userId: 'call', profile: { userId: 'call', ign: 'Pcall', guild: null } }, { a: 'join' }, ctx()) as { state: QueueState }).state;
+    expect(Object.values(s.entries).find((x) => x.ign === 'Pcall')!.userId).toBe('call');
     const r = run(s, 'lead', { a: 'no_show', entryId: Object.values(s.entries).find((x) => x.ign === 'Pcall')!.id });
-    expect(Object.values(r.state.entries).find((x) => x.ign === 'Pcall')!.userId).toBe('call');
+    expect(r.effects.some((x) => x.e === 'notify' && x.userIds.includes('call'))).toBe(true);
   });
 });
 
@@ -878,7 +880,7 @@ describe('training time and ETAs', () => {
     s = run(s, 'a', { a: 'ack' }).state;
     expect([e(s, 'a').state, e(s, 'a').slotId, e(s, 'a').onWayAt]).toEqual(['party', slot, t]);
     s = run(s, 'lead', { a: 'no_show', entryId: 'u:a' }, { now: t + 60_000 }).state;
-    expect(e(s, 'a').state).toBe('waiting');
+    expect(e(s, 'a')).toBeUndefined();
     expect([e(s, 'b').state, e(s, 'b').calledSlot]).toEqual(['called', slot]);
     s = run(s, 'b', { a: 'ack' }).state;
     expect(err(s, 'lead', { a: 'no_show', entryId: 'u:b' }, { now: t + 6 * 60_000 })).toBe('not_called');

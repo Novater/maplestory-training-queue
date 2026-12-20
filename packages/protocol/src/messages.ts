@@ -99,7 +99,7 @@ export type InboxNote =
   | { k: 'nudge'; queueId: string; mapName: string; channel: number; leaderIgn: string; pos: number | null; called: string | null }
   | { k: 'channel'; queueId: string; mapName: string; channel: number }
   | { k: 'closed'; queueId: string; mapName: string; channel: number }
-  | { k: 'removed'; queueId: string; mapName: string; channel: number }
+  | { k: 'removed'; queueId: string; mapName: string; channel: number; noShow?: boolean }
   | { k: 'added'; queueId: string; mapName: string; channel: number; leaderIgn: string; colead?: boolean };
 
 export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number };

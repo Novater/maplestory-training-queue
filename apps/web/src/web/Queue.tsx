@@ -232,7 +232,6 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
           <Button onClick={() => act({ a: 'seat', entryId: holder.id })} title="S in the overlay">Seat</Button>
           <Button kind="outlined" danger onClick={() => act({ a: 'no_show', entryId: holder.id })} title="X in the overlay">No-show</Button>
         </div>
-        {holder.skips >= 2 && <Button kind="text" danger onClick={() => act({ a: 'remove', entryId: holder.id })}>Second no-show: remove?</Button>}
         <Button kind="text" onClick={() => onSeatElsewhere(holder)}>Seat in another spot…</Button>
       </div>
     );
@@ -284,7 +283,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         {!!holder.onWayAt && serverNow() - holder.onWayAt < ON_WAY_MS && !holder.covering && !holder.fill && (
         <div class="slot__actions">
           <span class="small muted">Seated on “On my way”: may not be here yet</span>
-          <Button kind="outlined" onClick={() => act({ a: 'no_show', entryId: holder.id })} title="They never arrived: back of the line, and the next player is called">No-show</Button>
+          <Button kind="outlined" onClick={() => act({ a: 'no_show', entryId: holder.id })} title="They never arrived: they’re taken out of the line, and the next player is called">No-show</Button>
         </div>
       )}
       <MoveTo s={s} holder={holder} />

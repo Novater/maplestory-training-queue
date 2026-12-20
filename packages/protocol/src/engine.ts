@@ -626,17 +626,10 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       const slotId = onWay ? e.slotId : e.calledSlot;
       if (onWay) { e.slotId = null; e.seatedAt = null; e.onWayAt = undefined; }
       const wasFill = e.fill && e.fillOrigin === 'subscribers';
-      e.skips += 1;
-      const skips = e.skips;
-      if (wasFill) {
-        // A subscriber who accepted a fill and didn't come goes back to just following.
-        delete s.entries[e.id];
-        log(s, now, `${e.ign} didn’t show for the fill`);
-      } else {
-        toBack(s, e);
-        log(s, now, `${e.ign} didn’t show (skip ${skips}), back of the line`);
-      }
-      // The flow: the skipped player goes to the back and the next player is called.
+      // A no-show is taken out of the queue (they can rejoin any time); the next player is called.
+      delete s.entries[e.id];
+      log(s, now, wasFill ? `${e.ign} didn’t show for the fill` : `${e.ign} didn’t show and was taken out of the line`);
+      if (e.userId && !wasFill) effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, noShow: true } });
       const r = callNext(s, now, slotId ?? undefined, e.id, lIgn);
       if (typeof r !== 'string') effects.push(...calledNote(s, r.called, r.slot, lIgn));
       break;

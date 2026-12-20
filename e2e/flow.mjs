@@ -103,7 +103,8 @@ await m2.page.getByText('You’re up').first().waitFor();
 check('swap out sends the player back and calls the next', (await m1.page.locator('.bigpos').textContent()) === '#1');
 await lead.page.getByRole('button', { name: 'No-show' }).click();
 await m1.page.getByText('You’re up').first().waitFor();
-check('no-show sends the called player back and calls the next', (await m2.page.locator('.bigpos').textContent()) === '#1');
+await lead.page.waitForTimeout(800);
+check('no-show takes the called player out of the line and calls the next', !(await m2.page.locator('.bigpos').count()));
 
 // Fill ping to a subscriber who isn't in the line.
 const sub = await player('saltmarsh', code, 'Saltmarsh', 'Hermit', 61, 'Lanternfall');
@@ -125,7 +126,7 @@ check('fill is marked with Keep and Release', true);
 await lead.page.screenshot({ path: `${SHOTS}/8-leader-fill.png`, fullPage: true });
 
 // Overlay views in the browser (the same UI the Tauri app loads).
-const ov = await m2.ctx.newPage();
+const ov = await m1.ctx.newPage(); // (m2 was taken out as a no-show)
 await ov.setViewportSize({ width: 380, height: 520 });
 await ov.goto(`${BASE}/overlay.html`);
 await ov.getByText('Waiting line').first().waitFor();

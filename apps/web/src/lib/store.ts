@@ -369,6 +369,7 @@ function onNote(a: Alert) {
       if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
       break;
     case 'removed':
+      if (n.noShow) toast(`You missed your turn in Ch ${n.channel}, so you were taken out of the line. Rejoin any time.`);
       if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
       break;
     case 'added':

@@ -745,7 +745,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             ) : onWay ? (
               <>
                 <span class="pill" title="Seated when they tapped “On my way”: they may not be here yet">On the way</span>
-                <button class="b b--out" type="button" title="They never arrived: back of the line, and the next player is called" onClick={() => actUndoable([{ a: 'no_show', entryId: h.id }], `${h.ign} marked no-show`)}>No-show</button>
+                <button class="b b--out" type="button" title="They never arrived: they’re taken out of the line, and the next player is called" onClick={() => actUndoable([{ a: 'no_show', entryId: h.id }], `${h.ign} marked no-show and taken out of the line`)}>No-show</button>
               </>
             ) : (
               <button class={`r__right r__time${due ? ' late' : ''}`} type="button" title="Set or extend the expected training time"
@@ -841,7 +841,7 @@ function CalledRow({ e, s, now }: { e: Entry; s: QueueState; now: number }) {
       </div>
       <div class="brow">
         <button class="b b--acc" type="button" onClick={() => act({ a: 'seat', entryId: e.id })}>Seat<Key k="S" /></button>
-        <button class="b b--out" type="button" onClick={() => actUndoable([{ a: 'no_show', entryId: e.id }], `${e.ign} marked no-show`)}>No-show<Key k="X" /></button>
+        <button class="b b--out" type="button" onClick={() => actUndoable([{ a: 'no_show', entryId: e.id }], `${e.ign} marked no-show and taken out of the line`)}>No-show<Key k="X" /></button>
       </div>
     </div>
   );
@@ -1072,7 +1072,7 @@ function useHotkeys(s: QueueState | null, dlg: Dlg, setDlg: (d: Dlg) => void) {
       const k = e.key.toLowerCase();
       if (k === 'n') callNextAndCopy();
       else if (k === 's' && called) act({ a: 'seat', entryId: called.id });
-      else if (k === 'x' && called) actUndoable([{ a: 'no_show', entryId: called.id }], `${called.ign} marked no-show`);
+      else if (k === 'x' && called) actUndoable([{ a: 'no_show', entryId: called.id }], `${called.ign} marked no-show and taken out of the line`);
       else if (k === 'p') { const f = freeSlots(s)[0]; if (f) setDlg({ k: 'ping', slotId: f.id }); }
       else if (k === 'a') setDlg({ k: 'add' });
       else return;

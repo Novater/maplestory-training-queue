@@ -98,7 +98,7 @@ const T = {
   en: {
     youreUp: 'You’re up!', comeBy: (t: number) => `Come <t:${Math.floor(t / 1000)}:R>.`, whisper: 'Whisper the leader:',
     onMyWay: 'On my way', cantMake: 'Can’t make it', leaderName: 'Leader’s name', onTheWay: 'On your way ✓',
-    seated: (tag: string, ch: number, ign = '') => `✅ ${ign ? `**${ign}** is` : 'You’re'} in **${tag}** · Ch ${ch}. Have fun!`, noShow: (ch: number) => `⌛ You were marked as a no-show for Ch ${ch}.`,
+    seated: (tag: string, ch: number, ign = '') => `✅ ${ign ? `**${ign}** is` : 'You’re'} in **${tag}** · Ch ${ch}. Have fun!`, noShow: (ch: number) => `⌛ You missed your turn in Ch ${ch}, so you were taken out of the line. Rejoin any time.`,
     left: (ch: number) => `You left the queue for Ch ${ch}.`, removed: (ch: number) => `The leader took you out of the queue for Ch ${ch}.`,
     closed: (ch: number, map: string) => `The queue for Ch ${ch} · ${map} closed.`,
     fillNeeded: (tag: string, ch: number, map: string, leader: string) => `**${tag} needed now** in Ch ${ch} · ${map} (leader ${leader}). First to tap gets it.`,
@@ -115,7 +115,7 @@ const T = {
   vi: {
     youreUp: 'Đến lượt bạn!', comeBy: (t: number) => `Hãy tới <t:${Math.floor(t / 1000)}:R>.`, whisper: 'Nhắn mật đội trưởng:',
     onMyWay: 'Đang tới', cantMake: 'Không tới được', leaderName: 'Tên đội trưởng', onTheWay: 'Đang tới ✓',
-    seated: (tag: string, ch: number, ign = '') => `✅ ${ign ? `**${ign}**` : 'Bạn'} đã vào **${tag}** · Kênh ${ch}. Chúc vui!`, noShow: (ch: number) => `⌛ Bạn bị đánh dấu không đến ở Kênh ${ch}.`,
+    seated: (tag: string, ch: number, ign = '') => `✅ ${ign ? `**${ign}**` : 'Bạn'} đã vào **${tag}** · Kênh ${ch}. Chúc vui!`, noShow: (ch: number) => `⌛ Bạn đã lỡ lượt ở Kênh ${ch} nên đã bị đưa ra khỏi hàng. Có thể vào lại bất cứ lúc nào.`,
     left: (ch: number) => `Bạn đã rời hàng chờ Kênh ${ch}.`, removed: (ch: number) => `Đội trưởng đã cho bạn ra khỏi hàng chờ Kênh ${ch}.`,
     closed: (ch: number, map: string) => `Hàng chờ Kênh ${ch} · ${map} đã đóng.`,
     fillNeeded: (tag: string, ch: number, map: string, leader: string) => `**Cần ${tag} ngay** ở Kênh ${ch} · ${map} (đội trưởng ${leader}). Ai bấm trước sẽ được.`,
