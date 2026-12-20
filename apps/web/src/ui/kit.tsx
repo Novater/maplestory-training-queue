@@ -237,12 +237,16 @@ import { appUsers, copyCmd, copyName, discordUsers, overlayUsers } from '../lib/
  * For the leader: can this player see alerts right now? overlay (green), app open (blue),
  * offline (grey: whisper them), or added by hand (not on the app).
  */
-export function OverlayDot({ userId, hand, short }: { userId: string | null; hand?: boolean; short?: boolean }) {
-  if (!userId) return hand ? <span class="ovdot ovdot--hand" title="Added by hand: not on the app, so no alerts. Whisper them in game.">{short ? 'no app' : 'not on app'}</span> : null;
-  if (overlayUsers.value.has(userId)) return <span class="ovdot" title="Has the overlay open on this queue">overlay</span>;
-  if (appUsers.value.has(userId)) return <span class="ovdot ovdot--app" title="Has the site open, so they get alerts, but not the overlay">app</span>;
-  if (discordUsers.value.has(userId)) return <span class="ovdot ovdot--discord" title="On Discord: the bot DMs them when they're called">discord</span>;
-  return <span class="ovdot ovdot--off" title="Nothing open right now: they won't see alerts. Whisper them in game.">offline</span>;
+export function OverlayDot({ userId, hand, short, dot }: { userId: string | null; hand?: boolean; short?: boolean; dot?: boolean }) {
+  // dot: just a coloured dot (the waiting line), with the same words for hover and screen readers.
+  const mk = (cls: string, title: string, word: string) => dot
+    ? <span class={`ovdot ovdot--dot ${cls}`} title={title} role="img" aria-label={word} />
+    : <span class={`ovdot ${cls}`} title={title}>{word}</span>;
+  if (!userId) return hand ? mk('ovdot--hand', 'Added by hand: not on the app, so no alerts. Whisper them in game.', short || dot ? 'no app' : 'not on app') : null;
+  if (overlayUsers.value.has(userId)) return mk('', 'Has the overlay open on this queue', 'overlay');
+  if (appUsers.value.has(userId)) return mk('ovdot--app', 'Has the site open, so they get alerts, but not the overlay', 'app');
+  if (discordUsers.value.has(userId)) return mk('ovdot--discord', "On Discord: the bot DMs them when they're called", 'discord');
+  return mk('ovdot--off', "Nothing open right now: they won't see alerts. Whisper them in game.", 'offline');
 }
 
 /** "23m", "1h 5m" for a span in ms (rounded up to the minute). */

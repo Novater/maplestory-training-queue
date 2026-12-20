@@ -362,3 +362,25 @@ body.pip .ov.ov--mini { min-height: 0; }
 .banner--ring { animation: tq-ring 1.2s ease-in-out infinite; }
 @keyframes tq-ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(240, 180, 41, 0.9); } 50% { box-shadow: 0 0 0 6px rgba(240, 180, 41, 0); } }
 @media (prefers-reduced-motion: reduce) { .banner--ring { animation: none; outline: 3px solid #f0b429; } }
+
+/* ---- polish: open spots stand out, one clear action per row ---- */
+.r.r--free { border: 2px dashed #e0a92a; background: #fff7df; }
+.r--free .r__edge { background: #e0a92a; }
+.okb { display: inline-block; background: #2e7d32; color: #fff; border-radius: 3px; padding: 0 5px; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; margin-right: 5px; line-height: 15px; vertical-align: 1px; }
+.okb--gold { background: #b7791f; }
+.call-btn { max-width: 150px; display: inline-flex; min-width: 0; }
+.call-next { min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.quiet { color: #2f6fd1; text-decoration: underline; }
+.b--danger { color: #b3261e !important; }
+/* The waiting line's ⋯ shows on hover or focus (always on touch screens). */
+.list-row .ib--more { opacity: 0; transition: opacity .12s; }
+.list-row:hover .ib--more, .list-row:focus-within .ib--more, .list-row .ib--more.ib--on { opacity: 1; }
+@media (hover: none) { .list-row .ib--more { opacity: 1; } }
+/* Online status as a dot (overlay green, app blue, Discord purple, grey offline, dashed: added by hand). */
+.ovdot--dot { width: 9px; height: 9px; padding: 0; margin-left: 4px; border-radius: 50%; background: #1e8e3e; vertical-align: 0; flex: none; }
+.ovdot--dot::before { display: none; }
+.ovdot--dot.ovdot--app { background: #1a73e8; }
+.ovdot--dot.ovdot--discord { background: #5865f2; }
+.ovdot--dot.ovdot--off { background: #9aa0a6; }
+.ovdot--dot.ovdot--hand { background: transparent; border: 1.5px dashed #9aa0a6; box-sizing: border-box; }

@@ -2,7 +2,7 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -635,7 +635,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const [overId, setOverId] = useState<string | null>(null);
   const [lineDrag, setLineDrag] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [sub, setSub] = useState<'time' | 'swap' | null>(null);
+  const [sub, setSub] = useState<'time' | 'swap' | 'reserve' | null>(null);
   const [lineOver, setLineOver] = useState<number | null>(null);
   const dropProps = (slotId: string, holderId: string | null, holderState: string | null) => {
     const ok = !!dragId && dragId !== holderId && (!holderId || holderState === 'party');
@@ -684,7 +684,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           </div>
         );
       })}
-      <div class="ov__sec"><span>Party</span><span>{party} in · {called.length} called · {free.length} open{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
+      <div class="ov__sec"><span>Party</span><span>{free.length > 0 && <span class="okb okb--gold">{free.length} OPEN</span>}{party} in{called.length ? ` · ${called.length} called` : ''}{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
       {slots.map((sl) => {
         const h = slotHolder(s, sl.id);
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
@@ -693,16 +693,27 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           const wanting = line.filter((e) => wantsSlot(e, sl));
           const members = sl.reservedGuild ? wanting.filter((e) => priorityOf(e.guild, [sl.reservedGuild])).length : 0;
           const rOpen = menuFor === `slot:${sl.id}`;
+          const next = nextToCall(s, sl.id)?.entry;
+          const meta = pinging ? `Fill ping out · ${mmss(s.ping!.expiresAt - now)}`
+            : next ? `Next: ${next.ign}${sl.reservedGuild && members ? ` (${sl.reservedGuild})` : ''} · ${wanting.length} waiting`
+            : sl.reservedGuild ? `No ${sl.reservedGuild} or anyone else waiting` : 'Nobody in line wants it';
           return (
             <Fragment key={sl.id}>
-            <div {...dropProps(sl.id, null, null)}>
+            <div {...dropProps(sl.id, null, null)} class={`${dropProps(sl.id, null, null).class} r--free`}>
               <span class={`r__edge r__edge--open${sl.reservedGuild ? ' r__edge--guild' : ''}`} />
-              <div class="r__main"><div class="r__name">{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{pinging ? `Open · fill ping out · ${mmss(s.ping!.expiresAt - now)}` : sl.reservedGuild ? (members ? `Open · ${members} ${sl.reservedGuild} waiting` : `Open · no ${sl.reservedGuild} waiting · ${wanting.length} in line`) : `Open · ${wanting.length} waiting`}</div></div>
+              <div class="r__main"><div class="r__name"><span class="okb">OPEN</span>{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{meta}</div></div>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
-                : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>{sl.reservedGuild ? 'Ping' : 'Ping for fill'}{free[0]?.id === sl.id && <Key k="P" />}</button>}
-              <button class={`ib${rOpen ? ' ib--on' : ''}`} type="button" aria-label={`More for ${sl.tag}`} title="Reserve this spot for a guild" onClick={() => { setMenuFor(rOpen ? null : `slot:${sl.id}`); setSub(null); }}><Icon name="more" small /></button>
+                : next ? <button class="b b--acc call-btn" type="button" title={`Call ${next.ign} to ${sl.tag} (copies their name to whisper)`} onClick={() => callNextAndCopy(sl.id)}><span class="ellipsis">Call {next.ign}</span></button>
+                : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
+              <button class={`ib${rOpen ? ' ib--on' : ''}`} type="button" aria-label={`More for ${sl.tag}`} title="More: ping for fill, reserve for a guild" onClick={() => { setMenuFor(rOpen ? null : `slot:${sl.id}`); setSub(null); }}><Icon name="more" small /></button>
             </div>
-            {rOpen && <ReserveForm s={s} slotId={sl.id} onDone={() => setMenuFor(null)} />}
+            {rOpen && sub !== 'reserve' && (
+              <div class="row-menu">
+                {!pinging && next && <button class="b b--out" type="button" title="Ask the line, subscribers or Discord to fill it fast, even with people waiting" onClick={() => { setMenuFor(null); setDlg({ k: 'ping', slotId: sl.id }); }}>Ping for fill anyway</button>}
+                <button class="b b--out" type="button" onClick={() => setSub('reserve')}>{sl.reservedGuild ? `Reserved for ${sl.reservedGuild}…` : 'Reserve for guild…'}</button>
+              </div>
+            )}
+            {rOpen && sub === 'reserve' && <ReserveForm s={s} slotId={sl.id} onDone={() => { setMenuFor(null); setSub(null); }} />}
             </Fragment>
           );
         }
@@ -750,7 +761,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             ) : (
               <button class={`r__right r__time${due ? ' late' : ''}`} type="button" title="Set or extend the expected training time"
                 onClick={() => { const t = !(open && sub === 'time'); setMenuFor(t ? h.id : null); setSub(t ? 'time' : null); }}>
-                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : `${inFor} · set time`}
+                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : <>{h.seatedAt && now - h.seatedAt >= 60_000 ? `${inFor} · ` : ''}<span class="quiet">set time</span></>}
               </button>
             )}
             {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Cover: someone fills this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
@@ -791,7 +802,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
       {line.length === 0 && <p class="small muted">Nobody waiting.</p>}
       <div class="line-scroll">
       {line.map((e, i) => (
-        <div key={e.id} class={`list-row${lineOver === i ? ' list-row--drop' : ''}`} draggable title="Drag up or down to reorder"
+        <Fragment key={e.id}>
+        <div class={`list-row${lineOver === i ? ' list-row--drop' : ''}`} draggable title="Drag up or down to reorder"
           onDragStart={(ev: DragEvent) => { ev.dataTransfer?.setData('text/plain', e.id); setLineDrag(e.id); }}
           onDragEnd={() => { setLineDrag(null); setLineOver(null); }}
           onDragOver={(ev: DragEvent) => { if (lineDrag && lineDrag !== e.id) { ev.preventDefault(); setLineOver(i); } }}
@@ -799,18 +811,25 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           onDrop={(ev: DragEvent) => { ev.preventDefault(); setLineOver(null); if (lineDrag && lineDrag !== e.id) act({ a: 'move', entryId: lineDrag, toIndex: i }); setLineDrag(null); }}>
           <Icon name="grip" small class="grip" />
           <span class="list-row__n">{i + 1}</span>
-          <span class="grow lname"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand short />
+          <span class="grow lname"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand dot />
           {e.want && e.want !== 'Any' && !(e.want === LEAD_WANT && owner && e.userId) && <span class={`want-tag${e.want === LEAD_WANT ? ' lead-tag' : ''}`} title={e.want === LEAD_WANT ? 'Queued to lead: never called to a spot' : undefined}>{e.want}</span>}
           {e.want === LEAD_WANT && owner && e.userId && <button class="b b--acc" type="button" title={`Bring ${e.ign} into the party as a co-leader, without a spot`} onClick={() => act({ a: 'set_colead', entryId: e.id, on: true })}>Bring in</button>}
           {(() => { const p = priorityOf(e.guild, Object.values(s.slots).map((x) => x.reservedGuild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
           <span class="muted small nowrap" title="Time waiting">{shortDur(now - e.joinedAt)}</span>
-          {e.userId && <button class="ib" type="button" aria-label={`Ping ${e.ign}`} title={`Ping ${e.ign}: an alert in their overlay, and a Discord DM if linked`} onClick={() => nudge(e)}><Icon name="bell" small /></button>}
-          <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
+          <button class={`ib ib--more${menuFor === `line:${e.id}` ? ' ib--on' : ''}`} type="button" aria-label={`More for ${e.ign}`} title="Ping, move to front, remove" onClick={() => setMenuFor(menuFor === `line:${e.id}` ? null : `line:${e.id}`)}><Icon name="more" small /></button>
         </div>
+        {menuFor === `line:${e.id}` && (
+          <div class="row-menu">
+            {e.userId && <button class="b b--out" type="button" title={`An alert in their overlay, and a Discord DM if linked`} onClick={() => { setMenuFor(null); nudge(e); }}>Ping {e.ign}</button>}
+            {i > 0 && <button class="b b--out" type="button" onClick={() => { setMenuFor(null); act({ a: 'move', entryId: e.id, toIndex: 0 }); }}>Move to front</button>}
+            <button class="b b--out b--danger" type="button" onClick={() => { setMenuFor(null); actUndoable([{ a: 'remove', entryId: e.id }], `Removed ${e.ign} from the line`); }}>Remove from line</button>
+          </div>
+        )}
+        </Fragment>
       ))}
       </div>
       <div class="brow">
-        <button class="b b--acc" type="button" disabled={!canCall} onClick={() => callNextAndCopy()}>Call next<Key k="N" /></button>
+        {(() => { const n = nextToCall(s); return <button class="b b--acc call-next" type="button" disabled={!n} title={n ? `Call ${n.entry.ign} to ${n.slot.tag} (copies their name to whisper)` : 'Nobody in line fits an open spot'} onClick={() => callNextAndCopy()}><span class="ellipsis">{n ? `Call next · ${n.entry.ign} → ${n.slot.tag.replace(/ spot/i, '')}` : 'Call next'}</span><Key k="N" /></button>; })()}
         <button class="b b--out" type="button" onClick={() => setDlg({ k: 'add' })}>Add player<Key k="A" /></button>
       </div>
       {s.status === 'paused' && (

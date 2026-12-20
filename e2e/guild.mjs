@@ -28,9 +28,10 @@ await L.locator('.dlg select').nth(1).selectOption('7');
 await L.getByLabel(/Call players automatically/).uncheck(); // this test calls players by hand
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
-const open = () => L.locator('.r', { hasText: /Open/ }).first();
-const tag = (await open().locator('.r__name').innerText()).trim();
+const open = () => L.locator('.r--free').first();
+const tag = await open().locator('.r__name').evaluate((n) => [...n.childNodes].filter((c) => !(c.classList && c.classList.contains('okb'))).map((c) => c.textContent).join('').trim());
 await open().getByRole('button', { name: /^More for/ }).click();
+await L.getByRole('button', { name: 'Reserve for guild…' }).click();
 await L.getByLabel('Guild').fill('Dewdrop');
 await L.screenshot({ path: '/tmp/shots/g1-reserve.png' });
 await L.getByRole('button', { name: 'Reserve', exact: true }).click();
@@ -51,7 +52,7 @@ await B.waitForTimeout(500);
 check(/Dewdrop priority/.test(await B.locator('body').innerText()), 'the guild member sees their priority note');
 await L.screenshot({ path: '/tmp/shots/g2-line.png' }); await B.screenshot({ path: '/tmp/shots/g3-member.png' });
 // Call next on the reserved spot specifically: guild member first even though Lumen joined first
-await L.locator('.r', { hasText: tag }).first().getByRole('button', { name: /^Ping/ }).waitFor();
+check(/Call Sakuraa/i.test(await L.locator('.r', { hasText: tag }).first().innerText()), 'the reserved spot’s button offers the guild member (Call Sakuraa), not the earlier Lumen');
 await L.locator('button', { hasText: /Call next/i }).first().click();
 await L.waitForTimeout(1000);
 const rowS = await L.locator('.r', { hasText: 'Sakuraa' }).first().innerText().catch(() => '');

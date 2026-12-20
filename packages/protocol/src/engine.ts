@@ -120,6 +120,28 @@ export const inSlotGuild = (e: { guild: string | null }, slot: Slot): boolean =>
 export const guildPriority = (s: QueueState, e: { guild: string | null }): string | null =>
   Object.values(s.slots).find((sl) => inSlotGuild(e, sl))?.reservedGuild ?? null;
 
+/** Who Call next would call, and to which spot, without calling (for labels like "Call Lumen"). */
+export function nextToCall(s: QueueState, slotId?: string): { entry: Entry; slot: Slot } | null {
+  const line = waitingLine(s);
+  const free = freeSlots(s);
+  if (slotId) {
+    const slot = free.find((x) => x.id === slotId);
+    if (!slot) return null;
+    const entry = line.find((e) => wantsSlot(e, slot) && inSlotGuild(e, slot)) ?? line.find((e) => wantsSlot(e, slot));
+    return entry ? { entry, slot } : null;
+  }
+  for (const slot of free.filter((x) => x.reservedGuild)) {
+    const entry = line.find((e) => wantsSlot(e, slot) && inSlotGuild(e, slot));
+    if (entry) return { entry, slot };
+  }
+  for (const entry of line) {
+    const fit = free.filter((x) => wantsSlot(entry, x));
+    const slot = fit.find((x) => !x.reservedGuild || inSlotGuild(entry, x)) ?? fit[0];
+    if (slot) return { entry, slot };
+  }
+  return null;
+}
+
 /** People waiting ahead of this entry for a spot it could also take. */
 export function linePosition(s: QueueState, e: Entry): number {
   const line = waitingLine(s);

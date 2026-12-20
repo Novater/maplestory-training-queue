@@ -7,6 +7,7 @@ import {
   type Entry,
   ERROR_TEXT,
   freeSlots,
+  nextToCall,
   waitingLine,
   wantsSlot,
   type ErrorCode,
@@ -431,11 +432,7 @@ export function callNextAndCopy(slotId?: string) {
   const v = shown.value;
   if (v?.role !== 'leader') return;
   const s = v.state;
-  const free = freeSlots(s);
-  const line = waitingLine(s);
-  let next: Entry | undefined;
-  if (slotId) { const sl = s.slots[slotId]; next = sl ? line.find((e) => wantsSlot(e, sl)) : undefined; }
-  else next = line.find((e) => free.some((sl) => wantsSlot(e, sl)));
+  const next = nextToCall(s, slotId)?.entry;
   act({ a: 'call_next', ...(slotId ? { slotId } : {}) });
   if (next) copyName(next.ign);
 }

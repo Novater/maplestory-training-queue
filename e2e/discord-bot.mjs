@@ -65,7 +65,7 @@ check(/#1\*\* in line for Ch 5/.test(m1.j?.data?.content ?? ''), 'after the form
 await L.waitForTimeout(1500);
 const row = L.locator('.list-row', { hasText: 'Discordo' });
 check(await row.count() === 1, 'the leader’s overlay shows the Discord player in the line');
-check((await row.locator('.ovdot').innerText().catch(() => '')).toLowerCase().includes('discord'), 'with a DISCORD badge', await row.innerText().catch(() => ''));
+check(await row.locator('.ovdot--discord').count() === 1, 'with a Discord status dot', await row.innerHTML().catch(() => ''));
 await L.screenshot({ path: '/tmp/shots/bot-leader.png' });
 
 // --- status, a second join is refused politely
