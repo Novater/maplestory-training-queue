@@ -99,6 +99,7 @@ const t = await row.innerText();
 const m = t.match(/([\d.]+)k\/hr/);
 check(m && Math.abs(Number(m[1]) - 270) <= 30, 'after a minute the leader sees about 270k EXP/hr', t);
 check(/Lv 73 in/.test(t), 'and the time to the next level', t);
+check(!/On the way/.test(t) && !(await row.getByRole('button', { name: 'No-show' }).count()), 'earning EXP shows they’ve arrived: no more “On the way” or No-show', t);
 await L.screenshot({ path: '/tmp/shots/x2-leader.png' });
 // Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
 await A.evaluate(() => { window.__freeze = true; });

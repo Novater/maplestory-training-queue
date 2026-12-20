@@ -23,6 +23,12 @@ export function fmtMin(m: number): string {
 }
 const pctText = (p: number) => `${(p / 100).toFixed(2)}%`;
 
+/** Their shared EXP is going up: they're at the map, training (so not still "on the way"). */
+export function earningExp(eid: string): boolean {
+  const r = expRows.value[eid];
+  return !!r && r.st === 'live' && (r.rate ?? 0) > 0;
+}
+
 /** "Lv 72" before a name, when that player shares EXP. */
 export function LvBadge({ eid }: { eid?: string }) {
   const r = eid ? expRows.value[eid] : undefined;

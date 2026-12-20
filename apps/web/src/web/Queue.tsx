@@ -1,5 +1,6 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
+import { earningExp } from '../ui/exp';
 import { calledEntries, entryOfUser, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
@@ -282,7 +283,7 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
           <Button onClick={() => act({ a: 'cover_end', entryId: holder.id })}>Back now</Button>
         </div>
       )}
-        {!!holder.onWayAt && serverNow() - holder.onWayAt < ON_WAY_MS && !holder.covering && !holder.fill && (
+        {!!holder.onWayAt && serverNow() - holder.onWayAt < ON_WAY_MS && !holder.covering && !holder.fill && !earningExp(holder.id) && (
         <div class="slot__actions">
           <span class="small muted">Seated on “On my way”: may not be here yet</span>
           <Button kind="outlined" onClick={() => act({ a: 'no_show', entryId: holder.id })} title="They never arrived: they’re taken out of the line, and the next player is called">No-show</Button>

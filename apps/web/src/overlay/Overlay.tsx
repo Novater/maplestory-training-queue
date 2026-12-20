@@ -14,7 +14,7 @@ import {
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
-import { ExpLine, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { earningExp, ExpLine, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -790,7 +790,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         const rowLeader = !!h.userId && !h.covering && (isLead || isCoLeader(s, h.userId));
         const inFor = h.seatedAt ? shortDur(now - h.seatedAt) : '';
         const open = menuFor === h.id;
-        const onWay = !!h.onWayAt && now - h.onWayAt < ON_WAY_MS && !h.covering && !h.fill;
+        // "On the way" until they've been seated 5 minutes, or until their shared EXP shows them training.
+        const onWay = !!h.onWayAt && now - h.onWayAt < ON_WAY_MS && !h.covering && !h.fill && !earningExp(h.id);
         const due = !!(h.trainingMin && h.seatedAt && leftLabel(h.seatedAt + h.trainingMin * 60_000, now).late);
         return (
           <Fragment key={sl.id}>
