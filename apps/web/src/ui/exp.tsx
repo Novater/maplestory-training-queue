@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ExpView } from '@tq/protocol';
 import { expDone, expRows, toast } from '../lib/store';
-import { canShareScreen, expShare, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, expDiag, expPeek, expPeekOn, expShare, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -104,7 +104,12 @@ export function MyExp({ eid }: { eid: string }) {
   if (st === 'closed') return (
     <div class="xp-warn-row"><span class="grow">The game window closed.</span><button class="b b--out" type="button" onClick={() => { void startExpShare(); }}>Share it again</button></div>
   );
-  if (!r) return <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>;
+  if (!r) return (
+    <>
+      <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={() => { expPeekOn.value = !expPeekOn.value; }}>{expPeekOn.value ? 'Hide what it sees' : 'What the overlay sees'}</button> · <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>
+      {expPeekOn.value && <ExpPeek />}
+    </>
+  );
   return (
     <>
       {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`}</div>}
@@ -163,6 +168,23 @@ export function ExpSummaryCard({ ign }: { ign?: string | null }) {
         <div><b>{s.avg ? fmtRate(s.avg) : '…'}</b><span>average</span></div>
       </div>
       <button class="b b--out" type="button" onClick={() => { expDone.value = null; }}>Close</button>
+    </div>
+  );
+}
+
+/** What the reader sees and why it isn't working yet. The picture never leaves this computer. */
+function ExpPeek() {
+  const d = expDiag.value;
+  const rd = d?.read;
+  return (
+    <div class="xp-card xp-peek">
+      <b>What the overlay sees</b>
+      {expPeek.value ? <img src={expPeek.value} alt="The bottom of the shared window" /> : <p class="small muted">Waiting for a picture…</p>}
+      <p class="small">Window: {d?.size ?? '…'} · read {d?.reads ?? 0} times · sent {d?.sent ?? 0}</p>
+      {d?.why ? <p class="small xp-warn">{`Not found: ${d.why}.`}</p> : null}
+      {rd ? <p class="small">{`Read: Lv ${rd.lv[0] ?? '?'} · ${rd.exp[0] ?? '(no number)'} · ${rd.pct[0] ?? '?'}%`}</p> : null}
+      {rd && (d?.sent ?? 0) > 2 ? <p class="small muted">The server hasn’t accepted these readings yet. If the level or numbers above look wrong, that’s why.</p> : null}
+      <p class="small muted">The bar should be along the bottom of this picture. If it shows something else, Stop and share the game window itself. This picture stays on your computer.</p>
     </div>
   );
 }

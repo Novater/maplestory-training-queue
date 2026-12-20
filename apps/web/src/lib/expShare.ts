@@ -4,11 +4,18 @@
 
 import { effect, signal } from '@preact/signals';
 import { entryOfUser, type RawRead } from '@tq/protocol';
-import { type BarSpot, readBar } from './expRead';
+import { type BarSpot, readBar, why } from './expRead';
 import { me, queueConn, shown } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
 export const expShare = signal<ShareState>('off');
+/** What the reader is doing, for "What the overlay sees" (stays on this computer). */
+export const expDiag = signal<{ size: string; why: string; read: RawRead | null; sent: number; reads: number } | null>(null);
+/** While "What the overlay sees" is open: a picture of the part of the game it reads. */
+export const expPeek = signal<string | null>(null);
+export const expPeekOn = signal(false);
+let sentCount = 0;
+let readCount = 0;
 
 const READ_MS = 2000;
 const HEARTBEAT_MS = 20_000;
@@ -49,7 +56,7 @@ export async function startExpShare() {
   video.srcObject = stream;
   await video.play().catch(() => undefined);
   canvas = document.createElement('canvas');
-  spot = null; lastSent = ''; lastSentAt = 0; misses = 0;
+  spot = null; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null;
   expShare.value = 'finding';
   readOnce();
   timer = setInterval(readOnce, READ_MS);
@@ -80,11 +87,13 @@ function stopReading() {
 function readOnce() {
   const v = video;
   const c = canvas;
-  if (!v || !c || !v.videoWidth) return;
+  if (!v || !c) return;
+  if (!v.videoWidth) { expDiag.value = { size: 'no picture yet', why: 'the browser hasn’t sent a picture of the window yet', read: null, sent: sentCount, reads: readCount }; return; }
   const W = v.videoWidth;
   const H = v.videoHeight;
   // Only the bar's few rows once we know where it is; the bottom of the game while looking.
-  const y0 = spot ? Math.max(0, spot.y0 - 8) : Math.floor(H * 0.55);
+  // (Every other try, the whole picture: a shared screen can have the game anywhere on it.)
+  const y0 = spot ? Math.max(0, spot.y0 - 8) : misses % 2 ? 0 : Math.floor(H * 0.55);
   const y1 = spot ? Math.min(H, spot.y1 + 8) : H;
   const h = y1 - y0;
   if (h <= 0) { spot = null; return; }
@@ -96,6 +105,15 @@ function readOnce() {
   const local = spot ? { ...spot, y0: spot.y0 - y0, y1: spot.y1 - y0 } : null;
   const r = readBar(img, local);
   const now = Date.now();
+  readCount++;
+  if (expPeekOn.value) {
+    // A small copy of what was read, for the player only.
+    const p = document.createElement('canvas');
+    p.width = Math.min(W, 760); p.height = Math.round((h * p.width) / W);
+    p.getContext('2d')?.drawImage(c, 0, 0, W, h, 0, 0, p.width, p.height);
+    expPeek.value = p.toDataURL('image/jpeg', 0.8);
+  }
+  expDiag.value = { size: `${W}×${H}`, why: r ? '' : why || 'no status bar found', read: r?.read ?? null, sent: sentCount, reads: readCount };
   if (!r) {
     misses++;
     if (spot && misses >= 2) spot = null; // look over the whole bottom again
@@ -109,6 +127,7 @@ function readOnce() {
   if (key !== lastSent || now - lastSentAt >= HEARTBEAT_MS) {
     lastSent = key;
     lastSentAt = now;
+    sentCount++;
     send({ r: r.read });
   }
 }

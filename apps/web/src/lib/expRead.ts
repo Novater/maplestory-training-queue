@@ -53,7 +53,7 @@ function halfMax(img: Img, x: number, top: number, bot: number): Stem {
 }
 
 /** The row of brackets with the most stems (HP [ ], MP [ ], EXP [ ]), one stem per bracket. */
-function bracketRow(all: Stem[]): Stem[] | null {
+function bracketRows(all: Stem[]): Stem[][] {
   // Side-by-side green columns: one bracket stem if thin, a filled gauge (not a bracket) if wide.
   const sorted = [...all].sort((a, b) => a.x - b.x || a.top - b.top);
   const blobs: Stem[][] = [];
@@ -67,13 +67,13 @@ function bracketRow(all: Stem[]): Stem[] | null {
     const scale = (tallest.bot - tallest.top + 1) / NATIVE;
     if (b.length <= Math.ceil(scale * 1.6) + 1) thin.push(tallest);
   }
-  let best: Stem[] = [];
+  const rows: Stem[][] = [];
   for (const a of thin) {
-    const same = thin.filter((b) => Math.abs(b.top - a.top) <= 2 && Math.abs(b.bot - a.bot) <= 2);
-    if (same.length > best.length) best = same;
+    const same = thin.filter((b) => Math.abs(b.top - a.top) <= 2 && Math.abs(b.bot - a.bot) <= 2).sort((p, q) => p.x - q.x);
+    if (same.length >= 2 && !rows.some((r) => r[0] === same[0] && r.length === same.length)) rows.push(same);
   }
-  best.sort((a, b) => a.x - b.x);
-  return best.length >= 2 ? best : null;
+  // Most stems first; green chat text or other green bits can make rows of their own.
+  return rows.sort((p, q) => q.length - p.length).slice(0, 6);
 }
 
 /**
@@ -230,11 +230,17 @@ const TEXT_ROWS = 9; // 7 rows of digits, one above for safety, one below for th
  * Read the status bar. Pass the spot from last time to look there first. Returns the raw
  * text (or null when no bar is visible) and where the bar is.
  */
+/** Why the last read found nothing (for the "what the overlay sees" view). */
+export let why = '';
+
 export function readBar(img: Img, hint?: BarSpot | null): { read: RawRead; spot: BarSpot } | null {
   const tryIn = (y0: number, y1: number, x0: number, x1: number) => {
-    const row = bracketRow(stems(img, Math.max(0, y0), Math.min(img.height, y1), Math.max(0, x0), Math.min(img.width, x1)));
-    return row ? readRow(img, row) : null;
+    const rows = bracketRows(stems(img, Math.max(0, y0), Math.min(img.height, y1), Math.max(0, x0), Math.min(img.width, x1)));
+    if (!rows.length) { why ||= 'no green brackets'; return null; }
+    for (const row of rows) { const r = readRow(img, row); if (r) { why = ''; return r; } }
+    return null;
   };
+  why = '';
   if (hint) {
     const r = tryIn(hint.y0, hint.y1, hint.x0, hint.x1);
     if (r) return r;
@@ -245,7 +251,7 @@ export function readBar(img: Img, hint?: BarSpot | null): { read: RawRead; spot:
 
 /** For building the font from screenshots: every bracket's text, the text before it, and the level digits. */
 export function dumpBar(img: Img): { pairs: Array<{ inside: string[][]; before: string[][] }>; level: string[][] } | null {
-  const row = bracketRow(stems(img, 0, img.height));
+  const row = bracketRows(stems(img, 0, img.height))[0];
   if (!row) return null;
   dumping = { pairs: [], level: [] };
   readRow(img, row);
@@ -275,7 +281,7 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   const opens = (st: Stem) => side(st, 1) > side(st, -1);
   const pairs: Array<{ a: Stem; b: Stem }> = [];
   for (let i = 0; i < row.length - 1; i++) if (opens(row[i]) && !opens(row[i + 1])) { pairs.push({ a: row[i], b: row[i + 1] }); i++; }
-  if (!pairs.length) return null;
+  if (!pairs.length) { why ||= 'green marks, but no [ ] pairs'; return null; }
   const y0 = top - s; // one native row above
   const readText = (xa: number, xb: number) => {
     const cols = Math.max(1, Math.round((xb - xa) / s));
@@ -322,7 +328,7 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
       break;
     }
   }
-  if (!pair) return null;
+  if (!pair) { why ||= 'brackets found, but no % inside them'; return null; }
   // The number sits just left of "[", up to the EXP label (a gap of 4+ pixels).
   const span = 40;
   const xa = pair.a.x - span * s;
