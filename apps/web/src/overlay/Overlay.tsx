@@ -2,7 +2,7 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, LIMITS, memberView, spotType, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, LIMITS, memberView, spotType, spotTypes, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -83,9 +83,10 @@ const plainTag = (tag: string) => /^spot\s*#?\d+$/i.test(tag.trim());
 function SpotK({ c, tag, n, title }: { c: 'pk' | 'bl' | 'gr' | 'yl' | 'gy' | 'rd'; tag: string; n: number; title?: string }) {
   return <span class={`r__k r__k--n k--${c}`} title={title ?? tag}><span aria-hidden="true">{n}</span><span class="sr">{tag}</span></span>;
 }
-/** A named spot's name ("Octo"), next to who's in it. Unnamed spots show nothing. */
-function SpotName({ tag }: { tag: string }) {
-  return plainTag(tag) ? null : <span class="spot-name">{spotType(tag)}</span>;
+/** A spot's kind ("Octo"), next to who's in it, only when the queue has more than one kind of spot.
+ *  Spots that are all one kind ("Test 1", "Test 2"…) or unnamed show just their number. */
+function SpotName({ tag, kinds }: { tag: string; kinds: boolean }) {
+  return !kinds || plainTag(tag) ? null : <span class="spot-name">{spotType(tag)}</span>;
 }
 /** A leader's chip: a star. */
 function LeadK({ c, role }: { c: 'pk' | 'yl'; role: string }) {
@@ -676,14 +677,14 @@ function PartyList({ v }: { v: MemberView }) {
       {b.slots.map((sl, si) => {
         const w = sl.who;
         if (!w) return (
-          <div class="r r--open-spot"><SpotK c="gr" tag={sl.tag} n={si + 1} /><div class="r__main"><div class="r__name"><span class="okb">OPEN</span><SpotName tag={sl.tag} />{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}</div>{sl.guild && <div class="r__meta">{`${sl.guild} called first`}</div>}</div></div>
+          <div class="r r--open-spot"><SpotK c="gr" tag={sl.tag} n={si + 1} /><div class="r__main"><div class="r__name"><span class="okb">OPEN</span><SpotName tag={sl.tag} kinds={(v.types?.length ?? 0) > 1} />{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}</div>{sl.guild && <div class="r__meta">{`${sl.guild} called first`}</div>}</div></div>
         );
         const t = w.since ? now - w.since : 0;
         return (
           <div class={`r${w.me ? ' r--me' : ''}`}>
             <SpotK c={w.me ? 'pk' : w.state === 'called' ? 'yl' : 'bl'} tag={sl.tag} n={si + 1} />
             <div class="r__main">
-              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}<SpotName tag={sl.tag} /></div>
+              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}<SpotName tag={sl.tag} kinds={(v.types?.length ?? 0) > 1} /></div>
               {(sl.guild || w.covering || w.leader || w.colead || w.fill || w.guild) && <div class="r__meta">{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{[w.covering ? `covering for ${w.covering.forIgn} (away)` : '', w.leader ? 'leader' : w.colead ? 'co-leader' : '', w.fill ? 'fill' : '', w.guild ?? ''].filter(Boolean).join(' · ')}</div>}
               <ExpGauge eid={w.eid} gz={w.me ? undefined : w.ign} />
             </div>
@@ -719,6 +720,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
   const owner = me.value?.userId === s.leaderId; // co-leaders see this panel too
   useDueAlerts(s);
   const lead = entryOfUser(s, s.leaderId);
+  const kinds = spotTypes(s).length > 1; // show spot names only when they tell spots apart
 
   useTick(called.length > 0 || Object.values(s.entries).some((e) => e.covering));
   const now = serverNow();
@@ -796,7 +798,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
             <Fragment key={sl.id}>
             <div {...dropProps(sl.id, null, null)} class={`${dropProps(sl.id, null, null).class} r--free`}>
               <SpotK c="gr" tag={sl.tag} n={sl.idx + 1} />
-              <div class="r__main"><div class="r__name"><span class="okb">OPEN</span><SpotName tag={sl.tag} />{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{meta}</div></div>
+              <div class="r__main"><div class="r__name"><span class="okb">OPEN</span><SpotName tag={sl.tag} kinds={kinds} />{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{meta}</div></div>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
                 : next ? <button class="b b--acc call-btn" type="button" title={`Call ${next.ign} to ${sl.tag} (copies their name to whisper)`} onClick={() => callNextAndCopy(sl.id)}><span class="ellipsis">Call {next.ign}</span></button>
                 : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
@@ -817,7 +819,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
             <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
               onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
               <SpotK c="gy" tag={sl.tag} n={sl.idx + 1} />
-              <div class="r__main"><div class="r__name">{h.ign}<SpotName tag={sl.tag} /></div><div class="r__meta">not from the queue</div></div>
+              <div class="r__main"><div class="r__name">{h.ign}<SpotName tag={sl.tag} kinds={kinds} /></div><div class="r__meta">not from the queue</div></div>
               <button class="ib" type="button" aria-label={`Free ${sl.tag}`} title="Free this spot" onClick={() => act({ a: 'remove_from_party', entryId: h.id, reason: 'done' })}><Icon name="close" small /></button>
             </div>
           );
@@ -837,7 +839,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <SpotK c={isMe ? 'pk' : due ? 'yl' : h.covering || h.fill ? 'gy' : 'bl'} tag={sl.tag} n={sl.idx + 1} title={due ? `${sl.tag}: their planned time is up` : undefined} />
-            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}<SpotName tag={sl.tag} /></div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild) && <div class="r__meta">{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
+            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}<SpotName tag={sl.tag} kinds={kinds} /></div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild) && <div class="r__meta">{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
