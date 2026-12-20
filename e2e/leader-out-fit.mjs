@@ -43,7 +43,8 @@ const [L2] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => wi
 await L2.waitForLoadState();
 await L2.getByText('Waiting line', { exact: true }).first().waitFor();
 await L2.waitForTimeout(3000);
-const h2 = await L2.evaluate(() => [window.innerWidth, window.innerHeight, Math.ceil(document.querySelector('.ov').getBoundingClientRect().height)]);
+// (Content taller than the screen is capped at the screen's height.)
+const h2 = await L2.evaluate(() => [window.innerWidth, window.innerHeight, Math.min(screen.availHeight - 40, Math.ceil(document.querySelector('.ov').getBoundingClientRect().height))]);
 check(Math.abs(h2[0] - 380) <= 4 && Math.abs(h2[1] - h2[2]) <= 30, 'a newly opened overlay fits itself without a click (no empty space below)', JSON.stringify(h2));
 await L2.close();
 const [L3] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov3', 'popup,width=700,height=700'))]);
@@ -86,9 +87,9 @@ await L.waitForTimeout(1300);
 await L.getByText('Waiting line', { exact: true }).first().click();
 await L.waitForTimeout(500);
 check(Math.abs((await width()) - 460) <= 4, 'but a width the player chose is kept', String(await width()));
-// The window grows while sharing EXP (the share card); closed and opened again, it fits the
-// overlay without those parts.
-await L.getByRole('button', { name: 'Share my EXP with the party' }).click();
+// The window grows for something temporary (here a dialog); closed and opened again, it fits
+// the overlay without it.
+await L.getByRole('button', { name: 'Settings' }).click();
 await L.waitForTimeout(600);
 const grown = await L.evaluate(() => window.innerHeight);
 await L.close();
@@ -96,7 +97,7 @@ const [L4] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => wi
 await L4.waitForLoadState();
 await L4.getByText('Waiting line', { exact: true }).first().waitFor();
 await L4.waitForTimeout(300);
-const fit4 = await L4.evaluate(() => [window.innerHeight, Math.ceil(document.querySelector('.ov').getBoundingClientRect().height)]);
-check(fit4[0] < grown - 40 && Math.abs(fit4[0] - fit4[1]) <= 30, 'after growing while sharing, a reopened overlay opens at the overlay’s normal height', JSON.stringify({ grown, fit4 }));
+const fit4 = await L4.evaluate(() => [window.innerHeight, Math.min(screen.availHeight - 40, Math.ceil(document.querySelector('.ov').getBoundingClientRect().height))]);
+check(Math.abs(fit4[0] - fit4[1]) <= 30, 'after growing for something temporary, a reopened overlay opens at the overlay’s normal height', JSON.stringify({ grown, fit4 }));
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

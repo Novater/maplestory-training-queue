@@ -81,7 +81,7 @@ await A.evaluate(({ FONT, png }) => {
   img.src = `data:image/png;base64,${png}`;
   navigator.mediaDevices.getDisplayMedia = async () => { const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
 }, { FONT: font, png });
-await A.getByRole('button', { name: 'Share my EXP with the party' }).click();
+check(await A.locator('.xp-ask').isVisible(), 'in the party, the share card shows by default (sharing is opt-out)');
 check(await A.getByText('Nobody sees your screen. The overlay only shares your level and EXP %.', { exact: false }).isVisible(), 'sharing explains that nobody sees your screen');
 await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});

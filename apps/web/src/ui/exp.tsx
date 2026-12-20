@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
 import { learnLevel } from '../lib/expRead';
+import { loadSettings } from '../lib/platform';
 import { canShareScreen, expDiag, expPeek, expPeekOn, expShare, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
@@ -70,11 +71,17 @@ export function useLevelUps(nameOf: (eid: string) => string | undefined) {
   }, [rows]);
 }
 
+/** "Not now" for this stay in the party (asked again next time you're seated). */
+const notNow = new Set<string>();
+
 /** Your own EXP: the share button, the one-time explanation, and your session. */
 export function MyExp({ eid }: { eid: string }) {
   const r = expRows.value[eid];
   const st = expShare.value;
-  const [ask, setAsk] = useState(false);
+  // Sharing is on by default: in a party, the share card shows straight away (one tap), unless
+  // the player turned it off in Settings or said "Not now" this time.
+  const optIn = loadSettings().shareExp !== false;
+  const [ask, setAsk] = useState(optIn && !notNow.has(eid));
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState(false);
   const wasOn = useRef(false);
@@ -92,14 +99,14 @@ export function MyExp({ eid }: { eid: string }) {
   if (st === 'off' || st === 'denied') {
     if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>Share my EXP with the party</button>;
     return (
-      <div class="xp-card">
+      <div class="xp-card xp-ask">
         <b>Share your EXP with the party</b>
         <p class="small">The overlay reads the EXP number off your game and shows your EXP/hr to the party.</p>
         {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
         <button class="b b--acc" type="button" onClick={() => { void startExpShare(); }}>Share my EXP</button>
         <p class="small muted">🔒 Nobody sees your screen. The overlay only shares your level and EXP %.</p>
         <p class="small muted">Next, your browser asks what to share: pick the game window.</p>
-        {st !== 'denied' && <button class="linkish" type="button" onClick={() => setAsk(false)}>Not now</button>}
+        {st !== 'denied' && <button class="linkish" type="button" onClick={() => { notNow.add(eid); setAsk(false); }}>Not now</button>}
       </div>
     );
   }

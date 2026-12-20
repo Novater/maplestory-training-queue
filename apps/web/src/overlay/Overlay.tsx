@@ -31,7 +31,7 @@ function wantWidth(): number {
   return w >= MIN_W && w <= MAX_W ? w : 380;
 }
 /** Parts that won't be there when the overlay opens again (share prompts, the EXP panels, toasts). */
-const TRANSIENT = '.xp-found, .xp-peek, .xp-card, .xp-warn-row, .snack, .dlg';
+const TRANSIENT = '.xp-found, .xp-peek, .xp-card:not(.xp-ask), .xp-warn-row, .snack, .dlg'; // the share card itself shows by default, so it stays
 /**
  * The size for the next window: the overlay as it is now minus the temporary parts. Saved when
  * the window closes, so a window that grew while sharing EXP doesn't reopen too tall.
@@ -42,8 +42,10 @@ function saveRestingSize(el: HTMLElement | null) {
     const w = wantWidth();
     const mh = el.style.minHeight, ow = el.style.width;
     el.style.minHeight = '0px'; el.style.width = `${w}px`;
-    let h = Math.ceil(el.getBoundingClientRect().height) + 2;
-    el.querySelectorAll<HTMLElement>(TRANSIENT).forEach((x) => { h -= x.getBoundingClientRect().height + 8; });
+    // Hide the temporary parts for a moment and measure what's left (nothing is drawn in between).
+    const hidden = Array.from(el.querySelectorAll<HTMLElement>(TRANSIENT)).map((x) => { const d = x.style.display; x.style.display = 'none'; return [x, d] as const; });
+    const h = Math.ceil(el.getBoundingClientRect().height) + 2;
+    hidden.forEach(([x, d]) => { x.style.display = d; });
     el.style.minHeight = mh; el.style.width = ow;
     const min = el.classList.contains('ov--mini') ? 40 : 200;
     localStorage.setItem('tq.ovSize', JSON.stringify({ w, h: Math.max(min, Math.min(screen.availHeight - 40, Math.round(h))) }));
@@ -1060,6 +1062,7 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
             </label>
           )}
           <label class="radio-row"><input type="checkbox" checked={settings.sound} onChange={() => update({ sound: !settings.sound })} /><span>Sound on alerts</span></label>
+          <label class="radio-row"><input type="checkbox" checked={settings.shareExp !== false} onChange={() => update({ shareExp: settings.shareExp === false })} /><span>Share my EXP with the party <span class="small muted">(asked each time you’re in a party; your browser still asks which window)</span></span></label>
           {shown.value?.role === 'leader' && (
             <label class="radio-row"><input type="checkbox" checked={!!shown.value.state.settings.autoSeat} onChange={() => act({ a: 'update', autoSeat: !(shown.value as { state: QueueState }).state.settings.autoSeat })} /><span>Auto-seat <span class="small muted">(seat called players as soon as they tap “On my way”)</span></span></label>
           )}
