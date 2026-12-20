@@ -34,6 +34,18 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
     expect(r.read.lv[0]).toBe('72');
     expect(resolveRead(readBar(img, r.spot)!.read)).toEqual({ lv: 72, exp: 33064, exact: true });
   });
+  it('the whole game window (2554×1480, foliage and chat everywhere) reads exactly and quickly', () => {
+    const img = load('full_lv72');
+    const t0 = performance.now();
+    const r = readBar(img)!;
+    const ms = performance.now() - t0;
+    expect(resolveRead(r.read)).toEqual({ lv: 72, exp: 33064, exact: true });
+    expect(ms).toBeLessThan(300);
+    // And from the spot afterwards: a few rows only.
+    const t1 = performance.now();
+    expect(resolveRead(readBar(img, r.spot)!.read)).toEqual({ lv: 72, exp: 33064, exact: true });
+    console.log('whole window', ms.toFixed(0), 'ms; from the spot', (performance.now() - t1).toFixed(1), 'ms');
+  });
   it('reads again from the spot it found, and is quick', () => {
     const img = load('w1663_lv72');
     const first = readBar(img)!;

@@ -72,8 +72,12 @@ function bracketRows(all: Stem[]): Stem[][] {
     const same = thin.filter((b) => Math.abs(b.top - a.top) <= 2 && Math.abs(b.bot - a.bot) <= 2).sort((p, q) => p.x - q.x);
     if (same.length >= 2 && !rows.some((r) => r[0] === same[0] && r.length === same.length)) rows.push(same);
   }
-  // Most stems first; green chat text or other green bits can make rows of their own.
-  return rows.sort((p, q) => q.length - p.length).slice(0, 6);
+  // The bar's row has a handful of brackets (HP, MP, EXP: 6); green chat text, foliage and the
+  // like make rows of their own. Plausible rows only, nearest the bottom of the game first.
+  return rows
+    .filter((r) => r.length <= 12 && r[r.length - 1].x - r[0].x >= (r[0].bot - r[0].top) * 3)
+    .sort((p, q) => q[0].bot - p[0].bot)
+    .slice(0, 8);
 }
 
 /**
