@@ -4,8 +4,9 @@
 
 import { effect, signal } from '@preact/signals';
 import { entryOfUser, type RawRead } from '@tq/protocol';
-import { type BarSpot, readBar, why } from './expRead';
-import { me, queueConn, shown } from './store';
+import { type BarSpot, lastInfo, readBar, why } from './expRead';
+import { api } from './api';
+import { expNote, expRows, me, queueConn, shown } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
 export const expShare = signal<ShareState>('off');
@@ -185,4 +186,56 @@ export function saveExpPicture() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }, 'image/png');
+}
+
+/** Everything needed to see why the EXP reader struggled, sent from the overlay in one go. */
+export async function sendExpReport(note: string): Promise<boolean> {
+  const v = video;
+  // A fresh picture of the bottom of the game window (the bar and around it), not just the strip.
+  let image: string | undefined;
+  let size = '';
+  if (v && v.videoWidth) {
+    const W = v.videoWidth, H = v.videoHeight;
+    const y0 = Math.floor(H * 0.55);
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H - y0;
+    c.getContext('2d')?.drawImage(v, 0, y0, W, H - y0, 0, 0, W, H - y0);
+    size = `${W}x${H}`;
+    image = c.toDataURL('image/png');
+    if (image.length > 1_500_000) image = c.toDataURL('image/jpeg', 0.92);
+    if (image.length > 1_500_000) {
+      const d = document.createElement('canvas');
+      d.width = Math.round(W / 2); d.height = Math.round((H - y0) / 2);
+      d.getContext('2d')?.drawImage(c, 0, 0, d.width, d.height);
+      image = d.toDataURL('image/jpeg', 0.9);
+    }
+  } else if (canvas) image = canvas.toDataURL('image/png');
+  const track = stream?.getVideoTracks()[0];
+  const v0 = shown.value;
+  const uid = me.value?.userId;
+  const e = v0 && uid ? (v0.role === 'leader' ? entryOfUser(v0.state, uid) : v0.state.me) : null;
+  const info = {
+    state: expShare.value,
+    frame: size,
+    picture: image ? 'bottom 45% of the shared window' : 'none',
+    track: track?.getSettings ? track.getSettings() : null,
+    spot,
+    misses,
+    diag: expDiag.value,
+    why,
+    reader: { ...lastInfo },
+    serverNote: expNote.value,
+    row: e ? expRows.value[e.id] ?? null : null,
+    blank: expBlank.value,
+    learnedLevelDigits: (() => { try { return Object.keys(JSON.parse(localStorage.getItem('tq.lvGlyphs') ?? '{}')).length; } catch { return 0; } })(),
+    browser: navigator.userAgent,
+    dpr: devicePixelRatio,
+    screen: `${screen.width}x${screen.height}`,
+    app: (document.querySelector('script[type=module][src]') as HTMLScriptElement | null)?.src.split('/').pop() ?? '',
+    at: new Date().toISOString(),
+  };
+  try {
+    await api('/api/bugs', { method: 'POST', json: { kind: 'exp', note, info, image } });
+    return true;
+  } catch { return false; }
 }

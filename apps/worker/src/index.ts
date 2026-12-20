@@ -116,8 +116,30 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return json({ ok: await inviteUsable(env, code), code });
   }
 
+  // Problem reports for the developer, with a key whose fingerprint the admin set (never the key itself).
+  if (path === '/api/bugs/export' && req.method === 'GET') {
+    const key = req.headers.get('x-dev-key') ?? '';
+    const want = await env.DB.prepare("SELECT v FROM settings WHERE k = 'dev_key_hash'").first<{ v: string }>().catch(() => null);
+    if (!want?.v || key.length < 32 || (await sha256hex(key)) !== want.v) return errorJson(403, 'bad_key');
+    return json(await bugExport(env, url));
+  }
+
   const me = await currentUser(env, req);
   if (!me) return errorJson(401, 'signed_out');
+
+  if (path === '/api/bugs' && req.method === 'POST') {
+    // A player's problem report: at most 10 a day each.
+    const b = await body<{ kind: string; note?: string; info: unknown; image?: string }>(req);
+    const info = JSON.stringify(b?.info ?? {});
+    const image = typeof b?.image === 'string' && /^data:image\/(png|jpeg);base64,/.test(b.image) && b.image.length <= 1_600_000 ? b.image : null;
+    if (!b || !/^[a-z]{2,16}$/.test(b.kind ?? '') || info.length > 20_000) return errorJson(400, 'bad_input');
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM bug_reports WHERE user_id = ? AND created_at > ?').bind(me.id, Date.now() - 86_400_000).first<{ n: number }>();
+    if ((n?.n ?? 0) >= 10) return errorJson(429, 'rate_limited');
+    const id = randomId(10);
+    await env.DB.prepare('INSERT INTO bug_reports (id, user_id, ign, created_at, kind, note, info, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, me.id, me.ign ?? null, Date.now(), b.kind, clean(b.note ?? '', 1000), info, image).run();
+    return json({ ok: true, id });
+  }
 
   if (path === '/api/me' && req.method === 'GET') {
     // Note the visit for the admin's player list, at most once an hour.
@@ -286,6 +308,37 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       const id = await post(env, st.channelId, { content: 'Training Queue bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
       return id ? json({ ok: true }) : errorJson(502, 'discord_error');
     }
+    // ----- problem reports -----
+    if (path === '/api/admin/bugs' && req.method === 'GET') {
+      const rows = await env.DB.prepare('SELECT id, ign, created_at AS createdAt, kind, note, info, image IS NOT NULL AS hasImage FROM bug_reports ORDER BY created_at DESC LIMIT 100').all();
+      return json(rows.results);
+    }
+    if (path === '/api/admin/bugs/export' && req.method === 'GET') {
+      return new Response(JSON.stringify(await bugExport(env, url)), { headers: { 'content-type': 'application/json', 'content-disposition': `attachment; filename="problem-reports-${new Date().toISOString().slice(0, 10)}.json"` } });
+    }
+    const bugImg = path.match(/^\/api\/admin\/bugs\/([a-z0-9]{6,16})\/image$/);
+    if (bugImg && req.method === 'GET') {
+      const r = await env.DB.prepare('SELECT image FROM bug_reports WHERE id = ?').bind(bugImg[1]).first<{ image: string | null }>();
+      const m = r?.image?.match(/^data:(image\/(?:png|jpeg));base64,(.*)$/);
+      if (!m) return new Response('not found', { status: 404 });
+      return new Response(Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)), { headers: { 'content-type': m[1], 'cache-control': 'private, max-age=3600' } });
+    }
+    const bugDel = path.match(/^\/api\/admin\/bugs\/([a-z0-9]{6,16})$/);
+    if (bugDel && req.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM bug_reports WHERE id = ?').bind(bugDel[1]).run();
+      return json({ ok: true });
+    }
+    if (path === '/api/admin/dev-key' && (req.method === 'GET' || req.method === 'PUT')) {
+      // Only a fingerprint (SHA-256) of the developer's key is stored here.
+      if (req.method === 'PUT') {
+        const b = await body<{ hash: string }>(req);
+        const h = (b?.hash ?? '').trim().toLowerCase();
+        if (h && !/^[0-9a-f]{64}$/.test(h)) return errorJson(400, 'bad_input');
+        await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('dev_key_hash', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(h).run();
+      }
+      const r = await env.DB.prepare("SELECT v FROM settings WHERE k = 'dev_key_hash'").first<{ v: string }>().catch(() => null);
+      return json({ set: !!r?.v });
+    }
     if (path === '/api/admin/signup' && (req.method === 'GET' || req.method === 'PUT')) {
       if (req.method === 'PUT') {
         const b = await body<{ open: boolean }>(req);
@@ -422,4 +475,16 @@ async function wsRoutes(env: Env, req: Request, path: string): Promise<Response>
     return fwd(env.QUEUE.get(env.QUEUE.idFromName(queueId)), { 'x-subscriber': sub ? '1' : '0', 'x-client': client });
   }
   return errorJson(404, 'not_found');
+}
+
+async function sha256hex(s: string): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Problem reports with their pictures (newest first; ?since=<ms> for only newer ones). */
+async function bugExport(env: Env, url: URL) {
+  const since = Number(url.searchParams.get('since') ?? 0) || 0;
+  const rows = await env.DB.prepare('SELECT id, ign, created_at AS createdAt, kind, note, info, image FROM bug_reports WHERE created_at > ? ORDER BY created_at DESC LIMIT 50').bind(since).all<{ info: string }>();
+  return rows.results.map((r) => ({ ...r, info: JSON.parse(r.info) }));
 }

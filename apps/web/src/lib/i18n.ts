@@ -27,6 +27,14 @@ export function setLang(l: Lang) {
 
 const VI: Record<string, string> = {
   // EXP sharing
+  "Report a problem": "Báo lỗi",
+  "Report a problem with EXP reading": "Báo lỗi đọc EXP",
+  "Sends a picture of the bottom of your game window (the status bar, maybe chat above it), what the overlay read, and your window size and browser.": "Gửi hình phần dưới cửa sổ game (thanh trạng thái, có thể cả khung chat), những gì overlay đọc được, kích thước cửa sổ và trình duyệt.",
+  "What went wrong? (optional)": "Lỗi là gì? (không bắt buộc)",
+  "Send report": "Gửi báo lỗi",
+  "Sending…": "Đang gửi…",
+  "Thanks! Report sent.": "Cảm ơn! Đã gửi báo lỗi.",
+  "Couldn’t send the report. Try again in a moment.": "Không gửi được. Hãy thử lại sau.",
   "On a Mac, play the game in a window, not full screen (the green button): the overlay can’t show over full-screen apps.": "Trên Mac, hãy chơi game ở chế độ cửa sổ, không toàn màn hình (nút màu xanh lá): overlay không hiện được trên ứng dụng toàn màn hình.",
   "Safari can’t keep this on top of the game. Open the site in Chrome or Edge.": "Safari không giữ được cửa sổ này nằm trên game. Hãy mở trang bằng Chrome hoặc Edge.",
   "This browser can’t keep this on top of the game. Open the site in Chrome or Edge.": "Trình duyệt này không giữ được cửa sổ này nằm trên game. Hãy mở trang bằng Chrome hoặc Edge.",

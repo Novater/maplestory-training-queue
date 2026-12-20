@@ -6,7 +6,7 @@ import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
 import { learnLevel } from '../lib/expRead';
 import { loadSettings } from '../lib/platform';
-import { canShareScreen, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -120,11 +120,13 @@ export function MyExp({ eid }: { eid: string }) {
       {expNote.value && st !== 'lost' && !expBlank.value && <p class="small xp-warn">{`Not shown yet: ${expNote.value}.`}</p>}
       <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={() => { expPeekOn.value = !expPeekOn.value; }}>{expPeekOn.value ? 'Hide what it sees' : 'What the overlay sees'}</button> · <button class="linkish" type="button" title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button> · <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>
       {expPeekOn.value && <ExpPeek />}
+      <ExpReport />
     </>
   );
   return (
     <>
       {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`}</div>}
+      {st === 'lost' && <ExpReport />}
       {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
       <button class="toggle-row xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span class="grow" style={{ textAlign: 'left' }}><span class="lvb">{`Lv ${r.lv}`}</span> {`${pctText(r.pct)} · ${r.rate === null ? 'measuring…' : fmtRate(r.rate)}`}</span>
@@ -147,6 +149,7 @@ function Session({ r }: { r: ExpView }) {
       </div>
       {m && m.spark.length > 2 && <Spark pts={m.spark} />}
       <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button></div>
+      <ExpReport />
     </div>
   );
 }
@@ -199,6 +202,30 @@ function ExpPeek() {
       <p class="small muted">The bar should be along the bottom of this picture. If it shows something else, Stop and share the game window itself. This picture stays on your computer.</p>
       <button class="b b--acc" type="button" onClick={() => { void reshareExp(); }}>Share again (pick the window)</button>
       <button class="linkish" type="button" onClick={saveExpPicture} title="Saves the exact picture the reader got, full size, to your computer (to send if it can't read it)">Save this picture</button>
+    </div>
+  );
+}
+
+/** "Report a problem": one tap sends the picture and everything the reader saw to the developer. */
+export function ExpReport() {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) return <button class="linkish xp-report" type="button" onClick={() => setOpen(true)}>Report a problem</button>;
+  return (
+    <div class="xp-card">
+      <b>Report a problem with EXP reading</b>
+      <p class="small muted">Sends a picture of the bottom of your game window (the status bar, maybe chat above it), what the overlay read, and your window size and browser.</p>
+      <textarea class="xp-note" rows={2} maxLength={1000} placeholder="What went wrong? (optional)" value={note} onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)} />
+      <div style={{ display: 'flex', gap: '6px' }}>
+        <button class="b b--acc" type="button" disabled={busy} style={{ flex: 1 }} onClick={async () => {
+          setBusy(true);
+          const ok = await sendExpReport(note.trim());
+          setBusy(false);
+          if (ok) { setOpen(false); setNote(''); toast('Thanks! Report sent.'); } else toast('Couldn’t send the report. Try again in a moment.');
+        }}>{busy ? 'Sending…' : 'Send report'}</button>
+        <button class="b b--out" type="button" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
     </div>
   );
 }

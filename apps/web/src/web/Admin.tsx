@@ -27,6 +27,7 @@ export function Admin() {
   return (
     <div class="page">
       <OpenSignup />
+      <ProblemReports />
       <div class="lobby-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <div class="card">
           <div class="card__head"><h2>Invite codes</h2></div>
@@ -291,6 +292,56 @@ function OpenSignup() {
     <div class="card card__pad" style={{ marginBottom: '24px' }}>
       <label class="radio-row"><input type="checkbox" checked={open} onChange={() => void set(!open)} />
         <span><span style={{ display: 'block' }}>Open sign-up</span><span class="small muted">Anyone you share the site or Discord with can join with just their IGN, no code. Turn off to require invite codes again.</span></span></label>
+    </div>
+  );
+}
+
+type Report = { id: string; ign: string | null; createdAt: number; kind: string; note: string | null; info: string; hasImage: number };
+/** Problem reports players sent from the overlay ("Report a problem"). */
+function ProblemReports() {
+  const [rows, setRows] = useState<Report[] | null>(null);
+  const [devSet, setDevSet] = useState<boolean | null>(null);
+  const [fp, setFp] = useState('');
+  const load = () => void api<Report[]>('/api/admin/bugs').then(setRows).catch(() => setRows([]));
+  useEffect(() => { load(); void api<{ set: boolean }>('/api/admin/dev-key').then((r) => setDevSet(r.set)).catch(() => undefined); }, []);
+  const del = async (id: string) => { try { await api(`/api/admin/bugs/${id}`, { method: 'DELETE' }); load(); } catch (e) { toast(errText(e)); } };
+  const saveFp = async (h: string) => {
+    try { setDevSet((await api<{ set: boolean }>('/api/admin/dev-key', { method: 'PUT', json: { hash: h } })).set); setFp(''); toast(h ? 'Developer access on.' : 'Developer access off.'); }
+    catch (e) { toast(errText(e)); }
+  };
+  if (!rows) return null;
+  return (
+    <div class="card" style={{ marginBottom: '24px' }}>
+      <div class="card__head"><h2>Problem reports</h2><span class="small muted">{rows.length ? `${rows.length} report${rows.length === 1 ? '' : 's'}` : 'None yet'}</span></div>
+      <div class="card__pad stack" style={{ gap: '10px', paddingTop: 0 }}>
+        <p class="small muted">Sent by players from the overlay (Report a problem). To have them looked at, download them and drop the file in the chat with Claude.</p>
+        {rows.length > 0 && <div><Button kind="outlined" icon="down" onClick={() => { location.href = "/api/admin/bugs/export"; }}>Download all reports</Button></div>}
+        {rows.map((r) => {
+          let i: Record<string, unknown> = {};
+          try { i = JSON.parse(r.info); } catch { /* old */ }
+          const d = (i.diag ?? {}) as { read?: { lv?: string[]; exp?: string[]; pct?: string[] } };
+          return (
+            <div class="row" style={{ alignItems: 'flex-start', gap: '10px', borderTop: '1px solid rgba(0,0,0,.08)', paddingTop: '8px' }}>
+              {r.hasImage ? <a href={`/api/admin/bugs/${r.id}/image`} target="_blank" rel="noopener"><img src={`/api/admin/bugs/${r.id}/image`} alt="What the reader saw" style={{ width: '220px', maxHeight: '90px', objectFit: 'cover', objectPosition: 'bottom', border: '1px solid #ccc', borderRadius: '4px' }} /></a> : null}
+              <div class="grow small">
+                <b>{r.ign ?? 'someone'}</b> · {clockTime(r.createdAt)} · {String(i.frame ?? '')} · {String(i.state ?? '')}
+                {r.note && <div>“{r.note}”</div>}
+                <div class="muted">{`Read: Lv ${d.read?.lv?.[0] ?? '?'} · ${d.read?.exp?.[0] ?? '(no number)'} · ${d.read?.pct?.[0] ?? '?'}%`}{i.why ? ` · ${String(i.why)}` : ''}{i.serverNote ? ` · server: ${String(i.serverNote)}` : ''}</div>
+              </div>
+              <IconButton icon="close" label="Delete this report" small onClick={() => void del(r.id)} />
+            </div>
+          );
+        })}
+        <details>
+          <summary class="small">Developer access {devSet ? '(on)' : '(off)'}</summary>
+          <p class="small muted">Lets a developer fetch reports directly with their own key. Paste the key’s fingerprint (never the key itself) that they give you.</p>
+          <div class="row" style={{ gap: '6px' }}>
+            <TextField label="Key fingerprint" value={fp} onInput={setFp} />
+            <Button kind="outlined" disabled={!/^[0-9a-fA-F]{64}$/.test(fp.trim())} onClick={() => void saveFp(fp.trim())}>Save</Button>
+            {devSet && <Button kind="text" onClick={() => void saveFp('')}>Turn off</Button>}
+          </div>
+        </details>
+      </div>
     </div>
   );
 }

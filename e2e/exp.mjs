@@ -111,6 +111,28 @@ await A.locator('.xp-mine').click();
 check(/last 10 min/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });
 
+// "Report a problem" from the overlay: picture + everything the reader saw, to the admin.
+await A.locator('.xp-card').getByRole('button', { name: 'Report a problem' }).click();
+await A.getByPlaceholder('What went wrong? (optional)').fill('test report: level looks fine');
+await A.getByRole('button', { name: 'Send report' }).click();
+await A.getByText('Thanks! Report sent.').waitFor({ timeout: 8000 }).catch(() => {});
+check(await A.getByText('Thanks! Report sent.').isVisible(), 'Report a problem sends from the overlay');
+const reps = await L.evaluate(async () => (await fetch('/api/admin/bugs')).json());
+const rep = reps[0] ?? {};
+const ri = JSON.parse(rep.info ?? '{}');
+check(rep.hasImage && rep.note === 'test report: level looks fine' && ri.diag?.read?.lv?.[0] === '72' && ri.frame === '800x600' && ri.reader?.scale > 0 && ri.row?.lv === 72, 'the admin gets the picture, the note, what was read, the reader’s measurements and the server’s row', JSON.stringify({ hasImage: rep.hasImage, note: rep.note, read: ri.diag?.read, frame: ri.frame, reader: ri.reader, row: ri.row }).slice(0, 400));
+const img = await L.evaluate(async (id) => { const r = await fetch(`/api/admin/bugs/${id}/image`); return [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]; }, rep.id);
+check(img[0] === 200 && /image\/(png|jpeg)/.test(img[1]) && img[2] > 10_000, 'the picture opens (the bottom of the game window)', JSON.stringify(img));
+const dl = await L.evaluate(async () => { const r = await fetch('/api/admin/bugs/export'); return [r.headers.get('content-disposition'), (await r.json()).length]; });
+check(/attachment/.test(dl[0] ?? '') && dl[1] === 1, 'Download all reports gives a file with the report', JSON.stringify(dl));
+// Developer access: only the key's fingerprint is stored; the key fetches reports.
+const devKey = 'k' + 'x'.repeat(40) + Date.now();
+const fp = (await import('node:crypto')).createHash('sha256').update(devKey).digest('hex');
+await L.evaluate(async (h) => fetch('/api/admin/dev-key', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash: h }) }), fp);
+const viaKey = await (await fetch(BASE + '/api/bugs/export', { headers: { 'x-dev-key': devKey } })).json();
+const noKey = await fetch(BASE + '/api/bugs/export', { headers: { 'x-dev-key': 'wrong'.repeat(10) } });
+check(Array.isArray(viaKey) && viaKey[0]?.image?.startsWith('data:image/') && noKey.status === 403, 'a developer key (stored only as a fingerprint) can fetch reports; a wrong key can’t', String(noKey.status));
+
 // Full-screen mode: the picture goes black. The overlay says why and offers Share again.
 await A.evaluate(() => { window.__black = true; });
 await A.getByText(/black or frozen/).first().waitFor({ timeout: 30000 }).catch(() => {});

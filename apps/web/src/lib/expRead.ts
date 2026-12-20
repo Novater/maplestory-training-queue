@@ -236,6 +236,8 @@ const TEXT_ROWS = 9; // 7 rows of digits, one above for safety, one below for th
  */
 /** Why the last read found nothing (for the "what the overlay sees" view). */
 export let why = '';
+/** The last read's measurements, for problem reports. */
+export const lastInfo: { scale?: number; blurry?: boolean; rows?: number; pairs?: string; level?: string[]; levelBoxes?: number } = {};
 
 export function readBar(img: Img, hint?: BarSpot | null): { read: RawRead; spot: BarSpot } | null {
   const tryIn = (y0: number, y1: number, x0: number, x1: number) => {
@@ -243,6 +245,7 @@ export function readBar(img: Img, hint?: BarSpot | null): { read: RawRead; spot:
     const pad = 60;
     const found = stems(img, Math.max(0, y0 - pad), Math.min(img.height, y1), Math.max(0, x0), Math.min(img.width, x1)).filter((st) => st.bot >= y0);
     const rows = bracketRows(found);
+    lastInfo.rows = rows.length;
     if (!rows.length) { why ||= 'no green brackets'; return null; }
     for (const row of rows) { const r = readRow(img, row); if (r) { why = ''; return r; } }
     return null;
@@ -302,6 +305,8 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
     if (Math.abs(s1 - s) / s < 0.3) s = s1;
   }
   blurry = Math.abs(s - Math.round(s)) > 0.05;
+  lastInfo.scale = Math.round(s * 1000) / 1000; lastInfo.blurry = blurry;
+  lastInfo.pairs = pairs.map((p) => `${p.a.x}-${p.b.x}@${p.a.top}-${p.a.bot}`).join(' ');
   const y0 = top - s; // one native row above
   const readText = (xa: number, xb: number) => {
     const cols = Math.max(1, Math.round((xb - xa) / s));
@@ -397,6 +402,7 @@ function readLevel(img: Img, top: number, bot: number, s: number, xMax: number):
     while (x < boxCols.length && boxCols[x]) x++;
     if (x - a >= 6 * s && x - a <= 16 * s) boxes.push([a, x - 1]);
   }
+  lastInfo.levelBoxes = boxes.length;
   if (!boxes.length || boxes.length > 3) return [];
   const per: Guess[][] = [];
   const seen: Glyph[] = [];
