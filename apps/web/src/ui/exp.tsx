@@ -3,7 +3,8 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ExpView } from '@tq/protocol';
-import { expDone, expRows, toast } from '../lib/store';
+import { expDone, expNote, expRows, toast } from '../lib/store';
+import { learnLevel } from '../lib/expRead';
 import { canShareScreen, expDiag, expPeek, expPeekOn, expShare, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
@@ -85,6 +86,8 @@ export function MyExp({ eid }: { eid: string }) {
     }
     if (st === 'off') wasOn.current = false;
   }, [!!r, st]);
+  // Each level the server confirms teaches the reader those level digits.
+  useEffect(() => { if (r && st !== 'off') learnLevel(r.lv); }, [r?.lv, st]);
   if (!canShareScreen()) return null;
   if (st === 'off' || st === 'denied') {
     if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>Share my EXP with the party</button>;
@@ -106,6 +109,7 @@ export function MyExp({ eid }: { eid: string }) {
   );
   if (!r) return (
     <>
+      {expNote.value && st !== 'lost' && <p class="small xp-warn">{`Not shown yet: ${expNote.value}.`}</p>}
       <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={() => { expPeekOn.value = !expPeekOn.value; }}>{expPeekOn.value ? 'Hide what it sees' : 'What the overlay sees'}</button> · <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>
       {expPeekOn.value && <ExpPeek />}
     </>
@@ -183,7 +187,7 @@ function ExpPeek() {
       <p class="small">Window: {d?.size ?? '…'} · read {d?.reads ?? 0} times · sent {d?.sent ?? 0}</p>
       {d?.why ? <p class="small xp-warn">{`Not found: ${d.why}.`}</p> : null}
       {rd ? <p class="small">{`Read: Lv ${rd.lv[0] ?? '?'} · ${rd.exp[0] ?? '(no number)'} · ${rd.pct[0] ?? '?'}%`}</p> : null}
-      {rd && (d?.sent ?? 0) > 2 ? <p class="small muted">The server hasn’t accepted these readings yet. If the level or numbers above look wrong, that’s why.</p> : null}
+      {rd && expNote.value ? <p class="small">{`Server: ${expNote.value}.`}</p> : null}
       <p class="small muted">The bar should be along the bottom of this picture. If it shows something else, Stop and share the game window itself. This picture stays on your computer.</p>
     </div>
   );

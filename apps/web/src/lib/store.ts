@@ -191,6 +191,8 @@ export const queueGone = signal(false);
 export const expRows = signal<Record<string, ExpView>>({});
 /** Your session summary, when you leave the party while sharing EXP. */
 export const expDone = signal<ExpSummary | null>(null);
+/** From the server: why your EXP readings aren't shown yet. */
+export const expNote = signal('');
 let sync: QueueSync | null = null;
 /** This page is the overlay (browser overlay window or desktop app). */
 const inOverlay = isTauri || /\/overlay(\.html)?$/.test(location.pathname);
@@ -239,6 +241,7 @@ export function openQueue(id: string) {
         return;
       }
       if (msg.t === 'exp_done') { expDone.value = msg.sum; return; }
+      if (msg.t === 'exp_note') { expNote.value = msg.why; return; }
       const r = s.receive(msg);
       if (r.resync) { live.send({ t: 'sync' }); return; }
       if (r.rejected) toast(ERROR_TEXT[r.rejected as ErrorCode] ?? 'That didn’t work.');

@@ -90,6 +90,8 @@ export type ServerMsg =
   | { t: 'exp'; rows: Record<string, ExpView | null>; full?: true }
   /** Your session summary, when you leave the party. */
   | { t: 'exp_done'; sum: ExpSummary }
+  /** To the player sharing: why their readings aren't shown yet ('' once they are). */
+  | { t: 'exp_note'; why: string }
   | { t: 'gone' };
 
 /** Lobby object → client. */

@@ -169,3 +169,20 @@ describe('unclear digits with only the percentage', () => {
     expect(expView(t, 6000, false)!.lv).toBe(70);
   });
 });
+
+describe('level digits the reader doesn’t know yet', () => {
+  it('a partly read level ("7?") plus number and % finds the level', () => {
+    // 1,256 is 0.05% at both 72 and 73; "7?" alone can't say which, but at 50% only one fits.
+    expect(resolveRead(R('7?', '1,147,608', '50.00'))?.lv).toBe(72);
+    const why = { text: '' };
+    expect(resolveRead(R('7?', '1,256', '0.05'), null, why)).toBeNull();
+    expect(why.text).toMatch(/level digits/);
+  });
+  it('says why a reading was rejected', () => {
+    const t = newTrack(0);
+    trackRead(t, R('72', '9,999', '0.05'), 0);
+    expect(t.why).toMatch(/don’t agree/);
+    trackRead(t, R('72', '1,256', '0.05'), 2000);
+    expect(t.why).toMatch(/second reading/);
+  });
+});

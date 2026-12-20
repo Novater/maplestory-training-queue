@@ -51,12 +51,16 @@ const shownPct = (exp: number, lv: number) => Math.floor((exp * 10000) / TABLE[l
  * screen, number ÷ level-table must give the displayed percentage; that also confirms (or
  * works out) the level. With only the percentage, the level has to be read.
  */
-export function resolveRead(raw: RawRead, near?: Reading | null): Reading | null {
+export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: string }): Reading | null {
   const take = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string' && x.length <= 16).slice(0, 6) : []);
-  let lvs = take(raw?.lv).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 99);
+  // Level text may have "?" for a digit the reader didn't recognise: "7?" means 70–79.
+  const pats = take(raw?.lv).filter((x) => /^[\d?]{1,2}$/.test(x));
+  const fitsPat = (lv: number) => !pats.length || pats.some((p) => p.length === String(lv).length && [...p].every((ch, i) => ch === '?' || ch === String(lv)[i]));
+  let lvs = pats.filter((x) => !x.includes('?')).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 99);
   const exps = take(raw?.exp).map(digits).filter((n) => Number.isFinite(n) && n >= 0);
   const pcts = take(raw?.pct).map(parsePct).filter((n): n is number => n !== null);
-  if (!pcts.length) return null;
+  const fail = (w: string) => { if (why) why.text = w; return null; };
+  if (!pcts.length) return fail('no EXP % was read');
   for (const p of pcts) {
     for (const e of exps) {
       for (const lv of lvs) if (e < TABLE[lv] && shownPct(e, lv) === p) return { lv, exp: e, exact: true };
@@ -66,18 +70,29 @@ export function resolveRead(raw: RawRead, near?: Reading | null): Reading | null
   for (const p of pcts) {
     for (const e of exps) {
       const fit = [];
-      for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && shownPct(e, lv) === p) fit.push(lv);
+      for (let lv = 1; lv <= 99; lv++) if (fitsPat(lv) && e < TABLE[lv] && shownPct(e, lv) === p) fit.push(lv);
+      // Level digits misread outright: any level, as long as only one fits.
+      if (!fit.length) for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && shownPct(e, lv) === p) fit.push(lv);
       if (fit.length === 1 && (p > 0 || e > 0)) return { lv: fit[0], exp: e, exact: true };
       // Several levels fit a small number: the one we already know wins.
       if (near && fit.includes(near.lv)) return { lv: near.lv, exp: e, exact: true };
       if (near && fit.includes(near.lv + 1)) return { lv: near.lv + 1, exp: e, exact: true };
     }
   }
-  if (exps.length) return null; // a number was read but nothing agreed: a misread
+  if (exps.length) {
+    // A number was read but nothing agreed: a misread, or a level that's not clear yet.
+    const anyFit = exps.some((e) => pcts.some((p) => { for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && shownPct(e, lv) === p) return true; return false; }));
+    return fail(anyFit ? 'the level digits can’t be read yet and the EXP fits more than one level' : `the EXP number and % don’t agree for ${lvs.length ? `Lv ${lvs[0]}` : 'any level'} (a misread)`);
+  }
   // Only the percentage. The level comes from the screen, or from what we knew a moment ago
   // (a big drop in the percentage then means a level-up).
   if (!lvs.length && near) lvs = [near.lv];
-  if (!lvs.length) return null;
+  if (!lvs.length) {
+    // Only the percentage and a partly read level: fine if just one level fits the pattern.
+    const only = pats.length ? Array.from({ length: 99 }, (_, i) => i + 1).filter(fitsPat) : [];
+    if (only.length === 1) lvs = only;
+    else return fail('the level digits can’t be read yet, and the EXP number is hidden');
+  }
   const options: Reading[] = [];
   for (const p of pcts) {
     if (p >= 10000) continue;
@@ -113,6 +128,8 @@ export interface ExpTrack {
   sparkAt: number;
   levelUpAt: number | null;
   death: { at: number; lostPct: number } | null;
+  /** Why nothing is shown yet (for the player's own "What the overlay sees"). */
+  why?: string;
 }
 
 export const EXP_WINDOW_MS = 10 * 60_000;
@@ -145,8 +162,10 @@ export function trackRead(t: ExpTrack, raw: RawRead | null, now: number): boolea
   t.lastMsg = now;
   const wasLost = t.lost;
   t.lost = false;
-  const r = raw ? resolveRead(raw, t.cur ?? t.pending) : null;
-  if (!r) return wasLost;
+  const why = { text: '' };
+  const r = raw ? resolveRead(raw, t.cur ?? t.pending, why) : null;
+  if (!r) { t.why = raw ? why.text : ''; return wasLost; }
+  t.why = '';
   const at = { ...r, at: now };
   if (!t.cur) {
     // Nothing shown yet: wait for a second reading that carries on from the first.
@@ -158,6 +177,7 @@ export function trackRead(t: ExpTrack, raw: RawRead | null, now: number): boolea
       return true;
     }
     t.pending = at;
+    t.why = 'waiting for a second reading to confirm';
     return wasLost;
   }
   let s = step(t.cur, r);

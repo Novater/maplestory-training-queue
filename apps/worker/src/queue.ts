@@ -81,6 +81,7 @@ export class QueueObject extends DurableObject<Env> {
   private expSweep: ReturnType<typeof setTimeout> | null = null;
   private expLast = new Map<WebSocket, number>();
   private expQuiet = new Set<string>();
+  private expWhy = new Map<WebSocket, string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -412,6 +413,9 @@ export class QueueObject extends DurableObject<Env> {
     if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
     else changed = trackRead(t, msg.r ?? null, now);
     if (changed) this.expMark(e.id);
+    // Tell the player why nothing shows yet (or that it's fine now), when that changes.
+    const why = t.cur && !t.why?.startsWith('the EXP number') ? '' : t.why ?? '';
+    if (this.expWhy.get(ws) !== why) { this.expWhy.set(ws, why); this.send(ws, { t: 'exp_note', why }); }
     // Saved every 30 s, and at once on level-ups and deaths.
     const big = !was || was.lv !== t.cur?.lv || was.d !== t.death?.at;
     if (big || now - (this.expSaved.get(e.id) ?? 0) > 30_000) this.expSave(e.id);
@@ -476,6 +480,7 @@ export class QueueObject extends DurableObject<Env> {
 
   async webSocketClose(ws: WebSocket) {
     this.expLast.delete(ws);
+    this.expWhy.delete(ws);
     this.rate.delete(ws);
     if (this.state) this.broadcast(this.state, this.state, Date.now(), this.subscribers, this.presence(), ws);
   }

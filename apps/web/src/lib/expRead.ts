@@ -372,6 +372,7 @@ function readLevel(img: Img, top: number, bot: number, s: number, xMax: number):
   }
   if (!boxes.length || boxes.length > 3) return [];
   const per: Guess[][] = [];
+  const seen: Glyph[] = [];
   for (const [a, b] of boxes) {
     // The box's top and bottom, then the white digit inside it on the native grid.
     let t = yb, u = ya;
@@ -388,9 +389,37 @@ function readLevel(img: Img, top: number, bot: number, s: number, xMax: number):
     const r1 = lines.length - 1 - [...lines].reverse().findIndex(on);
     if (r0 < 0) return [];
     if (dumping) { dumping.level.push(asText(lines.slice(r0, r1 + 1))); continue; }
-    per.push(match(lines.slice(r0, r1 + 1), LEVEL_GLYPHS));
+    const digit = lines.slice(r0, r1 + 1);
+    seen.push(digit);
+    per.push(match(digit, levelFont()));
   }
-  // Level digits not learned yet score badly: send nothing rather than a guess.
-  if (per.some((g) => g[0].d > 8)) return [];
-  return candidates(per);
+  lastLevel = seen;
+  // A digit we haven't learned yet scores badly: send "?" for it, never a guess.
+  return candidates(per.map((g) => (g[0] && g[0].d <= 8 ? g : [{ ch: '?', d: 0 }])));
+}
+
+// ---- level digits learned on this computer ----
+// The server works out the level from the EXP number when the digits aren't known yet. Once
+// it has, the shapes of those digits are kept here, so later readings (even with the EXP
+// number hidden) can read the level too.
+let lastLevel: Glyph[] = [];
+const LEARN_KEY = 'tq.lvGlyphs';
+let learned: Record<string, string[]> | null = null;
+function levelFont(): Record<string, string[]> {
+  if (!learned) { try { learned = JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}'); } catch { learned = {}; } }
+  return { ...learned, ...LEVEL_GLYPHS };
+}
+/** The server confirmed this level for the last reading: remember any digit shapes we didn't know. */
+export function learnLevel(lv: number) {
+  const digits = String(lv);
+  if (lastLevel.length !== digits.length) return;
+  const font = levelFont();
+  let added = false;
+  lastLevel.forEach((g, i) => {
+    const m = match(g, font)[0];
+    if (m && m.d <= 8) return; // already known
+    learned![`${digits[i]}~l${Object.keys(learned!).length}`] = asText(g);
+    added = true;
+  });
+  if (added) try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch { /* private mode */ }
 }
