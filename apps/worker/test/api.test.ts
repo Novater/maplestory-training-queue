@@ -312,7 +312,8 @@ describe('queue over WebSockets', () => {
 
     expect((await M.act({ a: 'ack' })).t).toBe('ack');
     expect((await M.act({ a: 'call_next' }))).toMatchObject({ t: 'nack', error: 'not_leader' });
-    expect((await L.act({ a: 'seat', entryId: `u:${mem.userId}` })).t).toBe('ack');
+    // Auto-seat is on by default: "On my way" already seated them, so Seat has nobody to seat.
+    expect((await L.act({ a: 'seat', entryId: `u:${mem.userId}` }))).toMatchObject({ t: 'nack', error: 'not_called' });
 
     // The member's "my queue" is known to the API for the overlay's start.
     const me = (await (await api(mem.cookie, '/api/me')).json()) as { currentQueueId: string };
