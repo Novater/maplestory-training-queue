@@ -1,0 +1,36 @@
+// On the site, "New queue" while you're in a queue: a note says which queue, with Open it.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const [LC] = process.argv.slice(2);
+const BASE = 'http://localhost:8787';
+let fails = 0;
+const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const c = await b.newContext({ viewport: { width: 1100, height: 900 } });
+await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+const L = await c.newPage();
+await L.goto(BASE + '/overlay');
+await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
+await L.getByLabel('Your code').fill(LC);
+await L.getByRole('button', { name: 'Sign in', exact: true }).click();
+const s = L.getByRole('button', { name: 'I’ve saved it' });
+if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
+await L.getByLabel('IGN', { exact: true }).fill('Leaddo');
+await L.getByRole('button', { name: 'Save and find a queue' }).click();
+await L.getByText(/Not in a queue/).waitFor();
+await L.getByRole('button', { name: 'New queue' }).click();
+await L.locator('.dlg select').nth(1).selectOption('7');
+await L.locator('.dlg__actions button').last().click();
+await L.getByText('Waiting line', { exact: true }).first().waitFor();
+await L.goto(BASE + '/queues');
+await L.getByRole('button', { name: 'Skip' }).click({ timeout: 4000 }).catch(() => {}); // the first-visit walkthrough
+await L.getByText('Hold a spot?').waitFor();
+await L.waitForTimeout(1000);
+const card = L.locator('.card', { hasText: 'Hold a spot?' });
+check(/You’re in .*Ch 7 \(you lead it\)\. Close or leave it to open a new one\./.test(await card.innerText()), 'instead of a greyed-out New queue, it says which queue you’re in', await card.innerText());
+await card.getByRole('button', { name: 'Open it' }).click();
+await L.waitForTimeout(800);
+check(/\/q\//.test(L.url()), 'and Open it takes you to that queue', L.url());
+await b.close();
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

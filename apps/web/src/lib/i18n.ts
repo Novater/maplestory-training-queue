@@ -27,6 +27,8 @@ export function setLang(l: Lang) {
 
 const VI: Record<string, string> = {
   // EXP sharing
+  "Close or leave it to open a new one.": "Đóng hoặc rời hàng đó để mở hàng mới.",
+  "You’re in a queue already.": "Bạn đang ở trong một hàng chờ rồi.",
   "Share again": "Chia sẻ lại",
   "Share again (pick the window)": "Chia sẻ lại (chọn cửa sổ)",
   "What the overlay sees": "Overlay đang thấy gì",
@@ -274,6 +276,10 @@ const VI: Record<string, string> = {
 // Patterns for text with names, numbers or times in it. Tried in order on the whole text, then
 // on each " · " part.
 const VI_RX: Array<[RegExp, string]> = [
+  [/^You’re in (.+) · Ch (\d+) \(you lead it\)\.$/, 'Bạn đang ở $1 · Kênh $2 (bạn là đội trưởng).'],
+  [/^You’re in (.+) · Ch (\d+)\.$/, 'Bạn đang ở $1 · Kênh $2.'],
+  [/^You still lead (.+)\. Close it first to open a new one\.$/, 'Bạn vẫn đang dẫn $1. Hãy đóng nó trước khi mở hàng mới.'],
+  [/^You’re still in (.+)\. Leave it first to open a new one\.$/, 'Bạn vẫn đang ở $1. Hãy rời nó trước khi mở hàng mới.'],
   [/^ · Lv (\d+) in (.+)$/, ' · Cấp $1 sau $2'], [/^to Lv (\d+)$/, 'đến cấp $1'], [/^in (\d+[hmd].*)$/, 'trong $1'],
   [/^−([\d.]+)% died$/, '−$1% do chết'], [/^(.+) EXP\/hr together$/, '$1 EXP/giờ cả tổ đội'], [/^Nice session, (.+)$/, 'Phiên luyện tốt lắm, $1'],
   [/^✓ Found your EXP bar · Lv (\d+) · (.+)\. Sharing with the party\.$/, '✓ Đã tìm thấy thanh EXP · Cấp $1 · $2. Đang chia sẻ với tổ đội.'],

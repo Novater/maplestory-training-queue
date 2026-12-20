@@ -46,7 +46,16 @@ export function Lobby() {
               <h2 class="section-title">Hold a spot?</h2>
               <p class="small muted">Pick a map and channel. Party spots come from the map’s preset.</p>
             </div>
-            <Button icon="plus" onClick={() => setCreating(true)} disabled={!!m.currentQueueId} title={m.currentQueueId ? 'Leave your current queue first' : undefined}>New queue</Button>
+            {m.currentQueueId ? (() => {
+              // In a queue already: say which one and how to get to it, not just a greyed-out button.
+              const q = lobby.value.get(m.currentQueueId!);
+              return (
+                <div class="stack" style={{ gap: '6px' }}>
+                  <p class="small">{q ? `You’re in ${q.mapName} · Ch ${q.channel}${q.leaderIgn === m.profile?.ign ? ' (you lead it)' : ''}.` : 'You’re in a queue already.'} Close or leave it to open a new one.</p>
+                  <Button icon="arrow" onClick={() => go(`/q/${m.currentQueueId}`)}>Open it</Button>
+                </div>
+              );
+            })() : <Button icon="plus" onClick={() => setCreating(true)}>New queue</Button>}
           </div>
           <div class="card">
             <div class="card__head"><h2>Subscribed</h2></div>

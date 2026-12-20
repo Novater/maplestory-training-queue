@@ -175,7 +175,14 @@ export async function createQueue(mapId: string, channel: number, note: string, 
     me.value = { ...me.value!, currentQueueId: r.id };
     return r.id;
   } catch (e) {
-    toast(errText(e));
+    // Blocked by another queue: say which, with a way straight to it (to close or leave it).
+    const qid = e instanceof ApiError && (e.code === 'already_leading' || e.code === 'in_another_queue') ? String(e.extra.queueId ?? '') : '';
+    if (qid) {
+      const q = lobby.value.get(qid);
+      const name = q ? `${q.mapName} · Ch ${q.channel}` : 'another queue';
+      toast(e instanceof ApiError && e.code === 'already_leading' ? `You still lead ${name}. Close it first to open a new one.` : `You’re still in ${name}. Leave it first to open a new one.`,
+        { label: 'Open it', run: () => { me.value = { ...me.value!, currentQueueId: qid }; if (!inOverlay) void import('../web/router').then((r) => r.go(`/q/${qid}`)); } }, 10_000);
+    } else toast(errText(e));
     return null;
   }
 }
