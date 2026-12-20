@@ -13,6 +13,7 @@ import {
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { expShare } from '../lib/expShare';
 import { ExpLine, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
@@ -20,6 +21,31 @@ import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDial
 const hostWin = signal<Window>(window);
 /** Already inside the always-on-top window opened from the web app. */
 let lastFit = 0;
+let fitTimer = 0;
+let setW = 0; // the width we last set (so our own resizes aren't taken as the player's)
+const MIN_W = 300, MAX_W = 560, MINI_W = 250;
+/** The overlay's width: what the player chose (or 380), or the small bar's. */
+function wantWidth(): number {
+  if (loadSettings().collapsed) return MINI_W;
+  const w = Number(localStorage.getItem('tq.ovWidth'));
+  return w >= MIN_W && w <= MAX_W ? w : 380;
+}
+/** Resize the window to the overlay: width and height together, in one call. */
+function fitWindow(el: HTMLElement | null, host: Window) {
+  if (!el) return;
+  try {
+    const w = wantWidth();
+    const mh = el.style.minHeight, ow = el.style.width;
+    el.style.minHeight = '0px'; el.style.width = `${w}px`; // measure at the width it's about to have
+    const h = Math.ceil(el.getBoundingClientRect().height) + 2;
+    el.style.minHeight = mh; el.style.width = ow;
+    const wantH = Math.min(host.screen.availHeight - 40, Math.max(el.classList.contains('ov--mini') ? 40 : 200, h));
+    if (Math.abs(host.innerHeight - wantH) <= 24 && Math.abs(host.innerWidth - w) <= 4) return;
+    lastFit = Date.now();
+    setW = w;
+    host.resizeTo(w + (host.outerWidth - host.innerWidth), wantH + (host.outerHeight - host.innerHeight));
+  } catch { /* a normal tab can't be resized */ }
+}
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
@@ -31,25 +57,23 @@ export function Overlay() {
   const panel = useRef<HTMLDivElement>(null);
   const update = (p: Partial<typeof settings>) => { const n = { ...settings, ...p }; setSettings(n); saveSettings(n); };
   const leading = shown.value?.role === 'leader';
-  // Fit the pop-out window to its content after each click or key (resizing needs a user action).
+  // Fit the pop-out window to the overlay after each click or key (resizing needs a user action):
+  // width from the saved width (or the small bar's), height from the content. One resize call per
+  // action, since the always-on-top window allows only one.
   useEffect(() => {
     if (isTauri) return;
-    const fit = () => window.setTimeout(() => {
-      const el = panel.current;
-      if (!el || Date.now() - lastFit < 500) return; // collapse/expand just resized
-      const host = inPip ? window.parent : window;
-      try {
-        const mh = el.style.minHeight;
-        el.style.minHeight = '0px'; // measure the content, not the window (pip sets min-height: 100vh)
-        const h = Math.ceil(el.getBoundingClientRect().height) + 2;
-        el.style.minHeight = mh;
-        const want = Math.min(host.screen.availHeight - 40, Math.max(el.classList.contains('ov--mini') ? 40 : 200, h));
-        if (Math.abs(host.innerHeight - want) > 24) host.resizeTo(host.outerWidth, want + (host.outerHeight - host.innerHeight));
-      } catch { /* not allowed here (a normal tab) */ }
-    }, 80);
+    const host = inPip ? window.parent : window;
+    const fit = () => { if (fitTimer) clearTimeout(fitTimer); fitTimer = window.setTimeout(() => fitWindow(panel.current, host), 60); };
+    // A width the player drags to (not one we set) becomes their width.
+    const onResize = () => {
+      const w = host.innerWidth;
+      if (Math.abs(w - setW) <= 4 || loadSettings().collapsed || expShare.value === 'picking') return; // ours, or the browser's share box
+      if (w >= MIN_W && w <= MAX_W) try { localStorage.setItem('tq.ovWidth', String(w)); } catch { /* private mode */ }
+    };
     document.addEventListener('pointerup', fit, true);
     document.addEventListener('keyup', fit, true);
-    return () => { document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); };
+    host.addEventListener('resize', onResize);
+    return () => { document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); host.removeEventListener('resize', onResize); };
   }, []);
   useEffect(() => { if (leading) showKeys.value = settings.hints ?? leadSessions() <= 5; }, [leading, settings.hints]);
 
@@ -86,32 +110,8 @@ export function Overlay() {
   useHotkeys(leader?.state ?? null, dlg, setDlg);
 
   const mini = !!(settings.collapsed && m);
-  /** Fold to a one-line bar (and shrink the window), or open back up to the saved size. Runs on a click, so resizing is allowed. */
-  const toggleCollapse = (c: boolean) => {
-    update({ collapsed: c });
-    if (isTauri) return;
-    const host = inPip ? window.parent : window;
-    let w = 0;
-    try {
-      if (c) { localStorage.setItem('tq.ovWidth', String(host.innerWidth)); w = 250; }
-      else w = Number(localStorage.getItem('tq.ovWidth')) || 380;
-    } catch { w = c ? 250 : 380; }
-    // One resize for width and height together, once the new view has drawn: the pop-out
-    // window allows one resize per click, so separate width and height calls would lose the second.
-    window.setTimeout(() => {
-      const el = panel.current;
-      if (!el) return;
-      try {
-        // Measure at the width the window is about to have: a 250px-wide view wraps more and is taller.
-        const mh = el.style.minHeight, ow = el.style.width;
-        el.style.minHeight = '0px'; el.style.width = `${w}px`;
-        const h = Math.ceil(el.getBoundingClientRect().height) + 2;
-        el.style.minHeight = mh; el.style.width = ow;
-        lastFit = Date.now();
-        host.resizeTo(w + (host.outerWidth - host.innerWidth), Math.min(host.screen.availHeight - 40, h) + (host.outerHeight - host.innerHeight));
-      } catch { /* a normal tab can't be resized */ }
-    }, 30);
-  };
+  /** Fold to a one-line bar, or open back up (the window is fitted by the click that did it). */
+  const toggleCollapse = (c: boolean) => update({ collapsed: c });
 
   const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m !== null ? 'Training queue' : 'Training queue · sign in';
   return (
@@ -693,8 +693,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             <span class="r__edge r__edge--leader" />
             <div class="r__main"><div class="r__name">{!spot && <LvBadge eid={l.entry?.id} />}{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div>{!spot && <ExpLine eid={l.entry?.id} />}</div>
             {spot ? null : l.entry && <TakeSpot s={s} compact userId={l.userId} />}
-            {spot ? null : l.entry
-              ? <button class="b b--out" type="button" title="Out of the party; still runs the queue" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
+            {l.entry
+              ? <button class="b b--out" type="button" title={spot ? 'Out of the party, freeing their spot; still runs the queue' : 'Out of the party; still runs the queue'} onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
               : <button class="b b--out" type="button" title="Into the party without a spot" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })}>Join party</button>}
             {owner && l.role === 'Co-leader' && <button class="b b--out" type="button" title="Stop co-leading" onClick={() => act({ a: 'set_colead', userId: l.userId, on: false })}>Stop</button>}
           </div>
@@ -792,7 +792,6 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
               {rowLeader && (
                 <>
                   <button class="b b--out" type="button" title="Stays in the party and keeps leading; frees this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_spot', userId: h.userId!, slotId: null }); }}>Off spot</button>
-                  <button class="b b--out" type="button" title="Leaves the party and keeps leading; frees this spot" onClick={() => { setMenuFor(null); act({ a: 'leader_party', userId: h.userId!, inParty: false }); }}>Out of party</button>
                 </>
               )}
               {owner && !isLead && h.userId && !h.fill && (

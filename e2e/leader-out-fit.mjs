@@ -1,0 +1,74 @@
+// 1. A leader has one in/out-of-party button (on the Leaders row) and the party row's ⋯ only
+//    moves them off their spot. 2. The overlay window fits its width and height to the overlay:
+//    after folding to the small bar and back, and after the window was dragged wide.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const [LC] = process.argv.slice(2);
+const BASE = 'http://localhost:8787';
+let fails = 0;
+const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const c = await b.newContext({ viewport: null }); // unpinned, so the pop-up's own size is real
+await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+const opener = await c.newPage();
+await opener.goto(BASE + '/');
+// The overlay in a pop-up window (which, like the always-on-top window, can be resized by the page).
+const [L] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov', 'popup,width=700,height=700'))]);
+await L.waitForLoadState();
+await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
+await L.getByLabel('Your code').fill(LC);
+await L.getByRole('button', { name: 'Sign in', exact: true }).click();
+const s = L.getByRole('button', { name: 'I’ve saved it' });
+if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
+await L.getByLabel('IGN', { exact: true }).fill('Leaddo');
+await L.getByRole('button', { name: 'Save and find a queue' }).click();
+await L.getByText(/Not in a queue/).waitFor();
+const width = () => L.evaluate(() => window.innerWidth);
+await L.getByLabel('Search map, channel or leader').click();
+await L.waitForTimeout(400);
+check(Math.abs((await width()) - 380) <= 4, 'the first click fits the window to the overlay’s width (380)', String(await width()));
+
+await L.getByRole('button', { name: 'New queue' }).click();
+await L.locator('.dlg select').nth(1).selectOption('7');
+await L.locator('.dlg__actions button').last().click();
+await L.getByText('Waiting line', { exact: true }).first().waitFor();
+
+// Leader controls: training in a spot.
+const leadRow = L.locator('.r--leader', { hasText: 'Leaddo' }).first();
+check(await leadRow.getByRole('button', { name: 'Out', exact: true }).isVisible(), 'a leader in a spot has the Out button on the Leaders row');
+const partyRow = L.locator('.r:not(.r--leader)', { hasText: 'Leaddo' }).first();
+await partyRow.getByRole('button', { name: /More for/ }).click();
+check(await L.getByRole('button', { name: 'Off spot' }).isVisible(), 'their party row’s ⋯ has Off spot');
+check(!(await L.getByRole('button', { name: 'Out of party' }).count()), 'and no second “Out of party”');
+await L.keyboard.press('Escape');
+await leadRow.getByRole('button', { name: 'Out', exact: true }).click();
+await L.waitForTimeout(800);
+check(/running the queue/.test(await leadRow.innerText()), 'Out takes the leader out of the party (still running the queue)', await leadRow.innerText());
+check(!(await L.locator('.r:not(.r--leader)', { hasText: 'Leaddo' }).count()), 'and frees their spot');
+await leadRow.getByRole('button', { name: 'Join party' }).click();
+await L.waitForTimeout(800);
+check(/in the party, no spot/.test(await leadRow.innerText()), 'Join party brings them back without a spot', await leadRow.innerText());
+
+// Window fitting: fold to the bar and back.
+await L.getByRole('button', { name: 'Collapse overlay' }).click();
+await L.waitForTimeout(500);
+check(Math.abs((await width()) - 250) <= 4, 'folding to the small bar shrinks the window to 250 wide', String(await width()));
+await L.getByRole('button', { name: 'Expand overlay' }).click();
+await L.waitForTimeout(500);
+check(Math.abs((await width()) - 380) <= 4, 'opening it back up returns to 380 wide', String(await width()));
+// Something else widens the window (the way the share box can): the next click puts it back.
+await L.evaluate(() => { window.resizeTo(900, window.outerHeight); });
+await L.waitForTimeout(300);
+await L.evaluate(() => localStorage.setItem('tq.ovWidth', '380')); // as if that wasn't the player
+await L.getByText('Waiting line', { exact: true }).first().click();
+await L.waitForTimeout(500);
+check(Math.abs((await width()) - 380) <= 4, 'a click fits a too-wide window back to the overlay', String(await width()));
+// A width the player drags to sticks.
+await L.evaluate(() => { window.resizeTo(460 + (window.outerWidth - window.innerWidth), window.outerHeight); });
+await L.waitForTimeout(1300);
+await L.getByText('Waiting line', { exact: true }).first().click();
+await L.waitForTimeout(500);
+check(Math.abs((await width()) - 460) <= 4, 'but a width the player chose is kept', String(await width()));
+await b.close();
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

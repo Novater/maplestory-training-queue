@@ -316,10 +316,6 @@ export function CoverDialog({ entry, state, onClose, overlay }: { entry: Entry; 
 }
 
 /** The leader and co-leaders who aren't sitting in a spot (in the party without one, or outside it). */
-export function leadersOffSpot(s: QueueState) {
-  return allLeaders(s).filter((l) => !l.entry?.slotId);
-}
-
 /** The leader and every co-leader, wherever they are (in a spot, in the party without one, or outside it). */
 export function allLeaders(s: QueueState): Array<{ userId: string; ign: string; role: 'Leader' | 'Co-leader'; entry: Entry | undefined }> {
   const out: Array<{ userId: string; ign: string; role: 'Leader' | 'Co-leader'; entry: Entry | undefined }> = [];

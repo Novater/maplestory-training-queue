@@ -5,7 +5,7 @@ import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
 import { Button, CopyName, Countdown, WhisperInvite, Icon, IconButton, OverlayDot, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
-import { AddPlayerDialog, CoverDialog, TrainingPick, leadersOffSpot, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
+import { AddPlayerDialog, CoverDialog, TrainingPick, allLeaders, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 
@@ -113,19 +113,20 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <Button icon="arrow" onClick={() => callNextAndCopy()} disabled={!free || !line.length} title="Calls the next player and copies their name to whisper">Call next</Button>
               <Button kind="outlined" onClick={() => setDlg({ k: 'add' })}>Add player</Button>
             </div>
-            {leadersOffSpot(s).map((l) => {
+            {allLeaders(s).map((l) => {
               const you = l.userId === me.value?.userId;
+              const spot = l.entry?.slotId ? s.slots[l.entry.slotId]?.tag : null;
               return (
                 <div class="your-queue colead-row" style={{ marginBottom: 0 }} key={l.userId}>
                   <div class="grow">
                     <b style={{ fontWeight: 500 }}>{l.ign}{you ? ' (you)' : ''}</b>
                     <span class="chip chip--tag" style={{ marginLeft: '8px' }}>{l.role}</span>
                     {!you && <OverlayDot userId={l.userId} />}
-                    <div class="small muted">{l.entry ? 'In the party without a spot' : 'Not in the party'} · runs the queue</div>
+                    <div class="small muted">{spot ? `Training in ${spot}` : l.entry ? 'In the party without a spot' : 'Not in the party'} · runs the queue</div>
                   </div>
-                  {you && l.role === 'Leader' && l.entry && <TakeSpot s={s} />}
+                  {you && l.role === 'Leader' && l.entry && !spot && <TakeSpot s={s} />}
                   {l.entry
-                    ? <Button kind="text" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })} title="Out of the party; still runs the queue">Out of party</Button>
+                    ? <Button kind="text" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })} title={spot ? 'Out of the party, freeing their spot; still runs the queue' : 'Out of the party; still runs the queue'}>Out of party</Button>
                     : <Button kind="text" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: true })} title="Into the party without a spot">Join party</Button>}
                   {owner && l.role === 'Co-leader' && <Button kind="text" onClick={() => act({ a: 'set_colead', userId: l.userId, on: false })}>Stop co-leading</Button>}
                 </div>
