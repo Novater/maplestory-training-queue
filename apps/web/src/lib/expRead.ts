@@ -98,7 +98,7 @@ export function toNative(img: Img, x0: number, y0: number, cols: number, rows: n
           if (x < 0 || y < 0 || x >= W || y >= H) continue;
           const i = (y * W + x) * 4;
           n++;
-          if (!skip(d, i)) sum += lum(d, i);
+          if (!skip(d, i)) sum += Math.min(d[i], d[i + 1], d[i + 2]); // white: bright in all three colours (gauges and brackets aren't)
         }
       out[r * cols + c] = n ? sum / n : 0;
     }
