@@ -1,8 +1,9 @@
 // Edge Worker: sign-in, profiles, invites, maps, creating queues, and routing each
 // WebSocket to its queue object, the lobby or the player's inbox.
 
+import { releaseIgn } from './ign';
 import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
-import { COMMANDS, interactions } from './bot';
+import { COMMANDS, interactions, pinMessage } from './bot';
 import { botReady, botSettings, discord, post } from './discord';
 import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
@@ -165,16 +166,9 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     const taken = await env.DB.prepare('SELECT id, role FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(me.world, ign.toLowerCase(), me.id).first<{ id: string; role: string }>();
     if (taken && !b?.claim) return errorJson(409, 'ign_taken');
     if (taken) {
-      // "That's me": the IGN moves to this account (usually the same person on a new device or a
-      // second invite). Not for an admin's IGN, or one that's in a queue right now.
-      if (taken.role === 'admin') return errorJson(409, 'ign_protected');
-      const busy = await env.DB.prepare("SELECT 1 AS x FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed' LIMIT 1").bind(taken.id).first();
-      if (busy) return errorJson(409, 'ign_in_queue');
-      await env.DB.batch([
-        env.DB.prepare('UPDATE users SET ign = NULL, ign_lower = NULL WHERE id = ?').bind(taken.id),
-        env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, me.id),
-      ]);
-      console.log(`ign moved: ${ign} from ${taken.id} to ${me.id}`);
+      const e = await releaseIgn(env, me.world, ign, me.id);
+      if (e) return errorJson(409, e);
+      await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, me.id).run();
       return json(await meInfo(env, { ...me, ign, guild }));
     }
     await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, me.id).run();
@@ -256,7 +250,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     }
     if (path === '/api/admin/discord' && req.method === 'GET') {
       const st = await botSettings(env);
-      const perms = 2048 + 16384 + 65536 + 131072; // send messages, embed links, read history, mention the ping role
+      const perms = 2048 + 8192 + 16384 + 65536 + 131072; // send messages, manage messages (pin), embed links, read history, mention the ping role
       return json({
         ready: botReady(env),
         appId: env.DISCORD_CLIENT_ID ?? null,
@@ -290,6 +284,16 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       if (!st.channelId) return errorJson(400, 'no_channel');
       const id = await post(env, st.channelId, { content: 'Training Queue bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
       return id ? json({ ok: true }) : errorJson(502, 'discord_error');
+    }
+    if (path === '/api/admin/discord/pin' && req.method === 'POST') {
+      // A pinned message anyone can tap to open the overlay (the bot asks their IGN the first time).
+      if (!botReady(env)) return errorJson(400, 'bot_not_ready');
+      const st = await botSettings(env);
+      if (!st.channelId) return errorJson(400, 'no_channel');
+      const id = await post(env, st.channelId, pinMessage(env));
+      if (!id) return errorJson(502, 'discord_error');
+      const pinned = (await discord(env, 'PUT', `/channels/${st.channelId}/messages/pins/${id}`)) ?? (await discord(env, 'PUT', `/channels/${st.channelId}/pins/${id}`));
+      return json({ ok: true, pinned: !!pinned });
     }
     if (path === '/api/admin/reset-key' && req.method === 'POST') {
       const b = await body<{ ign?: string; userId?: string }>(req);

@@ -3,6 +3,7 @@
 // Every queue change goes to the queue's Durable Object, exactly like an action from the overlay,
 // so overlays update live and the rules are the same.
 
+import { releaseIgn } from './ign';
 import { IGN_RE, LIMITS, type Profile } from '@tq/protocol';
 import { type Lang, botReady, langOf, row } from './discord';
 import { type Env, randomId } from './env';
@@ -35,6 +36,7 @@ const B = {
     unfollowed: (ch: number) => `You stopped following Ch ${ch}.`,
     gotFill: (tag: string, ch: number) => `You got it! Head to Ch ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Whisper the leader in game:\n\`/w ${ign}\``,
+    overlayReady: (ign: string) => `Ready, **${ign}**. Tap below to open the overlay.`, claimQ: (ign: string) => `**${ign}** is already on another account. If it’s yours (another device, or you signed up on the site), tap below to use it here.`, thatsMe: (ign: string) => `Yes, that’s me: use ${ign}`, ignProtected: 'That IGN belongs to an admin account. Ask an admin.', ignInQueue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue.',
     overlay: 'Open the overlay', overlayNote: 'The button signs you in on the site (it works once, for 15 minutes). Then tap Open overlay to keep the queue on top of the game.',
     onTheWay: 'On your way ✓', noQueue: 'That queue isn’t open any more.', setupFirst: 'Create your character first with /join.',
     approx: (m: string) => ` · ${m}`, upNext: 'up next', inMin: (m: number) => (m < 60 ? `~in ${m}m` : `~in ${Math.floor(m / 60)}h ${m % 60}m`),
@@ -68,6 +70,7 @@ const B = {
     unfollowed: (ch: number) => `Bạn đã ngừng theo dõi Kênh ${ch}.`,
     gotFill: (tag: string, ch: number) => `Bạn đã nhận! Hãy tới Kênh ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Nhắn mật đội trưởng trong game:\n\`/w ${ign}\``,
+    overlayReady: (ign: string) => `Xong, **${ign}**. Bấm bên dưới để mở overlay.`, claimQ: (ign: string) => `**${ign}** đã thuộc một tài khoản khác. Nếu là của bạn (thiết bị khác, hoặc bạn đã đăng ký trên web), bấm bên dưới để dùng nó ở đây.`, thatsMe: (ign: string) => `Đúng, là tôi: dùng ${ign}`, ignProtected: 'IGN này thuộc tài khoản quản trị. Hãy hỏi quản trị viên.', ignInQueue: 'IGN này đang ở trong một hàng chờ trên tài khoản khác. Thử lại khi nó rời hàng.',
     overlay: 'Mở overlay', overlayNote: 'Nút này đăng nhập cho bạn trên web (dùng được một lần, trong 15 phút). Sau đó bấm Mở overlay để giữ hàng chờ nằm trên game.',
     onTheWay: 'Đang tới ✓', noQueue: 'Hàng chờ đó không còn mở.', setupFirst: 'Hãy tạo nhân vật trước bằng /join.',
     approx: (m: string) => ` · ${m}`, upNext: 'kế tiếp', inMin: (m: number) => (m < 60 ? `~sau ${m}m` : `~sau ${Math.floor(m / 60)}h ${m % 60}m`),
@@ -238,11 +241,59 @@ async function doFill(env: Env, l: Lang, u: BotUser, queueId: string, pingId: st
   return reply(t.gotFill(r.view?.state?.myCalledTag ?? '', q.channel));
 }
 
+/** Save the character from the sign-up form (or "That's me"), then carry on with what they tapped. */
+async function saveCharacter(env: Env, l: Lang, u: BotUser | null, discordId: string, rawIgn: string, rawGuild: string | null, pending: string[], claim: boolean): Promise<Response> {
+  const t = B[l];
+  const ign = clean(rawIgn, LIMITS.ignMax);
+  const guild = clean(rawGuild ?? '', LIMITS.guildMax) || null;
+  if (!IGN_RE.test(ign)) return reply(t.badIgn);
+  const world = u?.world ?? env.WORLD;
+  const taken = await env.DB.prepare('SELECT id FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(world, ign.toLowerCase(), u?.id ?? '').first();
+  if (taken && !claim) {
+    const id = `claim|${ign}|${guild ?? ''}|${pending.join('|')}`;
+    return reply(t.claimQ(ign), id.length <= 100 ? [row(btn(t.thatsMe(ign), id, 1))] : []);
+  }
+  if (taken) {
+    const e = await releaseIgn(env, world, ign, u?.id ?? null);
+    if (e) return reply(e === 'ign_protected' ? t.ignProtected : t.ignInQueue);
+  }
+  let me: BotUser;
+  if (u) {
+    await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, u.id).run();
+    me = { ...u, ign, guild };
+  } else {
+    const id = randomId(14);
+    const now = Date.now();
+    try {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO users (id, role, world, ign, ign_lower, guild, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, 'member', world, ign, ign.toLowerCase(), guild, now),
+        env.DB.prepare("INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES ('discord', ?, ?, ?)").bind(discordId, id, now),
+      ]);
+    } catch { return reply(t.ignTaken); }
+    me = { id, ign, guild, world };
+  }
+  return runPending(env, l, me, pending);
+}
+
+/** The message the admin pins in the bot's channel: one tap opens the overlay (asks the IGN the first time). */
+export function pinMessage(env: Env) {
+  return {
+    content: [
+      '## 🍁 Training Queue',
+      'Queue for training spots without spamming chat. Tap **Open the overlay** to keep the queue on top of the game. The first time, just enter your IGN (guild optional).',
+      '-# Xếp hàng vào vị trí luyện mà không cần spam chat. Bấm **Open the overlay** để giữ hàng chờ nằm trên game. Lần đầu, chỉ cần nhập IGN (bang hội không bắt buộc).',
+      '-# Or use `/queues` and `/join` right here.',
+    ].join('\n'),
+    components: [row(btn('Open the overlay', 'ov', 1), { type: 2, style: 5, label: 'How it works', url: `${env.APP_URL}/guide` })],
+  };
+}
+
 async function runPending(env: Env, l: Lang, u: BotUser, pending: string[]): Promise<Response> {
   const [code, queueId, arg] = pending;
   if (code === 'j' && queueId) return doJoin(env, l, u, queueId, arg ?? null);
   if (code === 'f' && queueId) return doFollow(env, l, u, queueId);
   if (code === 'p' && queueId && arg) return doFill(env, l, u, queueId, arg);
+  if (code === 'o') return reply(`${B[l].overlayReady(u.ign ?? '')}\n-# ${B[l].overlayNote}`, [row(await overlayBtn(env, l, u))]);
   return reply(B[l].linked(u.ign ?? ''));
 }
 
@@ -355,6 +406,11 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
   if (i.type === 3) {
     const [kind, qid, arg] = String(i.data?.custom_id ?? '').split('|');
     if (kind === 'noop') return Response.json({ type: 6 });
+    if (kind === 'ov') return ready ? runPending(env, l, ready, ['o']) : signupModal(l, 'o');
+    if (kind === 'claim') {
+      const parts = String(i.data?.custom_id ?? '').split('|');
+      return saveCharacter(env, l, u, discordId, parts[1] ?? '', parts[2] || null, parts.slice(3), true);
+    }
     if (kind === 'status') return statusReply(env, l, ready);
     if (kind === 'lead') { const q = await queueRow(env, qid); return reply(t.whisper(q?.leader_ign ?? '')); }
     if (kind === 'join') {
@@ -388,28 +444,7 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
     const parts = String(i.data?.custom_id ?? '').split('|');
     if (parts[0] !== 'signup') return reply('?');
     const field = (id: string) => (i.data?.components ?? []).flatMap((r: any) => r.components ?? []).find((c: any) => c.custom_id === id)?.value;
-    const ign = clean(field('ign'), LIMITS.ignMax);
-    const guild = clean(field('guild') ?? '', LIMITS.guildMax) || null;
-    if (!IGN_RE.test(ign)) return reply(t.badIgn);
-    const world = u?.world ?? env.WORLD;
-    const taken = await env.DB.prepare('SELECT id FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(world, ign.toLowerCase(), u?.id ?? '').first();
-    if (taken) return reply(t.ignTaken);
-    let me: BotUser;
-    if (u) {
-      await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, u.id).run();
-      me = { ...u, ign, guild };
-    } else {
-      const id = randomId(14);
-      const now = Date.now();
-      try {
-        await env.DB.batch([
-          env.DB.prepare('INSERT INTO users (id, role, world, ign, ign_lower, guild, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, 'member', world, ign, ign.toLowerCase(), guild, now),
-          env.DB.prepare("INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES ('discord', ?, ?, ?)").bind(discordId, id, now),
-        ]);
-      } catch { return reply(t.ignTaken); }
-      me = { id, ign, guild, world };
-    }
-    return runPending(env, l, me, parts.slice(1));
+    return saveCharacter(env, l, u, discordId, field('ign'), field('guild') ?? null, parts.slice(1), false);
   }
   return reply('?');
 }

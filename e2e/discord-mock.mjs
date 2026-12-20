@@ -11,6 +11,7 @@ http.createServer((req, res) => {
     if (req.method === 'POST' && url === '/users/@me/channels') return res.end(JSON.stringify({ id: 'dm-' + body.recipient_id }));
     if (req.method === 'POST' && /\/channels\/[^/]+\/messages$/.test(url)) return res.end(JSON.stringify({ id: 'm' + ++n }));
     if (req.method === 'PATCH') return res.end(JSON.stringify({ id: 'x' }));
+    if (req.method === 'PUT' && body === null) { res.statusCode = 204; return res.end(); }
     if (req.method === 'PUT') return res.end(JSON.stringify(body));
     res.statusCode = 404; res.end('{}');
   });

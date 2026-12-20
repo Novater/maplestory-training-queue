@@ -268,6 +268,7 @@ function DiscordBot() {
             <div class="btn-row">
               <Button onClick={() => void save()}>Save</Button>
               <Button kind="outlined" disabled={!info.ready || !info.channelId} onClick={() => void call('/api/admin/discord/test', 'Test message sent. Check the channel.')}>Send a test message</Button>
+              <Button kind="outlined" disabled={!info.ready || !info.channelId} title="Posts a message with an Open the overlay button and pins it. The first time someone taps it, the bot just asks their IGN." onClick={() => void call('/api/admin/discord/pin', 'Posted in the channel. If it isn’t pinned, give the bot the Manage Messages permission there and pin it by hand.')}>Post and pin “Open the overlay”</Button>
             </div>
           </>
         )}
