@@ -51,6 +51,7 @@ const VI: Record<string, string> = {
   "average": "trung bình",
   "Paused · game not visible": "Tạm dừng · không thấy game",
   "measuring…": "đang đo…",
+  "measuring… (about a minute)": "đang đo… (khoảng một phút)",
   "★ Lv up": "★ Lên cấp",
   "Nice session": "Phiên luyện tốt lắm",
   // Common

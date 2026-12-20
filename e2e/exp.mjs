@@ -77,7 +77,7 @@ await A.evaluate(({ FONT, png }) => {
     text(w.__exp.toLocaleString('en-US'), 496, true);
     text(`${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`, 502, false);
   };
-  img.onload = () => { draw(); setInterval(() => { w.__exp += 150; draw(); }, 2000); setInterval(draw, 250); };
+  img.onload = () => { draw(); setInterval(() => { if (!w.__freeze) w.__exp += 150; draw(); }, 2000); setInterval(draw, 250); };
   img.src = `data:image/png;base64,${png}`;
   navigator.mediaDevices.getDisplayMedia = async () => { const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
 }, { FONT: font, png });
@@ -99,6 +99,13 @@ const m = t.match(/([\d.]+)k\/hr/);
 check(m && Math.abs(Number(m[1]) - 270) <= 30, 'after a minute the leader sees about 270k EXP/hr', t);
 check(/Lv 73 in/.test(t), 'and the time to the next level', t);
 await L.screenshot({ path: '/tmp/shots/x2-leader.png' });
+// Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
+await A.evaluate(() => { window.__freeze = true; });
+const before = await row.locator('.xp__rate').innerText();
+await L.waitForTimeout(35_000);
+const after = await row.locator('.xp__rate').innerText();
+check(before !== after && /\/hr/.test(after), 'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)', `${before} → ${after}`);
+await A.evaluate(() => { window.__freeze = false; });
 await A.locator('.xp-mine').click();
 check(/last 10 min/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });

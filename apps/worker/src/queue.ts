@@ -456,7 +456,12 @@ export class QueueObject extends DurableObject<Env> {
       for (const [id, t] of this.exp) {
         const quiet = now - t.lastMsg > EXP_PAUSE_MS;
         if (quiet && !this.expQuiet.has(id)) { this.expQuiet.add(id); this.expMark(id); }
-        if (!quiet) { this.expQuiet.delete(id); live = true; }
+        if (!quiet) {
+          this.expQuiet.delete(id); live = true;
+          // The rate and time-to-level move with time even when the EXP doesn't (standing still,
+          // slow kills): refresh live rows every 15 s, not only when a reading changes.
+          if (t.cur) this.expMark(id);
+        }
       }
       if (live) this.expArmSweep();
     }, 15_000);

@@ -40,7 +40,7 @@ export function ExpLine({ eid }: { eid?: string }) {
       <span class="xp__bar"><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /></span>
       <span class="xp__pct">{pctText(r.pct)}</span>
       <span class="xp__rate">
-        {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring…' : <>{fmtRate(r.rate)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
+        {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring… (about a minute)' : <>{fmtRate(r.rate)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
       </span>
       {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
       {r.up && now - r.up < 5 * 60_000 && !r.died && <span class="xp__up">★ Lv up</span>}
