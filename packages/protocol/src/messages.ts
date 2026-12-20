@@ -9,6 +9,7 @@ import type {
   Slot,
 } from './types';
 import type { Op } from './diff';
+import type { ExpSummary, ExpView, RawRead } from './exp';
 
 /** Actions a client sends to its queue object. */
 export type Action =
@@ -73,6 +74,8 @@ export type ClientMsg =
   | { t: 'act'; seq: number; act: Action }
   | { t: 'sync' }
   | { t: 'watch_party'; on: boolean }
+  /** EXP sharing: raw text read off the game (r), the game window was lost, or sharing turned off. */
+  | { t: 'exp'; r?: RawRead; lost?: true; off?: true }
   | { t: 'ping' };
 
 /** Queue object → client. */
@@ -83,6 +86,10 @@ export type ServerMsg =
   | { t: 'ack'; seq: number }
   | { t: 'nack'; seq: number; error: ErrorCode }
   | { t: 'pong'; now?: number }
+  /** Checked EXP for party rows, by entry id (null: not sharing). `full` replaces everything. */
+  | { t: 'exp'; rows: Record<string, ExpView | null>; full?: true }
+  /** Your session summary, when you leave the party. */
+  | { t: 'exp_done'; sum: ExpSummary }
   | { t: 'gone' };
 
 /** Lobby object → client. */

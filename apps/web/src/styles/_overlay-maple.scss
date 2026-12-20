@@ -385,3 +385,31 @@ body.pip .ov.ov--mini { min-height: 0; }
 .ovdot--dot.ovdot--discord { background: #5865f2; }
 .ovdot--dot.ovdot--off { background: #9aa0a6; }
 .ovdot--dot.ovdot--hand { background: transparent; border: 1.5px dashed #9aa0a6; box-sizing: border-box; }
+
+// ---------- EXP sharing ----------
+.lvb { display: inline-block; background: #3a332d; color: #fff; border-radius: 3px; padding: 0 4px; font-size: 9.5px; font-weight: 800; line-height: 14px; margin-right: 5px; vertical-align: 1px; }
+.xp { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 10px; line-height: 12px; min-width: 0; flex-wrap: wrap; }
+.xp__bar { flex: 1 1 50px; min-width: 40px; height: 5px; background: #e3dccd; border-radius: 3px; overflow: hidden; }
+.xp__bar i { display: block; height: 100%; background: linear-gradient(90deg, #e0a92a, #f3d36b); transition: width .6s ease; }
+.xp__pct { color: $ink2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.xp__rate { color: #2e6b1f; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xp__eta { color: $ink2; font-weight: 600; }
+.xp--off .xp__rate { color: $ink2; font-weight: 600; }
+.xp--off .xp__bar i { background: #c9c1b1; }
+.xp__died { color: #b3261e; font-weight: 700; white-space: nowrap; }
+.xp__up { color: #a36b00; font-weight: 800; white-space: nowrap; }
+.xp-total { display: inline-block; background: #2e6b1f; color: #fff; border-radius: 3px; padding: 0 5px; font-weight: 800; margin-right: 6px; }
+.xp-share { display: block; margin: 2px 0 4px; font-size: 11px; }
+.xp-card { background: #fff; border: 1px solid #cfc6b4; border-radius: 5px; padding: 8px; display: flex; flex-direction: column; gap: 6px; margin: 4px 0; font-size: 11px; }
+.xp-card p { margin: 0; }
+.xp-card .b { align-self: stretch; }
+.xp-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.xp-stats div { background: #f6f2ea; border: 1px solid #e3dccd; border-radius: 4px; padding: 4px 6px; }
+.xp-stats b { display: block; font-size: 13px; font-variant-numeric: tabular-nums; }
+.xp-stats span { font-size: 9.5px; color: $ink2; text-transform: uppercase; letter-spacing: .04em; }
+.xp-spark { width: 100%; height: 40px; color: #2e6b1f; display: block; }
+.xp-found { background: #e8f1e3; border: 1px solid #9cc58a; border-radius: 4px; padding: 5px 8px; font-size: 11px; font-weight: 600; margin: 4px 0; }
+.xp-warn { color: #8a4b00; }
+.xp-warn-row { display: flex; align-items: center; gap: 8px; background: #fff3e0; border: 1px solid #f0b26b; border-radius: 4px; padding: 5px 8px; font-size: 11px; margin: 4px 0; }
+.xp-mine { margin: 2px 0; }
+.xp-summary { border-color: #9cc58a; }

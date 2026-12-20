@@ -26,6 +26,33 @@ export function setLang(l: Lang) {
 // ---------- the Vietnamese phrase list ----------
 
 const VI: Record<string, string> = {
+  // EXP sharing
+  "Share my EXP with the party": "Chia sẻ EXP với tổ đội",
+  "Share your EXP with the party": "Chia sẻ EXP của bạn với tổ đội",
+  "The overlay reads the EXP number off your game and shows your EXP/hr to the party.": "Overlay đọc số EXP trong game của bạn và cho tổ đội thấy EXP/giờ của bạn.",
+  "Nothing was shared. Try again and pick the game window.": "Chưa chia sẻ gì. Thử lại và chọn cửa sổ game.",
+  "Share my EXP": "Chia sẻ EXP",
+  "🔒 Nobody sees your screen. The overlay only shares your level and EXP %.": "🔒 Không ai thấy màn hình của bạn. Overlay chỉ chia sẻ cấp và % EXP.",
+  "Next, your browser asks what to share: pick the game window.": "Tiếp theo, trình duyệt hỏi bạn muốn chia sẻ gì: hãy chọn cửa sổ game.",
+  "Not now": "Để sau",
+  "Pick the game window in your browser’s box…": "Chọn cửa sổ game trong hộp của trình duyệt…",
+  "The game window closed.": "Cửa sổ game đã đóng.",
+  "Share it again": "Chia sẻ lại",
+  "Finding your EXP bar…": "Đang tìm thanh EXP…",
+  "Looking for your EXP bar…": "Đang tìm thanh EXP…",
+  "Looking for your EXP bar… (game minimized or covered?)": "Đang tìm thanh EXP… (game bị thu nhỏ hoặc bị che?)",
+  "Your session": "Phiên của bạn",
+  "last 10 min": "10 phút qua",
+  "best 10 min": "10 phút tốt nhất",
+  "this session": "phiên này",
+  "Stop sharing": "Dừng chia sẻ",
+  "EXP gained": "EXP đã nhận",
+  "in the party": "trong tổ đội",
+  "average": "trung bình",
+  "Paused · game not visible": "Tạm dừng · không thấy game",
+  "measuring…": "đang đo…",
+  "★ Lv up": "★ Lên cấp",
+  "Nice session": "Phiên luyện tốt lắm",
   // Common
   'Training queue': 'Hàng chờ luyện cấp', 'Loading…': 'Đang tải…', 'Cancel': 'Hủy', 'Done': 'Xong', 'Save': 'Lưu', 'Close': 'Đóng',
   'OK': 'OK', 'Back': 'Quay lại', 'Skip': 'Bỏ qua', 'Next': 'Tiếp', 'Show': 'Hiện', 'Hide': 'Ẩn', 'More': 'Thêm', 'Settings': 'Cài đặt',
@@ -239,6 +266,10 @@ const VI: Record<string, string> = {
 // Patterns for text with names, numbers or times in it. Tried in order on the whole text, then
 // on each " · " part.
 const VI_RX: Array<[RegExp, string]> = [
+  [/^ · Lv (\d+) in (.+)$/, ' · Cấp $1 sau $2'], [/^to Lv (\d+)$/, 'đến cấp $1'], [/^in (\d+[hmd].*)$/, 'trong $1'],
+  [/^−([\d.]+)% died$/, '−$1% do chết'], [/^(.+) EXP\/hr together$/, '$1 EXP/giờ cả tổ đội'], [/^Nice session, (.+)$/, 'Phiên luyện tốt lắm, $1'],
+  [/^✓ Found your EXP bar · Lv (\d+) · (.+)\. Sharing with the party\.$/, '✓ Đã tìm thấy thanh EXP · Cấp $1 · $2. Đang chia sẻ với tổ đội.'],
+  [/^★ (.+) reached Lv (\d+)!$/, '★ $1 đã lên cấp $2!'],
   [/^Welcome, (.+)!$/, 'Chào mừng, $1!'],
   [/^Getting started · (\d+) of (\d+)$/, 'Bắt đầu · $1/$2'],
   [/^(\d+) in$/, '$1 trong tổ đội'], [/^(\d+) called$/, '$1 đã gọi'], [/^(\d+) open$/, '$1 trống'],

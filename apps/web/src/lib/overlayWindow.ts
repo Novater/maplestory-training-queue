@@ -35,7 +35,7 @@ export async function openOverlayWindow(): Promise<boolean> {
     const frame = win.document.createElement('iframe');
     frame.src = `${location.origin}/overlay.html?pip=1`;
     frame.title = 'Training queue overlay';
-    frame.allow = 'clipboard-write'; // copy names to whisper
+    frame.allow = 'clipboard-write; display-capture'; // copy names to whisper; share the game window for EXP
     frame.style.cssText = 'border:0;width:100vw;height:100vh;display:block';
     win.document.body.append(frame);
     overlayOpen.value = true;

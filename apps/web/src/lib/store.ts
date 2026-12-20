@@ -11,6 +11,8 @@ import {
   waitingLine,
   wantsSlot,
   type ErrorCode,
+  type ExpSummary,
+  type ExpView,
   type InboxMsg,
   type InboxNote,
   type LobbyMsg,
@@ -185,6 +187,10 @@ export const queueId = signal<string | null>(null);
 export const shown = signal<Shown | null>(null);
 export const queueConn = signal<Live<ServerMsg> | null>(null);
 export const queueGone = signal(false);
+/** Checked EXP per party entry, straight from the server. */
+export const expRows = signal<Record<string, ExpView>>({});
+/** Your session summary, when you leave the party while sharing EXP. */
+export const expDone = signal<ExpSummary | null>(null);
 let sync: QueueSync | null = null;
 /** This page is the overlay (browser overlay window or desktop app). */
 const inOverlay = isTauri || /\/overlay(\.html)?$/.test(location.pathname);
@@ -226,6 +232,13 @@ export function openQueue(id: string) {
     (msg) => {
       if (sync !== s) return;
       if (msg.t === 'gone') { queueGone.value = true; return; }
+      if (msg.t === 'exp') {
+        const next = msg.full ? {} : { ...expRows.value };
+        for (const [id, v] of Object.entries(msg.rows)) { if (v) next[id] = v; else delete next[id]; }
+        expRows.value = next;
+        return;
+      }
+      if (msg.t === 'exp_done') { expDone.value = msg.sum; return; }
       const r = s.receive(msg);
       if (r.resync) { live.send({ t: 'sync' }); return; }
       if (r.rejected) toast(ERROR_TEXT[r.rejected as ErrorCode] ?? 'That didn’t work.');
@@ -254,7 +267,7 @@ function afterSnap() {
 export function closeQueue() {
   flushDeferred();
   queueConn.value?.close();
-  batch(() => { queueConn.value = null; queueId.value = null; shown.value = null; });
+  batch(() => { queueConn.value = null; queueId.value = null; shown.value = null; expRows.value = {}; });
   sync = null;
   watchingParty = false;
 }

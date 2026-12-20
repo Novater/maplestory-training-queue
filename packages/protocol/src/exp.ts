@@ -1,0 +1,287 @@
+// EXP tracking. The overlay reads the game's status bar and sends the raw text it saw
+// (with runner-up guesses for unclear characters). Everything else happens here, on the
+// server: parsing, checks, level-ups, deaths, the rolling rate and the session summary.
+// Nothing is shown to anyone until a reading has passed these checks.
+
+/** EXP needed to go from `lv` to `lv + 1` in MapleStory Classic World (1–99). */
+export function expToNext(lv: number): number {
+  return TABLE[lv] ?? 0;
+}
+const TABLE: number[] = [0];
+for (let L = 1; L <= 99; L++) {
+  if (L <= 5) TABLE[L] = (Math.floor((L * L) / 2) + 15) * L;
+  else if (L <= 50) { const q = Math.floor((L * L) / 3); TABLE[L] = (q + 19) * q; }
+  else if (L <= 89) TABLE[L] = Math.floor(TABLE[L - 1] * 1.0548);
+  else TABLE[L] = Math.floor(TABLE[L - 1] * 2.1);
+}
+/** Total EXP earned from level 1 up to the start of `lv`. */
+const CUM: number[] = [0, 0];
+for (let L = 2; L <= 100; L++) CUM[L] = CUM[L - 1] + TABLE[L - 1];
+export const MAX_LEVEL = 100;
+
+/** What the overlay read off the screen: candidate strings for each field, best guess first. */
+export interface RawRead {
+  lv: string[];
+  /** Empty when the game hides the number (only the percentage shows). */
+  exp: string[];
+  pct: string[];
+}
+
+/** A reading that passed the checks on its own. */
+export interface Reading {
+  lv: number;
+  /** EXP into the current level (estimated from the percentage when the number is hidden). */
+  exp: number;
+  /** The number was on screen and agreed with the percentage. */
+  exact: boolean;
+}
+
+const digits = (s: string) => (/^[0-9][0-9.,]*$/.test(s) ? Number(s.replace(/[.,]/g, '')) : NaN);
+function parsePct(s: string): number | null {
+  const m = /^(\d{1,3})[.,](\d{2})%?$/.exec(s.trim());
+  if (!m) return null;
+  const v = Number(m[1]) * 100 + Number(m[2]); // hundredths of a percent
+  return v <= 10000 ? v : null;
+}
+/** The game shows the percentage cut off (not rounded) to two decimals. */
+const shownPct = (exp: number, lv: number) => Math.floor((exp * 10000) / TABLE[lv]);
+
+/**
+ * Turn the raw text into one reading, or null when nothing checks out. With the number on
+ * screen, number ÷ level-table must give the displayed percentage; that also confirms (or
+ * works out) the level. With only the percentage, the level has to be read.
+ */
+export function resolveRead(raw: RawRead, near?: Reading | null): Reading | null {
+  const take = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string' && x.length <= 16).slice(0, 6) : []);
+  let lvs = take(raw?.lv).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 99);
+  const exps = take(raw?.exp).map(digits).filter((n) => Number.isFinite(n) && n >= 0);
+  const pcts = take(raw?.pct).map(parsePct).filter((n): n is number => n !== null);
+  if (!pcts.length) return null;
+  for (const p of pcts) {
+    for (const e of exps) {
+      for (const lv of lvs) if (e < TABLE[lv] && shownPct(e, lv) === p) return { lv, exp: e, exact: true };
+    }
+  }
+  // Number and percentage agree but the level digits didn't: the table says which level it is.
+  for (const p of pcts) {
+    for (const e of exps) {
+      const fit = [];
+      for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && shownPct(e, lv) === p) fit.push(lv);
+      if (fit.length === 1 && (p > 0 || e > 0)) return { lv: fit[0], exp: e, exact: true };
+      // Several levels fit a small number: the one we already know wins.
+      if (near && fit.includes(near.lv)) return { lv: near.lv, exp: e, exact: true };
+      if (near && fit.includes(near.lv + 1)) return { lv: near.lv + 1, exp: e, exact: true };
+    }
+  }
+  if (exps.length) return null; // a number was read but nothing agreed: a misread
+  // Only the percentage. The level comes from the screen, or from what we knew a moment ago
+  // (a big drop in the percentage then means a level-up).
+  if (!lvs.length && near) lvs = [near.lv];
+  if (!lvs.length) return null;
+  const options: Reading[] = [];
+  for (const p of pcts) {
+    if (p >= 10000) continue;
+    let lv = lvs[0];
+    if (near && lv === near.lv && !take(raw?.lv).length && p + 5000 < shownPct(near.exp, near.lv) && near.lv < 99) lv = near.lv + 1;
+    options.push({ lv, exp: Math.ceil((p * TABLE[lv]) / 10000), exact: false });
+  }
+  if (!options.length) return null;
+  if (!near) return options[0];
+  // Unclear digits: the guess that carries on from the last reading is the likely one.
+  const base = CUM[near.lv] + near.exp;
+  const fits = options.filter((o) => { const d = CUM[o.lv] + o.exp - base; return d >= -noise(near.lv) * 2 && d <= TABLE[near.lv] * 0.03; });
+  return fits[0] ?? options[0];
+}
+
+// ---------------- per-player tracking ----------------
+
+export interface ExpPoint { at: number; g: number }
+export interface ExpTrack {
+  /** The last accepted reading. */
+  cur: (Reading & { at: number }) | null;
+  /** A reading that didn't fit the last one, waiting for the next reading to back it up. */
+  pending: (Reading & { at: number }) | null;
+  /** EXP gained so far this session (deaths aren't subtracted), over time. */
+  hist: ExpPoint[];
+  g: number;
+  first: { at: number; lv: number; exp: number } | null;
+  lastMsg: number;
+  lost: boolean;
+  best: number;
+  /** Rate snapshots, one a minute, for the owner's graph; null marks a death. */
+  spark: Array<number | null>;
+  sparkAt: number;
+  levelUpAt: number | null;
+  death: { at: number; lostPct: number } | null;
+}
+
+export const EXP_WINDOW_MS = 10 * 60_000;
+export const EXP_PAUSE_MS = 60_000;
+const HIST_KEEP_MS = 30 * 60_000;
+
+export function newTrack(now: number): ExpTrack {
+  return { cur: null, pending: null, hist: [], g: 0, first: null, lastMsg: now, lost: false, best: 0, spark: [], sparkAt: now, levelUpAt: null, death: null };
+}
+
+const total = (r: Reading) => CUM[r.lv] + r.exp;
+/** Changes smaller than this are reading noise (percent cut-offs, number appearing or vanishing). */
+const noise = (lv: number) => Math.floor(TABLE[lv] * 0.0002) + 1;
+
+type Step = 'same' | 'gain' | 'levelup' | 'noise' | 'death' | 'odd';
+function step(a: Reading, b: Reading): { k: Step; d: number } {
+  const d = total(b) - total(a);
+  if (b.lv === a.lv) {
+    if (d === 0) return { k: 'same', d };
+    if (d > 0) return { k: d <= TABLE[a.lv] * 0.03 ? 'gain' : 'odd', d };
+    if (-d <= Math.max(noise(a.lv), TABLE[a.lv] * 0.01)) return { k: 'noise', d };
+    return { k: -d <= TABLE[a.lv] * 0.15 ? 'death' : 'odd', d };
+  }
+  if (b.lv === a.lv + 1 && d > 0 && b.exp <= TABLE[b.lv] * 0.25) return { k: 'levelup', d };
+  return { k: 'odd', d };
+}
+
+/** Feed one message from the overlay. Returns true when what the party sees changed. */
+export function trackRead(t: ExpTrack, raw: RawRead | null, now: number): boolean {
+  t.lastMsg = now;
+  const wasLost = t.lost;
+  t.lost = false;
+  const r = raw ? resolveRead(raw, t.cur ?? t.pending) : null;
+  if (!r) return wasLost;
+  const at = { ...r, at: now };
+  if (!t.cur) {
+    // Nothing shown yet: wait for a second reading that carries on from the first.
+    const p = t.pending;
+    const s0 = p ? step(p, r) : null;
+    if (p && s0 && ['same', 'gain', 'levelup', 'noise'].includes(s0.k)) {
+      start(t, p);
+      apply1(t, at, s0, now);
+      return true;
+    }
+    t.pending = at;
+    return wasLost;
+  }
+  let s = step(t.cur, r);
+  // A small step from an exact reading is trusted at once; anything surprising needs a second look.
+  const trusted = s.k === 'same' || s.k === 'noise' || (s.k === 'gain' && (r.exact || s.d <= TABLE[t.cur.lv] * 0.003)) || (s.k === 'levelup' && r.exact);
+  if (!trusted) {
+    const p = t.pending;
+    const backs = p && ['same', 'gain', 'noise', 'levelup'].includes(step(p, r).k);
+    if (!backs) { t.pending = at; return wasLost; }
+    // The surprising reading was real: apply it, then this one.
+    const s1 = step(t.cur, p!);
+    apply1(t, p!, s1, p!.at);
+    s = step(t.cur!, r);
+  }
+  t.pending = null;
+  const changed = apply1(t, at, s, now);
+  return changed || wasLost;
+}
+
+function apply1(t: ExpTrack, r: Reading & { at: number }, s: { k: Step; d: number }, now: number): boolean {
+  const prev = t.cur!;
+  if (s.k === 'odd') {
+    // Confirmed but not a normal step (another character, a skipped level): start over from here.
+    start(t, r);
+    t.best = 0; t.spark = []; t.death = null; t.levelUpAt = null;
+    return true;
+  }
+  if (s.k === 'noise') {
+    // Follow the latest reading, but a wobble doesn't count as EXP gained or lost.
+    t.cur = r;
+    push(t, now, 0);
+    return shownPct(r.exp, r.lv) !== shownPct(prev.exp, prev.lv);
+  }
+  if (s.k === 'death') {
+    t.death = { at: now, lostPct: Math.round((-s.d / TABLE[prev.lv]) * 10000) / 100 };
+    t.spark.push(null);
+    t.cur = r;
+    push(t, now, 0);
+    return true;
+  }
+  if (s.k === 'levelup') t.levelUpAt = now;
+  t.cur = r;
+  push(t, now, Math.max(0, s.d));
+  return s.k !== 'same';
+}
+
+function start(t: ExpTrack, r: Reading & { at: number }) {
+  t.cur = r;
+  t.pending = null;
+  t.first = { at: r.at, lv: r.lv, exp: r.exp };
+  t.hist = [{ at: r.at, g: 0 }];
+  t.g = 0;
+  t.sparkAt = r.at;
+}
+
+function push(t: ExpTrack, now: number, gained: number) {
+  t.g += gained;
+  t.hist.push({ at: now, g: t.g });
+  while (t.hist.length > 2 && t.hist[1].at < now - HIST_KEEP_MS) t.hist.shift();
+  const r = expRate(t, now);
+  if (r !== null && now - (t.first?.at ?? now) >= EXP_WINDOW_MS) t.best = Math.max(t.best, r);
+  while (now - t.sparkAt >= 60_000) {
+    t.sparkAt += 60_000;
+    t.spark.push(r === null ? 0 : Math.round(r));
+    if (t.spark.length > 90) t.spark.shift();
+  }
+}
+
+/** EXP per hour over the last 10 minutes (or since the start, after the first minute). */
+export function expRate(t: ExpTrack, now: number): number | null {
+  if (!t.hist.length || !t.first || now - t.first.at < 60_000) return null;
+  const from = now - EXP_WINDOW_MS;
+  let base = t.hist[0];
+  for (const p of t.hist) { if (p.at <= from) base = p; else break; }
+  return ((t.g - base.g) / Math.max(now - base.at, 1)) * 3_600_000;
+}
+
+/** What the party sees on a row. */
+export interface ExpView {
+  lv: number;
+  /** Progress into the level, hundredths of a percent (as the game shows it). */
+  pct: number;
+  /** EXP per hour (null while it's still measuring). */
+  rate: number | null;
+  /** Minutes to the next level at this rate. */
+  eta: number | null;
+  st: 'live' | 'paused' | 'lost';
+  up?: number;
+  died?: { at: number; lostPct: number };
+  /** The owner's own extras. */
+  me?: { gainedPct: number; since: number; best: number | null; spark: Array<number | null> };
+}
+
+export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | null {
+  const c = t.cur;
+  if (!c) return null;
+  const rate = expRate(t, now);
+  const left = TABLE[c.lv] - c.exp;
+  const v: ExpView = {
+    lv: c.lv,
+    pct: shownPct(c.exp, c.lv),
+    rate: rate === null ? null : Math.round(rate),
+    eta: rate && rate > 0 ? Math.ceil((left / rate) * 60) : null,
+    st: t.lost ? 'lost' : now - t.lastMsg > EXP_PAUSE_MS ? 'paused' : 'live',
+  };
+  if (t.levelUpAt && now - t.levelUpAt < 10 * 60_000) v.up = t.levelUpAt;
+  if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
+  if (owner) v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-60) };
+  return v;
+}
+
+/** Net progress this session in levels × 100 (e.g. 112.6 = a level and an eighth). */
+function gainedPct(t: ExpTrack): number {
+  if (!t.cur || !t.first) return 0;
+  const a = t.first.lv + t.first.exp / TABLE[t.first.lv];
+  const b = t.cur.lv + t.cur.exp / TABLE[t.cur.lv];
+  return Math.round((b - a) * 1000) / 10;
+}
+
+/** The "Nice session" card when someone finishes. */
+export interface ExpSummary { fromLv: number; toLv: number; gainedPct: number; ms: number; avg: number | null; best: number | null }
+export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
+  if (!t.cur || !t.first) return null;
+  const ms = (t.cur.at ?? now) - t.first.at;
+  if (ms < 60_000) return null;
+  return { fromLv: t.first.lv, toLv: t.cur.lv, gainedPct: gainedPct(t), ms, avg: Math.round((t.g / ms) * 3_600_000), best: t.best ? Math.round(t.best) : null };
+}

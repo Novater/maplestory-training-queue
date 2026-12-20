@@ -21,6 +21,12 @@ import {
   createQueue,
   entryOfUser,
   diff,
+  type ExpTrack,
+  expSummary,
+  expView,
+  newTrack,
+  trackRead,
+  EXP_PAUSE_MS,
   guildSeatCounts,
   projectFor,
   summary,
@@ -67,6 +73,14 @@ export class QueueObject extends DurableObject<Env> {
   private board: Sent | null = null;
   private boardPending = false;
   private closedAt: number | null = null;
+  // ---- EXP sharing (kept per party entry; saved every so often, never in the queue state) ----
+  private exp = new Map<string, ExpTrack>();
+  private expSaved = new Map<string, number>();
+  private expDirty = new Set<string>();
+  private expTimer: ReturnType<typeof setTimeout> | null = null;
+  private expSweep: ReturnType<typeof setTimeout> | null = null;
+  private expLast = new Map<WebSocket, number>();
+  private expQuiet = new Set<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -76,7 +90,9 @@ export class QueueObject extends DurableObject<Env> {
       const sql = ctx.storage.sql;
       sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
       sql.exec('CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, v TEXT NOT NULL)');
+      sql.exec('CREATE TABLE IF NOT EXISTS exp (id TEXT PRIMARY KEY, v TEXT NOT NULL)');
       this.load();
+      for (const row of sql.exec<{ id: string; v: string }>('SELECT id, v FROM exp')) this.exp.set(row.id, JSON.parse(row.v));
     });
   }
 
@@ -208,6 +224,7 @@ export class QueueObject extends DurableObject<Env> {
     this.send(ws, proj.role === 'leader'
       ? { t: 'snap', v: this.v, now, role: 'leader', state: proj.state, subscribers: this.subscribers, presence: proj.presence }
       : { t: 'snap', v: this.v, now, role: 'member', state: proj.state });
+    if (this.exp.size && this.expSees(att)) this.send(ws, { t: 'exp', rows: this.expRows([...this.exp.keys()], att.userId, now), full: true });
   }
 
   /** Send each socket the diff of what it can see. Members only get their own slice. */
@@ -296,6 +313,7 @@ export class QueueObject extends DurableObject<Env> {
         ws.serializeAttachment(att);
         return;
       }
+      case 'exp': this.onExp(ws, att, msg, now); return;
       case 'act': {
         if (this.limited(ws, now)) { this.send(ws, { t: 'nack', seq: msg.seq, error: 'rate_limited' }); return; }
         await this.act(ws, att, msg.seq, msg.act, now);
@@ -340,6 +358,11 @@ export class QueueObject extends DurableObject<Env> {
     const effects = r.effects;
     this.save(base, next);
     this.state = next;
+    // EXP sessions that just ended: the summary goes out before the overlay hears they left.
+    for (const id of [...this.exp.keys()]) {
+      const e = next.entries[id];
+      if (!e || e.state !== 'party' || next.status === 'closed') this.expEnd(id, true, base.entries[id]?.userId);
+    }
     this.broadcast(base, next, now, this.subscribers, prevPresence);
     if (ws && seq !== undefined) this.send(ws, { t: 'ack', seq });
     await this.runEffects(effects);
@@ -355,7 +378,104 @@ export class QueueObject extends DurableObject<Env> {
     return projectFor(this.state!, { userId, ign: profile?.ign ?? null, watchParty: false, isSubscriber: false, now }, this.subscribers, this.presence());
   }
 
+  // ---------- EXP sharing ----------
+
+  /** Party members, leaders and anyone watching the party see the EXP rows. */
+  private expSees(att: Attachment): boolean {
+    const s = this.state;
+    if (!s) return false;
+    if (att.role === 'leader' || att.watchParty) return true;
+    const e = entryOfUser(s, att.userId);
+    return !!e && (e.state === 'party' || e.state === 'called');
+  }
+  private expRows(ids: string[], viewer: string, now: number) {
+    const rows: Record<string, ReturnType<typeof expView>> = {};
+    for (const id of ids) {
+      const t = this.exp.get(id);
+      rows[id] = t ? expView(t, now, this.state?.entries[id]?.userId === viewer) : null;
+    }
+    return rows;
+  }
+
+  private onExp(ws: WebSocket, att: Attachment, msg: Extract<ClientMsg, { t: 'exp' }>, now: number) {
+    const s = this.state!;
+    const e = entryOfUser(s, att.userId);
+    if (!e || e.state !== 'party' || s.status === 'closed') return;
+    if (msg.off) { this.expEnd(e.id, false); return; }
+    // At most one reading every 1.5 s per connection.
+    if (now - (this.expLast.get(ws) ?? 0) < 1500) return;
+    this.expLast.set(ws, now);
+    let t = this.exp.get(e.id);
+    if (!t) { t = newTrack(now); this.exp.set(e.id, t); }
+    const was = t.cur ? { lv: t.cur.lv, d: t.death?.at } : null;
+    let changed: boolean;
+    if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
+    else changed = trackRead(t, msg.r ?? null, now);
+    if (changed) this.expMark(e.id);
+    // Saved every 30 s, and at once on level-ups and deaths.
+    const big = !was || was.lv !== t.cur?.lv || was.d !== t.death?.at;
+    if (big || now - (this.expSaved.get(e.id) ?? 0) > 30_000) this.expSave(e.id);
+    this.expArmSweep();
+  }
+
+  private expSave(id: string) {
+    const t = this.exp.get(id);
+    if (t) this.ctx.storage.sql.exec('INSERT OR REPLACE INTO exp (id, v) VALUES (?, ?)', id, JSON.stringify(t));
+    else this.ctx.storage.sql.exec('DELETE FROM exp WHERE id = ?', id);
+    this.expSaved.set(id, Date.now());
+  }
+
+  /** Party updates go out together, at most every 2.5 s. */
+  private expMark(id: string) {
+    this.expDirty.add(id);
+    if (this.expTimer) return;
+    this.expTimer = setTimeout(() => this.expFlush(), 2500);
+  }
+  private expFlush() {
+    this.expTimer = null;
+    const ids = [...this.expDirty];
+    this.expDirty.clear();
+    if (!ids.length || !this.state) return;
+    const now = Date.now();
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as Attachment | null;
+      if (att && this.expSees(att)) this.send(ws, { t: 'exp', rows: this.expRows(ids, att.userId, now) });
+    }
+  }
+  /** Rows go "paused" when readings stop: check while anyone is sharing. */
+  private expArmSweep() {
+    if (this.expSweep) return;
+    this.expSweep = setTimeout(() => {
+      this.expSweep = null;
+      const now = Date.now();
+      let live = false;
+      for (const [id, t] of this.exp) {
+        const quiet = now - t.lastMsg > EXP_PAUSE_MS;
+        if (quiet && !this.expQuiet.has(id)) { this.expQuiet.add(id); this.expMark(id); }
+        if (!quiet) { this.expQuiet.delete(id); live = true; }
+      }
+      if (live) this.expArmSweep();
+    }, 15_000);
+  }
+
+  /** Someone left the party or stopped sharing: their summary, then the row goes. */
+  private expEnd(id: string, finished: boolean, userId?: string | null) {
+    const t = this.exp.get(id);
+    if (!t) return;
+    const sum = finished ? expSummary(t, Date.now()) : null;
+    this.exp.delete(id);
+    this.expSave(id);
+    this.expSaved.delete(id);
+    this.expMark(id);
+    if (sum && userId)
+      for (const ws of this.ctx.getWebSockets()) {
+        const att = ws.deserializeAttachment() as Attachment | null;
+        if (att?.userId === userId) this.send(ws, { t: 'exp_done', sum });
+      }
+  }
+
   async webSocketClose(ws: WebSocket) {
+    this.expLast.delete(ws);
     this.rate.delete(ws);
     if (this.state) this.broadcast(this.state, this.state, Date.now(), this.subscribers, this.presence(), ws);
   }

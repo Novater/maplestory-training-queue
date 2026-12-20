@@ -13,6 +13,7 @@ import {
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { ExpLine, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -180,9 +181,11 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
   if (choosing.value && accounts.value.length > 1) return <AccountPicker overlay />;
   if (!m.profile) return <OverlayProfile />;
   const v = shown.value;
-  const otherAlerts = alerts.value.filter((a) => a.note.k === 'nudge' ? Date.now() - a.at < 10 * 60_000 : a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() && a.note.queueId !== queueId.value /* the queue view shows its own */ : a.note.k === 'called' && a.note.queueId !== queueId.value);
+  const otherAlerts = alerts.value.filter((a) => a.note.k === 'nudge' ? Date.now() - a.at < 10 * 60_000 : a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() && a.note.queueId !== queueId.value /* the queue view shows its own */ : a.note.k === 'called' && a.note.queueId !== queueId.value && Date.now() - a.note.calledAt < (a.note.graceSec + 60) * 1000 /* not after the call is long over */);
   return (
     <>
+      <ExpToasts />
+      <ExpSummaryCard ign={m.profile.ign} />
       {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
       {!m.currentQueueId || !v ? (
         m.currentQueueId ? <p class="muted">Loading your queue…</p> : <Picker expanded={expanded} setDlg={setDlg} />
@@ -198,6 +201,17 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
       )}
     </>
   );
+}
+
+/** "★ Mochiko reached Lv 52!" for everyone in the party. */
+function ExpToasts() {
+  const v = shown.value;
+  useLevelUps((eid) => {
+    if (!v) return undefined;
+    if (v.role === 'leader') return v.state.entries[eid]?.ign;
+    return v.state.board?.slots.find((x) => x.who?.eid === eid)?.who?.ign ?? v.state.board?.leaders.find((l) => l.eid === eid)?.ign;
+  });
+  return null;
 }
 
 /** First-time setup right in the overlay: just the in-game name and an optional guild. */
@@ -474,6 +488,7 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
           <button class="b b--out" type="button" title="Leave the party: your spot goes to the next player" onClick={() => act({ a: 'leave' })}>I’m done</button>
         </div>
       )}
+      {e.state === 'party' && <MyExp eid={e.id} />}
       {expanded || showBoard ? <PartyList v={v} /> : (
         <button class="toggle-row" type="button" onClick={() => setShowBoard(true)}><span class="grow" style={{ textAlign: 'left' }}>Show party and line</span><Icon name="down" small /></button>
       )}
@@ -577,10 +592,10 @@ function PartyList({ v }: { v: MemberView }) {
       {b.leaders.map((l) => (
         <div class={`r r--leader${l.spot ? ' r--leader-spot' : ''}${l.me ? ' r--me' : ''}`}>
           <span class="r__edge r__edge--leader" />
-          <div class="r__main"><div class="r__name">{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div></div>
+          <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpLine eid={l.eid} />}</div>
         </div>
       ))}
-      <div class="ov__sec"><span>Party</span><span>{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
+      <div class="ov__sec"><span>Party</span><span><PartyRate eids={[...b.slots.map((x) => x.who?.eid), ...b.leaders.filter((l) => !l.spot).map((l) => l.eid)]} />{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
       {b.slots.map((sl) => {
         const w = sl.who;
         if (!w) return (
@@ -591,8 +606,9 @@ function PartyList({ v }: { v: MemberView }) {
           <div class={`r${w.me ? ' r--me' : ''}`}>
             <span class={`r__edge${w.state === 'called' ? ' r__edge--you' : ''}`} />
             <div class="r__main">
-              <div class="r__name">{w.ign}{w.me ? ' (you)' : ''}</div>
+              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}</div>
               <div class="r__meta">{sl.tag}{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</div>
+              <ExpLine eid={w.eid} />
             </div>
             <span class={`r__right${w.trainingMin && w.since && leftLabel(w.since + w.trainingMin * 60_000, now).late ? ' late' : ''}`}>{w.state === 'called' ? 'on the way' : w.covering ? (w.covering.until > now ? `back in ${mmss(w.covering.until - now)}` : 'back any time') : w.trainingMin && w.since ? leftLabel(w.since + w.trainingMin * 60_000, now).text : shortDur(t)}</span>
           </div>
@@ -675,7 +691,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         return (
           <div class={`r r--leader${spot ? ' r--leader-spot' : ''}`} key={l.userId}>
             <span class="r__edge r__edge--leader" />
-            <div class="r__main"><div class="r__name">{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div></div>
+            <div class="r__main"><div class="r__name">{!spot && <LvBadge eid={l.entry?.id} />}{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{l.role} · {spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div>{!spot && <ExpLine eid={l.entry?.id} />}</div>
             {spot ? null : l.entry && <TakeSpot s={s} compact userId={l.userId} />}
             {spot ? null : l.entry
               ? <button class="b b--out" type="button" title="Out of the party; still runs the queue" onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
@@ -684,7 +700,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           </div>
         );
       })}
-      <div class="ov__sec"><span>Party</span><span>{free.length > 0 && <span class="okb okb--gold">{free.length} OPEN</span>}{party} in{called.length ? ` · ${called.length} called` : ''}{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
+      {(() => { const mine = me.value && entryOfUser(s, me.value.userId); return mine?.state === 'party' ? <MyExp eid={mine.id} /> : null; })()}
+      <div class="ov__sec"><span>Party</span><span><PartyRate eids={partyEntries(s).map((x) => x.id)} />{free.length > 0 && <span class="okb okb--gold">{free.length} OPEN</span>}{party} in{called.length ? ` · ${called.length} called` : ''}{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
       {slots.map((sl) => {
         const h = slotHolder(s, sl.id);
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
@@ -741,7 +758,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <span class="r__edge" />
-            <div class="r__main"><div class="r__name"><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}</div><div class="r__meta">{!isMe && !isLead && <OverlayDot userId={h.userId} hand short />}{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div></div>
+            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}</div><div class="r__meta">{!isMe && !isLead && <OverlayDot userId={h.userId} hand short />}{h.covering ? <>{sl.tag} · covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.tag}{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{h.userId && isCoLeader(s, h.userId) ? ' · co-leader' : ''}{h.guild ? ` · ${h.guild}` : ''}</>}</div><ExpLine eid={h.id} /></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>

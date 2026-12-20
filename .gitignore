@@ -5,3 +5,5 @@ target
 *.log
 .dev.vars
 apps/overlay/src-tauri/gen
+# Screenshots for the EXP reader tests show players' names and chat: kept off GitHub.
+apps/web/test/.screens

@@ -175,6 +175,8 @@ export interface BoardSlot {
   /** Guild that gets called first for this spot (reserved), if any. */
   guild?: string;
   who: null | (BoardPerson & {
+    /** The entry id (EXP rows are keyed by it). */
+    eid: string;
     state: 'party' | 'called';
     /** Seated since (party) or called at (called). */
     since: number | null;
@@ -188,7 +190,7 @@ export interface BoardSlot {
 export interface BoardLine extends BoardPerson { joinedAt: number; want: string | null; hand?: true; eta?: Eta }
 /** Estimated time someone gets a spot. approx: based partly on assumed training times. */
 export interface Eta { at: number; approx: boolean }
-export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean; /** Their spot, if they're training in one (also listed in the party). */ spot?: string }
+export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean; /** Entry id while in the party. */ eid?: string; /** Their spot, if they're training in one (also listed in the party). */ spot?: string }
 export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[] }
 
 /** overlay/app: who can see alerts now; discord: who else the Discord bot can reach by DM. */

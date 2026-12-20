@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
+
+const R = (lv: string | string[], exp: string | string[] | null, pct: string | string[]): RawRead => ({
+  lv: Array.isArray(lv) ? lv : [lv],
+  exp: exp === null ? [] : Array.isArray(exp) ? exp : [exp],
+  pct: Array.isArray(pct) ? pct : [pct],
+});
+
+describe('EXP table', () => {
+  it('matches the published Classic World numbers', () => {
+    expect(expToNext(1)).toBe(15);
+    expect(expToNext(6)).toBe(372);
+    expect(expToNext(30)).toBe(95_700);
+    expect(expToNext(49)).toBe(655_200);
+    expect(expToNext(69)).toBe(1_955_750);
+    expect(expToNext(70)).toBe(2_062_925);
+    expect(expToNext(89)).toBe(5_684_790);
+    expect(expToNext(99)).toBe(9_482_161_548);
+  });
+});
+
+describe('reading the status bar', () => {
+  it('accepts the level 72 screenshot (1,256 [0.05%])', () => {
+    expect(resolveRead(R('72', '1,256', '0.05'))).toEqual({ lv: 72, exp: 1256, exact: true });
+    expect(resolveRead(R('72', '1.256', '0.05%'))).toEqual({ lv: 72, exp: 1256, exact: true });
+  });
+  it('uses the percentage when the number is hidden (level 69, 87.30%)', () => {
+    const r = resolveRead(R('69', null, '87.30'))!;
+    expect(r.lv).toBe(69);
+    expect(r.exact).toBe(false);
+    expect(Math.floor((r.exp * 10000) / expToNext(69))).toBe(8730);
+  });
+  it('rejects a misread number that disagrees with the percentage', () => {
+    expect(resolveRead(R('72', '7,256', '0.05'))).toBeNull();
+  });
+  it('picks the runner-up guess that makes number and percentage agree', () => {
+    expect(resolveRead(R('72', ['1,856', '1,256'], '0.05'))).toEqual({ lv: 72, exp: 1256, exact: true });
+  });
+  it('works out the level from the number when the level digits were misread', () => {
+    // 1,147,608 is 50.00% only at level 72. (A tiny number like 1,256 fits several levels: no guess then.)
+    expect(resolveRead(R('78', '1,147,608', '50.00'))?.lv).toBe(72);
+    expect(resolveRead(R('78', '1,256', '0.05'))).toBeNull();
+  });
+  it('rejects junk', () => {
+    expect(resolveRead(R('72', null, 'x'))).toBeNull();
+    expect(resolveRead(R('0', null, '10.00'))).toBeNull();
+    expect(resolveRead({} as RawRead)).toBeNull();
+  });
+});
+
+describe('tracking', () => {
+  const T = expToNext(72);
+  const pct = (exp: number) => { const p = Math.floor((exp * 10000) / T); return `${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`; };
+  const read = (exp: number, lv = 72) => R(String(lv), exp.toLocaleString('en-US'), lv === 72 ? pct(exp) : (() => { const t = expToNext(lv); const p = Math.floor((exp * 10000) / t); return `${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`; })());
+
+  it('shows nothing until a second reading backs up the first', () => {
+    const t = newTrack(0);
+    trackRead(t, read(1256), 0);
+    expect(expView(t, 0, false)).toBeNull();
+    trackRead(t, read(2000), 2000);
+    expect(expView(t, 2000, false)?.lv).toBe(72);
+  });
+
+  it('measures EXP/hr from steady kills', () => {
+    const t = newTrack(0);
+    let exp = 1000;
+    for (let s = 0; s <= 20 * 60; s += 2) { trackRead(t, read(exp), s * 1000); exp += 400; } // 400 per 2 s = 720k/hr
+    const r = expRate(t, 20 * 60_000)!;
+    expect(Math.abs(r - 720_000)).toBeLessThan(3000);
+    const v = expView(t, 20 * 60_000, true)!;
+    expect(v.st).toBe('live');
+    expect(v.eta).toBeGreaterThan(0);
+  });
+
+  it('ignores a single misread spike, but accepts a real big jump once it is confirmed', () => {
+    const t = newTrack(0);
+    trackRead(t, read(10_000), 0);
+    trackRead(t, read(10_400), 2000);
+    // A reading that jumps by 20% of the level is held back...
+    trackRead(t, read(10_400 + Math.floor(T * 0.2)), 4000);
+    expect(expView(t, 4000, false)!.pct).toBe(Math.floor((10_400 * 10000) / T));
+    // ...and dropped when the next reading carries on from the old value.
+    trackRead(t, read(10_800), 6000);
+    expect(expView(t, 6000, false)!.pct).toBe(Math.floor((10_800 * 10000) / T));
+    // A real jump (quest turn-in) followed by a reading that continues from it is accepted.
+    const big = 10_800 + Math.floor(T * 0.2);
+    trackRead(t, read(big), 8000);
+    trackRead(t, read(big + 300), 10_000);
+    expect(expView(t, 10_000, false)!.pct).toBe(Math.floor(((big + 300) * 10000) / T));
+  });
+
+  it('counts a level-up and keeps the rate going across it', () => {
+    const t = newTrack(0);
+    let exp = T - 4000;
+    trackRead(t, read(exp), 0);
+    exp += 1000; trackRead(t, read(exp), 2000);
+    trackRead(t, read(500, 73), 4000); // 2,500 EXP over the line
+    const v = expView(t, 4000, false)!;
+    expect(v.lv).toBe(73);
+    expect(v.up).toBe(4000);
+    expect(t.g).toBe(1000 + 3000 + 500);
+  });
+
+  it('marks a death and leaves the lost EXP out of the rate', () => {
+    const t = newTrack(0);
+    trackRead(t, read(500_000), 0);
+    trackRead(t, read(500_400), 2000);
+    const g = t.g;
+    const after = 500_400 - Math.floor(T * 0.1);
+    trackRead(t, read(after), 4000); // held until backed up
+    trackRead(t, read(after + 200), 6000);
+    const v = expView(t, 6000, false)!;
+    expect(v.died?.lostPct).toBeCloseTo(10, 0);
+    expect(t.g).toBe(g + 200);
+  });
+
+  it('treats percentage wobble when the number disappears as noise, not a death', () => {
+    const t = newTrack(0);
+    const T69 = expToNext(69);
+    const e = Math.floor(T69 * 0.873) + 50;
+    trackRead(t, R('69', e.toLocaleString('en-US'), '87.30'), 0);
+    trackRead(t, R('69', null, '87.30'), 2000);
+    trackRead(t, R('69', null, '87.31'), 4000);
+    expect(expView(t, 4000, false)?.died).toBeUndefined();
+    expect(expView(t, 4000, false)?.pct).toBe(8731);
+  });
+
+  it('goes paused when readings stop, and gives a session summary', () => {
+    const t = newTrack(0);
+    let exp = 1000;
+    for (let s = 0; s <= 15 * 60; s += 2) { trackRead(t, read(exp), s * 1000); exp += 300; }
+    expect(expView(t, 15 * 60_000 + 90_000, false)!.st).toBe('paused');
+    const sum = expSummary(t, 16 * 60_000)!;
+    expect(sum.fromLv).toBe(72);
+    expect(sum.avg).toBeGreaterThan(500_000);
+  });
+
+  it('a lost game window shows as lost until readings come back', () => {
+    const t = newTrack(0);
+    trackRead(t, read(1000), 0);
+    trackRead(t, read(1400), 2000);
+    t.lost = true;
+    expect(expView(t, 3000, false)!.st).toBe('lost');
+    trackRead(t, read(1800), 4000);
+    expect(expView(t, 4000, false)!.st).toBe('live');
+  });
+});
+
+describe('unclear digits with only the percentage', () => {
+  it('picks the guess that carries on from the last reading', () => {
+    const T69 = expToNext(69);
+    const t = newTrack(0);
+    trackRead(t, R('69', null, '87.29'), 0);
+    trackRead(t, R('69', null, '87.29'), 2000);
+    // The reader isn't sure whether the first digit is 8 or 6 (blurry window).
+    trackRead(t, R([], null, ['67.30', '87.30']), 4000);
+    expect(expView(t, 4000, false)!.pct).toBe(8730);
+    expect(expView(t, 4000, false)!.lv).toBe(69);
+    expect(T69).toBeGreaterThan(0);
+  });
+  it('keeps the known level when the level digits can’t be read, and spots a level-up', () => {
+    const t = newTrack(0);
+    trackRead(t, R('69', null, '99.90'), 0);
+    trackRead(t, R('69', null, '99.95'), 2000);
+    trackRead(t, R([], null, '0.10'), 4000);
+    expect(expView(t, 4000, false)!.lv).toBe(69); // a level-up from the percentage alone waits for a second reading
+    trackRead(t, R([], null, '0.12'), 6000);
+    expect(expView(t, 6000, false)!.lv).toBe(70);
+  });
+});

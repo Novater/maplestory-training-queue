@@ -1,0 +1,390 @@
+// Reads LV and EXP off a picture of the game's status bar. Runs on the player's computer,
+// a few milliseconds every couple of seconds. It only turns pixels into text; every check
+// on that text happens on the server.
+//
+// How: the status bar's brackets are a distinctive green and the level boxes orange. The
+// bracket height gives the scale (7 px at the game's normal size), so whatever the window
+// size, the text is resampled to the game's own pixel grid and each character is compared
+// pixel by pixel with the game's font.
+
+import type { RawRead } from '@tq/protocol';
+import { LEVEL_GLYPHS, TEXT_GLYPHS } from './expGlyphs';
+
+export interface Img { width: number; height: number; data: Uint8ClampedArray | Uint8Array }
+/** Where the bar was found last time, so the next read only looks there. */
+export interface BarSpot { y0: number; y1: number; x0: number; x1: number }
+
+const NATIVE = 7; // bracket and digit height at the game's normal size
+
+const lum = (d: Img['data'], i: number) => (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
+const isGreen = (d: Img['data'], i: number) => d[i + 1] > 120 && d[i + 1] > d[i] + 15 && d[i + 1] > d[i + 2] + 35;
+const isOrange = (d: Img['data'], i: number) => d[i] > 185 && d[i + 1] > 60 && d[i + 1] < 185 && d[i + 2] < 100 && d[i] > d[i + 1] + 50;
+
+interface Stem { x: number; top: number; bot: number }
+
+/** Vertical green runs: the stems of the [ ] brackets. */
+function stems(img: Img, yFrom: number, yTo: number, xFrom = 0, xTo = img.width): Stem[] {
+  const { width: W, data: d } = img;
+  const out: Stem[] = [];
+  for (let x = xFrom; x < xTo; x++) {
+    let run = 0;
+    for (let y = yFrom; y <= yTo; y++) {
+      const g = y < yTo && isGreen(d, (y * W + x) * 4);
+      if (g) run++;
+      else {
+        if (run >= 5 && run <= 60) out.push(halfMax(img, x, y - run, y - 1));
+        run = 0;
+      }
+    }
+  }
+  return out;
+}
+
+/** A blurred stem looks taller than it is: keep the rows at least half as green as its greenest. */
+function halfMax(img: Img, x: number, top: number, bot: number): Stem {
+  const { width: W, data: d } = img;
+  const gr = (y: number) => { const i = (y * W + x) * 4; return d[i + 1] - (d[i] + d[i + 2]) / 2; };
+  let peak = 0;
+  for (let y = top; y <= bot; y++) peak = Math.max(peak, gr(y));
+  let t = top, b = bot;
+  while (t < b && gr(t) < peak / 2) t++;
+  while (b > t && gr(b) < peak / 2) b--;
+  return { x, top: t, bot: b };
+}
+
+/** The row of brackets with the most stems (HP [ ], MP [ ], EXP [ ]), one stem per bracket. */
+function bracketRow(all: Stem[]): Stem[] | null {
+  // Side-by-side green columns: one bracket stem if thin, a filled gauge (not a bracket) if wide.
+  const sorted = [...all].sort((a, b) => a.x - b.x || a.top - b.top);
+  const blobs: Stem[][] = [];
+  for (const st of sorted) {
+    const b = blobs.find((g) => st.x - g[g.length - 1].x === 1 && Math.abs(g[0].top - st.top) <= 3);
+    if (b) b.push(st); else blobs.push([st]);
+  }
+  const thin: Stem[] = [];
+  for (const b of blobs) {
+    const tallest = b.reduce((m, x) => (x.bot - x.top > m.bot - m.top ? x : m), b[0]);
+    const scale = (tallest.bot - tallest.top + 1) / NATIVE;
+    if (b.length <= Math.ceil(scale * 1.6) + 1) thin.push(tallest);
+  }
+  let best: Stem[] = [];
+  for (const a of thin) {
+    const same = thin.filter((b) => Math.abs(b.top - a.top) <= 2 && Math.abs(b.bot - a.bot) <= 2);
+    if (same.length > best.length) best = same;
+  }
+  best.sort((a, b) => a.x - b.x);
+  return best.length >= 2 ? best : null;
+}
+
+/**
+ * The area from (x0, y0) on the game's own pixel grid: how strongly each native pixel is lit,
+ * 0..1 (1 = the text colour). Averaging over each native pixel copes with stretched, blurry windows.
+ */
+export function toNative(img: Img, x0: number, y0: number, cols: number, rows: number, s: number, skip: (d: Img['data'], i: number) => boolean = isGreen): Float32Array {
+  const { width: W, height: H, data: d } = img;
+  const out = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      let sum = 0;
+      let n = 0;
+      for (let a = 0; a < 3; a++)
+        for (let b = 0; b < 3; b++) {
+          const x = Math.floor(x0 + (c + (b + 0.5) / 3) * s);
+          const y = Math.floor(y0 + (r + (a + 0.5) / 3) * s);
+          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const i = (y * W + x) * 4;
+          n++;
+          if (!skip(d, i)) sum += lum(d, i);
+        }
+      out[r * cols + c] = n ? sum / n : 0;
+    }
+  // Background → 0, text → 1, from this strip's own darkest and brightest.
+  const sorted = Array.from(out).sort((p, q) => p - q);
+  const bg = sorted[Math.floor(sorted.length * 0.3)];
+  const fg = Math.max(sorted[sorted.length - 1], bg + 60);
+  for (let i = 0; i < out.length; i++) out[i] = Math.min(1, Math.max(0, (out[i] - bg) / (fg - bg)));
+  return out;
+}
+
+type Glyph = number[][]; // rows × cols, 0..1
+/** Split a native-grid strip into characters at blank columns. */
+export function glyphs(bits: Float32Array, cols: number, rows: number): Array<{ x0: number; x1: number; g: Glyph }> {
+  const lit = (c: number) => { for (let r = 0; r < rows; r++) if (bits[r * cols + c] > 0.45) return true; return false; };
+  const out: Array<{ x0: number; x1: number; g: Glyph }> = [];
+  let c = 0;
+  while (c < cols) {
+    if (!lit(c)) { c++; continue; }
+    const a = c;
+    while (c < cols && lit(c)) c++;
+    const g: Glyph = [];
+    for (let r = 0; r < rows; r++) { const line: number[] = []; for (let k = a; k < c; k++) line.push(bits[r * cols + k]); g.push(line); }
+    out.push({ x0: a, x1: c - 1, g });
+  }
+  return out;
+}
+const asText = (g: Glyph) => g.map((l) => l.map((v) => (v > 0.5 ? '#' : '.')).join(''));
+
+interface Guess { ch: string; d: number }
+/** Compare one character with the font, best first. Distance = differing pixels. */
+/** A template as 0..1 values; softened like a stretched window blurs the game's pixels. */
+const softCache = new Map<string[], number[][]>();
+function tmpl(t: string[]): number[][] {
+  if (!blurry) return t.map((l) => [...l].map((ch) => (ch === '#' ? 1 : 0)));
+  let v = softCache.get(t);
+  if (v) return v;
+  const at = (r: number, c: number) => (t[r]?.[c] === '#' ? 1 : 0);
+  v = t.map((l, r) => [...l].map((_, c) => Math.min(1, at(r, c) + 0.2 * (at(r - 1, c) + at(r + 1, c) + at(r, c - 1) + at(r, c + 1)))));
+  softCache.set(t, v);
+  return v;
+}
+/** Set while reading a stretched (not whole-number scaled) window. */
+export let blurry = false;
+export const setBlurry = (b: boolean) => { blurry = b; };
+
+export function match(g: Glyph, font: Record<string, string[]>): Guess[] {
+  const w = g[0]?.length ?? 0;
+  const res: Guess[] = [];
+  for (const [ch, t0] of Object.entries(font)) {
+    const t = tmpl(t0);
+    const tw = t[0].length;
+    let best = Infinity;
+    // Allow a one-pixel shift either way, and widths that differ by one.
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        let diff = Math.abs(tw - w) * (blurry ? 1 : 2);
+        const W2 = Math.max(w, tw + Math.max(0, dx));
+        for (let r = 0; r < Math.max(g.length, t.length); r++)
+          for (let c = 0; c < W2; c++) {
+            const a = g[r]?.[c] ?? 0;
+            const b = t[r - dy]?.[c - dx] ?? 0;
+            diff += Math.abs(a - b);
+          }
+        best = Math.min(best, diff);
+      }
+    res.push({ ch: ch.split('~')[0], d: best });
+  }
+  // Keep each character's best variant only.
+  const seen = new Set<string>();
+  return res.sort((a, b) => a.d - b.d).filter((g) => (seen.has(g.ch) ? false : (seen.add(g.ch), true)));
+}
+
+/**
+ * In a stretched, blurry window two characters can touch. Split a too-wide blob into the
+ * sequence of font characters that fits it best (with 0–2 blank columns between them).
+ */
+function split(g: Glyph, font: Record<string, string[]>): Glyph[] {
+  const w = g[0]?.length ?? 0;
+  const widest = Math.max(...Object.values(font).map((t) => t[0].length));
+  if (w <= widest + 1) return [g];
+  const cut = (a: number, b: number): Glyph => g.map((l) => l.slice(a, b));
+  const dp: Array<{ cost: number; from: number; at: number } | null> = Array(w + 1).fill(null);
+  dp[0] = { cost: 0, from: -1, at: 0 };
+  const widths = [...new Set(Object.values(font).map((t) => t[0].length))];
+  for (let j = 1; j <= w; j++) {
+    for (const tw of widths) {
+      const i = j - tw;
+      if (i < 0) continue;
+      const d = match(cut(i, j), font)[0]?.d ?? 99;
+      for (let gap = 0; gap <= 2; gap++) {
+        const k = i - gap;
+        if (k < 0 || !dp[k]) continue;
+        // Skipped columns should be blank: any ink there counts against this split.
+        let ink = 0;
+        for (let x = k; x < i; x++) for (const l of g) ink += l[x];
+        const c = dp[k]!.cost + d + ink * 2 + gap * 0.3;
+        if (!dp[j] || c < dp[j]!.cost) dp[j] = { cost: c, from: k, at: i };
+      }
+    }
+  }
+  if (!dp[w]) return [g];
+  const parts: Glyph[] = [];
+  for (let j = w; j > 0 && dp[j]; j = dp[j]!.from) parts.unshift(cut(dp[j]!.at, j));
+  return parts;
+}
+
+/** Up to 6 candidate strings, most likely first: the best reading, then with unclear characters swapped. */
+function candidates(guesses: Guess[][]): string[] {
+  const unclear = guesses
+    .map((g, i) => ({ i, gap: (g[1]?.d ?? 99) - (g[0]?.d ?? 0) }))
+    .filter((u) => u.gap <= 3)
+    .sort((a, b) => a.gap - b.gap)
+    .slice(0, 3)
+    .map((u) => u.i);
+  const combos: Array<{ s: string; cost: number }> = [];
+  for (let m = 0; m < 1 << unclear.length; m++) {
+    let cost = 0;
+    const s = guesses.map((g, i) => {
+      const k = unclear.indexOf(i);
+      const pick = k >= 0 && m & (1 << k) ? g[1] : g[0];
+      cost += pick?.d ?? 99;
+      return pick?.ch ?? '?';
+    }).join('');
+    combos.push({ s, cost });
+  }
+  return combos.sort((a, b) => a.cost - b.cost).slice(0, 6).map((c) => c.s);
+}
+
+const TEXT_ROWS = 9; // 7 rows of digits, one above for safety, one below for the comma's tail
+
+/**
+ * Read the status bar. Pass the spot from last time to look there first. Returns the raw
+ * text (or null when no bar is visible) and where the bar is.
+ */
+export function readBar(img: Img, hint?: BarSpot | null): { read: RawRead; spot: BarSpot } | null {
+  const tryIn = (y0: number, y1: number, x0: number, x1: number) => {
+    const row = bracketRow(stems(img, Math.max(0, y0), Math.min(img.height, y1), Math.max(0, x0), Math.min(img.width, x1)));
+    return row ? readRow(img, row) : null;
+  };
+  if (hint) {
+    const r = tryIn(hint.y0, hint.y1, hint.x0, hint.x1);
+    if (r) return r;
+  }
+  // Full search: the status bar is along the bottom of the game.
+  return tryIn(Math.floor(img.height * 0.6), img.height, 0, img.width) ?? tryIn(0, img.height, 0, img.width);
+}
+
+/** For building the font from screenshots: every bracket's text, the text before it, and the level digits. */
+export function dumpBar(img: Img): { pairs: Array<{ inside: string[][]; before: string[][] }>; level: string[][] } | null {
+  const row = bracketRow(stems(img, 0, img.height));
+  if (!row) return null;
+  dumping = { pairs: [], level: [] };
+  readRow(img, row);
+  const out = dumping;
+  dumping = null;
+  return out;
+}
+let dumping: { pairs: Array<{ inside: string[][]; before: string[][] }>; level: string[][] } | null = null;
+
+function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null {
+  const top = Math.min(...row.map((s) => s.top));
+  const bot = Math.max(...row.map((s) => s.bot));
+  const s = (bot - top + 1) / NATIVE;
+  blurry = Math.abs(s - Math.round(s)) > 0.05;
+  const { width: W, data: d } = img;
+  // Which stems open a bracket: the top and bottom serifs stick out to the right.
+  const greenAt = (x: number, y: number) => { if (x < 0 || x >= W) return 0; const i = (y * W + x) * 4; return Math.max(0, d[i + 1] - (d[i] + d[i + 2]) / 2); };
+  // A serif is green at the top of the bracket but not halfway down (the stem itself is green all the way).
+  const side = (st: Stem, dir: 1 | -1) => {
+    let sum = 0;
+    const mid = Math.round((st.top + st.bot) / 2);
+    const rows = Math.max(1, Math.round(s));
+    for (let k = 1; k <= Math.ceil(s * 2); k++)
+      for (let r = 0; r < rows; r++) sum += greenAt(st.x + dir * k, st.top + r) + greenAt(st.x + dir * k, st.bot - r) - 2 * greenAt(st.x + dir * k, mid);
+    return sum;
+  };
+  const opens = (st: Stem) => side(st, 1) > side(st, -1);
+  const pairs: Array<{ a: Stem; b: Stem }> = [];
+  for (let i = 0; i < row.length - 1; i++) if (opens(row[i]) && !opens(row[i + 1])) { pairs.push({ a: row[i], b: row[i + 1] }); i++; }
+  if (!pairs.length) return null;
+  const y0 = top - s; // one native row above
+  const readText = (xa: number, xb: number) => {
+    const cols = Math.max(1, Math.round((xb - xa) / s));
+    // A stretched window doesn't line up with the game's pixel grid: try a few offsets and
+    // keep the one whose characters match the font best.
+    const segment = (bits: Float32Array) => glyphs(bits, cols, TEXT_ROWS).flatMap((x) => {
+      const parts = Object.keys(TEXT_GLYPHS).length ? split(x.g, TEXT_GLYPHS) : [x.g];
+      let at = x.x0;
+      return parts.map((g) => { const o = { x0: at, x1: at + g[0].length - 1, g }; at += g[0].length; return o; });
+    });
+    let gl = segment(toNative(img, xa, y0, cols, TEXT_ROWS, s));
+    if (blurry && Object.keys(TEXT_GLYPHS).length) {
+      const score = (g: typeof gl) => (g.length ? g.reduce((m, x) => m + (match(x.g, TEXT_GLYPHS)[0]?.d ?? 20) + 2, 0) : 99);
+      let best = score(gl);
+      for (const fx of [0, 1 / 3, 2 / 3]) for (const fy of [0, 1 / 3, 2 / 3]) {
+        if (!fx && !fy) continue;
+        const g2 = segment(toNative(img, xa + fx * s, y0 + fy * s, cols, TEXT_ROWS, s));
+        const sc = score(g2);
+        if (sc < best) { best = sc; gl = g2; }
+      }
+    }
+    return { gl, cols };
+  };
+  if (dumping) {
+    for (const p of pairs) {
+      const inside = readText(p.a.x + 2 * s, p.b.x - s).gl.map((g) => asText(g.g));
+      const before = readText(p.a.x - 40 * s, p.a.x - 0.5 * s).gl.map((g) => asText(g.g));
+      dumping.pairs.push({ inside, before });
+    }
+    readLevel(img, top, bot, s, pairs[0].a.x);
+    return null;
+  }
+  // EXP is the last bracket pair whose text ends in %.
+  let pct: string[] = [];
+  let pair: (typeof pairs)[number] | null = null;
+  for (const p of [...pairs].reverse()) {
+    const { gl } = readText(p.a.x + 2 * s, p.b.x - s);
+    const gs = gl.map((g) => match(g.g, TEXT_GLYPHS));
+    if (gs.length >= 4 && gs[gs.length - 1][0]?.ch === '%') {
+      // The percentage is always digits, a separator and two decimals: tidy stray specks.
+      const tidy = (x: string) => { const n = x.replace(/[.,]/g, ''); return /^\d{3,5}$/.test(n) ? `${n.slice(0, -2)}.${n.slice(-2)}` : null; };
+      pct = [...new Set(candidates(gs.slice(0, -1)).map(tidy).filter((x): x is string => !!x))];
+      pair = p;
+      break;
+    }
+  }
+  if (!pair) return null;
+  // The number sits just left of "[", up to the EXP label (a gap of 4+ pixels).
+  const span = 40;
+  const xa = pair.a.x - span * s;
+  const { gl, cols } = readText(xa, pair.a.x - 0.5 * s);
+  // Walk left while the characters look like the number's (the bold EXP label doesn't).
+  const numG: Guess[][] = [];
+  let edge = cols;
+  for (let i = gl.length - 1; i >= 0; i--) {
+    // The number starts right by the bracket; inside it, characters are close together.
+    if (edge - gl[i].x1 - 1 > (numG.length ? 6 : 3)) break;
+    const m = match(gl[i].g, TEXT_GLYPHS);
+    if (!m[0] || m[0].d > 6 || !/[\d.,]/.test(m[0].ch)) break;
+    numG.unshift(m);
+    edge = gl[i].x0;
+  }
+  while (numG.length && !/\d/.test(numG[0][0].ch)) numG.shift();
+  const exp = numG.length && numG.some((g) => /\d/.test(g[0].ch)) ? candidates(numG).filter((x) => /^\d[\d.,]*$/.test(x)) : [];
+  // Level: the orange boxes left of the first bracket.
+  const lv = readLevel(img, top, bot, s, pairs[0].a.x);
+  const spot = { y0: Math.floor(top - 6 * s), y1: Math.ceil(bot + 6 * s), x0: 0, x1: Math.min(img.width, Math.ceil(pair.b.x + 4 * s)) };
+  return { read: { lv, exp, pct }, spot };
+}
+
+function readLevel(img: Img, top: number, bot: number, s: number, xMax: number): string[] {
+  const { width: W, data: d } = img;
+  const ya = Math.max(0, Math.floor(top - 3 * s));
+  const yb = Math.min(img.height - 1, Math.ceil(bot + 9 * s));
+  // Columns with a tall orange run are inside a level box.
+  const boxCols: number[] = [];
+  for (let x = 0; x < Math.min(xMax, W); x++) {
+    let n = 0;
+    for (let y = ya; y <= yb; y++) if (isOrange(d, (y * W + x) * 4)) n++;
+    boxCols.push(n >= 6 * s ? 1 : 0);
+  }
+  const boxes: Array<[number, number]> = [];
+  for (let x = 0; x < boxCols.length; x++) {
+    if (!boxCols[x]) continue;
+    const a = x;
+    while (x < boxCols.length && boxCols[x]) x++;
+    if (x - a >= 6 * s && x - a <= 16 * s) boxes.push([a, x - 1]);
+  }
+  if (!boxes.length || boxes.length > 3) return [];
+  const per: Guess[][] = [];
+  for (const [a, b] of boxes) {
+    // The box's top and bottom, then the white digit inside it on the native grid.
+    let t = yb, u = ya;
+    for (let y = ya; y <= yb; y++) if (isOrange(d, (y * W + Math.round((a + b) / 2)) * 4) || isOrange(d, (y * W + a + Math.round(s)) * 4)) { t = Math.min(t, y); u = Math.max(u, y); }
+    const cols = Math.max(1, Math.round((b - a + 1) / s));
+    const rows = Math.max(1, Math.round((u - t + 1) / s));
+    const bits = toNative(img, a, t, cols, rows, s, isOrange);
+    // Trim to the digit.
+    const g = glyphs(bits, cols, rows).filter((x) => x.x1 > 0 && x.x0 < cols - 1);
+    if (g.length !== 1) return [];
+    const lines = g[0].g;
+    const on = (l: number[]) => l.some((v) => v > 0.45);
+    const r0 = lines.findIndex(on);
+    const r1 = lines.length - 1 - [...lines].reverse().findIndex(on);
+    if (r0 < 0) return [];
+    if (dumping) { dumping.level.push(asText(lines.slice(r0, r1 + 1))); continue; }
+    per.push(match(lines.slice(r0, r1 + 1), LEVEL_GLYPHS));
+  }
+  // Level digits not learned yet score badly: send nothing rather than a guess.
+  if (per.some((g) => g[0].d > 8)) return [];
+  return candidates(per);
+}

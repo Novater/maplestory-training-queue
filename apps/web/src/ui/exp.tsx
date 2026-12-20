@@ -1,0 +1,168 @@
+// EXP on party rows, "Share my EXP", your session, and the summary when you finish.
+// Every number here is the server's checked value.
+
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ExpView } from '@tq/protocol';
+import { expDone, expRows, toast } from '../lib/store';
+import { canShareScreen, expShare, startExpShare, stopExpShare } from '../lib/expShare';
+
+export function fmtExp(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}M`;
+  if (n >= 1e4) return `${Math.round(n / 1e3)}k`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
+  return String(Math.round(n));
+}
+export const fmtRate = (n: number) => `${fmtExp(n)}/hr`;
+export function fmtMin(m: number): string {
+  if (m >= 48 * 60) return `${Math.round(m / 1440)}d`;
+  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim();
+  return `${Math.max(1, m)}m`;
+}
+const pctText = (p: number) => `${(p / 100).toFixed(2)}%`;
+
+/** "Lv 72" before a name, when that player shares EXP. */
+export function LvBadge({ eid }: { eid?: string }) {
+  const r = eid ? expRows.value[eid] : undefined;
+  return r ? <span class="lvb" title="Level (read from their game)">{`Lv ${r.lv}`}</span> : null;
+}
+
+/** The EXP line under a party row: progress, EXP/hr and time to the next level. */
+export function ExpLine({ eid }: { eid?: string }) {
+  const r = eid ? expRows.value[eid] : undefined;
+  if (!r) return null;
+  const now = Date.now();
+  const off = r.st !== 'live';
+  return (
+    <div class={`xp${off ? ' xp--off' : ''}`} title="EXP read from their game, checked by the server">
+      <span class="xp__bar"><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /></span>
+      <span class="xp__pct">{pctText(r.pct)}</span>
+      <span class="xp__rate">
+        {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring…' : <>{fmtRate(r.rate)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
+      </span>
+      {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
+      {r.up && now - r.up < 5 * 60_000 && !r.died && <span class="xp__up">★ Lv up</span>}
+    </div>
+  );
+}
+
+/** "7.4M EXP/hr together" for the Party header. */
+export function PartyRate({ eids }: { eids: Array<string | undefined> }) {
+  let sum = 0;
+  let n = 0;
+  for (const id of eids) { const r = id ? expRows.value[id] : undefined; if (r && r.st === 'live' && r.rate) { sum += r.rate; n++; } }
+  return n >= 2 ? <span class="xp-total" title="Added up from everyone sharing EXP">{`${fmtRate(sum).replace('/hr', ' EXP/hr')} together`}</span> : null;
+}
+
+/** Level-up toasts for the whole party. */
+export function useLevelUps(nameOf: (eid: string) => string | undefined) {
+  const seen = useRef<Record<string, number>>({});
+  const rows = expRows.value;
+  useEffect(() => {
+    for (const [id, r] of Object.entries(rows)) {
+      if (r.up && seen.current[id] !== r.up) {
+        const first = seen.current[id] === undefined;
+        seen.current[id] = r.up;
+        if (!first || Date.now() - r.up < 15_000) { const n = nameOf(id); if (n) toast(`★ ${n} reached Lv ${r.lv}!`); }
+      }
+    }
+  }, [rows]);
+}
+
+/** Your own EXP: the share button, the one-time explanation, and your session. */
+export function MyExp({ eid }: { eid: string }) {
+  const r = expRows.value[eid];
+  const st = expShare.value;
+  const [ask, setAsk] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState(false);
+  const wasOn = useRef(false);
+  // The first checked reading back from the server: "Found your EXP bar" for a few seconds.
+  useEffect(() => {
+    if (r && (st === 'finding' || st === 'on')) {
+      if (st === 'finding') expShare.value = 'on';
+      if (!wasOn.current) { wasOn.current = true; setFound(true); setTimeout(() => setFound(false), 5000); }
+    }
+    if (st === 'off') wasOn.current = false;
+  }, [!!r, st]);
+  if (!canShareScreen()) return null;
+  if (st === 'off' || st === 'denied') {
+    if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>Share my EXP with the party</button>;
+    return (
+      <div class="xp-card">
+        <b>Share your EXP with the party</b>
+        <p class="small">The overlay reads the EXP number off your game and shows your EXP/hr to the party.</p>
+        {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
+        <button class="b b--acc" type="button" onClick={() => { void startExpShare(); }}>Share my EXP</button>
+        <p class="small muted">🔒 Nobody sees your screen. The overlay only shares your level and EXP %.</p>
+        <p class="small muted">Next, your browser asks what to share: pick the game window.</p>
+        {st !== 'denied' && <button class="linkish" type="button" onClick={() => setAsk(false)}>Not now</button>}
+      </div>
+    );
+  }
+  if (st === 'picking') return <p class="small muted xp-share">Pick the game window in your browser’s box…</p>;
+  if (st === 'closed') return (
+    <div class="xp-warn-row"><span class="grow">The game window closed.</span><button class="b b--out" type="button" onClick={() => { void startExpShare(); }}>Share it again</button></div>
+  );
+  if (!r) return <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>;
+  return (
+    <>
+      {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`}</div>}
+      {st === 'lost' && <p class="small muted xp-share">Looking for your EXP bar… (game minimized or covered?)</p>}
+      <button class="toggle-row xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span class="grow" style={{ textAlign: 'left' }}><span class="lvb">{`Lv ${r.lv}`}</span> {`${pctText(r.pct)} · ${r.rate === null ? 'measuring…' : fmtRate(r.rate)}`}</span>
+        <span class="small muted">{open ? 'Hide' : 'Your session'}</span>
+      </button>
+      {open && <Session r={r} />}
+    </>
+  );
+}
+
+function Session({ r }: { r: ExpView }) {
+  const m = r.me;
+  return (
+    <div class="xp-card">
+      <div class="xp-stats">
+        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>last 10 min</span></div>
+        <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `in ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'this session'}</span></div>
+        <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
+        <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 10 min</span></div>
+      </div>
+      {m && m.spark.length > 2 && <Spark pts={m.spark} />}
+      <button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button>
+    </div>
+  );
+}
+
+function Spark({ pts }: { pts: Array<number | null> }) {
+  const vals = pts.map((v) => v ?? 0);
+  const max = Math.max(...vals, 1);
+  const w = 300;
+  const h = 40;
+  const step = w / Math.max(1, pts.length - 1);
+  const xy = (v: number, i: number) => `${(i * step).toFixed(1)},${(h - 2 - (v / max) * (h - 6)).toFixed(1)}`;
+  return (
+    <svg class="xp-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-label="EXP per hour over this session">
+      <polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" points={vals.map(xy).join(' ')} />
+      {pts.map((v, i) => (v === null ? <circle cx={i * step} cy={h - 4} r="3" fill="#b3261e"><title>died</title></circle> : null))}
+    </svg>
+  );
+}
+
+/** "Nice session" when you finish while sharing. */
+export function ExpSummaryCard({ ign }: { ign?: string | null }) {
+  const s = expDone.value;
+  if (!s) return null;
+  return (
+    <div class="xp-card xp-summary" role="status">
+      <b>{ign ? `Nice session, ${ign}` : 'Nice session'}</b>
+      <div class="xp-stats">
+        <div><b>{s.fromLv === s.toLv ? `Lv ${s.toLv}` : `Lv ${s.fromLv} → ${s.toLv}`}</b><span>level</span></div>
+        <div><b>+{s.gainedPct.toFixed(1)}%</b><span>EXP gained</span></div>
+        <div><b>{fmtMin(Math.round(s.ms / 60_000))}</b><span>in the party</span></div>
+        <div><b>{s.avg ? fmtRate(s.avg) : '…'}</b><span>average</span></div>
+      </div>
+      <button class="b b--out" type="button" onClick={() => { expDone.value = null; }}>Close</button>
+    </div>
+  );
+}
