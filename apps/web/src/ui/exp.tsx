@@ -6,7 +6,7 @@ import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
 import { learnLevel } from '../lib/expRead';
 import { loadSettings } from '../lib/platform';
-import { canShareScreen, expDiag, expPeek, expPeekOn, expShare, saveExpPicture, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -116,15 +116,16 @@ export function MyExp({ eid }: { eid: string }) {
   );
   if (!r) return (
     <>
-      {expNote.value && st !== 'lost' && <p class="small xp-warn">{`Not shown yet: ${expNote.value}.`}</p>}
-      <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={() => { expPeekOn.value = !expPeekOn.value; }}>{expPeekOn.value ? 'Hide what it sees' : 'What the overlay sees'}</button> · <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>
+      {expBlank.value && <p class="small xp-warn">The game’s picture is black or frozen. In full-screen mode the browser can’t see the game: switch it to windowed (or borderless window) mode.</p>}
+      {expNote.value && st !== 'lost' && !expBlank.value && <p class="small xp-warn">{`Not shown yet: ${expNote.value}.`}</p>}
+      <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={() => { expPeekOn.value = !expPeekOn.value; }}>{expPeekOn.value ? 'Hide what it sees' : 'What the overlay sees'}</button> · <button class="linkish" type="button" title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button> · <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>
       {expPeekOn.value && <ExpPeek />}
     </>
   );
   return (
     <>
       {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`}</div>}
-      {st === 'lost' && <p class="small muted xp-share">Looking for your EXP bar… (game minimized or covered?)</p>}
+      {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
       <button class="toggle-row xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span class="grow" style={{ textAlign: 'left' }}><span class="lvb">{`Lv ${r.lv}`}</span> {`${pctText(r.pct)} · ${r.rate === null ? 'measuring…' : fmtRate(r.rate)}`}</span>
         <span class="small muted">{open ? 'Hide' : 'Your session'}</span>
@@ -145,7 +146,7 @@ function Session({ r }: { r: ExpView }) {
         <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 10 min</span></div>
       </div>
       {m && m.spark.length > 2 && <Spark pts={m.spark} />}
-      <button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button>
+      <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button></div>
     </div>
   );
 }
@@ -196,6 +197,7 @@ function ExpPeek() {
       {rd ? <p class="small">{`Read: Lv ${rd.lv[0] ?? '?'} · ${rd.exp[0] ?? '(no number)'} · ${rd.pct[0] ?? '?'}%`}</p> : null}
       {rd && expNote.value ? <p class="small">{`Server: ${expNote.value}.`}</p> : null}
       <p class="small muted">The bar should be along the bottom of this picture. If it shows something else, Stop and share the game window itself. This picture stays on your computer.</p>
+      <button class="b b--acc" type="button" onClick={() => { void reshareExp(); }}>Share again (pick the window)</button>
       <button class="linkish" type="button" onClick={saveExpPicture} title="Saves the exact picture the reader got, full size, to your computer (to send if it can't read it)">Save this picture</button>
     </div>
   );

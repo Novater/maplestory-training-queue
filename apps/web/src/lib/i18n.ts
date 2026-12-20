@@ -27,6 +27,13 @@ export function setLang(l: Lang) {
 
 const VI: Record<string, string> = {
   // EXP sharing
+  "Share again": "Chia sẻ lại",
+  "Share again (pick the window)": "Chia sẻ lại (chọn cửa sổ)",
+  "What the overlay sees": "Overlay đang thấy gì",
+  "Hide what it sees": "Ẩn",
+  "Save this picture": "Lưu hình này",
+  "The game’s picture is black or frozen. In full-screen mode the browser can’t see the game: switch it to windowed (or borderless window) mode.": "Hình ảnh game bị đen hoặc đứng yên. Ở chế độ toàn màn hình, trình duyệt không thấy được game: hãy chuyển game sang chế độ cửa sổ (hoặc cửa sổ không viền).",
+  "The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.": "Hình ảnh game bị đen hoặc đứng yên: không chia sẻ được chế độ toàn màn hình. Hãy chuyển game sang chế độ cửa sổ (hoặc cửa sổ không viền).",
   "Share my EXP with the party": "Chia sẻ EXP với tổ đội",
   "Share your EXP with the party": "Chia sẻ EXP của bạn với tổ đội",
   "The overlay reads the EXP number off your game and shows your EXP/hr to the party.": "Overlay đọc số EXP trong game của bạn và cho tổ đội thấy EXP/giờ của bạn.",

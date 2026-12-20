@@ -69,6 +69,7 @@ await A.evaluate(({ FONT, png }) => {
     for (const g of gl) { g.forEach((row, r) => [...row].forEach((p, cc) => { if (p === '#') ctx.fillRect(at + cc, 463 + 105 + r - 1, 1, 1); })); at += g[0].length + 1; }
   };
   const draw = () => {
+    if (w.__black) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 800, 600); return; } // full-screen mode: the browser gets black
     ctx.fillStyle = '#334'; ctx.fillRect(0, 0, 800, 463);
     ctx.drawImage(img, 0, 463);
     for (let y = 103; y <= 115; y++) { const p = ctx.getImageData(466, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; ctx.fillRect(467, 463 + y, 30, 1); ctx.fillRect(501, 463 + y, 31, 1); }
@@ -109,6 +110,16 @@ await A.evaluate(() => { window.__freeze = false; });
 await A.locator('.xp-mine').click();
 check(/last 10 min/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });
+
+// Full-screen mode: the picture goes black. The overlay says why and offers Share again.
+await A.evaluate(() => { window.__black = true; });
+await A.getByText(/black or frozen/).first().waitFor({ timeout: 30000 }).catch(() => {});
+check(await A.getByText(/black or frozen/).first().isVisible(), 'a black picture (full-screen mode) is explained', (await A.locator('body').innerText()).slice(0, 300));
+await A.screenshot({ path: '/tmp/shots/x5-black.png' });
+await A.evaluate(() => { window.__black = false; });
+await A.getByRole('button', { name: 'Share again' }).first().click();
+await A.waitForTimeout(8000);
+check(!(await A.getByText(/black or frozen/).count()) && /Lv 72/.test(await A.locator('.xp-mine').innerText().catch(() => '')), 'Share again picks the window again and reading carries on', (await A.locator('body').innerText()).slice(0, 300));
 
 // The game window closes: the row goes paused, the player can share again.
 await A.evaluate(() => (window.__stop?.()));

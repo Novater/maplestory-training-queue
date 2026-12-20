@@ -14,6 +14,10 @@ export const expDiag = signal<{ size: string; why: string; read: RawRead | null;
 /** While "What the overlay sees" is open: a picture of the part of the game it reads. */
 export const expPeek = signal<string | null>(null);
 export const expPeekOn = signal(false);
+/** The shared picture is black or not changing: usually the game in (exclusive) full-screen mode. */
+export const expBlank = signal(false);
+let lastHash = '';
+let sameFrames = 0;
 let sentCount = 0;
 let readCount = 0;
 
@@ -60,10 +64,17 @@ export async function startExpShare() {
   video.srcObject = stream;
   await video.play().catch(() => undefined);
   canvas = document.createElement('canvas');
-  spot = null; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null;
+  spot = null; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null; expBlank.value = false; sameFrames = 0;
   expShare.value = 'finding';
   readOnce();
   timer = setInterval(readOnce, READ_MS);
+}
+
+/** Pick the window again (after an issue): stops this share and opens the browser's box. From a click. */
+export async function reshareExp() {
+  stopReading();
+  expShare.value = 'off';
+  await startExpShare();
 }
 
 /** Stop sharing (the party row says "not sharing"). */
@@ -120,6 +131,21 @@ function readOnce() {
     expPeek.value = p.toDataURL('image/jpeg', 0.8);
   }
   expDiag.value = { size: `${W}×${H}`, why: r ? '' : why || 'no status bar found', read: r?.read ?? null, sent: sentCount, reads: readCount };
+  // A black picture, or one that never changes: the browser can't see a full-screen game.
+  {
+    let bright = 0, hash = 0;
+    const px = img.data;
+    for (let k = 0; k < 400; k++) {
+      const i = (Math.floor((k * 7919) % (W * h)) * 4);
+      const v = Math.min(px[i], px[i + 1], px[i + 2]);
+      if (v > 24) bright++;
+      hash = (hash * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0;
+    }
+    const key = String(hash);
+    sameFrames = !r && key === lastHash ? sameFrames + 1 : 0;
+    lastHash = key;
+    expBlank.value = !r && (bright < 8 || sameFrames >= 10);
+  }
   if (!r) {
     misses++;
     if (spot && misses >= 2) spot = null; // look over the whole bottom again
