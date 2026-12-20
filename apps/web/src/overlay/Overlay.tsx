@@ -30,6 +30,25 @@ function wantWidth(): number {
   const w = Number(localStorage.getItem('tq.ovWidth'));
   return w >= MIN_W && w <= MAX_W ? w : 380;
 }
+/** Parts that won't be there when the overlay opens again (share prompts, the EXP panels, toasts). */
+const TRANSIENT = '.xp-found, .xp-peek, .xp-card, .xp-warn-row, .snack, .dlg';
+/**
+ * The size for the next window: the overlay as it is now minus the temporary parts. Saved when
+ * the window closes, so a window that grew while sharing EXP doesn't reopen too tall.
+ */
+function saveRestingSize(el: HTMLElement | null) {
+  if (!el) return;
+  try {
+    const w = wantWidth();
+    const mh = el.style.minHeight, ow = el.style.width;
+    el.style.minHeight = '0px'; el.style.width = `${w}px`;
+    let h = Math.ceil(el.getBoundingClientRect().height) + 2;
+    el.querySelectorAll<HTMLElement>(TRANSIENT).forEach((x) => { h -= x.getBoundingClientRect().height + 8; });
+    el.style.minHeight = mh; el.style.width = ow;
+    const min = el.classList.contains('ov--mini') ? 40 : 200;
+    localStorage.setItem('tq.ovSize', JSON.stringify({ w, h: Math.max(min, Math.min(screen.availHeight - 40, Math.round(h))) }));
+  } catch { /* private mode */ }
+}
 /** Resize the window to the overlay: width and height together, in one call. */
 function fitWindow(el: HTMLElement | null, host: Window) {
   if (!el) return;
@@ -40,7 +59,6 @@ function fitWindow(el: HTMLElement | null, host: Window) {
     const h = Math.ceil(el.getBoundingClientRect().height) + 2;
     el.style.minHeight = mh; el.style.width = ow;
     const wantH = Math.min(host.screen.availHeight - 40, Math.max(el.classList.contains('ov--mini') ? 40 : 200, h));
-    try { localStorage.setItem('tq.ovSize', JSON.stringify({ w, h: wantH })); } catch { /* private mode */ } // the next window opens at this size
     if (Math.abs(host.innerHeight - wantH) <= 24 && Math.abs(host.innerWidth - w) <= 4) return;
     lastFit = Date.now();
     setW = w;
@@ -74,10 +92,16 @@ export function Overlay() {
     document.addEventListener('pointerup', fit, true);
     document.addEventListener('keyup', fit, true);
     host.addEventListener('resize', onResize);
+    // Closing the window: remember the size to open at next time.
+    const onHide = () => saveRestingSize(panel.current);
+    window.addEventListener('pagehide', onHide);
+    host.addEventListener('pagehide', onHide);
+    // Also now and then while open, in case the close isn't seen.
+    const keep = window.setInterval(onHide, 15_000);
     // Right after opening, try to fit once the overlay has drawn (browsers that still count the
     // click that opened the window allow it; the others fit on the first click).
     const early = [window.setTimeout(() => fitWindow(panel.current, host), 900), window.setTimeout(() => fitWindow(panel.current, host), 2500)];
-    return () => { early.forEach(clearTimeout); document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); host.removeEventListener('resize', onResize); };
+    return () => { early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); document.removeEventListener('pointerup', fit, true); document.removeEventListener('keyup', fit, true); host.removeEventListener('resize', onResize); };
   }, []);
   useEffect(() => { if (leading) showKeys.value = settings.hints ?? leadSessions() <= 5; }, [leading, settings.hints]);
 

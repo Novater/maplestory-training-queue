@@ -36,9 +36,9 @@ await L.getByText('Waiting line', { exact: true }).first().waitFor();
 
 // Opening the overlay again: the window opens at the size it last fitted to, and fits itself
 // without waiting for a click.
-const saved = await L.evaluate(() => JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'));
-check(saved && Math.abs(saved.w - 380) <= 4 && saved.h > 100, 'the overlay remembers the size it fitted to', JSON.stringify(saved));
 await L.close();
+const saved = await opener.evaluate(() => JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'));
+check(saved && Math.abs(saved.w - 380) <= 4 && saved.h > 100, 'closing the overlay remembers its size for next time', JSON.stringify(saved));
 const [L2] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov2', 'popup,width=700,height=900'))]);
 await L2.waitForLoadState();
 await L2.getByText('Waiting line', { exact: true }).first().waitFor();
@@ -86,5 +86,17 @@ await L.waitForTimeout(1300);
 await L.getByText('Waiting line', { exact: true }).first().click();
 await L.waitForTimeout(500);
 check(Math.abs((await width()) - 460) <= 4, 'but a width the player chose is kept', String(await width()));
+// The window grows while sharing EXP (the share card); closed and opened again, it fits the
+// overlay without those parts.
+await L.getByRole('button', { name: 'Share my EXP with the party' }).click();
+await L.waitForTimeout(600);
+const grown = await L.evaluate(() => window.innerHeight);
+await L.close();
+const [L4] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov4', `popup,width=${JSON.parse(localStorage.getItem('tq.ovSize')).w},height=${JSON.parse(localStorage.getItem('tq.ovSize')).h}`))]);
+await L4.waitForLoadState();
+await L4.getByText('Waiting line', { exact: true }).first().waitFor();
+await L4.waitForTimeout(300);
+const fit4 = await L4.evaluate(() => [window.innerHeight, Math.ceil(document.querySelector('.ov').getBoundingClientRect().height)]);
+check(fit4[0] < grown - 40 && Math.abs(fit4[0] - fit4[1]) <= 30, 'after growing while sharing, a reopened overlay opens at the overlay’s normal height', JSON.stringify({ grown, fit4 }));
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
