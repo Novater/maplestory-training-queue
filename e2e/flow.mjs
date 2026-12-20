@@ -41,6 +41,7 @@ check('leader signs in with invite and sets up profile', true);
 await lead.page.getByRole('button', { name: 'New queue' }).click();
 await lead.page.getByLabel('Channel', { exact: true }).selectOption('7');
 await lead.page.getByLabel('Rules note (optional)').fill('Level 50+. No leech. Call grace 3 min.');
+await lead.page.getByLabel(/Call players automatically/).uncheck(); // this test calls players by hand
 await lead.page.getByRole('button', { name: 'Open queue' }).click();
 await lead.page.waitForURL(/\/q\/[a-z0-9]+$/);
 const qid = lead.page.url().split('/q/')[1];

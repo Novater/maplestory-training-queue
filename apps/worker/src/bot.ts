@@ -5,7 +5,7 @@
 
 import { releaseIgn } from './ign';
 import { IGN_RE, LIMITS, type Profile } from '@tq/protocol';
-import { type Lang, botReady, langOf, row } from './discord';
+import { type Lang, botReady, botSettings, discord, langOf, post, row, tx } from './discord';
 import { type Env, randomId } from './env';
 import { magicLink } from './auth';
 
@@ -36,6 +36,7 @@ const B = {
     unfollowed: (ch: number) => `You stopped following Ch ${ch}.`,
     gotFill: (tag: string, ch: number) => `You got it! Head to Ch ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Whisper the leader in game:\n\`/w ${ign}\``,
+    setupNotAllowed: 'Only people who can manage this server can run /setup.', setupDone: (role: string | null) => `✅ Set up in this channel. Live queue boards and fill pings will post here${role ? `, mentioning ${role}` : ''}, and I’m pinning an **Open the overlay** message now. If nothing appears, give me **Send Messages** and **Manage Messages** in this channel and run /setup again.`,
     overlayReady: (ign: string) => `Ready, **${ign}**. Tap below to open the overlay.`, overlayNew: 'Tap below to open the overlay. It asks your IGN the first time, and you’re linked to this Discord, so the bot DMs you when you’re called.', claimQ: (ign: string) => `**${ign}** is already on another account. If it’s yours (another device, or you signed up on the site), tap below to use it here.`, thatsMe: (ign: string) => `Yes, that’s me: use ${ign}`, ignProtected: 'That IGN belongs to an admin account. Ask an admin.', ignInQueue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue.',
     overlay: 'Open the overlay', overlayNote: 'The button signs you in on the site (it works once, for 15 minutes). Then tap Open overlay to keep the queue on top of the game.',
     onTheWay: 'On your way ✓', noQueue: 'That queue isn’t open any more.', setupFirst: 'Create your character first with /join.',
@@ -70,6 +71,7 @@ const B = {
     unfollowed: (ch: number) => `Bạn đã ngừng theo dõi Kênh ${ch}.`,
     gotFill: (tag: string, ch: number) => `Bạn đã nhận! Hãy tới Kênh ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Nhắn mật đội trưởng trong game:\n\`/w ${ign}\``,
+    setupNotAllowed: 'Chỉ người quản lý server mới dùng được /setup.', setupDone: (role: string | null) => `✅ Đã cài đặt trong kênh này. Bảng hàng chờ và lời gọi lấp chỗ sẽ đăng ở đây${role ? `, nhắc ${role}` : ''}, và tôi đang ghim tin nhắn **Open the overlay**. Nếu không thấy gì, hãy cấp cho tôi quyền **Send Messages** và **Manage Messages** trong kênh này rồi chạy /setup lại.`,
     overlayReady: (ign: string) => `Xong, **${ign}**. Bấm bên dưới để mở overlay.`, overlayNew: 'Bấm bên dưới để mở overlay. Lần đầu sẽ hỏi IGN của bạn, và bạn được liên kết với Discord này nên bot sẽ nhắn khi bạn được gọi.', claimQ: (ign: string) => `**${ign}** đã thuộc một tài khoản khác. Nếu là của bạn (thiết bị khác, hoặc bạn đã đăng ký trên web), bấm bên dưới để dùng nó ở đây.`, thatsMe: (ign: string) => `Đúng, là tôi: dùng ${ign}`, ignProtected: 'IGN này thuộc tài khoản quản trị. Hãy hỏi quản trị viên.', ignInQueue: 'IGN này đang ở trong một hàng chờ trên tài khoản khác. Thử lại khi nó rời hàng.',
     overlay: 'Mở overlay', overlayNote: 'Nút này đăng nhập cho bạn trên web (dùng được một lần, trong 15 phút). Sau đó bấm Mở overlay để giữ hàng chờ nằm trên game.',
     onTheWay: 'Đang tới ✓', noQueue: 'Hàng chờ đó không còn mở.', setupFirst: 'Hãy tạo nhân vật trước bằng /join.',
@@ -88,6 +90,11 @@ const B = {
 // ---------- the commands (registered from the admin page) ----------
 
 export const COMMANDS = [
+  {
+    name: 'setup', description: 'Set the bot up in this channel (server managers only)', description_localizations: { vi: 'Cài đặt bot trong kênh này (chỉ quản lý server)' },
+    default_member_permissions: '32', dm_permission: false,
+    options: [{ type: 8, name: 'ping_role', description: 'Role to mention when a spot needs filling (optional)', description_localizations: { vi: 'Vai trò được nhắc khi cần lấp chỗ (không bắt buộc)' }, required: false }],
+  },
   { name: 'queues', description: 'See the open training queues', description_localizations: { vi: 'Xem các hàng chờ luyện cấp đang mở' } },
   {
     name: 'join', description: 'Join a training queue', description_localizations: { vi: 'Vào một hàng chờ luyện cấp' },
@@ -275,14 +282,26 @@ async function saveCharacter(env: Env, l: Lang, u: BotUser | null, discordId: st
   return runPending(env, l, me, pending);
 }
 
+/** Register the slash commands with Discord when they've changed (or never been registered). */
+async function ensureCommands(env: Env) {
+  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_BOT_TOKEN) return;
+  const ver = String(JSON.stringify(COMMANDS).length) + ':' + COMMANDS.map((c) => c.name).join(',');
+  const cur = await env.DB.prepare("SELECT v FROM settings WHERE k = 'discord_commands'").first<{ v: string }>().catch(() => null);
+  if (cur?.v === ver) return;
+  const r = await discord(env, 'PUT', `/applications/${env.DISCORD_CLIENT_ID}/commands`, COMMANDS);
+  if (r) await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('discord_commands', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(ver).run();
+}
+
 /** The message the admin pins in the bot's channel: one tap opens the overlay (asks the IGN the first time). */
 export function pinMessage(env: Env) {
   return {
     content: [
       '## 🍁 Training Queue',
-      'Queue for training spots without spamming chat. Tap **Open the overlay** to keep the queue on top of the game. The first time, it just asks your IGN (guild optional).',
-      '-# Xếp hàng vào vị trí luyện mà không cần spam chat. Bấm **Open the overlay** để giữ hàng chờ nằm trên game. Lần đầu, chỉ cần nhập IGN (bang hội không bắt buộc).',
-      '-# Or use `/queues` and `/join` right here.',
+      '**How to queue**',
+      '1. Tap **Join** on a queue’s board below (or **Open the overlay** here to keep it on top of the game). The first time, it asks your IGN.',
+      '2. When it’s your turn, I DM you. Tap **On my way** and go to the channel.',
+      '3. Done training? Tap **I’m done** so the next player gets your spot.',
+      '-# **Cách xếp hàng:** 1. Bấm **Join** trên bảng hàng chờ (hoặc **Open the overlay**). Lần đầu sẽ hỏi IGN. 2. Đến lượt, bot nhắn riêng: bấm **On my way** rồi vào kênh. 3. Luyện xong: bấm **I’m done** để nhường vị trí.',
     ].join('\n'),
     // The bot knows who tapped, so the account is linked to their Discord from the start.
     components: [row(btn('Open the overlay', 'ov', 1), { type: 2, style: 5, label: 'How it works', url: `${env.APP_URL}/guide` })],
@@ -327,6 +346,8 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
   const body = await req.text();
   if (!(await verified(env, req, body))) return new Response('bad signature', { status: 401 });
   const i = JSON.parse(body) as any;
+  // Keep the slash commands up to date by themselves (after the endpoint check, and after each update).
+  ctx.waitUntil(ensureCommands(env).catch(() => undefined));
   if (i.type === 1) return Response.json({ type: 1 }); // Discord checking the endpoint
   const discordId: string | undefined = (i.member?.user ?? i.user)?.id;
   if (!discordId) return reply('?');
@@ -355,6 +376,22 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
   if (i.type === 2) {
     const name = i.data?.name;
     const opt = (n: string) => (i.data?.options ?? []).find((o: any) => o.name === n)?.value as string | undefined;
+    if (name === 'setup') {
+      // MANAGE_GUILD (0x20) or ADMINISTRATOR (0x8), as Discord reports for this member here.
+      const perms = BigInt(i.member?.permissions ?? '0');
+      if (!(perms & 0x20n) && !(perms & 0x8n)) return reply(t.setupNotAllowed);
+      const channelId: string | undefined = i.channel_id ?? i.channel?.id;
+      if (!channelId) return reply('?');
+      const role = (i.data?.options ?? []).find((o: any) => o.name === 'ping_role')?.value as string | undefined;
+      const set = (k: string, v: string) => env.DB.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v);
+      await env.DB.batch([set('discord_channel', channelId), ...(role ? [set('discord_role', role)] : [])]);
+      // Post and pin the "Open the overlay" message here (after replying: Discord wants an answer within 3 seconds).
+      ctx.waitUntil((async () => {
+        const id = await post(env, channelId, pinMessage(env));
+        if (id) await (discord(env, 'PUT', `/channels/${channelId}/messages/pins/${id}`).then((r) => r ?? discord(env, 'PUT', `/channels/${channelId}/pins/${id}`)));
+      })().catch(() => undefined));
+      return reply(t.setupDone(role ? `<@&${role}>` : null));
+    }
     if (name === 'queues') {
       const rows = (await openQueues(env)).results;
       if (!rows.length) return reply(t.noQueues);
@@ -446,6 +483,14 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
       if (!r.ok) return reply(t.err(r.error));
       const comps = (i.message?.components ?? []).map((rw: any) => ({ ...rw, components: rw.components.map((c: any) => (c.custom_id?.startsWith('ack|') ? { ...c, label: t.onTheWay, custom_id: 'noop', disabled: true } : c)) }));
       return inDm ? update(i.message?.content ?? '', comps) : reply(t.onTheWay);
+    }
+    if (kind === 'done' || kind === 'ext') {
+      // From the seated / time's-up DM: hand the spot on, or stay another hour.
+      const r = await act(env, qid, ready, kind === 'done' ? { a: 'leave' } : { a: 'extend', minutes: Number(arg) || 60 });
+      if (!r.ok) return reply(t.err(r.error));
+      const q = await queueRow(env, qid);
+      const text = kind === 'done' ? tx(l).doneThanks(q?.channel ?? 0) : tx(l).extended(q?.channel ?? 0);
+      return inDm && i.message ? update(text) : reply(text);
     }
     if (kind === 'leave') {
       const r = await act(env, qid, ready, { a: 'leave' });

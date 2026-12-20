@@ -57,6 +57,7 @@ export type Action =
       slots?: Array<Pick<Slot, 'tag' | 'reservedGuild'> & { id?: string }>;
     }
   | { a: 'reserve'; slotId: string; guild: string | null }
+  | { a: 'extend'; minutes: number }
   | { a: 'transfer_leader'; entryId: string }
   | { a: 'ping_fill'; slotId: string; audience: FillAudience }
   | { a: 'cancel_ping' }

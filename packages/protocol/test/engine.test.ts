@@ -29,7 +29,10 @@ let n = 0;
 const ctx = (extra: Partial<EngineCtx> = {}): EngineCtx => ({ now: (t += 1000), newId: () => `id${++n}`, ...extra });
 
 function q(): QueueState {
-  return createQueue('q1', prof('lead', 'Brightvane'), preset, { world: 'Classic', channel: 7 }, ctx());
+  // Most tests call players by hand; auto-call (on by default) has its own tests.
+  const s = createQueue('q1', prof('lead', 'Brightvane'), preset, { world: 'Classic', channel: 7 }, ctx());
+  s.settings.autoCall = false;
+  return s;
 }
 function run(s: QueueState, who: string, act: Action, extra: Partial<EngineCtx> = {}, guild: string | null = null) {
   const r = apply(s, { userId: who, profile: prof(who, guild) }, act, ctx(extra));
@@ -220,9 +223,8 @@ describe('leader tools', () => {
     let s = q();
     s = run(s, 'lead', { a: 'update', autoCall: true }).state;
     for (const p of ['a', 'b', 'c']) s = run(s, p, { a: 'join' }).state;
-    // Auto-call runs on the next change that can free a slot or on enabling; call manually first.
-    s = run(s, 'lead', { a: 'call_next' }).state;
-    s = run(s, 'lead', { a: 'call_next' }).state;
+    // Joining an open spot calls you straight away; the third waits.
+    expect([e(s, 'a').state, e(s, 'b').state, e(s, 'c').state]).toEqual(['called', 'called', 'waiting']);
     s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
     s = run(s, 'lead', { a: 'remove_from_party', entryId: 'u:a', reason: 'done' }).state;
     expect(e(s, 'c').state).toBe('called');
@@ -303,6 +305,7 @@ describe('leader in the party without a spot', () => {
   });
   it("doesn't count toward the guild limit or block a spot", () => {
     let s = createQueue('q3', prof('lead', 'Brightvane'), preset, { world: 'Classic', channel: 4, leaderTakesSpot: false }, ctx());
+    s.settings.autoCall = false;
     s = run(s, 'a', { a: 'join' }, {}, 'Brightvane').state;
     s = run(s, 'lead', { a: 'call_next' }).state;
     expect(run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state.entries['u:a'].state).toBe('party');
@@ -754,6 +757,7 @@ describe('swap', () => {
 describe('leaders outside the party', () => {
   it('a leader can run the queue from outside the party, and step back in', () => {
     let s = createQueue('q2', prof('lead'), preset, { world: 'Classic', channel: 7, leaderInParty: false }, ctx());
+    s.settings.autoCall = false;
     expect(e(s, 'lead')).toBeUndefined();
     expect(freeSlots(s).length).toBe(3);
     expect(leaderIgnOf(s)).toBe('Plead');
@@ -878,6 +882,28 @@ describe('training time and ETAs', () => {
     expect([e(s, 'b').state, e(s, 'b').calledSlot]).toEqual(['called', slot]);
     s = run(s, 'b', { a: 'ack' }).state;
     expect(err(s, 'lead', { a: 'no_show', entryId: 'u:b' }, { now: t + 6 * 60_000 })).toBe('not_called');
+  });
+  it('new queues call players automatically: joining an open spot calls you, and leaving hands the spot on', () => {
+    let s = createQueue('q9', prof('lead', 'Brightvane'), preset, { world: 'Classic', channel: 3 }, ctx());
+    expect(s.settings.autoCall).toBe(true);
+    s = run(s, 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;
+    s = run(s, 'a', { a: 'join' }).state;
+    expect([e(s, 'a').state, e(s, 'a').calledSlot]).toEqual(['called', 's2']);
+    s = run(s, 'a', { a: 'ack' }).state;
+    s = run(s, 'b', { a: 'join' }).state;
+    expect(e(s, 'b').state).toBe('waiting');
+    s = run(s, 'a', { a: 'leave' }).state; // "I'm done"
+    expect([e(s, 'b').state, e(s, 'b').calledSlot]).toEqual(['called', 's2']);
+  });
+  it('a player can extend their own time (from now if it already ran out)', () => {
+    let s = run(q(), 'a', { a: 'join' }).state;
+    s = run(s, 'lead', { a: 'call_next' }).state;
+    s = run(s, 'lead', { a: 'seat', entryId: 'u:a' }).state;
+    s = run(s, 'lead', { a: 'set_training', entryId: 'u:a', minutes: 60 }).state;
+    s = run(s, 'a', { a: 'extend', minutes: 60 }, { now: t + 90 * 60_000 }).state;
+    expect(e(s, 'a').trainingMin).toBeGreaterThanOrEqual(150);
+    expect(e(s, 'a').trainingMin).toBeLessThanOrEqual(151);
+    expect(err(s, 'b', { a: 'extend', minutes: 60 })).toBe('not_in');
   });
   it('learns this queue’s real session length for players with no time set', () => {
     let s = run(q(), 'lead', { a: 'update', slots: [{ id: 's1', tag: 'Octo 1', reservedGuild: null }, { id: 's2', tag: 'Octo 2', reservedGuild: null }] }).state;

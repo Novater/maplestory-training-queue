@@ -421,9 +421,15 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
             <Button kind="text" icon={subscribed ? 'bell-on' : 'bell'} onClick={() => void setSubscribed(v.id, !subscribed)}>{subscribed ? 'Subscribed to fill pings' : 'Subscribe instead (fill pings)'}</Button>
           </div>
         )}
+        {e && e.state === 'party' && !e.away && !e.covering && e.trainingMin && e.seatedAt && serverNow() >= e.seatedAt + e.trainingMin * 60_000 && (
+          <div class="banner banner--you" role="alert" style={{ margin: '0 16px 12px' }}>
+            <div class="grow"><b>Your planned time is up.</b> Still training? Or tap I’m done and the next player gets your spot.</div>
+            <Button onClick={() => act({ a: 'extend', minutes: 60 })}>+1h</Button>
+          </div>
+        )}
         {e && (
           <div style={{ padding: '0 16px 16px' }}>
-            <Button kind="outlined" danger full onClick={() => act({ a: 'leave' })}>{e.state === 'party' ? 'Leave party' : 'Leave line'}</Button>
+            <Button kind="outlined" danger full onClick={() => act({ a: 'leave' })}>{e.state === 'party' ? 'I’m done (give up my spot)' : 'Leave line'}</Button>
           </div>
         )}
       </div>}

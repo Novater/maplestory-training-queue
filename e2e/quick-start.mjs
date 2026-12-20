@@ -12,7 +12,7 @@ const meOf = (p) => p.evaluate(async () => (await fetch('/api/me')).json());
 // admin with IGN
 const A = await ctx();
 await A.goto(BASE + '/?invite=' + ADMIN);
-await A.getByLabel('IGN', { exact: true }).waitFor();
+await A.getByText('Set up your profile').waitFor(); // (not the sign-in page's IGN box)
 await A.getByLabel('IGN', { exact: true }).fill('BossAdmin');
 await A.getByRole('button', { name: /Save/ }).first().click();
 await A.waitForTimeout(1000);

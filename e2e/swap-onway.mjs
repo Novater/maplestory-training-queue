@@ -24,6 +24,7 @@ async function ov(code, ign) {
 const L = await ov(LC, 'TofuDew');
 await L.getByRole('button', { name: 'New queue' }).click();
 await L.locator('.dlg select').nth(1).selectOption('7');
+await L.getByLabel(/Call players automatically/).uncheck(); // this test calls players by hand
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const A = await ov(AC, 'Alpha'); const B = await ov(BC, 'Bravo');

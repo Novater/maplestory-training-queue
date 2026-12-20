@@ -63,7 +63,7 @@ async function socket<T = ServerMsg>(cookie: string, path: string) {
 }
 
 async function createQueue(cookie: string, channel = 7, mapId = 'perilous-descent-iii') {
-  const r = await api(cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId, channel, note: 'no leech' }) });
+  const r = await api(cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId, channel, note: 'no leech', autoCall: false }) });
   expect(r.status).toBe(200);
   return ((await r.json()) as { id: string }).id;
 }

@@ -48,4 +48,19 @@ check(/Ready, \*\*pinny\*\*/.test(b2?.data?.content ?? ''), 'tapping it moves th
 const c1 = await modal('575757575757575757', 'signup|o', 'AdminGuy');
 const c2 = await send(g('575757575757575757', { custom_id: c1.data.components[0].components[0].custom_id }, 3));
 check(/admin account/.test(c2?.data?.content ?? ''), 'an admin’s IGN can’t be taken', JSON.stringify(c2));
+
+// /setup: only server managers; it sets the channel, the ping role, and posts + pins the message there
+const slash = (uid, perms, opts = []) => send({ type: 2, guild_id: 'G1', channel_id: '777777777777777777', locale: 'en-US', member: { user: { id: uid, username: 'u' + uid }, permissions: perms }, data: { name: 'setup', options: opts } });
+const no = await slash('575757575757575757', '0');
+check(/Only people who can manage this server/.test(no?.data?.content ?? ''), '/setup is refused for people who can’t manage the server', JSON.stringify(no));
+const yes = await slash('575757575757575757', '32', [{ name: 'ping_role', type: 8, value: '666666666666666666' }]);
+check(/Set up in this channel/.test(yes?.data?.content ?? ''), '/setup by a server manager answers right away', JSON.stringify(yes));
+await new Promise((r) => setTimeout(r, 1500));
+const log2 = await mlog();
+check(log2.some((x) => x.method === 'POST' && x.url === '/channels/777777777777777777/messages' && /How to queue/.test(x.body?.content ?? '')), 'it posts the How to queue message in that channel');
+check(log2.some((x) => x.method === 'PUT' && x.url.startsWith('/channels/777777777777777777/') && /pins/.test(x.url)), 'and pins it');
+check(log2.some((x) => x.method === 'PUT' && /\/applications\/.+\/commands$/.test(x.url) && x.body?.some?.((c) => c.name === 'setup')), 'the slash commands registered themselves (with /setup)');
+const st = await (await fetch(BASE + '/api/admin/discord', { headers: { cookie } })).json();
+check(st.channelId === '777777777777777777' && st.roleId === '666666666666666666', 'the channel and ping role are saved for the boards and fill pings', JSON.stringify(st));
+
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

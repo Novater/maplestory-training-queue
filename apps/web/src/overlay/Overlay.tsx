@@ -7,7 +7,7 @@ import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
+import { callAlarm, chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
@@ -458,10 +458,20 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
         const mine = v.board?.slots.filter((x) => priorityOf(e.guild, [x.guild])) ?? [];
         return mine.length ? <p class="small muted prio-note"><span class="want-tag guild-tag">{mine[0].guild} priority</span> <span>{`${mine.map((x) => x.tag).join(', ')} ${mine.length > 1 ? 'call' : 'calls'} ${mine[0].guild} first, so you may be called sooner.`}</span></p> : null;
       })()}
+      {e.state === 'party' && !e.away && !e.covering && e.trainingMin && e.seatedAt && serverNow() >= e.seatedAt + e.trainingMin * 60_000 && (
+        <div class="banner banner--you" role="alert">
+          <div class="banner__title">Your planned time is up</div>
+          <div class="small">Still training? Or tap I’m done and the next player gets your spot.</div>
+          <div class="row">
+            <button class="b b--dark" type="button" onClick={() => act({ a: 'extend', minutes: 60 })}>+1h, still training</button>
+            <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>I’m done</button>
+          </div>
+        </div>
+      )}
       {e.state === 'party' && (
         <div class="row">
           <div class="grow"><b style={{ fontWeight: 500 }}>{e.away ? 'Away · your spot is covered' : e.covering ? 'Covering a spot' : 'In the party'}</b>{e.fill ? ' (fill)' : ''}{e.away ? <div class="small muted">Back by {new Date(e.away.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}; you keep your place</div> : e.covering ? <div class="small muted">Until {new Date(e.covering.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div> : null}<div class="small muted">{e.seatedAt ? duration(serverNow() - e.seatedAt) : ''}{e.trainingMin ? ` of ${plannedLabel(e.trainingMin)}` : ''}</div></div>
-          <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave party</button>
+          <button class="b b--out" type="button" title="Leave the party: your spot goes to the next player" onClick={() => act({ a: 'leave' })}>I’m done</button>
         </div>
       )}
       {expanded || showBoard ? <PartyList v={v} /> : (
@@ -502,8 +512,15 @@ function rememberWant(w: string | null) { if (w === LEAD_WANT) return; try { if 
 function CalledBanner({ e, v }: { e: Entry; v: MemberView }) {
   useTick(true);
   const left = (e.calledAt ?? 0) + v.settings.graceSec * 1000 - serverNow();
+  // Keep ringing (every 10 s, up to a minute) until they answer, so it can't be missed.
+  useEffect(() => {
+    if (e.ack) return;
+    let n = 0;
+    const id = setInterval(() => { if (++n > 6) clearInterval(id); else callAlarm(); }, 10_000);
+    return () => clearInterval(id);
+  }, [e.ack, e.calledAt]);
   return (
-    <div class="banner banner--you" role="alert">
+    <div class={`banner banner--you${e.ack ? '' : ' banner--ring'}`} role="alert">
       <div class="banner__eyebrow">You’re up{e.fill ? ' · fill' : ''}</div>
       <div class="banner__title">Go to Ch {v.settings.channel} · {v.myCalledTag}</div>
       <div class="small">{v.leaderIgn} will invite you. Arrive within the timer.</div>

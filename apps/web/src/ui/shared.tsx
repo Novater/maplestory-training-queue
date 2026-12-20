@@ -15,6 +15,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const [channel, setChannel] = useState('1');
   const [note, setNote] = useState('');
   const [mine, setMine] = useState<'spot' | 'nospot' | 'out'>('spot');
+  const [autoNew, setAutoNew] = useState(true);
   const [busy, setBusy] = useState(false);
   const ch = Number(channel);
   const chOk = Number.isInteger(ch) && ch >= 1 && ch <= LIMITS.channelMax;
@@ -23,7 +24,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const submit = async () => {
     if (!chOk || !mapId) return;
     setBusy(true);
-    const id = await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out');
+    const id = await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out', autoNew);
     setBusy(false);
     if (id) onCreated(id);
   };
@@ -46,6 +47,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
         <label class="radio-row"><input type="radio" name="spot" checked={mine === 'spot'} onChange={() => setMine('spot')} /><span>I’m training in one of the spots</span></label>
         <label class="radio-row"><input type="radio" name="spot" checked={mine === 'nospot'} onChange={() => setMine('nospot')} /><span>I’m in the party but not in a spot <span class="small muted">(e.g. buffing)</span></span></label>
         <label class="radio-row"><input type="radio" name="spot" checked={mine === 'out'} onChange={() => setMine('out')} /><span>I’m just running the queue, not in the party</span></label>
+        <label class="radio-row"><input type="checkbox" checked={autoNew} onChange={() => setAutoNew(!autoNew)} /><span><span style={{ display: 'block' }}>Call players automatically</span><span class="small muted">When a spot opens, the next player is called without a click</span></span></label>
       </div>
       <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. no leech, rotate every 30 min" grabsFocus={overlay} />
     </Dialog>

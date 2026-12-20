@@ -20,7 +20,7 @@ import {
   type Shown,
 } from '@tq/protocol';
 import { type Acct, ApiError, ERRORS, type MeInfo, api, getAccounts, getMaps, getMe, switchAccount } from './api';
-import { chime, flashTitle, isTauri, setToken, systemNotify } from './platform';
+import { callAlarm, chime, flashTitle, isTauri, setToken, systemNotify } from './platform';
 import { Live } from './socket';
 
 // ---------- account ----------
@@ -153,9 +153,9 @@ export async function setSubscribed(queueId: string, on: boolean) {
   }
 }
 
-export async function createQueue(mapId: string, channel: number, note: string, leaderTakesSpot = true, leaderInParty = true): Promise<string | null> {
+export async function createQueue(mapId: string, channel: number, note: string, leaderTakesSpot = true, leaderInParty = true, autoCall = true): Promise<string | null> {
   try {
-    const r = await api<{ id: string }>('/api/queues', { method: 'POST', json: { mapId, channel, note, leaderTakesSpot, leaderInParty } });
+    const r = await api<{ id: string }>('/api/queues', { method: 'POST', json: { mapId, channel, note, leaderTakesSpot, leaderInParty, autoCall } });
     me.value = { ...me.value!, currentQueueId: r.id };
     return r.id;
   } catch (e) {
@@ -333,7 +333,7 @@ function onNote(a: Alert) {
   const where = `Ch ${'channel' in n ? n.channel : ''}, ${'mapName' in n ? n.mapName : ''}`;
   switch (n.k) {
     case 'called':
-      chime();
+      callAlarm();
       flashTitle('You’re up!');
       void systemNotify(`You’re up in ${where}`, `${n.slotTag} · ${Math.round(n.graceSec / 60)} min to arrive`);
       break;

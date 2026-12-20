@@ -75,6 +75,28 @@ export function chime() {
   } catch { /* no audio */ }
 }
 
+/** A louder, longer three-tone alarm for being called, so it can't be missed. */
+export function callAlarm() {
+  if (!loadSettings().sound) return;
+  try {
+    audio ??= new AudioContext();
+    void audio.resume?.();
+    const t = audio.currentTime;
+    for (const [f, at] of [[660, 0], [880, 0.18], [1175, 0.36], [660, 0.7], [880, 0.88], [1175, 1.06]] as const) {
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(0.5, t + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.22);
+      o.connect(g).connect(audio.destination);
+      o.start(t + at);
+      o.stop(t + at + 0.25);
+    }
+  } catch { /* no audio */ }
+}
+
 export async function systemNotify(title: string, body: string) {
   title = t(title); body = t(body);
   if (isTauri) {

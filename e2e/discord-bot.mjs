@@ -43,6 +43,7 @@ await L.getByLabel('IGN', { exact: true }).fill('Leadbot');
 await L.getByRole('button', { name: 'Save and find a queue' }).click();
 await L.getByRole('button', { name: 'New queue' }).click();
 await L.locator('.dlg select').nth(1).selectOption('5');
+await L.getByLabel(/Call players automatically/).uncheck(); // this test calls players by hand
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 await wait(4500);

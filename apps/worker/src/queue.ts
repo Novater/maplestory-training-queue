@@ -5,6 +5,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   type Action,
+  type Entry,
   type Presence,
   type ClientMsg,
   type Effect,
@@ -26,7 +27,7 @@ import {
 } from '@tq/protocol';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
-import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, dm, edit, fillPost, post, row, tx } from './discord';
+import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
 
 /** A Discord DM or post the bot may edit later. */
 interface Sent { ch: string; msg: string }
@@ -60,6 +61,8 @@ export class QueueObject extends DurableObject<Env> {
   /** Players who joined through the bot: told by DM when they're removed or the queue closes. */
   private viaDiscord: string[] = [];
   private callDms: Record<string, CallDm> = {};
+  /** Time's-up DMs already sent, per entry: "seatedAt:trainingMin" (extending re-arms it). */
+  private timeUps: Record<string, string> = {};
   private fillSent: { pingId: string; posts: Sent[] } | null = null;
   private board: Sent | null = null;
   private boardPending = false;
@@ -85,7 +88,8 @@ export class QueueObject extends DurableObject<Env> {
     if (!meta.id) return;
     const entries: QueueState['entries'] = {};
     for (const row of this.ctx.storage.sql.exec<{ id: string; v: string }>('SELECT id, v FROM entries')) entries[row.id] = JSON.parse(row.v);
-    const { _v, _subs, _pingTargets, _dj, _dms, _fill, _board, _closedAt, ...rest } = meta;
+    const { _v, _subs, _pingTargets, _dj, _dms, _fill, _board, _closedAt, _tu, ...rest } = meta;
+    this.timeUps = (_tu as Record<string, string>) ?? {};
     this.viaDiscord = (_dj as string[]) ?? [];
     this.callDms = (_dms as Record<string, CallDm>) ?? {};
     this.fillSent = (_fill as typeof this.fillSent) ?? null;
@@ -126,8 +130,8 @@ export class QueueObject extends DurableObject<Env> {
     const url = new URL(req.url);
     if (url.pathname === '/init' && req.method === 'POST') {
       if (this.state) return new Response('exists', { status: 409 });
-      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean };
-      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note, leaderTakesSpot: b.leaderTakesSpot !== false, leaderInParty: b.leaderInParty !== false }, { now: Date.now(), newId: () => randomId(8) });
+      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean };
+      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note, leaderTakesSpot: b.leaderTakesSpot !== false, leaderInParty: b.leaderInParty !== false, autoCall: b.autoCall !== false }, { now: Date.now(), newId: () => randomId(8) });
       this.v = 1;
       this.save(null, s);
       this.state = s;
@@ -443,7 +447,9 @@ export class QueueObject extends DurableObject<Env> {
       const text = e?.state === 'party' ? t.seated(e.slotId ? s.slots[e.slotId]?.tag ?? d.slotTag : d.slotTag, d.channel)
         : e?.state === 'waiting' ? t.noShow(d.channel)
         : before?.ack === false && !e ? t.noShow(d.channel) : t.left(d.channel);
-      return edit(this.env, d.ch, d.msg, { content: text, components: [] });
+      // Seated: the DM keeps an "I'm done" button for when they finish.
+      const comps = e?.state === 'party' && s.status !== 'closed' ? [row({ type: 2, style: 4, label: t.imDone, custom_id: `done|${s.id}` })] : [];
+      return edit(this.env, d.ch, d.msg, { content: text, components: comps });
     }));
   }
 
@@ -544,6 +550,7 @@ export class QueueObject extends DurableObject<Env> {
     if (botReady(this.env)) {
       this.ctx.waitUntil(this.settleCallDms(prev, s).catch(() => undefined));
       await this.scheduleBoard();
+      await this.scheduleTimeUp();
     }
     await db.batch(stmts);
     // Lobby: only when the card would look different.
@@ -555,11 +562,48 @@ export class QueueObject extends DurableObject<Env> {
     }
   }
 
+  /** Players whose planned time ran out and haven't been asked yet. */
+  private timeUpKey = (e: Entry) => `${e.seatedAt}:${e.trainingMin}`;
+  private dueTimeUps(): Array<{ e: Entry; at: number }> {
+    const s = this.state;
+    if (!s || s.status === 'closed') return [];
+    return Object.values(s.entries)
+      .filter((e) => e.state === 'party' && e.userId && e.trainingMin && e.seatedAt && !e.away && !e.covering && !e.fill && this.timeUps[e.id] !== this.timeUpKey(e))
+      .map((e) => ({ e, at: e.seatedAt! + e.trainingMin! * 60_000 }));
+  }
+  private async scheduleTimeUp() {
+    const next = this.dueTimeUps().reduce((m, x) => Math.min(m, x.at), Infinity);
+    if (!Number.isFinite(next)) return;
+    const at = Math.max(next, Date.now() + 1000);
+    const cur = await this.ctx.storage.getAlarm();
+    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+  }
+  /** DM Discord-linked players whose time is up: +1h, or I'm done. */
+  private async sendTimeUps() {
+    const s = this.state;
+    if (!s) return;
+    const now = Date.now();
+    const due = this.dueTimeUps().filter((x) => x.at <= now + 2000);
+    if (!due.length) return;
+    for (const { e } of due) this.timeUps[e.id] = this.timeUpKey(e);
+    for (const id of Object.keys(this.timeUps)) if (!s.entries[id]) delete this.timeUps[id];
+    this.putMeta('_tu', this.timeUps);
+    const links = await discordLinks(this.env, due.map((x) => x.e.userId!));
+    await Promise.all(due.map(({ e }) => {
+      const l = links.get(e.userId!);
+      return l ? dm(this.env, l.discordId, timeUpDm(l.lang, s.id, e.slotId ? s.slots[e.slotId]?.tag ?? '' : '', s.settings.channel)) : null;
+    }));
+  }
+
   /** Seven days after closing, the queue's storage is deleted. */
   async alarm() {
     // Board refresh (also after the object was asleep and forgot it had one pending).
     this.boardPending = false;
     if (botReady(this.env) && this.state && (this.state.status !== 'closed' || this.board)) await this.updateBoard().catch(() => undefined);
+    if (botReady(this.env) && this.state?.status !== 'closed') {
+      await this.sendTimeUps().catch(() => undefined);
+      await this.scheduleTimeUp().catch(() => undefined);
+    }
     if (this.state?.status === 'closed') {
       // The board refresh may have used this alarm: wait out the full seven days.
       const until = (this.closedAt ?? this.state.updatedAt) + CLOSED_KEEP_MS;

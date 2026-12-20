@@ -282,7 +282,7 @@ export function createQueue(
   id: string,
   leader: Profile,
   preset: MapPreset,
-  opts: { world: string; channel: number; note?: string; graceSec?: number; leaderTakesSpot?: boolean; leaderInParty?: boolean },
+  opts: { world: string; channel: number; note?: string; graceSec?: number; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean },
   ctx: EngineCtx,
 ): QueueState {
   const now = ctx.now;
@@ -299,7 +299,7 @@ export function createQueue(
     mapName: preset.name,
     note: clean(opts.note ?? '', LIMITS.noteMax),
     graceSec: opts.graceSec ?? 180,
-    autoCall: false,
+    autoCall: opts.autoCall !== false,
     autoSeat: true,
   };
   const leaderEntry = blankEntry(`u:${leader.userId}`, leader, now, 0);
@@ -437,6 +437,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         const w = canonType(s, act.want);
         if (w !== undefined && mine.state === 'waiting') mine.want = w;
         log(s, now, `${mine.ign} claimed their place`);
+        autoCall(s, now, effects);
         break;
       }
       if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
@@ -451,6 +452,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       }
       s.entries[e.id] = e;
       log(s, now, want === LEAD_WANT ? `${e.ign} queued to lead (no spot)` : `${e.ign} joined the line${want ? ` for ${want}` : ''}`);
+      autoCall(s, now, effects);
       break;
     }
 
@@ -472,6 +474,18 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       delete s.entries[e.id];
       log(s, now, e.state === 'party' ? `${e.ign} left the party` : `${e.ign} left the line`);
       autoCall(s, now, effects);
+      break;
+    }
+
+    case 'extend': {
+      // A player in the party: "Still training" adds time to their plan (from now, if it already ran out).
+      const e = entryOfUser(s, actor.userId);
+      if (!e || e.state !== 'party' || !e.seatedAt) return fail('not_in');
+      const add = Math.floor(Number(act.minutes));
+      if (!(add >= 1 && add <= LIMITS.trainingMaxMin)) return fail('bad_input');
+      const sofar = Math.ceil((now - e.seatedAt) / 60_000);
+      e.trainingMin = Math.min(LIMITS.trainingMaxMin, Math.max(e.trainingMin ?? 0, sofar) + add);
+      log(s, now, `${e.ign} is staying longer (+${add} min)`);
       break;
     }
 
