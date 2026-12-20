@@ -684,8 +684,8 @@ function PartyList({ v }: { v: MemberView }) {
           <div class={`r${w.me ? ' r--me' : ''}`}>
             <SpotK c={w.me ? 'pk' : w.state === 'called' ? 'yl' : 'bl'} tag={sl.tag} n={si + 1} />
             <div class="r__main">
-              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}<SpotName tag={sl.tag} kinds={(v.types?.length ?? 0) > 1} /></div>
-              {(sl.guild || w.covering || w.leader || w.colead || w.fill || w.guild) && <div class="r__meta">{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{[w.covering ? `covering for ${w.covering.forIgn} (away)` : '', w.leader ? 'leader' : w.colead ? 'co-leader' : '', w.fill ? 'fill' : '', w.guild ?? ''].filter(Boolean).join(' · ')}</div>}
+              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}</div>
+              {(sl.guild || w.covering || w.leader || w.colead || w.fill || w.guild || ((v.types?.length ?? 0) > 1 && !plainTag(sl.tag))) && <div class="r__meta"><SpotName tag={sl.tag} kinds={(v.types?.length ?? 0) > 1} />{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{[w.covering ? `covering for ${w.covering.forIgn} (away)` : '', w.leader ? 'leader' : w.colead ? 'co-leader' : '', w.fill ? 'fill' : '', w.guild ?? ''].filter(Boolean).join(' · ')}</div>}
               <ExpGauge eid={w.eid} gz={w.me ? undefined : w.ign} />
             </div>
             <span class={`r__right${w.trainingMin && w.since && leftLabel(w.since + w.trainingMin * 60_000, now).late ? ' late' : ''}`}>{w.state === 'called' ? 'on the way' : w.covering ? (w.covering.until > now ? `back in ${mmss(w.covering.until - now)}` : 'back any time') : w.trainingMin && w.since ? leftLabel(w.since + w.trainingMin * 60_000, now).text : shortDur(t)}</span>
@@ -819,7 +819,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
             <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
               onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
               <SpotK c="gy" tag={sl.tag} n={sl.idx + 1} />
-              <div class="r__main"><div class="r__name">{h.ign}<SpotName tag={sl.tag} kinds={kinds} /></div><div class="r__meta">not from the queue</div></div>
+              <div class="r__main"><div class="r__name">{h.ign}</div><div class="r__meta"><SpotName tag={sl.tag} kinds={kinds} />not from the queue</div></div>
               <button class="ib" type="button" aria-label={`Free ${sl.tag}`} title="Free this spot" onClick={() => act({ a: 'remove_from_party', entryId: h.id, reason: 'done' })}><Icon name="close" small /></button>
             </div>
           );
@@ -839,7 +839,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <SpotK c={isMe ? 'pk' : due ? 'yl' : h.covering || h.fill ? 'gy' : 'bl'} tag={sl.tag} n={sl.idx + 1} title={due ? `${sl.tag}: their planned time is up` : undefined} />
-            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}<SpotName tag={sl.tag} kinds={kinds} /></div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild) && <div class="r__meta">{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
+            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}</div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild || (kinds && !plainTag(sl.tag))) && <div class="r__meta"><SpotName tag={sl.tag} kinds={kinds} />{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
@@ -857,18 +857,18 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
                 <button class="b b--out" type="button" title="They never arrived: they’re taken out of the line, and the next player is called" onClick={() => actUndoable([{ a: 'no_show', entryId: h.id }], `${h.ign} marked no-show and taken out of the line`)}>No-show</button>
               </>
             ) : (
-              <button class={`r__right r__time${due ? ' late' : ''}`} type="button" title="Set or extend the expected training time"
+              <button class={`r__right r__time${due ? ' late' : ''}`} type="button" title="Time in the spot. Tap to set or extend their planned training time"
                 onClick={() => { const t = !(open && sub === 'time'); setMenuFor(t ? h.id : null); setSub(t ? 'time' : null); }}>
-                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : <>{h.seatedAt && now - h.seatedAt >= 60_000 ? `${inFor} · ` : ''}<span class="quiet">set time</span></>}
+                {h.trainingMin && h.seatedAt ? leftLabel(h.seatedAt + h.trainingMin * 60_000, now).text : h.seatedAt && now - h.seatedAt >= 60_000 ? inFor : <span class="quiet">set time</span>}
               </button>
             )}
-            {!h.covering && !h.fill && <button class="ib" type="button" aria-label={`Someone covers for ${h.ign}`} title="Cover: someone fills this spot for a while" onClick={() => setDlg({ k: 'cover', e: h })}><Icon name="clock" small /></button>}
             {!isLead && !h.covering && <button class="ib" type="button" aria-label={`Remove ${h.ign} from party`} title="Remove from party and call next (undo for 5 seconds)" onClick={() => removeAndCall(s, h)}><Icon name="person-remove" small /></button>}
-            {(isMe || rowLeader || (!isLead && !h.covering) || (owner && !isLead && h.userId && !h.fill)) && <button class={`ib${open && sub === null ? ' ib--on' : ''}`} type="button" aria-label={`More for ${h.ign}`} title="More"
+            {(isMe || rowLeader || (!isLead && !h.covering) || (owner && !isLead && h.userId && !h.fill) || (!h.covering && !h.fill)) && <button class={`ib${open && sub === null ? ' ib--on' : ''}`} type="button" aria-label={`More for ${h.ign}`} title="More"
               onClick={() => { const t = !(open && sub === null); setMenuFor(t ? h.id : null); setSub(null); }}><Icon name="more" small /></button>}
           </div>
           {open && sub === null && (
             <div class="row-menu">
+              {!h.covering && !h.fill && <button class="b b--out" type="button" aria-label={`Someone covers for ${h.ign}`} title="Cover: someone fills this spot for a while" onClick={() => { setMenuFor(null); setDlg({ k: 'cover', e: h }); }}>Cover…</button>}
               {!isLead && !h.covering && <button class="b b--out" type="button" title="Swap them out for someone in the line (or drag someone from the line onto this row)" onClick={() => setSub('swap')}>Swap with…</button>}
               {rowLeader && (
                 <>

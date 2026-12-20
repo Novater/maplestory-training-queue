@@ -292,3 +292,12 @@ body.phone .r__k { width: 82px; }
 .sec-btn { border: 1px solid #7d8ea6; border-radius: 3px; background: linear-gradient(#fff, #dfe6ee); color: #2b3a52; font: 700 9.5px/14px Inter, sans-serif; padding: 0 6px; cursor: pointer; }
 .sec-btn:hover { color: #1f5fa8; border-color: $blue; }
 .quiet-bar { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; background: #fdf3cf; border: 1px solid #e2c25a; border-radius: 2px; font-size: 11px; font-weight: 600; color: #6b4a00; }
+
+// Names first: the whisper/invite copy icons show on hover (always on touch screens),
+// and a spot's name sits on the second line, so a name has the whole first line.
+.r .r__name .copyname__ic { display: none; }
+.r:hover .r__name .copyname__ic, .r:focus-within .r__name .copyname__ic { display: inline-flex; }
+@media (hover: none) { .r .r__name .copyname__ic { display: inline-flex; } }
+.r__meta .spot-name { margin: 0 5px 0 0; vertical-align: 1px; }
+.r > .r__time, .r > .r__right { flex: 0 0 52px; }
+.r__name > .copyname { margin-right: 4px; }
