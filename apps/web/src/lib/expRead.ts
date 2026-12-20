@@ -235,7 +235,10 @@ export let why = '';
 
 export function readBar(img: Img, hint?: BarSpot | null): { read: RawRead; spot: BarSpot } | null {
   const tryIn = (y0: number, y1: number, x0: number, x1: number) => {
-    const rows = bracketRows(stems(img, Math.max(0, y0), Math.min(img.height, y1), Math.max(0, x0), Math.min(img.width, x1)));
+    // Start a little higher so a bracket crossing the edge is measured whole.
+    const pad = 60;
+    const found = stems(img, Math.max(0, y0 - pad), Math.min(img.height, y1), Math.max(0, x0), Math.min(img.width, x1)).filter((st) => st.bot >= y0);
+    const rows = bracketRows(found);
     if (!rows.length) { why ||= 'no green brackets'; return null; }
     for (const row of rows) { const r = readRow(img, row); if (r) { why = ''; return r; } }
     return null;
@@ -262,9 +265,13 @@ export function dumpBar(img: Img): { pairs: Array<{ inside: string[][]; before: 
 let dumping: { pairs: Array<{ inside: string[][]; before: string[][] }>; level: string[][] } | null = null;
 
 function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null {
-  const top = Math.min(...row.map((s) => s.top));
-  const bot = Math.max(...row.map((s) => s.bot));
-  const s = (bot - top + 1) / NATIVE;
+  // Scale from the typical bracket height (one bracket a pixel off mustn't skew it).
+  const hs = row.map((st) => st.bot - st.top + 1).sort((a, b) => a - b);
+  const mid = hs[Math.floor(hs.length / 2)];
+  const s = mid / NATIVE;
+  const same = row.filter((st) => st.bot - st.top + 1 === mid);
+  const top = Math.min(...same.map((st) => st.top));
+  const bot = top + mid - 1;
   blurry = Math.abs(s - Math.round(s)) > 0.05;
   const { width: W, data: d } = img;
   // Which stems open a bracket: the top and bottom serifs stick out to the right.
@@ -340,7 +347,7 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
     // The number starts right by the bracket; inside it, characters are close together.
     if (edge - gl[i].x1 - 1 > (numG.length ? 6 : 3)) break;
     const m = match(gl[i].g, TEXT_GLYPHS);
-    if (!m[0] || m[0].d > 6 || !/[\d.,]/.test(m[0].ch)) break;
+    if (!m[0] || m[0].d > (blurry ? 14 : 6) || !/[\d.,]/.test(m[0].ch)) break;
     numG.unshift(m);
     edge = gl[i].x0;
   }
@@ -348,7 +355,8 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   const exp = numG.length && numG.some((g) => /\d/.test(g[0].ch)) ? candidates(numG).filter((x) => /^\d[\d.,]*$/.test(x)) : [];
   // Level: the orange boxes left of the first bracket.
   const lv = readLevel(img, top, bot, s, pairs[0].a.x);
-  const spot = { y0: Math.floor(top - 6 * s), y1: Math.ceil(bot + 6 * s), x0: 0, x1: Math.min(img.width, Math.ceil(pair.b.x + 4 * s)) };
+  // Where to look next time: the bar's row, with room for the level boxes below it.
+  const spot = { y0: Math.floor(top - 6 * s), y1: Math.ceil(bot + 14 * s), x0: 0, x1: Math.min(img.width, Math.ceil(pair.b.x + 4 * s)) };
   return { read: { lv, exp, pct }, spot };
 }
 
@@ -395,7 +403,7 @@ function readLevel(img: Img, top: number, bot: number, s: number, xMax: number):
   }
   lastLevel = seen;
   // A digit we haven't learned yet scores badly: send "?" for it, never a guess.
-  return candidates(per.map((g) => (g[0] && g[0].d <= 8 ? g : [{ ch: '?', d: 0 }])));
+  return candidates(per.map((g) => (g[0] && g[0].d <= (blurry ? 16 : 8) ? g : [{ ch: '?', d: 0 }])));
 }
 
 // ---- level digits learned on this computer ----

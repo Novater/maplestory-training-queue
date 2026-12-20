@@ -27,6 +27,13 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
     expect(r.read.exp).toEqual([]);
     expect(r.read.pct).toContain('87.30');
   });
+  it('a bigger window (1607 wide, Lv 72, 33,064 [1.44%]) reads exactly, first time and from the spot', () => {
+    const img = load('w1607_lv72b');
+    const r = readBar(img)!;
+    expect(resolveRead(r.read)).toEqual({ lv: 72, exp: 33064, exact: true });
+    expect(r.read.lv[0]).toBe('72');
+    expect(resolveRead(readBar(img, r.spot)!.read)).toEqual({ lv: 72, exp: 33064, exact: true });
+  });
   it('reads again from the spot it found, and is quick', () => {
     const img = load('w1663_lv72');
     const first = readBar(img)!;
