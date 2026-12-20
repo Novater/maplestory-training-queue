@@ -85,7 +85,7 @@ export class LobbyObject extends DurableObject<Env> {
     const list = (await this.ctx.storage.get<Expiring[]>('expire')) ?? [];
     const due = list.filter((x) => x.at <= now + 1000);
     const rest = list.filter((x) => x.at > now + 1000);
-    await Promise.all(due.map((x) => fetch(`${api(this.env)}/webhooks/${this.env.DISCORD_CLIENT_ID}/${x.token}/messages/@original`, { method: 'DELETE' }).catch(() => undefined)));
+    await Promise.all(due.map((x) => fetch(`${api(this.env)}/webhooks/${this.env.DISCORD_CLIENT_ID}/${x.token}/messages/@original`, { method: 'DELETE', headers: { authorization: `Bot ${this.env.DISCORD_BOT_TOKEN}` } }).catch(() => undefined)));
     await this.ctx.storage.put('expire', rest);
     if (rest.length) await this.ctx.storage.setAlarm(Math.min(...rest.map((x) => x.at)));
   }
