@@ -251,7 +251,8 @@ export function openQueue(id: string) {
       if (msg.t === 'exp_note') { expNote.value = msg.why; return; }
       const r = s.receive(msg);
       if (r.resync) { live.send({ t: 'sync' }); return; }
-      if (r.rejected) toast(ERROR_TEXT[r.rejected as ErrorCode] ?? 'That didn’t work.');
+      if (r.rejected === 'outdated') toast(ERROR_TEXT.outdated, { label: 'Reload', run: () => location.reload() }, 15_000);
+      else if (r.rejected) toast(ERROR_TEXT[r.rejected as ErrorCode] ?? 'That didn’t work.');
       if (r.changed) shown.value = s.shown();
       if (msg.t === 'snap') afterSnap();
     },

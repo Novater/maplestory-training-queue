@@ -27,6 +27,8 @@ export function setLang(l: Lang) {
 
 const VI: Record<string, string> = {
   // EXP sharing
+  "The app was just updated. Reload the page (or reopen the overlay) and try again.": "Ứng dụng vừa được cập nhật. Hãy tải lại trang (hoặc mở lại overlay) rồi thử lại.",
+  "Reload": "Tải lại",
   "Leave queue": "Rời hàng chờ",
   "Leave this queue? You stop co-leading and leave the party.": "Rời hàng chờ này? Bạn sẽ thôi làm phó đội trưởng và rời tổ đội.",
   "Report a problem": "Báo lỗi",

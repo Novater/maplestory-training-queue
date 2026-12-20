@@ -1079,7 +1079,8 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
     }
 
     default:
-      return fail('bad_input');
+      // An action this server doesn't know: the app was updated and this connection is older or newer.
+      return fail('outdated');
   }
 
   s.updatedAt = now;

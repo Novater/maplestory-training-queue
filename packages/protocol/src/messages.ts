@@ -144,6 +144,7 @@ export type ErrorCode =
   | 'not_eligible'
   | 'not_fill'
   | 'rate_limited'
+  | 'outdated'
   | 'no_profile';
 
 export const ERROR_TEXT: Record<ErrorCode, string> = {
@@ -175,6 +176,7 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   not_eligible: 'That ping wasn’t sent to you.',
   not_fill: 'That player isn’t a fill.',
   rate_limited: 'Too many actions; wait a moment.',
+  outdated: 'The app was just updated. Reload the page (or reopen the overlay) and try again.',
   no_profile: 'Set up your profile first.',
 };
 
