@@ -1,7 +1,7 @@
 // Pieces used by both the web app and the overlay.
 
 import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/protocol';
-import { freeSlots, LIMITS, sortedSlots, spotTypes, waitingLine } from '@tq/protocol';
+import { freeSlots, LIMITS, slotHolder, sortedSlots, spotTypes, waitingLine } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { act, createQueue, errText, maps, me, shown, toast } from '../lib/store';
@@ -203,6 +203,17 @@ export function PingDialog({ slotId, state, onClose, overlay, subscribers }: { s
   );
 }
 
+/** The name for one more spot: the next number after the last spot ("Dusk spot 3" → "Dusk spot 4"). */
+export function nextSpotTag(tags: string[]): string {
+  const taken = new Set(tags.map((t) => t.trim().toLowerCase()));
+  const last = tags[tags.length - 1]?.trim() ?? '';
+  const m = /^(.*?)(\d+)$/.exec(last);
+  const base = m ? m[1] : last ? `${last} ` : 'Spot ';
+  let n = m ? Number(m[2]) + 1 : last ? 2 : tags.length + 1;
+  while (taken.has(`${base}${n}`.toLowerCase())) n++;
+  return `${base}${n}`.slice(0, LIMITS.tagMax);
+}
+
 export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState; onClose: () => void; overlay?: boolean }) {
   const st = state.settings;
   const [channel, setChannel] = useState(String(st.channel));
@@ -244,10 +255,10 @@ export function EditQueueDialog({ state, onClose, overlay }: { state: QueueState
           <div class="row">
             <div class="grow"><TextField label={`Slot ${i + 1}`} value={s.tag} maxLength={LIMITS.tagMax} onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, tag: v } : x)))} grabsFocus={overlay} /></div>
             <div style={{ width: '130px' }}><TextField label="Guild first" value={s.reservedGuild} maxLength={24} placeholder="No guild" onInput={(v) => setSlots(slots.map((x, j) => (j === i ? { ...x, reservedGuild: v } : x)))} grabsFocus={overlay} /></div>
-            <button type="button" class="icon-btn icon-btn--sm" aria-label="Remove spot" disabled={slots.length <= 1} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>×</button>
+            <button type="button" class="icon-btn icon-btn--sm" aria-label="Remove spot" title={s.id && slotHolder(state, s.id) ? 'Someone is in this spot: free it first' : 'Remove this spot'} disabled={slots.length <= 1 || !!(s.id && slotHolder(state, s.id))} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        {slots.length < LIMITS.slotsMax && <Button kind="text" icon="plus" onClick={() => setSlots([...slots, { id: undefined, tag: `Spot ${slots.length + 1}`, reservedGuild: '' }])}>Add spot</Button>}
+        {slots.length < LIMITS.slotsMax && <Button kind="text" icon="plus" onClick={() => setSlots([...slots, { id: undefined, tag: nextSpotTag(slots.map((x) => x.tag)), reservedGuild: '' }])}>Add spot</Button>}
       </div>
     </Dialog>
   );

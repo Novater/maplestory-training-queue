@@ -263,3 +263,22 @@ body.pip .ov__foot { border-radius: 0; }
 // ---------- phone ----------
 body.phone .ov { font-size: 13px; }
 body.phone .r__k { width: 82px; }
+
+// Collapsed bar: your EXP/hr stays in view.
+.mini__xp { flex: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 11px; color: $ink; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mini__xp .lvb { background: $pk; color: #fff; margin: 0; }
+
+// Leader: party size stepper in the Party header.
+.psize { display: inline-flex; align-items: center; gap: 0; margin: 0 auto 0 8px; border: 1px solid #7d8ea6; border-radius: 3px; overflow: hidden; background: #fff; }
+.psize b { min-width: 18px; text-align: center; font-size: 11px; color: $ink; }
+.psize__b { width: 18px; height: 16px; padding: 0; border: 0; background: linear-gradient(#fff, #dfe6ee); color: #2b3a52; font: 700 12px/16px Inter, sans-serif; cursor: pointer; }
+.psize__b:hover:not(:disabled) { background: linear-gradient(#fff, #d6e4f5); color: #1f5fa8; }
+.psize__b:disabled { color: #a9b3c1; cursor: default; }
+
+// Party rows: the time column has a fixed width, so every EXP bar is the same length.
+.r > .r__time, .r > .r__right { flex: 0 0 74px; text-align: right; white-space: normal; line-height: 13px; }
+.ov__bar .ib:hover, .ov__bar .ib:focus-visible { background: #5aa2ea; filter: none; }
+
+// Your own row keeps its pink chip after a level-up (the ▲ on the EXP line is enough).
+.r:has(.xg--up) > .r__k::after { content: none; }
+.r.r--me:has(.xg--up) > .r__k { background: $pk; border-color: #a8325f; color: #fff; }

@@ -135,7 +135,7 @@ check('member overlay shows place and party list', true);
 const lov = await lead.ctx.newPage();
 await lov.setViewportSize({ width: 380, height: 760 });
 await lov.goto(`${BASE}/overlay.html`);
-await lov.getByRole('button', { name: 'Compact view' }).waitFor(); // opens expanded by default
+await lov.getByRole('button', { name: 'Collapse overlay' }).waitFor(); // always the full view
 await lov.getByText('Waiting line').first().waitFor();
 await lov.screenshot({ path: `${SHOTS}/10-overlay-leader.png` });
 check('leader overlay expanded view loads', true);

@@ -2,20 +2,20 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, LIMITS, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
 import { callAlarm, chime, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
-  type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
+  type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
-import { earningExp, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
-import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
+import { earningExp, fmtRate, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -170,17 +170,15 @@ export function Overlay() {
       <div class="ov__bar" data-tauri-drag-region>
         <Icon name="grip" small />
         <span class="ov__title" data-tauri-drag-region>{title}</span>
-        {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
-        {m && !settings.collapsed && <button class="ib" type="button" aria-label={settings.expanded ? 'Compact view' : 'Expanded view'} title={settings.expanded ? 'Compact view' : 'Expanded view'} onClick={() => update({ expanded: !settings.expanded })}><Icon name={settings.expanded ? 'collapse' : 'expand'} small /></button>}
-        <button class="ib" type="button" aria-label="How it works" title="How it works (opens the guide)" onClick={() => window.open(`${location.origin}/guide${leading ? '/leader' : ''}`, '_blank', 'noopener')}><Icon name="help" small /></button>
-        <button class="ib" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
+        <button class="ib" type="button" aria-label="Settings" title="Settings and guides" onClick={() => setDlg({ k: 'settings' })}><Icon name="more" small /></button>
+        {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Open the overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
       <Stale />
       {!mini && !isTauri && !inPip && !phone && m && hostWin.value === window && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body">
-        {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded={settings.expanded} setDlg={setDlg} />}
+        {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} />}
       </div>
       {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
         : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag">Queue</span>}</div>
@@ -191,9 +189,17 @@ export function Overlay() {
   );
 }
 
+/** Your EXP/hr in the collapsed bar, while you share it. */
+function MiniExp({ eid }: { eid?: string | null }) {
+  const r = eid ? expRows.value[eid] : undefined;
+  if (!r) return null;
+  return <span class="mini__xp" title="Your EXP, read from your game"><span class="lvb">{`Lv ${r.lv}`}</span>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</span>;
+}
+
 /** The collapsed overlay: one line with what matters now. Click it to open back up. */
 function MiniBody({ onOpen }: { onOpen: () => void }) {
   const v = shown.value;
+  const mineId = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
   useTick(true, 15_000);
   const now = serverNow();
   if (!v) return <button class="mini" type="button" onClick={onOpen}><span class="grow">Not in a queue</span><span class="muted small">Open</span></button>;
@@ -204,6 +210,7 @@ function MiniBody({ onOpen }: { onOpen: () => void }) {
     return (
       <div class="mini">
         <button class="mini__txt grow" type="button" title="Open the overlay" onClick={onOpen}>{`${free} open · ${waiting} waiting`}{called ? ` · ${called} called` : ''}{due ? <span class="late">{` · ${due} time up`}</span> : null}</button>
+        <MiniExp eid={mineId} />
         {free > 0 && waiting > 0 && <button class="b b--acc" type="button" onClick={() => callNextAndCopy()}>Call next</button>}
       </div>
     );
@@ -216,7 +223,7 @@ function MiniBody({ onOpen }: { onOpen: () => void }) {
     </div>
   );
   const txt = !e ? 'Not in line' : e.state === 'waiting' ? `#${v.state.myPos} in line` : 'In the party';
-  return <button class="mini" type="button" onClick={onOpen}><span class="grow">{txt}</span><span class="muted small">Open</span></button>;
+  return <button class="mini" type="button" onClick={onOpen}><span class="grow">{txt}</span>{e?.state === 'party' ? <MiniExp eid={e.id} /> : <span class="muted small">Open</span>}</button>;
 }
 
 function Stale() {
@@ -763,7 +770,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
         );
       })}
       {(() => { const mine = me.value && entryOfUser(s, me.value.userId); return mine?.state === 'party' ? <MyExp eid={mine.id} /> : null; })()}
-      <div class="ov__sec"><span>Party</span><span><PartyRate eids={partyEntries(s).map((x) => x.id)} />{free.length > 0 && <span class="okb okb--gold">{free.length} OPEN</span>}{party} in{called.length ? ` · ${called.length} called` : ''}{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
+      <div class="ov__sec"><span>Party</span><PartySize s={s} /><span><PartyRate eids={partyEntries(s).map((x) => x.id)} />{free.length > 0 && <span class="okb okb--gold">{free.length} OPEN</span>}{party} in{called.length ? ` · ${called.length} called` : ''}{offlineCount.value ? ` · ${offlineCount.value} offline` : ''}</span></div>
       {slots.map((sl) => {
         const h = slotHolder(s, sl.id);
         if (h?.state === 'called') return <CalledRow key={sl.id} e={h} s={s} now={now} />;
@@ -919,6 +926,29 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   );
 }
 
+
+/** Leader: make the party bigger or smaller. Only empty spots can go, so it never drops below
+ *  the number of people already in it. */
+function PartySize({ s }: { s: QueueState }) {
+  const slots = sortedSlots(s);
+  const empty = slots.filter((x) => !slotHolder(s, x.id));
+  const held = slots.length - empty.length;
+  const send = (next: typeof slots) => act({ a: 'update', slots: next.map((x) => ({ id: x.id, tag: x.tag, reservedGuild: x.reservedGuild ?? null })) });
+  const grow = () => send([...slots, { id: undefined as unknown as string, tag: nextSpotTag(slots.map((x) => x.tag)), reservedGuild: null } as typeof slots[number]]);
+  // Remove the last empty spot (one without a fill ping out, if possible).
+  const shrink = () => {
+    const pick = [...empty].reverse().find((x) => s.ping?.slotId !== x.id) ?? empty[empty.length - 1];
+    if (pick) send(slots.filter((x) => x.id !== pick.id));
+  };
+  const canShrink = slots.length > 1 && empty.length > 0;
+  return (
+    <span class="psize" title="Party size">
+      <button class="psize__b" type="button" aria-label="One spot fewer" title={canShrink ? 'Remove an empty spot' : `${held} in the party: free a spot first`} disabled={!canShrink} onClick={shrink}>−</button>
+      <b aria-label={`${slots.length} spots`}>{slots.length}</b>
+      <button class="psize__b" type="button" aria-label="One spot more" title={slots.length >= LIMITS.slotsMax ? `${LIMITS.slotsMax} spots at most` : 'Add a spot'} disabled={slots.length >= LIMITS.slotsMax} onClick={grow}>+</button>
+    </span>
+  );
+}
 
 /** Leader: ping a player (alert in their overlay, plus a Discord DM if they linked Discord). */
 function nudge(e: Entry) {
@@ -1101,6 +1131,7 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
           )}
           <label class="radio-row"><input type="checkbox" checked={showKeys.value} onChange={() => update({ hints: !showKeys.value })} /><span>Show keyboard shortcut labels on buttons <span class="small muted">(N call next · S seat · X no-show · P ping · A add)</span></span></label>
           {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
+          <p class="small">Guides: <a href={`${location.origin}/guide`} target="_blank" rel="noopener">Player guide</a> · <a href={`${location.origin}/guide/leader`} target="_blank" rel="noopener">Party leader guide</a></p>
           {me.value && <LinkDiscord overlay />}
           {me.value && accounts.value.length > 1 && <button class="b b--out" type="button" onClick={() => { switchCharacter(); onClose(); }}>Switch character</button>}
           {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}
