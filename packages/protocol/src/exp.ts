@@ -300,7 +300,7 @@ export interface ExpView {
   up?: number;
   died?: { at: number; lostPct: number };
   /** The owner's own extras. */
-  me?: { gainedPct: number; since: number; best: number | null; spark: Array<number | null> };
+  me?: { gainedPct: number; since: number; best: number | null; spark: Array<number | null>; /** EXP/hr over the whole session (null in the first 2 minutes). */ avg?: number | null };
 }
 
 export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | null {
@@ -317,7 +317,10 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
   };
   if (t.levelUpAt && now - t.levelUpAt < 10 * 60_000) v.up = t.levelUpAt;
   if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
-  if (owner) v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-60) };
+  if (owner) {
+    const ms = (c.at ?? now) - (t.first?.at ?? now);
+    v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-60), avg: ms >= 120_000 ? Math.round((t.g / ms) * 3_600_000) : null };
+  }
   return v;
 }
 

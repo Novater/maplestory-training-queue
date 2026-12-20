@@ -1,6 +1,7 @@
 // Small GM2 building blocks on top of the compiled Material Components CSS.
 
 import type { ComponentChildren, JSX } from 'preact';
+import type { OnStatus } from '@tq/protocol';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { grabFocus, releaseFocus } from '../lib/platform';
 
@@ -237,6 +238,17 @@ import { appUsers, copyCmd, copyName, discordUsers, overlayUsers } from '../lib/
  * For the leader: can this player see alerts right now? overlay (green), app open (blue),
  * offline (grey: whisper them), or added by hand (not on the app).
  */
+/** The same dot from a status the server worked out (what players see about each other). */
+export function StatusDot({ on, hand, dot }: { on?: OnStatus; hand?: boolean; dot?: boolean }) {
+  if (hand) return <OverlayDot userId={null} hand dot={dot} />;
+  if (!on) return null;
+  const [cls, title, word] = on === 'overlay' ? ['', 'Has the overlay open on this queue', 'overlay']
+    : on === 'app' ? ['ovdot--app', 'Has the site open, so they get alerts, but not the overlay', 'app']
+    : on === 'discord' ? ['ovdot--discord', "On Discord: the bot DMs them when they're called", 'discord']
+    : ['ovdot--off', "Nothing open right now: they won't see alerts", 'offline'];
+  return dot ? <span class={`ovdot ovdot--dot ${cls}`} title={title} role="img" aria-label={word} /> : <span class={`ovdot ${cls}`} title={title}>{word}</span>;
+}
+
 export function OverlayDot({ userId, hand, short, dot }: { userId: string | null; hand?: boolean; short?: boolean; dot?: boolean }) {
   // dot: just a coloured dot (the waiting line), with the same words for hover and screen readers.
   const mk = (cls: string, title: string, word: string) => dot

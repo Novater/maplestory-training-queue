@@ -148,6 +148,13 @@ await A.evaluate(() => { window.__freeze = false; });
 await A.locator('.xp-mine').click();
 check(/last 10 min/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });
+check(await A.locator('.r', { hasText: 'Leaddo' }).locator('.ovdot--dot').count() > 0, 'a player sees the leader’s status dot');
+await A.getByRole('button', { name: 'Collapse overlay' }).click();
+await A.waitForTimeout(800);
+check(/\/hr|measuring|paused/.test(await A.locator('.mini-xp').innerText().catch(() => '')), 'the collapsed bar keeps your EXP/hr', await A.locator('.ov').innerText());
+await A.getByRole('button', { name: 'Expand overlay' }).click();
+await A.waitForTimeout(800);
+if (!(await A.locator('.xs__seg').count())) await A.locator('.xp-mine').click();
 
 // A level-up: 🎉 for everyone, with gz to copy a congrats.
 await A.evaluate(() => { window.__freeze = true; window.__exp = 2295216 - 300; });

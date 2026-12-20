@@ -168,7 +168,9 @@ export interface QueueSummary {
 
 /** For the leader: who has the overlay open on the queue, and who has the site open anywhere. */
 /** A read-only copy of the queue for members (no account ids). */
-export interface BoardPerson { ign: string; guild: string | null; me?: true }
+/** What someone has open, so others know if they'll see alerts: the overlay, the site, Discord DMs, or nothing. */
+export type OnStatus = 'overlay' | 'app' | 'discord' | 'off';
+export interface BoardPerson { ign: string; guild: string | null; me?: true; /** Not for players added by hand. */ on?: OnStatus }
 export interface BoardSlot {
   id: string;
   tag: string;

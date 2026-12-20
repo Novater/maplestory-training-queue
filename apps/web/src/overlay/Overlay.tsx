@@ -12,9 +12,9 @@ import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
-import { earningExp, fmtRate, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { earningExp, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -199,13 +199,6 @@ export function Overlay() {
   );
 }
 
-/** Your EXP/hr in the collapsed bar, while you share it. */
-function MiniExp({ eid }: { eid?: string | null }) {
-  const r = eid ? expRows.value[eid] : undefined;
-  if (!r) return null;
-  return <span class="mini__xp" title="Your EXP, read from your game"><span class="lvb">{`Lv ${r.lv}`}</span>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</span>;
-}
-
 /** The collapsed overlay: one line with what matters now. Click it to open back up. */
 function MiniBody({ onOpen }: { onOpen: () => void }) {
   const v = shown.value;
@@ -218,11 +211,13 @@ function MiniBody({ onOpen }: { onOpen: () => void }) {
     const free = freeSlots(s).length, waiting = waitingLine(s).length, called = calledEntries(s).length;
     const due = seatedEntries(s).filter((e) => e.trainingMin && e.seatedAt && e.seatedAt + e.trainingMin * 60_000 < now).length;
     return (
+      <>
       <div class="mini">
         <button class="mini__txt grow" type="button" title="Open the overlay" onClick={onOpen}>{`${free} open · ${waiting} waiting`}{called ? ` · ${called} called` : ''}{due ? <span class="late">{` · ${due} time up`}</span> : null}</button>
-        <MiniExp eid={mineId} />
         {free > 0 && waiting > 0 && <button class="b b--acc" type="button" onClick={() => callNextAndCopy()}>Call next</button>}
       </div>
+      <MiniExpLine eid={mineId} />
+      </>
     );
   }
   const e = v.state.me;
@@ -233,7 +228,12 @@ function MiniBody({ onOpen }: { onOpen: () => void }) {
     </div>
   );
   const txt = !e ? 'Not in line' : e.state === 'waiting' ? `#${v.state.myPos} in line` : 'In the party';
-  return <button class="mini" type="button" onClick={onOpen}><span class="grow">{txt}</span>{e?.state === 'party' ? <MiniExp eid={e.id} /> : <span class="muted small">Open</span>}</button>;
+  return (
+    <>
+      <button class="mini" type="button" onClick={onOpen}><span class="grow">{txt}</span><span class="muted small">Open</span></button>
+      {e && <MiniExpLine eid={e.id} />}
+    </>
+  );
 }
 
 function Stale() {
@@ -670,7 +670,7 @@ function PartyList({ v }: { v: MemberView }) {
       {b.leaders.map((l) => (
         <div class={`r r--leader${l.spot ? ' r--leader-spot' : ''}${l.me ? ' r--me' : ''}`}>
           <LeadK c={l.me ? 'pk' : 'yl'} role={l.role === 'leader' ? 'Leader' : 'Co-leader'} />
-          <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpGauge eid={l.eid} gz={l.me ? undefined : l.ign} />}</div>
+          <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : <StatusDot on={l.on} dot />}</div><div class="r__meta">{l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpGauge eid={l.eid} gz={l.me ? undefined : l.ign} />}</div>
         </div>
       ))}
       <div class="ov__sec"><span>Party</span><span><PartyRate eids={[...b.slots.map((x) => x.who?.eid), ...b.leaders.filter((l) => !l.spot).map((l) => l.eid)]} />{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
@@ -684,7 +684,7 @@ function PartyList({ v }: { v: MemberView }) {
           <div class={`r${w.me ? ' r--me' : ''}`}>
             <SpotK c={w.me ? 'pk' : w.state === 'called' ? 'yl' : 'bl'} tag={sl.tag} n={si + 1} />
             <div class="r__main">
-              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}</div>
+              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : <StatusDot on={w.on} hand={w.hand} dot />}</div>
               {(sl.guild || w.covering || w.leader || w.colead || w.fill || w.guild || ((v.types?.length ?? 0) > 1 && !plainTag(sl.tag))) && <div class="r__meta"><SpotName tag={sl.tag} kinds={(v.types?.length ?? 0) > 1} />{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{[w.covering ? `covering for ${w.covering.forIgn} (away)` : '', w.leader ? 'leader' : w.colead ? 'co-leader' : '', w.fill ? 'fill' : '', w.guild ?? ''].filter(Boolean).join(' · ')}</div>}
               <ExpGauge eid={w.eid} gz={w.me ? undefined : w.ign} />
             </div>
@@ -698,7 +698,7 @@ function PartyList({ v }: { v: MemberView }) {
       {b.line.map((e, i) => (
         <div class={`list-row${e.me ? ' list-row--me' : ''}`} ref={e.me ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}>
           <span class="list-row__n">{i + 1}</span>
-          <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
+          <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>{!e.me && <StatusDot on={e.on} hand={e.hand} dot />}
           {e.want && e.want !== 'Any' && <span class={`want-tag${e.want === LEAD_WANT ? ' lead-tag' : ''}`}>{e.want}</span>}
           {(() => { const p = priorityOf(e.guild, b.slots.map((x) => x.guild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
           <span class="muted small">{shortDur(now - e.joinedAt)}</span>
@@ -943,7 +943,8 @@ function LeaderQuiet({ s, onShow }: { s: QueueState; onShow: () => void }) {
   useTick(true, 5_000);
   const now = serverNow();
   const uid = me.value?.userId ?? '';
-  const mv = memberView(s, { userId: uid, now, ign: null, watchParty: false, isSubscriber: false });
+  const sv = shown.value;
+  const mv = memberView(s, { userId: uid, now, ign: null, watchParty: false, isSubscriber: false }, sv?.role === 'leader' ? sv.presence : undefined);
   const mine = entryOfUser(s, uid);
   return (
     <>

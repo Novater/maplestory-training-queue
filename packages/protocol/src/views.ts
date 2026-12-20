@@ -1,5 +1,5 @@
 import { slotHolder, sortedSlots, activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot, inSlotGuild } from './engine';
-import type { Board, Eta, MemberView, PartyMember, Presence, QueueState, QueueSummary } from './types';
+import type { Board, Eta, MemberView, OnStatus, PartyMember, Presence, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
   userId: string;
@@ -97,9 +97,12 @@ export function lineEtas(s: QueueState, now: number): Record<string, Eta> {
 }
 
 /** The board everyone in a queue can see, read-only. */
-export function boardFor(s: QueueState, viewer: string, now = Date.now()): Board {
+export function boardFor(s: QueueState, viewer: string, now = Date.now(), presence?: Presence): Board {
   const etas = lineEtas(s, now);
-  const me = (u: string | null) => (u && u === viewer ? { me: true as const } : {});
+  const sets = presence ? { ov: new Set(presence.overlay), app: new Set(presence.app), dc: new Set(presence.discord ?? []) } : null;
+  // Who has what open (not for you, and not for players added by hand).
+  const onOf = (u: string | null): { on?: OnStatus } => !sets || !u || u === viewer ? {} : { on: sets.ov.has(u) ? 'overlay' : sets.app.has(u) ? 'app' : sets.dc.has(u) ? 'discord' : 'off' };
+  const me = (u: string | null) => ({ ...(u && u === viewer ? { me: true as const } : {}), ...onOf(u) });
   const slots = sortedSlots(s).map((sl) => {
     const h = slotHolder(s, sl.id);
     const g = sl.reservedGuild ? { guild: sl.reservedGuild } : {};
@@ -135,7 +138,7 @@ export function boardFor(s: QueueState, viewer: string, now = Date.now()): Board
 }
 
 /** What a member or spectator sees: their own place, plus the board read-only. */
-export function memberView(s: QueueState, v: ViewerCtx): MemberView {
+export function memberView(s: QueueState, v: ViewerCtx, presence?: Presence): MemberView {
   const me = entryOfUser(s, v.userId) ?? null;
   const line = waitingLine(s);
   const party = seatedEntries(s).length;
@@ -164,7 +167,7 @@ export function memberView(s: QueueState, v: ViewerCtx): MemberView {
     myCalledTag: me && me.state === 'called' && me.calledSlot ? s.slots[me.calledSlot]?.tag ?? null : null,
     ping: pingFor,
     party: v.watchParty ? partyList(s) : null,
-    board: boardFor(s, v.userId, v.now),
+    board: boardFor(s, v.userId, v.now, presence),
     updatedAt: s.updatedAt,
   };
 }
@@ -207,7 +210,7 @@ export function projectFor(
 ): { role: 'leader'; state: QueueState; subscribers: number; presence: Presence } | { role: 'member'; state: MemberView } {
   // presence: who can see alerts right now (user ids), for the leader.
   if (v.userId === s.leaderId || isCoLeader(s, v.userId)) return { role: 'leader', state: s, subscribers, presence };
-  return { role: 'member', state: memberView(s, v) };
+  return { role: 'member', state: memberView(s, v, presence) };
 }
 
 export const VIEW_DIFF_DEPTH = 3;

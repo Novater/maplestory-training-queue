@@ -229,9 +229,11 @@ export function MyExp({ eid }: { eid: string }) {
       {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`}</div>}
       {st === 'lost' && <ExpReport />}
       {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
-      <button class="toggle-row xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span class="grow" style={{ textAlign: 'left' }}><span class="lvb">{`Lv ${r.lv}`}</span> {`${pctText(r.pct)} · ${r.rate === null ? 'measuring…' : fmtRate(r.rate)}`}</span>
-        <span class="small muted">{open ? 'Hide' : 'Your session'}</span>
+      <button class="xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="xm__rate">{r.rate === null ? 'measuring…' : fmtRate(r.rate)}</span></span>
+        {r.me && <ExpGraph pts={r.me.spark} h={34} avg={r.me.avg} />}
+        <span class="xm__sub"><span>{r.me && (r.me.avg || r.me.best) ? [r.me.avg ? `avg ${fmtExp(r.me.avg)}` : '', r.me.best ? `peak ${fmtExp(r.me.best)}` : ''].filter(Boolean).join(' · ') : 'avg and peak after a few minutes'}</span><span>{r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span></span>
+        <span class="xm__more">{open ? 'Hide session ▴' : 'Your session ▾'}</span>
       </button>
       {open && <Session r={r} />}
     </>
@@ -240,33 +242,73 @@ export function MyExp({ eid }: { eid: string }) {
 
 function Session({ r }: { r: ExpView }) {
   const m = r.me;
+  const [span, setSpan] = useState<15 | 60>(60);
+  const pts = m ? m.spark.slice(-span) : [];
   return (
     <div class="xp-card">
-      <div class="xp-stats">
-        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>last 10 min</span></div>
-        <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `in ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'this session'}</span></div>
-        <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
-        <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 10 min</span></div>
+      <div class="xs__bar">
+        <span class="xs__seg" role="group" aria-label="Graph range">{([15, 60] as const).map((n) => <button type="button" class={span === n ? 'on' : ''} aria-pressed={span === n} onClick={() => setSpan(n)}>{n === 15 ? '15m' : '1h'}</button>)}</span>
+        <span class="xs__key"><i class="k-avg" />avg <i class="k-peak" />best minute <i class="k-died" />died</span>
       </div>
-      {m && m.spark.length > 2 && <Spark pts={m.spark} />}
+      {m && <ExpGraph pts={pts} h={88} avg={m.avg} grid />}
+      <div class="xp-stats xp-stats--3">
+        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>last 10 min</span></div>
+        <div><b>{m?.avg ? fmtRate(m.avg) : '…'}</b><span>average</span></div>
+        <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 10 min</span></div>
+        <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
+        <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
+        <div><b>{`Lv ${r.lv}`}</b><span>{pctText(r.pct)}</span></div>
+      </div>
       <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button></div>
       <ExpReport />
     </div>
   );
 }
 
-function Spark({ pts }: { pts: Array<number | null> }) {
-  const vals = pts.map((v) => v ?? 0);
-  const max = Math.max(...vals, 1);
+/** EXP/hr per minute as a small area graph. Gaps are deaths; the dashed line is the average; the
+ *  gold dot is the best minute. Stretches to its box's width. */
+export function ExpGraph({ pts, h, avg, marks = true, grid = false }: { pts: Array<number | null>; h: number; avg?: number | null; marks?: boolean; grid?: boolean }) {
+  if (pts.length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
   const w = 300;
-  const h = 40;
-  const step = w / Math.max(1, pts.length - 1);
-  const xy = (v: number, i: number) => `${(i * step).toFixed(1)},${(h - 2 - (v / max) * (h - 6)).toFixed(1)}`;
+  const vals = pts.map((v) => v ?? 0);
+  const mx = Math.max(...vals, avg ?? 0, 1) * 1.1;
+  const xp = (i: number) => (i / (pts.length - 1)) * 100;
+  const x = (i: number) => (i / (pts.length - 1)) * w;
+  const y = (v: number) => h - 1 - (v / mx) * (h - 3);
+  const segs: Array<Array<[number, number]>> = [];
+  let cur: Array<[number, number]> = [];
+  pts.forEach((v, i) => { if (v === null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(i), y(v)]); });
+  if (cur.length) segs.push(cur);
+  const top = vals.indexOf(Math.max(...vals));
+  const lines = grid ? [100_000, 200_000, 300_000, 500_000, 1_000_000].filter((g) => g < mx).slice(-3) : [];
   return (
-    <svg class="xp-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-label="EXP per hour over this session">
-      <polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" points={vals.map(xy).join(' ')} />
-      {pts.map((v, i) => (v === null ? <circle cx={i * step} cy={h - 4} r="3" fill="#b3261e"><title>died</title></circle> : null))}
-    </svg>
+    <div class="xgraph" style={{ height: `${h}px` }} aria-label="EXP per hour, one point a minute" role="img">
+      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
+        {lines.map((g) => <line x1="0" x2={w} y1={y(g)} y2={y(g)} stroke="#d4cec2" stroke-width="1" vector-effect="non-scaling-stroke" />)}
+        {segs.map((sg) => sg.length > 1 ? <polygon points={`${sg[0][0]},${h} ${sg.map((p) => p.join(',')).join(' ')} ${sg[sg.length - 1][0]},${h}`} class="xgraph__fill" /> : null)}
+        {segs.map((sg) => <polyline points={sg.map((p) => p.join(',')).join(' ')} class="xgraph__line" vector-effect="non-scaling-stroke" />)}
+        {avg ? <line x1="0" x2={w} y1={y(avg)} y2={y(avg)} class="xgraph__avg" vector-effect="non-scaling-stroke" /> : null}
+      </svg>
+      {lines.map((g) => <span class="xgraph__g" style={{ top: `${(y(g) / h) * 100}%` }}>{fmtExp(g)}</span>)}
+      {marks && vals[top] > 0 && <i class="xgraph__peak" style={{ left: `${xp(top)}%`, top: `${(y(vals[top]) / h) * 100}%` }} title={`Best minute: ${fmtRate(vals[top])}`} />}
+      {marks && pts.map((v, i) => (v === null ? <i class="xgraph__died" style={{ left: `${xp(i)}%` }} title="Died here" /> : null))}
+    </div>
+  );
+}
+
+/** The collapsed bar's second line: graph, EXP/hr now, average and best. */
+export function MiniExpLine({ eid }: { eid?: string | null }) {
+  const r = eid ? expRows.value[eid] : undefined;
+  if (!r) return null;
+  const m = r.me;
+  return (
+    <div class="mini-xp" title="Your EXP, read from your game">
+      {m && m.spark.length >= 2 && <div class="mini-xp__g"><ExpGraph pts={m.spark} h={22} marks={false} /></div>}
+      <div class="mini-xp__t">
+        <span><span class="lvb">{`Lv ${r.lv}`}</span><b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b></span>
+        {m && (m.avg || m.best) ? <span class="mini-xp__s">{[m.avg ? `avg ${fmtExp(m.avg)}` : '', m.best ? `peak ${fmtExp(m.best)}` : ''].filter(Boolean).join(' · ')}</span> : null}
+      </div>
+    </div>
   );
 }
 
