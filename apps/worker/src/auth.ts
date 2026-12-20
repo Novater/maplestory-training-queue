@@ -1,6 +1,7 @@
 // Sign-in with Google (openid) or Discord (identify), invite redemption and sessions.
 // Sessions are HMAC-signed tokens: an HTTP-only cookie on the web, a bearer token in the overlay.
 
+import { discord } from './discord';
 import { makeInviteCode, normalizeInvite } from '@tq/protocol';
 import { type Env, type UserRow, errorJson, json, randomId } from './env';
 
@@ -138,7 +139,10 @@ export async function currentUser(env: Env, req: Request, opts: { allowTicket?: 
 // ---------- OAuth ----------
 
 type Provider = 'google' | 'discord';
-interface OAuthState { k: 'oauth'; exp: number; p: Provider | 'dev'; n: string; invite: string | null; client: 'web' | 'overlay'; port: number | null; link: string | null }
+interface OAuthState { k: 'oauth'; exp: number; p: Provider | 'dev'; n: string; invite: string | null; client: 'web' | 'overlay'; port: number | null; link: string | null; ret?: string }
+
+/** Where a web sign-in may land afterwards. */
+const RETURNS = ['/', '/overlay'];
 
 export function providers(env: Env) {
   return {
@@ -169,23 +173,24 @@ function readStartParams(url: URL) {
   const client = url.searchParams.get('client') === 'overlay' ? 'overlay' : 'web';
   const portRaw = Number(url.searchParams.get('port'));
   const port = client === 'overlay' && Number.isInteger(portRaw) && portRaw > 1023 && portRaw < 65536 ? portRaw : null;
-  return { invite: invite ? normalizeInvite(invite) : null, rawInvite: invite, client: client as 'web' | 'overlay', port };
+  const r = url.searchParams.get('ret') ?? '/';
+  return { invite: invite ? normalizeInvite(invite) : null, rawInvite: invite, client: client as 'web' | 'overlay', port, ret: RETURNS.includes(r) ? r : '/' };
 }
 
 /** GET /auth/:provider/start — check the invite early, then send the player to the provider. */
 export async function startOAuth(env: Env, req: Request, p: Provider): Promise<Response> {
   if (!providers(env)[p]) return errorJson(404, 'provider_not_configured');
   const url = new URL(req.url);
-  const { invite, rawInvite, client, port } = readStartParams(url);
+  const { invite, rawInvite, client, port, ret } = readStartParams(url);
   if (rawInvite && !invite) return backToApp(env, client, port, { error: 'bad_invite' });
   if (invite && !(await inviteUsable(env, invite))) return backToApp(env, client, port, { error: 'bad_invite' });
   const me = url.searchParams.get('link') ? await currentUser(env, req) : null;
   const n = randomId(16);
-  const state = await sign(env, { k: 'oauth', exp: Date.now() + 600_000, p, n, invite, client, port, link: me?.id ?? null } satisfies OAuthState);
+  const state = await sign(env, { k: 'oauth', exp: Date.now() + 600_000, p, n, invite, client, port, link: me?.id ?? null, ret } satisfies OAuthState);
   const target =
     p === 'google'
       ? `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID!, redirect_uri: redirectUri(env, p), response_type: 'code', scope: 'openid', state, prompt: 'select_account' })}`
-      : `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID!, redirect_uri: redirectUri(env, p), response_type: 'code', scope: 'identify', state, prompt: 'none' })}`;
+      : `https://discord.com/oauth2/authorize?${new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID!, redirect_uri: redirectUri(env, p), response_type: 'code', scope: 'identify guilds', state, prompt: 'none' })}`;
   return new Response(null, {
     status: 302,
     headers: { location: target, 'set-cookie': `oauth_n=${n}; HttpOnly; Path=/auth; Max-Age=600; SameSite=Lax${secureFlag(env)}` },
@@ -200,13 +205,15 @@ export async function finishOAuth(env: Env, req: Request, p: Provider): Promise<
   const code = url.searchParams.get('code');
   if (!code) return backToApp(env, st.client, st.port, { error: 'sign_in_cancelled' });
   let accountId: string | null = null;
+  let guilds: string[] = [];
   try {
-    accountId = p === 'google' ? await googleSub(env, code) : await discordId(env, code);
+    if (p === 'google') accountId = await googleSub(env, code);
+    else ({ id: accountId, guilds } = (await discordId(env, code)) ?? { id: null, guilds: [] });
   } catch (e) {
     console.error('oauth exchange failed', e);
   }
   if (!accountId) return backToApp(env, st.client, st.port, { error: 'sign_in_failed' });
-  return completeSignIn(env, req, p, accountId, st);
+  return completeSignIn(env, req, p, accountId, st, guilds);
 }
 
 async function googleSub(env: Env, code: string): Promise<string | null> {
@@ -224,7 +231,7 @@ async function googleSub(env: Env, code: string): Promise<string | null> {
   return claims.sub ?? null;
 }
 
-async function discordId(env: Env, code: string): Promise<string | null> {
+async function discordId(env: Env, code: string): Promise<{ id: string; guilds: string[] } | null> {
   const r = await fetch('https://discord.com/api/oauth2/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -233,9 +240,26 @@ async function discordId(env: Env, code: string): Promise<string | null> {
   if (!r.ok) return null;
   const { access_token } = (await r.json()) as { access_token?: string };
   if (!access_token) return null;
-  const me = await fetch('https://discord.com/api/users/@me', { headers: { authorization: `Bearer ${access_token}` } });
+  const auth = { authorization: `Bearer ${access_token}` };
+  const [me, gs] = await Promise.all([fetch('https://discord.com/api/users/@me', { headers: auth }), fetch('https://discord.com/api/users/@me/guilds', { headers: auth })]);
   if (!me.ok) return null;
-  return ((await me.json()) as { id?: string }).id ?? null;
+  const id = ((await me.json()) as { id?: string }).id;
+  const guilds = gs.ok ? ((await gs.json()) as Array<{ id: string }>).map((g) => g.id) : [];
+  return id ? { id, guilds } : null;
+}
+
+/** The Discord server the bot posts in (from the channel set on the admin page). Its members can sign up without an invite. */
+async function communityGuild(env: Env): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT k, v FROM settings WHERE k IN ('discord_guild', 'discord_channel')").all<{ k: string; v: string }>().catch(() => ({ results: [] as { k: string; v: string }[] }));
+  const get = (k: string) => row.results.find((r) => r.k === k)?.v || null;
+  const ch = get('discord_channel');
+  if (!ch) return null;
+  const cached = get('discord_guild');
+  if (cached && cached.startsWith(`${ch}:`)) return cached.slice(ch.length + 1);
+  const info = await discord<{ guild_id?: string }>(env, 'GET', `/channels/${ch}`);
+  if (!info?.guild_id) return null;
+  await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('discord_guild', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(`${ch}:${info.guild_id}`).run();
+  return info.guild_id;
 }
 
 /** GET /auth/dev — local testing only: sign in as a named test account. */
@@ -249,7 +273,7 @@ export async function devSignIn(env: Env, req: Request): Promise<Response> {
   return completeSignIn(env, req, 'dev', name, { k: 'oauth', exp: 0, p: 'dev', n: '', invite, client, port, link: null });
 }
 
-async function completeSignIn(env: Env, req: Request, provider: string, accountId: string, st: OAuthState): Promise<Response> {
+async function completeSignIn(env: Env, req: Request, provider: string, accountId: string, st: OAuthState, guilds: string[] = []): Promise<Response> {
   const now = Date.now();
   const linked = await env.DB.prepare('SELECT user_id FROM accounts WHERE provider = ? AND provider_id = ?').bind(provider, accountId).first<{ user_id: string }>();
   let userId = linked?.user_id ?? null;
@@ -260,8 +284,19 @@ async function completeSignIn(env: Env, req: Request, provider: string, accountI
     userId = st.link;
   }
 
+  if (!userId && !st.invite && provider === 'discord') {
+    // Members of the community's Discord server can sign up without an invite code.
+    const home = await communityGuild(env);
+    if (!home || !guilds.includes(home)) return backToApp(env, st.client, st.port, { error: home ? 'not_in_server' : 'invite_required' }, st.ret);
+    userId = randomId(14);
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO users (id, role, world, created_at) VALUES (?, ?, ?, ?)').bind(userId, 'member', env.WORLD, now),
+      env.DB.prepare('INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES (?, ?, ?, ?)').bind(provider, accountId, userId, now),
+    ]);
+  }
+
   if (!userId) {
-    if (!st.invite) return backToApp(env, st.client, st.port, { error: 'invite_required' });
+    if (!st.invite) return backToApp(env, st.client, st.port, { error: 'invite_required' }, st.ret);
     // Spend one use of the invite; fails if someone used the last one meanwhile.
     const used = (await bootstrapAdminCode(env, st.invite))
       ? { grants_admin: 1 }
@@ -286,16 +321,16 @@ async function completeSignIn(env: Env, req: Request, provider: string, accountI
   return new Response(null, {
     status: 302,
     headers: [
-      ['location', `${env.APP_URL}/`],
+      ['location', `${env.APP_URL}${st.ret ?? '/'}`],
       ...(await signedInCookies(env, req, u)),
       ['set-cookie', `oauth_n=; Path=/auth; Max-Age=0`],
     ],
   });
 }
 
-function backToApp(env: Env, client: 'web' | 'overlay', port: number | null, q: Record<string, string>): Response {
+function backToApp(env: Env, client: 'web' | 'overlay', port: number | null, q: Record<string, string>, ret = '/'): Response {
   const qs = new URLSearchParams(q).toString();
-  const location = client === 'overlay' && port ? `http://127.0.0.1:${port}/done?${qs}` : `${env.APP_URL}/?${qs}`;
+  const location = client === 'overlay' && port ? `http://127.0.0.1:${port}/done?${qs}` : `${env.APP_URL}${ret}?${qs}`;
   return new Response(null, { status: 302, headers: { location } });
 }
 

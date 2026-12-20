@@ -313,3 +313,14 @@ export function AccountPicker({ overlay }: { overlay?: boolean }) {
     </div>
   );
 }
+
+/** Shown when an IGN is already on another account: the same person on a new device or a second invite can take it over. */
+export function ClaimIgn({ ign, busy, onClaim }: { ign: string; busy: boolean; onClaim: () => void }) {
+  return (
+    <div class="claim-ign" role="alert">
+      <span>{`Is ${ign} you, on another device or an earlier invite?`}</span>
+      <button class="b b--acc" type="button" disabled={busy} onClick={onClaim}>{`Yes, that’s me: use ${ign}`}</button>
+      <span class="small muted">Your old account gives up the name.</span>
+    </div>
+  );
+}

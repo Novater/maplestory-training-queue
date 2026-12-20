@@ -3,9 +3,9 @@
 import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
 import { t } from '../lib/i18n';
 import { useEffect, useState } from 'preact/hooks';
-import { ERRORS, api, codeSignIn, getProviders, groupJoin, signInUrl, type MeInfo } from '../lib/api';
+import { ApiError, ERRORS, api, codeSignIn, getProviders, groupJoin, signInUrl, type MeInfo } from '../lib/api';
 import { errText, loadMe, markPicked, me, toast } from '../lib/store';
-import { Button, LangToggle, TextField } from '../ui/kit';
+import { Button, ClaimIgn, LangToggle, TextField } from '../ui/kit';
 import { LinkDiscord } from '../ui/shared';
 import { showGuideAgain } from './Guide';
 import { go } from './router';
@@ -47,24 +47,31 @@ export function SignIn({ note }: { note?: string } = {}) {
 
   if (newKey) return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
 
-  const oauth = providers && (providers.google || providers.discord);
+  const oauth = providers?.google;
   return (
     <div class="signin">
       <div style={{ textAlign: 'right' }}><LangToggle /></div>
       <form class="card card__pad stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <div>
           {note && <p class="small" style={{ marginBottom: '4px', color: '#1a73e8' }}>{note}</p>}
-          <h1 class="card__title">Sign in with your code</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.</p>
+          <h1 class="card__title">{providers?.discord ? 'Sign in' : 'Sign in with your code'}</h1>
+          <p class="muted" style={{ marginTop: '4px' }}>{providers?.discord ? 'Use Discord, or the code you were given.' : 'New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.'}</p>
         </div>
         {err && <div class="banner banner--warn" role="alert">{err}</div>}
+        {providers?.discord && (
+          <>
+            <Button full href={signInUrl('discord', norm ?? '')}>Sign in with Discord</Button>
+            <p class="small muted" style={{ marginTop: '-4px' }}>Easiest: no code needed if you’re in our Discord server, and it works on every device.</p>
+            <div class="divider" />
+          </>
+        )}
         <TextField class="code-input" label="Code" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} autoFocus help="8 characters, e.g. K7Q2XMPA" error={codeError} />
         <Button type="submit" full disabled={!norm || busy}>Sign in</Button>
         {oauth && (
           <>
             <div class="divider" />
             {providers!.google && <Button full kind="outlined" href={signInUrl('google', norm ?? '')}>Continue with Google</Button>}
-            {providers!.discord && <Button full kind="outlined" href={signInUrl('discord', norm ?? '')}>Continue with Discord</Button>}
+
           </>
         )}
         <p class="small muted">Keep your code private: anyone with it can sign in as you. Lost it? Ask an admin for a new one.</p>
@@ -102,15 +109,18 @@ export function ProfileForm({ first }: { first?: boolean }) {
   const [guild, setGuild] = useState(p?.guild ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const save = async () => {
+  const [taken, setTaken] = useState<string | null>(null);
+  const save = async (claim = false) => {
     setBusy(true);
     setErr(null);
+    setTaken(null);
     try {
-      const m = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild } });
+      const m = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild, claim } });
       me.value = m;
       toast(first ? 'Profile saved.' : 'Profile saved.');
     } catch (e) {
       setErr(errText(e));
+      if (e instanceof ApiError && e.code === 'ign_taken') setTaken(ign);
     } finally {
       setBusy(false);
     }
@@ -125,7 +135,7 @@ export function ProfileForm({ first }: { first?: boolean }) {
         </div>
         <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} help="As in game: 2–12 letters or digits" />
         <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Shown next to your name" />
-        {err && <p class="field__error" role="alert">{err}</p>}
+        {taken && taken === ign ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} /> : err && <p class="field__error" role="alert">{err}</p>}
         <Button type="submit" disabled={busy || !ign}>{first ? 'Save and continue' : 'Save'}</Button>
         {!first && <NewKeyButton />}
         {!first && <Button kind="text" onClick={() => { showGuideAgain(); go('/'); }}>Show the getting-started guide</Button>}

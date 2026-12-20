@@ -6,13 +6,13 @@ import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, LEAD_WANT,
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, codeSignIn, getProviders, type MeInfo } from '../lib/api';
+import { ApiError, api, codeSignIn, getProviders, signInUrl, type MeInfo } from '../lib/api';
 import { chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { AccountPicker, CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -206,10 +206,11 @@ function OverlayProfile() {
   const [guild, setGuild] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const save = async () => {
+  const [taken, setTaken] = useState<string | null>(null);
+  const save = async (claim = false) => {
     setBusy(true); setErr(null);
-    try { me.value = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild } }); }
-    catch (e) { setErr(errText(e)); }
+    try { me.value = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild, claim } }); setTaken(null); }
+    catch (e) { setErr(errText(e)); setTaken(e instanceof ApiError && e.code === 'ign_taken' ? ign : null); }
     finally { setBusy(false); }
   };
   return (
@@ -218,13 +219,24 @@ function OverlayProfile() {
       <p class="small muted">Use your in-game name so leaders can find you.</p>
       <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus />
       <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus />
-      {err && <p class="small" role="alert" style={{ color: '#f28b82' }}>{err}</p>}
+      {taken && taken === ign ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} /> : err && <p class="small" role="alert" style={{ color: '#f28b82' }}>{err}</p>}
       <button class="b b--acc" type="submit" disabled={busy || !/^[A-Za-z0-9]{2,12}$/.test(ign)}>Save and find a queue</button>
     </form>
   );
 }
 
 // ---------- sign-in from the overlay ----------
+
+/** Sign in with Discord in a new tab; this window picks up the session when it's done. */
+function discordPopup() {
+  window.open(signInUrl('discord', ''), '_blank');
+  const until = Date.now() + 5 * 60_000;
+  const tick = async () => {
+    try { await loadMe(); } catch { /* not yet */ }
+    if (!me.value && Date.now() < until) setTimeout(() => void tick(), 2000);
+  };
+  setTimeout(() => void tick(), 3000);
+}
 
 function OverlaySignIn() {
   const [code, setCode] = useState('');
@@ -285,6 +297,7 @@ function OverlaySignIn() {
       <button class="b b--acc" type="submit" disabled={busy || code.replace(/[\s-]/g, '').length !== 8}>Sign in</button>
       {isTauri && prov?.google && <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('google')}>Continue with Google</button>}
       {isTauri && prov?.discord && <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('discord')}>Continue with Discord</button>}
+      {!isTauri && prov?.discord && <button class="b b--you" type="button" onClick={() => discordPopup()}>Sign in with Discord</button>}
       <p class="small muted">New? Use your invite code. After that, the same code (or the key you were given) signs you in.</p>
     </form>
   );

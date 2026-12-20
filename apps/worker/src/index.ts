@@ -158,12 +158,25 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   }
 
   if (path === '/api/profile' && req.method === 'PUT') {
-    const b = await body<{ ign: string; guild?: string }>(req);
+    const b = await body<{ ign: string; guild?: string; claim?: boolean }>(req);
     const ign = clean(b?.ign, LIMITS.ignMax);
     const guild = clean(b?.guild ?? '', LIMITS.guildMax) || null;
     if (!IGN_RE.test(ign)) return errorJson(400, 'bad_ign');
-    const taken = await env.DB.prepare('SELECT id FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(me.world, ign.toLowerCase(), me.id).first();
-    if (taken) return errorJson(409, 'ign_taken');
+    const taken = await env.DB.prepare('SELECT id, role FROM users WHERE world = ? AND ign_lower = ? AND id != ?').bind(me.world, ign.toLowerCase(), me.id).first<{ id: string; role: string }>();
+    if (taken && !b?.claim) return errorJson(409, 'ign_taken');
+    if (taken) {
+      // "That's me": the IGN moves to this account (usually the same person on a new device or a
+      // second invite). Not for an admin's IGN, or one that's in a queue right now.
+      if (taken.role === 'admin') return errorJson(409, 'ign_protected');
+      const busy = await env.DB.prepare("SELECT 1 AS x FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed' LIMIT 1").bind(taken.id).first();
+      if (busy) return errorJson(409, 'ign_in_queue');
+      await env.DB.batch([
+        env.DB.prepare('UPDATE users SET ign = NULL, ign_lower = NULL WHERE id = ?').bind(taken.id),
+        env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, me.id),
+      ]);
+      console.log(`ign moved: ${ign} from ${taken.id} to ${me.id}`);
+      return json(await meInfo(env, { ...me, ign, guild }));
+    }
     await env.DB.prepare('UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?').bind(ign, ign.toLowerCase(), guild, me.id).run();
     return json(await meInfo(env, { ...me, ign, guild }));
   }

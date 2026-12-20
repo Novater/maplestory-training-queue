@@ -64,9 +64,10 @@ export async function socketUrl(path: string): Promise<string> {
 }
 
 /** Sign-in link for the web (the overlay uses platform.overlaySignIn). */
-export function signInUrl(provider: 'google' | 'discord', invite: string) {
+export function signInUrl(provider: 'google' | 'discord', invite: string, ret?: '/overlay') {
   const q = new URLSearchParams();
   if (invite) q.set('invite', invite);
+  if (ret) q.set('ret', ret);
   return `/auth/${provider}/start?${q}`;
 }
 
@@ -79,7 +80,10 @@ export const ERRORS: Record<string, string> = {
   sign_in_expired: 'Sign-in took too long. Try again.',
   sign_in_cancelled: 'Sign-in was cancelled.',
   sign_in_failed: 'Sign-in didn’t work. Try again.',
-  ign_taken: 'Someone already uses that IGN.',
+  ign_taken: 'That IGN is already on another account.',
+  ign_protected: 'That IGN belongs to an admin account. Ask an admin.',
+  ign_in_queue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue, or ask the leader.',
+  not_in_server: 'Your Discord account isn’t in our Discord server. Join the server first, or use an invite code.',
   bad_ign: 'IGN must be 2–12 letters or digits.',
   already_leading: 'You already lead an open queue.',
   in_another_queue: 'Leave your current queue before opening a new one.',
