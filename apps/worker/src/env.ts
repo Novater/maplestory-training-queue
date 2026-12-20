@@ -23,6 +23,8 @@ export interface Env {
   DISCORD_PUBLIC_KEY?: string;
   /** Only for local tests: a stand-in for Discord's API. */
   DISCORD_API?: string;
+  /** Tests only: how soon private bot replies are deleted (ms). */
+  DISCORD_TIDY_MS?: string;
 }
 
 export interface UserRow {

@@ -8,7 +8,7 @@ export type Lang = 'en' | 'vi';
 export const langOf = (locale?: string | null): Lang => (locale?.toLowerCase().startsWith('vi') ? 'vi' : 'en');
 
 export const botReady = (env: Env) => !!(env.DISCORD_BOT_TOKEN && env.DISCORD_PUBLIC_KEY && env.DISCORD_CLIENT_ID);
-const api = (env: Env) => (env.DISCORD_API || 'https://discord.com/api/v10').replace(/\/$/, '');
+export const api = (env: Env) => (env.DISCORD_API || 'https://discord.com/api/v10').replace(/\/$/, '');
 
 export interface Msg {
   content?: string;

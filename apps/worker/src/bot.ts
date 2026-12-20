@@ -374,11 +374,30 @@ async function queueChoices(env: Env, typed: string) {
 
 // ---------- the endpoint ----------
 
+/** Private replies in the server tidy themselves away: most after 2 minutes, ones with a sign-in link after 10. */
+const EXPIRE_MS = 2 * 60_000, EXPIRE_LINK_MS = 10 * 60_000;
 export async function interactions(env: Env, req: Request, ctx: ExecutionContext): Promise<Response> {
+  const res = await handleInteraction(env, req, ctx);
+  try {
+    const i = (req as Request & { _i?: any })._i;
+    if (i?.token && i.guild_id && res.status === 200 && res.headers.get('content-type')?.includes('json')) {
+      const j = (await res.clone().json()) as { type?: number; data?: { flags?: number; components?: any[] } };
+      if (j.type === 4 && ((j.data?.flags ?? 0) & 64)) {
+        const hasLink = JSON.stringify(j.data?.components ?? []).includes('/auth/magic');
+        const at = Date.now() + (Number(env.DISCORD_TIDY_MS) || (hasLink ? EXPIRE_LINK_MS : EXPIRE_MS));
+        ctx.waitUntil(env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch('https://lobby/expire', { method: 'POST', body: JSON.stringify({ token: i.token, at }) }).catch(() => undefined));
+      }
+    }
+  } catch { /* tidying is best effort */ }
+  return res;
+}
+
+async function handleInteraction(env: Env, req: Request, ctx: ExecutionContext): Promise<Response> {
   if (!botReady(env)) return new Response('bot not set up', { status: 503 });
   const body = await req.text();
   if (!(await verified(env, req, body))) return new Response('bad signature', { status: 401 });
   const i = JSON.parse(body) as any;
+  (req as Request & { _i?: any })._i = i;
   // Keep the slash commands up to date by themselves (after the endpoint check, and after each update).
   ctx.waitUntil(ensureCommands(env).catch(() => undefined));
   if (i.type === 1) return Response.json({ type: 1 }); // Discord checking the endpoint

@@ -3,6 +3,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { LobbyMsg, QueueSummary } from '@tq/protocol';
 import type { Env } from './env';
+import { api } from './discord';
+
+/** Private ("Only you can see this") bot replies to delete later: interaction token + when. */
+type Expiring = { token: string; at: number };
 
 /** Queues with no activity for this long drop out of the lobby (C7). */
 export const STALE_MS = 2 * 3_600_000;
@@ -54,6 +58,17 @@ export class LobbyObject extends DurableObject<Env> {
       return new Response('ok');
     }
     if (url.pathname === '/list') return Response.json(this.fresh(Date.now()));
+    if (url.pathname === '/expire' && req.method === 'POST') {
+      // Tidy up Discord: delete a private bot reply after a while (its token works for 15 minutes).
+      const e = (await req.json()) as Expiring;
+      const list = ((await this.ctx.storage.get<Expiring[]>('expire')) ?? []).filter((x) => x.at > Date.now() - 10 * 60_000);
+      list.push(e);
+      await this.ctx.storage.put('expire', list);
+      const cur = await this.ctx.storage.getAlarm();
+      const next = Math.min(...list.map((x) => x.at));
+      if (!cur || cur > next) await this.ctx.storage.setAlarm(next);
+      return new Response('ok');
+    }
     if (url.pathname === '/ws') {
       if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       const pair = new WebSocketPair();
@@ -64,4 +79,14 @@ export class LobbyObject extends DurableObject<Env> {
     return new Response('not found', { status: 404 });
   }
 
+
+  async alarm() {
+    const now = Date.now();
+    const list = (await this.ctx.storage.get<Expiring[]>('expire')) ?? [];
+    const due = list.filter((x) => x.at <= now + 1000);
+    const rest = list.filter((x) => x.at > now + 1000);
+    await Promise.all(due.map((x) => fetch(`${api(this.env)}/webhooks/${this.env.DISCORD_CLIENT_ID}/${x.token}/messages/@original`, { method: 'DELETE' }).catch(() => undefined)));
+    await this.ctx.storage.put('expire', rest);
+    if (rest.length) await this.ctx.storage.setAlarm(Math.min(...rest.map((x) => x.at)));
+  }
 }

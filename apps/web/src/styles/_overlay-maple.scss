@@ -369,7 +369,8 @@ body.pip .ov.ov--mini { min-height: 0; }
 .okb { display: inline-block; background: #2e7d32; color: #fff; border-radius: 3px; padding: 0 5px; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; margin-right: 5px; line-height: 15px; vertical-align: 1px; }
 .okb--gold { background: #b7791f; }
 .call-btn { max-width: 150px; display: inline-flex; min-width: 0; }
-.call-next { min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.call-next { min-width: 0; overflow: hidden; }
+.call-next > .ellipsis { display: block; max-width: 100%; margin: 0 auto; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .quiet { color: #2f6fd1; text-decoration: underline; }
 .b--danger { color: #b3261e !important; }
