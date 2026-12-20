@@ -44,7 +44,7 @@ const b1 = await modal('474747474747474747', 'signup|o', 'pinny');
 const claimBtn = b1?.data?.components?.[0]?.components?.[0];
 check(/already on another account/.test(b1?.data?.content ?? '') && claimBtn?.custom_id?.startsWith('claim|pinny|'), 'a taken IGN offers “Yes, that’s me”', JSON.stringify(b1));
 const b2 = await send(g('474747474747474747', { custom_id: claimBtn.custom_id }, 3));
-check(/Ready, \*\*pinny\*\*/.test(b2?.data?.content ?? ''), 'tapping it moves the IGN and continues to the overlay link', JSON.stringify(b2));
+check(/Ready, \*\*Pinny\*\*/.test(b2?.data?.content ?? ''), 'tapping it links that character to this Discord too and continues to the overlay link', JSON.stringify(b2));
 const c1 = await modal('575757575757575757', 'signup|o', 'AdminGuy');
 const c2 = await send(g('575757575757575757', { custom_id: c1.data.components[0].components[0].custom_id }, 3));
 check(/admin account/.test(c2?.data?.content ?? ''), 'an admin’s IGN can’t be taken', JSON.stringify(c2));

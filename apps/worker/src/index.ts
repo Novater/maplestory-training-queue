@@ -381,7 +381,7 @@ async function meInfo(env: Env, me: UserRow) {
   const [current, subs, accounts] = await Promise.all([
     env.DB.prepare("SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1").bind(me.id).first<{ id: string }>(),
     env.DB.prepare("SELECT s.queue_id AS id FROM subscriptions s JOIN queues q ON q.id = s.queue_id WHERE s.user_id = ? AND q.status != 'closed'").bind(me.id).all<{ id: string }>(),
-    env.DB.prepare('SELECT provider FROM accounts WHERE user_id = ?').bind(me.id).all<{ provider: string }>(),
+    env.DB.prepare("SELECT provider FROM accounts WHERE user_id = ? UNION SELECT 'discord' FROM discord_chars WHERE user_id = ?").bind(me.id, me.id).all<{ provider: string }>(),
   ]);
   return {
     userId: me.id,

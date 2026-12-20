@@ -27,7 +27,7 @@ import {
 } from '@tq/protocol';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
-import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
+import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, discordLinksAll, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
 
 /** A Discord DM or post the bot may edit later. */
 interface Sent { ch: string; msg: string }
@@ -383,17 +383,16 @@ export class QueueObject extends DurableObject<Env> {
     const p = this.presence();
     const inApp = new Set([...p.overlay, ...p.app]);
     if (note.k === 'called') {
-      const links = await discordLinks(this.env, ids.filter((u) => !inApp.has(u)));
-      for (const [u, l] of links) {
-        const e = this.state && entryOfUser(this.state, u);
+      for (const l of await discordLinksAll(this.env, ids.filter((u) => !inApp.has(u)))) {
+        const e = this.state && entryOfUser(this.state, l.userId);
         if (!e) continue;
-        const sent = await dm(this.env, l.discordId, calledDm(l.lang, note, e.ack, e.ign));
-        if (sent) { this.callDms[e.id] = { ...sent, userId: u, lang: l.lang, channel: note.channel, slotTag: note.slotTag }; this.putMeta('_dms', this.callDms); }
+        const sent = await dm(this.env, l.discordId, calledDm(l.lang, note, e.ack, e.ign, l.userId));
+        // Keyed per entry and Discord account: a shared character's DMs all get settled.
+        if (sent) { this.callDms[`${e.id}|${l.discordId}`] = { ...sent, userId: l.userId, lang: l.lang, channel: note.channel, slotTag: note.slotTag }; this.putMeta('_dms', this.callDms); }
       }
     } else if (note.k === 'fill_ping') {
-      const links = await discordLinks(this.env, ids.filter((u) => !inApp.has(u)));
       const posts: Sent[] = [];
-      for (const [, l] of links) {
+      for (const l of await discordLinksAll(this.env, ids.filter((u) => !inApp.has(u)))) {
         const sent = await dm(this.env, l.discordId, fillPost(l.lang, note, null));
         if (sent) posts.push(sent);
       }
@@ -401,15 +400,13 @@ export class QueueObject extends DurableObject<Env> {
       this.putMeta('_fill', this.fillSent);
     } else if (note.k === 'nudge') {
       // A leader's ping goes to Discord too, even if they have the app open.
-      const links = await discordLinks(this.env, ids);
-      for (const [, l] of links) {
+      for (const l of await discordLinksAll(this.env, ids)) {
         const t = tx(l.lang);
         const where = note.called ? t.nudgeCalled(note.called) : note.pos ? t.nudgePos(note.pos) : '';
         await dm(this.env, l.discordId, { content: t.nudge(note.leaderIgn, note.channel, note.mapName, where), components: [row({ type: 2, style: 2, label: t.status, custom_id: 'status' })] });
       }
     } else if (note.k === 'closed' || note.k === 'removed') {
-      const links = await discordLinks(this.env, ids.filter((u) => this.viaDiscord.includes(u) && !inApp.has(u)));
-      for (const [, l] of links) await dm(this.env, l.discordId, { content: note.k === 'closed' ? tx(l.lang).closed(note.channel, note.mapName) : tx(l.lang).removed(note.channel) });
+      for (const l of await discordLinksAll(this.env, ids.filter((u) => this.viaDiscord.includes(u) && !inApp.has(u)))) await dm(this.env, l.discordId, { content: note.k === 'closed' ? tx(l.lang).closed(note.channel, note.mapName) : tx(l.lang).removed(note.channel) });
     }
   }
 
@@ -436,11 +433,12 @@ export class QueueObject extends DurableObject<Env> {
 
   /** Edit "you're up" DMs once the call is settled (seated, no-show, left). */
   private async settleCallDms(prev: QueueState | null, s: QueueState) {
-    const done = Object.entries(this.callDms).filter(([id]) => s.entries[id]?.state !== 'called');
+    const done = Object.entries(this.callDms).filter(([key]) => s.entries[key.split('|')[0]]?.state !== 'called');
     if (!done.length) return;
     for (const [id] of done) delete this.callDms[id];
     this.putMeta('_dms', this.callDms);
-    await Promise.all(done.map(([id, d]) => {
+    await Promise.all(done.map(([key, d]) => {
+      const id = key.split('|')[0];
       const e = s.entries[id];
       const t = tx(d.lang);
       const before = prev?.entries[id];
@@ -448,7 +446,7 @@ export class QueueObject extends DurableObject<Env> {
         : e?.state === 'waiting' ? t.noShow(d.channel)
         : before?.ack === false && !e ? t.noShow(d.channel) : t.left(d.channel);
       // Seated: the DM keeps an "I'm done" button for when they finish.
-      const comps = e?.state === 'party' && s.status !== 'closed' ? [row({ type: 2, style: 4, label: t.imDone, custom_id: `done|${s.id}` })] : [];
+      const comps = e?.state === 'party' && s.status !== 'closed' ? [row({ type: 2, style: 4, label: t.imDone, custom_id: `done|${s.id}|${d.userId}` })] : [];
       return edit(this.env, d.ch, d.msg, { content: text, components: comps });
     }));
   }
@@ -588,10 +586,10 @@ export class QueueObject extends DurableObject<Env> {
     for (const { e } of due) this.timeUps[e.id] = this.timeUpKey(e);
     for (const id of Object.keys(this.timeUps)) if (!s.entries[id]) delete this.timeUps[id];
     this.putMeta('_tu', this.timeUps);
-    const links = await discordLinks(this.env, due.map((x) => x.e.userId!));
-    await Promise.all(due.map(({ e }) => {
-      const l = links.get(e.userId!);
-      return l ? dm(this.env, l.discordId, timeUpDm(l.lang, s.id, e.slotId ? s.slots[e.slotId]?.tag ?? '' : '', s.settings.channel, e.ign)) : null;
+    const links = await discordLinksAll(this.env, due.map((x) => x.e.userId!));
+    await Promise.all(links.map((l) => {
+      const e = due.find((x) => x.e.userId === l.userId)!.e;
+      return dm(this.env, l.discordId, timeUpDm(l.lang, s.id, e.slotId ? s.slots[e.slotId]?.tag ?? '' : '', s.settings.channel, e.ign, l.userId));
     }));
   }
 

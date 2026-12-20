@@ -68,14 +68,28 @@ export async function botSettings(env: Env): Promise<BotSettings> {
 /** Discord account and language for app users who linked Discord. */
 export async function discordLinks(env: Env, userIds: string[]): Promise<Map<string, { discordId: string; lang: Lang }>> {
   const out = new Map<string, { discordId: string; lang: Lang }>();
-  const ids = [...new Set(userIds)].slice(0, 90);
-  if (!ids.length) return out;
-  const rows = await env.DB.prepare(
-    `SELECT a.user_id AS userId, a.provider_id AS discordId, p.locale AS locale FROM accounts a LEFT JOIN discord_prefs p ON p.discord_id = a.provider_id
-     WHERE a.provider = 'discord' AND a.user_id IN (${ids.map(() => '?').join(',')})`,
-  ).bind(...ids).all<{ userId: string; discordId: string; locale: string | null }>().catch(() => ({ results: [] as { userId: string; discordId: string; locale: string | null }[] }));
-  for (const r of rows.results) out.set(r.userId, { discordId: r.discordId, lang: langOf(r.locale) });
+  for (const r of await discordLinksAll(env, userIds)) if (!out.has(r.userId)) out.set(r.userId, r);
   return out;
+}
+
+/** Every Discord account linked to these characters (a shared character can have several). */
+export async function discordLinksAll(env: Env, userIds: string[]): Promise<Array<{ userId: string; discordId: string; lang: Lang }>> {
+  const ids = [...new Set(userIds)].slice(0, 90);
+  if (!ids.length) return [];
+  const rows = await env.DB.prepare(
+    `SELECT c.user_id AS userId, c.discord_id AS discordId, p.locale AS locale FROM discord_chars c LEFT JOIN discord_prefs p ON p.discord_id = c.discord_id
+     WHERE c.user_id IN (${ids.map(() => '?').join(',')})`,
+  ).bind(...ids).all<{ userId: string; discordId: string; locale: string | null }>().catch(() => ({ results: [] as { userId: string; discordId: string; locale: string | null }[] }));
+  return rows.results.map((r) => ({ userId: r.userId, discordId: r.discordId, lang: langOf(r.locale) }));
+}
+
+/** Link a character to a Discord account (many-to-many). The first link also becomes the Discord sign-in. */
+export async function linkChar(env: Env, discordId: string, userId: string) {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO discord_chars (discord_id, user_id, created_at) VALUES (?, ?, ?)').bind(discordId, userId, now),
+    env.DB.prepare("INSERT OR IGNORE INTO accounts (provider, provider_id, user_id, created_at) VALUES ('discord', ?, ?, ?)").bind(discordId, userId, now),
+  ]);
 }
 
 // ---------- text ----------
@@ -123,13 +137,13 @@ export const tx = (l: Lang) => T[l];
 const btn = (label: string, custom_id: string, style = 2, disabled = false) => ({ type: 2, style, label, custom_id, disabled });
 export const row = (...components: unknown[]) => ({ type: 1, components });
 
-export function calledDm(l: Lang, n: { queueId: string; mapName: string; channel: number; slotTag: string; calledAt: number; graceSec: number; leaderIgn: string }, acked = false, ign = ''): Msg {
+export function calledDm(l: Lang, n: { queueId: string; mapName: string; channel: number; slotTag: string; calledAt: number; graceSec: number; leaderIgn: string }, acked = false, ign = '', uid = ''): Msg {
   const t = tx(l);
   return {
     content: `${ign ? `**${ign}** · ` : ''}**${t.youreUp}** Ch ${n.channel} · ${n.mapName} · **${n.slotTag}**\n${t.comeBy(n.calledAt + n.graceSec * 1000)} ${t.whisper} \`/w ${n.leaderIgn}\``,
     components: [row(
-      acked ? btn(t.onTheWay, `noop`, 3, true) : btn(t.onMyWay, `ack|${n.queueId}`, 3),
-      btn(t.cantMake, `leave|${n.queueId}`, 4),
+      acked ? btn(t.onTheWay, `noop`, 3, true) : btn(t.onMyWay, `ack|${n.queueId}|${uid}`, 3),
+      btn(t.cantMake, `leave|${n.queueId}|${uid}`, 4),
       btn(t.leaderName, `lead|${n.queueId}`, 2),
     )],
   };
@@ -182,9 +196,9 @@ export function boardMsg(s: QueueState, now: number): Msg {
 }
 
 /** When a player's planned time runs out: stay longer, or hand the spot on. */
-export function timeUpDm(l: Lang, queueId: string, tag: string, ch: number, ign = ''): Msg {
+export function timeUpDm(l: Lang, queueId: string, tag: string, ch: number, ign = '', uid = ''): Msg {
   const t = tx(l);
-  return { content: t.timeUp(tag, ch, ign), components: [row(btn(t.plus1h, `ext|${queueId}|60`, 1), btn(t.imDone, `done|${queueId}`, 4))] };
+  return { content: t.timeUp(tag, ch, ign), components: [row(btn(t.plus1h, `ext|${queueId}|${uid}`, 1), btn(t.imDone, `done|${queueId}|${uid}`, 4))] };
 }
 
 export const myEntry = entryOfUser;

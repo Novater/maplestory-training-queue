@@ -75,9 +75,10 @@ async function acctsCookie(env: Env, list: AcctList): Promise<string> {
 }
 
 /** The cookies for being signed in as this user on the web: the session, plus this account remembered. */
-export async function signedInCookies(env: Env, req: Request, u: Pick<UserRow, 'id' | 'session_gen'>): Promise<Array<[string, string]>> {
-  const list = (await readAccts(env, req)).filter(([id]) => id !== u.id);
-  list.unshift([u.id, u.session_gen]);
+export async function signedInCookies(env: Env, req: Request, u: Pick<UserRow, 'id' | 'session_gen'>, also: Array<Pick<UserRow, 'id' | 'session_gen'>> = []): Promise<Array<[string, string]>> {
+  const mine = new Set([u.id, ...also.map((x) => x.id)]);
+  const list = (await readAccts(env, req)).filter(([id]) => !mine.has(id));
+  list.unshift([u.id, u.session_gen], ...also.map((x) => [x.id, x.session_gen] as [string, number]));
   return [
     ['set-cookie', `sid=${await sessionToken(env, u)}; HttpOnly; Path=/; Max-Age=${SESSION_DAYS * 86400}; SameSite=Lax${secureFlag(env)}`],
     ['set-cookie', await acctsCookie(env, list)],
@@ -279,6 +280,17 @@ async function completeSignIn(env: Env, req: Request, provider: string, accountI
   const now = Date.now();
   const linked = await env.DB.prepare('SELECT user_id FROM accounts WHERE provider = ? AND provider_id = ?').bind(provider, accountId).first<{ user_id: string }>();
   let userId = linked?.user_id ?? null;
+  // Discord: all the characters linked to it. Signing in remembers every one (Switch character).
+  const discordChars = provider === 'discord'
+    ? (await env.DB.prepare('SELECT user_id FROM discord_chars WHERE discord_id = ? ORDER BY created_at').bind(accountId).all<{ user_id: string }>()).results.map((r) => r.user_id)
+    : [];
+  if (st.link && provider === 'discord') {
+    // Linking from the site: add the signed-in character to this Discord.
+    await env.DB.prepare('INSERT OR IGNORE INTO discord_chars (discord_id, user_id, created_at) VALUES (?, ?, ?)').bind(accountId, st.link, now).run();
+    if (!userId) await env.DB.prepare('INSERT OR IGNORE INTO accounts (provider, provider_id, user_id, created_at) VALUES (?, ?, ?, ?)').bind(provider, accountId, st.link, now).run();
+    userId = st.link;
+  }
+  if (!userId && discordChars.length) userId = discordChars[0];
 
   if (!userId && st.link) {
     // Linking a second provider to a signed-in player.
@@ -294,6 +306,7 @@ async function completeSignIn(env: Env, req: Request, provider: string, accountI
     await env.DB.batch([
       env.DB.prepare('INSERT INTO users (id, role, world, created_at) VALUES (?, ?, ?, ?)').bind(userId, 'member', env.WORLD, now),
       env.DB.prepare('INSERT INTO accounts (provider, provider_id, user_id, created_at) VALUES (?, ?, ?, ?)').bind(provider, accountId, userId, now),
+      env.DB.prepare('INSERT OR IGNORE INTO discord_chars (discord_id, user_id, created_at) VALUES (?, ?, ?)').bind(accountId, userId, now),
     ]);
   }
 
@@ -320,11 +333,15 @@ async function completeSignIn(env: Env, req: Request, provider: string, accountI
     // The overlay listens on a loopback port for the token; the browser hands it over.
     return new Response(null, { status: 302, headers: { location: `http://127.0.0.1:${st.port}/done?token=${encodeURIComponent(token)}` } });
   }
+  const others = discordChars.filter((id) => id !== u.id);
+  const extra = others.length
+    ? (await env.DB.prepare(`SELECT id, session_gen FROM users WHERE id IN (${others.map(() => '?').join(',')})`).bind(...others).all<{ id: string; session_gen: number }>()).results
+    : [];
   return new Response(null, {
     status: 302,
     headers: [
       ['location', `${env.APP_URL}${st.ret ?? '/'}`],
-      ...(await signedInCookies(env, req, u)),
+      ...(await signedInCookies(env, req, u, extra)),
       ['set-cookie', `oauth_n=; Path=/auth; Max-Age=0`],
     ],
   });
@@ -487,7 +504,7 @@ export async function quickStart(env: Env, req: Request): Promise<Response> {
   const existing = await env.DB.prepare('SELECT id, role FROM users WHERE world = ? AND ign_lower = ?').bind(env.WORLD, ign.toLowerCase()).first<{ id: string; role: string }>();
   let userId: string;
   if (existing) {
-    const viaDiscord = await env.DB.prepare("SELECT 1 AS x FROM accounts WHERE user_id = ? AND provider = 'discord'").bind(existing.id).first();
+    const viaDiscord = await env.DB.prepare('SELECT 1 AS x FROM discord_chars WHERE user_id = ?').bind(existing.id).first();
     if (existing.role === 'admin') return errorJson(409, 'ign_protected');
     if (viaDiscord) return errorJson(409, 'ign_discord');
     if (!body?.claim) return errorJson(409, 'ign_exists');
