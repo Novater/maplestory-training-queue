@@ -31,8 +31,11 @@ describe('reading the status bar', () => {
     expect(r.exact).toBe(false);
     expect(Math.floor((r.exp * 10000) / expToNext(69))).toBe(8730);
   });
-  it('rejects a misread number that disagrees with the percentage', () => {
-    expect(resolveRead(R('72', '7,256', '0.05'))).toBeNull();
+  it('falls back to the percentage when the number is garbled but the level was read', () => {
+    const r = resolveRead(R('72', '7,256', '0.05'))!;
+    expect(r.lv).toBe(72);
+    expect(r.exact).toBe(false);
+    expect(resolveRead(R([], '7,256', '0.05'))).toBeNull();
   });
   it('picks the runner-up guess that makes number and percentage agree', () => {
     expect(resolveRead(R('72', ['1,856', '1,256'], '0.05'))).toEqual({ lv: 72, exp: 1256, exact: true });
@@ -180,7 +183,7 @@ describe('level digits the reader doesn’t know yet', () => {
   });
   it('says why a reading was rejected', () => {
     const t = newTrack(0);
-    trackRead(t, R('72', '9,999', '0.05'), 0);
+    trackRead(t, R([], '9,999', '0.05'), 0);
     expect(t.why).toMatch(/don’t agree/);
     trackRead(t, R('72', '1,256', '0.05'), 2000);
     expect(t.why).toMatch(/second reading/);

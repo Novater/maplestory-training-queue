@@ -82,7 +82,10 @@ export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: s
   if (exps.length) {
     // A number was read but nothing agreed: a misread, or a level that's not clear yet.
     const anyFit = exps.some((e) => pcts.some((p) => { for (let lv = 1; lv <= 99; lv++) if (e < TABLE[lv] && shownPct(e, lv) === p) return true; return false; }));
-    return fail(anyFit ? 'the level digits can’t be read yet and the EXP fits more than one level' : `the EXP number and % don’t agree for ${lvs.length ? `Lv ${lvs[0]}` : 'any level'} (a misread)`);
+    if (anyFit) return fail('the level digits can’t be read yet and the EXP fits more than one level');
+    // A garbled number (a blurry window): with the level read, the percentage alone will do.
+    // Less precise, and still checked against the readings before it.
+    if (!lvs.length) return fail('the EXP number and % don’t agree (a misread), and the level can’t be read');
   }
   // Only the percentage. The level comes from the screen, or from what we knew a moment ago
   // (a big drop in the percentage then means a level-up).

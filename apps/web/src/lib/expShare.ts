@@ -28,6 +28,7 @@ let spot: BarSpot | null = null;
 let lastSent = '';
 let lastSentAt = 0;
 let misses = 0;
+let skip = 0;
 
 const send = (m: { r?: RawRead; lost?: true; off?: true }) => queueConn.value?.send({ t: 'exp', ...m });
 
@@ -39,7 +40,8 @@ export async function startExpShare() {
   expShare.value = 'picking';
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 1, max: 2 }, displaySurface: 'window' } as MediaTrackConstraints,
+      // Full size: by default the browser may shrink a big window, which blurs the game's small digits.
+      video: { frameRate: { ideal: 1, max: 2 }, width: { ideal: 4096 }, height: { ideal: 4096 }, displaySurface: 'window' } as MediaTrackConstraints,
       audio: false,
       // Hints (where supported): the game is a window; don't offer this tab or switching.
       ...({ selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude' } as object),
@@ -49,6 +51,8 @@ export async function startExpShare() {
     return;
   }
   const track = stream.getVideoTracks()[0];
+  // If the browser still sends it smaller than it is, ask once more for full size.
+  try { void track?.applyConstraints({ width: { ideal: 4096 }, height: { ideal: 4096 }, frameRate: { ideal: 1, max: 2 } }); } catch { /* fine */ }
   track?.addEventListener('ended', () => { stopReading(); expShare.value = 'closed'; send({ lost: true }); });
   video = document.createElement('video');
   video.muted = true;
@@ -88,6 +92,8 @@ function readOnce() {
   const v = video;
   const c = canvas;
   if (!v || !c) return;
+  // Not finding the bar: look every 6 seconds instead of 2, to stay light on the computer.
+  if (misses > 5 && ++skip % 3) return;
   if (!v.videoWidth) { expDiag.value = { size: 'no picture yet', why: 'the browser hasn’t sent a picture of the window yet', read: null, sent: sentCount, reads: readCount }; return; }
   const W = v.videoWidth;
   const H = v.videoHeight;
