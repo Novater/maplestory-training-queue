@@ -29,17 +29,30 @@ import { Live } from './socket';
 export const me = signal<MeInfo | null | undefined>(undefined);
 export const maps = signal<MapPreset[]>([]);
 
+/**
+ * The website and its overlay window share one sign-in (the same cookie). When either one
+ * switches character (or signs in or out), the other follows at once instead of showing the
+ * old character.
+ */
+const acctChannel: BroadcastChannel | null = !isTauri && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('tq-account') : null;
+acctChannel?.addEventListener('message', (ev) => {
+  const id = (ev.data as { userId?: string | null })?.userId ?? null;
+  if (me.value !== undefined && (me.value?.userId ?? null) !== id) location.reload();
+});
+const announceAccount = (userId: string | null) => { try { acctChannel?.postMessage({ userId }); } catch { /* closed */ } };
+
 export async function loadMe() {
   try {
     const m = await getMe();
     me.value = m;
+    announceAccount(m.userId);
     // Remember this browser has an account, so a group link offers sign-in rather than a new account.
     try { localStorage.setItem('tq.registered', '1'); } catch { /* private mode */ }
     if (!maps.value.length) maps.value = await getMaps().catch(() => []);
     startInbox();
     void loadAccounts();
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) { me.value = null; return; }
+    if (e instanceof ApiError && e.status === 401) { me.value = null; announceAccount(null); return; }
     // Anything else (offline, waking from sleep, the server restarting for an update) doesn't
     // mean signed out: keep the sign-in, show "Reconnecting…" and try again shortly.
     if (me.value === null) me.value = undefined;

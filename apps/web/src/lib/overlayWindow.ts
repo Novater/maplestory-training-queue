@@ -22,7 +22,13 @@ export async function openOverlayWindow(): Promise<boolean> {
     return !!w;
   }
   try {
-    if (d.window) { d.window.focus(); overlayOpen.value = true; return true; }
+    if (d.window) {
+      // Already open: reload it so it shows whoever is signed in now (e.g. after Switch character).
+      d.window.document.querySelector('iframe')?.contentWindow?.location.reload();
+      d.window.focus();
+      overlayOpen.value = true;
+      return true;
+    }
     const win = await d.requestWindow({ width: 380, height: 520 });
     win.document.title = 'Training queue';
     win.document.body.style.cssText = 'margin:0;background:#1e2026;overflow:hidden';
