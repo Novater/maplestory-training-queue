@@ -27,6 +27,8 @@ export function setLang(l: Lang) {
 
 const VI: Record<string, string> = {
   // EXP sharing
+  "Full website": "Trang web đầy đủ",
+  "Overlay view": "Giao diện overlay",
   "🔒 Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.": "🔒 Không ai thấy màn hình của bạn. Overlay chỉ chia sẻ cấp và % EXP với người đang xem hàng chờ này.",
   "The app was just updated. Reload the page (or reopen the overlay) and try again.": "Ứng dụng vừa được cập nhật. Hãy tải lại trang (hoặc mở lại overlay) rồi thử lại.",
   "Reload": "Tải lại",

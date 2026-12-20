@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import './styles/overlay.scss';
-import { isTauri } from './lib/platform';
+import { isPhone, isTauri } from './lib/platform';
 import { loadMe } from './lib/store';
 import { Overlay } from './overlay/Overlay';
 import { lang, startTranslator } from './lib/i18n';
@@ -9,6 +9,8 @@ import { lang, startTranslator } from './lib/i18n';
 if (!isTauri) document.body.classList.add('browser');
 // Inside the always-on-top window: the overlay fills the whole window (no gap below it).
 if (new URLSearchParams(location.search).get('pip') === '1') document.body.classList.add('pip');
+// On a phone: full-screen, like the always-on-top window.
+else if (!isTauri && isPhone()) document.body.classList.add('pip', 'phone');
 void loadMe();
 function Root() { return <Overlay key={lang.value} />; }
 render(<Root />, document.getElementById('app')!);

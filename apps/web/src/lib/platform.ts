@@ -164,3 +164,14 @@ export async function hideOverlay() {
 export function onTauriEvent(name: string, cb: (payload: unknown) => void) {
   if (isTauri) void tauri!.event.listen(name, (e) => cb(e.payload));
 }
+
+/** A phone (or small touch tablet): the site shows the overlay's view, full-screen. */
+export const isPhone = () => {
+  try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700; } catch { return false; }
+};
+/** On a phone, the player chose the full website over the overlay view. */
+export const wantsFullSite = () => { try { return localStorage.getItem('tq.fullSite') === '1'; } catch { return false; } };
+export function setFullSite(on: boolean) {
+  try { if (on) localStorage.setItem('tq.fullSite', '1'); else localStorage.removeItem('tq.fullSite'); } catch { /* private mode */ }
+  location.href = on ? '/' : '/overlay';
+}

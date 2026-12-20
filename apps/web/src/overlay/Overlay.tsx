@@ -7,7 +7,7 @@ import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { callAlarm, chime, hideOverlay, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
+import { callAlarm, chime, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
@@ -68,6 +68,8 @@ function fitWindow(el: HTMLElement | null, host: Window) {
   } catch { /* a normal tab can't be resized */ }
 }
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
+/** On a phone the overlay is the whole page (there's no game to sit on top of). */
+const phone = !isTauri && !inPip && isPhone();
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
 type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add'; replace?: Entry } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
@@ -164,13 +166,13 @@ export function Overlay() {
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
       <Stale />
-      {!mini && !isTauri && !inPip && m && hostWin.value === window && <BrowserBar />}
+      {!mini && !isTauri && !inPip && !phone && m && hostWin.value === window && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body">
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded={settings.expanded} setDlg={setDlg} />}
       </div>
       {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
-        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span><span class="ov__foot-tag">Queue</span></div>
+        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag">Queue</span>}</div>
         : null}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}

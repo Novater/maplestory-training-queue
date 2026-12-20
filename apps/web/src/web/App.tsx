@@ -8,9 +8,14 @@ import { Lobby } from './Lobby';
 import { Home } from './Home';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
+import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
 import { Guide, guideOpen, initGuide } from './Guide';
 import { GuidePage } from './GuidePage';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
+
+// On a phone, the lobby and home open the overlay's view (it's made for a small screen),
+// unless the player picked the full website.
+if (isPhone() && !wantsFullSite() && (location.pathname === '/' || location.pathname === '/queues') && !location.search.includes('open=overlay')) location.replace('/overlay');
 
 export function App() {
   const uid = me.value?.userId;
@@ -119,6 +124,7 @@ function AlertCard({ a }: { a: Alert }) {
 export function OverlayButton({ onChoose }: { onChoose?: () => void }) {
   const m = me.value;
   const open = overlayOpen.value;
+  if (isPhone()) return <Button you icon="expand" class="appbar__overlay" onClick={() => setFullSite(false)} title="The overlay’s view, made for a phone screen">Overlay view</Button>;
   return (
     <Button you icon="expand" class="appbar__overlay" onClick={() => (m?.overlayDownloadUrl && onChoose ? onChoose() : void openOverlayWindow())}
       title="Join queues, see your place and get called in a small window on top of the game">{open ? 'Overlay open' : 'Open overlay'}</Button>

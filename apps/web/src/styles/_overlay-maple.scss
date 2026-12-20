@@ -426,3 +426,6 @@ body.pip .ov.ov--mini { min-height: 0; }
 .lvup .b { padding: 2px 10px; }
 @keyframes lvup-in { from { transform: translateY(-6px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes lvup-pop { 0%, 100% { transform: scale(1) rotate(0); } 40% { transform: scale(1.35) rotate(-12deg); } }
+// ---------- phone: the overlay is the whole page ----------
+body.phone .ov { font-size: 13px; }
+body.phone .ov__foot-link { margin-left: auto; font-size: 11px; }
