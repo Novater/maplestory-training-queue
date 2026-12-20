@@ -150,6 +150,8 @@ export interface ExpTrack {
   death: { at: number; lostPct: number } | null;
   /** Why nothing is shown yet (for the player's own "What the overlay sees"). */
   why?: string;
+  /** The most EXP reached (as a running total); only going past it counts as EXP earned. */
+  top?: number;
 }
 
 /** "Best 10 min" is the best rate over any 10 minutes. */
@@ -242,6 +244,7 @@ function apply1(t: ExpTrack, r: Reading & { at: number }, s: { k: Step; d: numbe
     // jump as EXP earned just now (that's what sent EXP/hr sky-high after a misread level).
     if (r.lv > prev.lv) t.levelUpAt = now;
     t.cur = r;
+    t.top = Math.max(t.top ?? 0, total(r));
     push(t, now, 0);
     return true;
   }
@@ -255,12 +258,17 @@ function apply1(t: ExpTrack, r: Reading & { at: number }, s: { k: Step; d: numbe
     t.death = { at: now, lostPct: Math.round((-s.d / TABLE[prev.lv]) * 10000) / 100 };
     t.spark.push(null);
     t.cur = r;
+    t.top = total(r); // EXP lost: earning it back counts again
     push(t, now, 0);
     return true;
   }
   if (s.k === 'levelup') t.levelUpAt = now;
   t.cur = r;
-  push(t, now, Math.max(0, s.d));
+  // A reading that flickers (1.43% ↔ 1.44%) mustn't count each flick back up as EXP earned.
+  const top = t.top ?? total(prev);
+  const earned = Math.max(0, total(r) - top);
+  t.top = Math.max(top, total(r));
+  push(t, now, earned);
   return s.k !== 'same';
 }
 
@@ -268,6 +276,7 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
   t.cur = r;
   t.pending = null;
   t.first = { at: r.at, lv: r.lv, exp: r.exp };
+  t.top = total(r);
   t.hist = [{ at: r.at, g: 0 }];
   t.g = 0;
   t.sparkAt = r.at;

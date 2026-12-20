@@ -281,7 +281,7 @@ export function ExpGraph({ pts, h, avg, marks = true, grid = false }: { pts: Arr
   if (pts.length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
   const w = 300;
   const vals = pts.map((v) => v ?? 0);
-  const mx = Math.max(...vals, avg ?? 0, 1) * 1.1;
+  const mx = Math.max(...vals, avg ?? 0, 50_000) * 1.1; // at least 50k tall, so a near-idle line stays flat, not a full-height scribble
   const xp = (i: number) => (i / (pts.length - 1)) * 100;
   const x = (i: number) => (i / (pts.length - 1)) * w;
   const y = (v: number) => h - 1 - (v / mx) * (h - 3);
