@@ -2,7 +2,7 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, entryOfUser, freeSlots, isCoLeader, lineEtas, LEAD_WANT, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -12,7 +12,7 @@ import {
   type Alert, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
-import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, etaLabel, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
+import { AccountPicker, ClaimIgn, CopyName, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -162,7 +162,7 @@ function MiniBody({ onOpen }: { onOpen: () => void }) {
       {e.ack ? <span class="small">On my way ✓</span> : <button class="b b--dark" type="button" onClick={() => act({ a: 'ack' })}>On my way</button>}
     </div>
   );
-  const txt = !e ? 'Not in line' : e.state === 'waiting' ? `#${v.state.myPos} in line${v.state.myEta ? ` · ${etaLabel(v.state.myEta, now)}` : ''}` : 'In the party';
+  const txt = !e ? 'Not in line' : e.state === 'waiting' ? `#${v.state.myPos} in line` : 'In the party';
   return <button class="mini" type="button" onClick={onOpen}><span class="grow">{txt}</span><span class="muted small">Open</span></button>;
 }
 
@@ -442,7 +442,7 @@ function MemberPanel({ v, expanded }: { v: MemberView; expanded: boolean }) {
       {e.state === 'called' && <CalledBanner e={e} v={v} />}
       {e.state === 'waiting' && (
         <div class="row">
-          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line{v.myEta ? <span class="small muted">{` · ${etaLabel(v.myEta, serverNow()) === 'up next' ? 'up next' : `up ${etaLabel(v.myEta, serverNow())}`}`}</span> : null}</span></div>
+          <div class="pos-big grow" aria-live="polite"><b>#{v.myPos}</b><span>in line</span></div>
           {((v.types?.length ?? 0) > 1 || e.want === LEAD_WANT) && (
             <select class="select want-mini" aria-label="Spot you're waiting for" value={e.want ?? ''} onChange={(ev) => act({ a: 'set_want', want: (ev.target as HTMLSelectElement).value || null })}>
               <option value="">Any spot</option>
@@ -590,7 +590,7 @@ function PartyList({ v }: { v: MemberView }) {
           <span class="grow ellipsis">{e.ign}{e.me ? ' (you)' : ''}</span>
           {e.want && e.want !== 'Any' && <span class={`want-tag${e.want === LEAD_WANT ? ' lead-tag' : ''}`}>{e.want}</span>}
           {(() => { const p = priorityOf(e.guild, b.slots.map((x) => x.guild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
-          <span class="muted small">{shortDur(now - e.joinedAt)}{e.eta ? ` · ${etaLabel(e.eta, now)}` : ''}</span>
+          <span class="muted small">{shortDur(now - e.joinedAt)}</span>
         </div>
       ))}
       </div>
@@ -619,7 +619,6 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   const [lineDrag, setLineDrag] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [sub, setSub] = useState<'time' | 'swap' | null>(null);
-  const etas = lineEtas(s, serverNow());
   const [lineOver, setLineOver] = useState<number | null>(null);
   const dropProps = (slotId: string, holderId: string | null, holderState: string | null) => {
     const ok = !!dragId && dragId !== holderId && (!holderId || holderState === 'party');
@@ -787,7 +786,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           {e.want && e.want !== 'Any' && !(e.want === LEAD_WANT && owner && e.userId) && <span class={`want-tag${e.want === LEAD_WANT ? ' lead-tag' : ''}`} title={e.want === LEAD_WANT ? 'Queued to lead: never called to a spot' : undefined}>{e.want}</span>}
           {e.want === LEAD_WANT && owner && e.userId && <button class="b b--acc" type="button" title={`Bring ${e.ign} into the party as a co-leader, without a spot`} onClick={() => act({ a: 'set_colead', entryId: e.id, on: true })}>Bring in</button>}
           {(() => { const p = priorityOf(e.guild, Object.values(s.slots).map((x) => x.reservedGuild)); return p ? <span class="want-tag guild-tag" title={`${p}: called first for the spot reserved for this guild`}>{p}</span> : null; })()}
-          <span class="muted small nowrap" title="Waiting · estimated time to a spot">{shortDur(now - e.joinedAt)}{etas[e.id] ? ` · ${etaLabel(etas[e.id], now)}` : ''}</span>
+          <span class="muted small nowrap" title="Time waiting">{shortDur(now - e.joinedAt)}</span>
           {e.userId && <button class="ib" type="button" aria-label={`Ping ${e.ign}`} title={`Ping ${e.ign}: an alert in their overlay, and a Discord DM if linked`} onClick={() => nudge(e)}><Icon name="bell" small /></button>}
           <button class="ib" type="button" aria-label={`Remove ${e.ign}`} onClick={() => act({ a: 'remove', entryId: e.id })}><Icon name="close" small /></button>
         </div>

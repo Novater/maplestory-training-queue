@@ -1,10 +1,10 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
-import { calledEntries, entryOfUser, isCoLeader, lineEtas, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
-import { Button, CopyName, Countdown, WhisperInvite, Icon, IconButton, OverlayDot, etaLabel, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
+import { Button, CopyName, Countdown, WhisperInvite, Icon, IconButton, OverlayDot, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, CoverDialog, TrainingPick, leadersOffSpot, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
@@ -87,7 +87,6 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const logItems = Object.entries(s.log).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 10);
   useTick(true, 15_000); // countdowns and ETAs
   const now = serverNow();
-  const etas = lineEtas(s, now);
   return (
     <>
       <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`You lead this queue · ${s.status[0].toUpperCase()}${s.status.slice(1)} · ${subscribers} subscribed`}>
@@ -150,7 +149,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <div class="card__head"><h2>Waiting line</h2><span class="small muted">{line.length} waiting</span></div>
               {line.length === 0 && <div class="empty small">Nobody waiting. Ping subscribers to fill an open spot.</div>}
               {line.length > 0 && <p class="small muted drag-hint" style={{ padding: '0 16px' }}>Drag up or down to reorder, or onto a spot to seat or swap them in.</p>}
-              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} eta={etas[e.id]} owner={owner} />)}
+              {line.map((e, i) => <LineRow key={e.id} e={e} pos={i + 1} last={i === line.length - 1} now={now} lineDrag={lineDrag} setLineDrag={setLineDrag} owner={owner} />)}
             </div>
             <div class="card card__pad stack" style={{ gap: '8px' }}>
               <h2 style={{ fontSize: '16px', fontWeight: 500 }}>Rules</h2>
@@ -317,7 +316,7 @@ export function MoveTo({ s, holder, compact }: { s: QueueState; holder: Entry; c
   );
 }
 
-const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag, eta, owner }: { owner: boolean; e: Entry; pos: number; last: boolean; now: number; lineDrag: string | null; setLineDrag: (id: string | null) => void; eta?: { at: number; approx: boolean } }) {
+const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag, owner }: { owner: boolean; e: Entry; pos: number; last: boolean; now: number; lineDrag: string | null; setLineDrag: (id: string | null) => void }) {
   // Drag rows to reorder the line (desktop); the arrows still work everywhere.
   const [over, setOver] = useState(false);
   return (
@@ -330,7 +329,7 @@ const LineRow = memo(function LineRow({ e, pos, last, now, lineDrag, setLineDrag
       <span class="pos">{pos}</span>
       <div class="grow">
         <div class="lrow__name lrow__name--flex"><span class="ellipsis"><CopyName ign={e.ign} /></span><OverlayDot userId={e.userId} hand /></div>
-        <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{eta ? ` · ${etaLabel(eta, now)}` : ''}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
+        <div class="lrow__meta ellipsis"><b class="want-chip">{e.want ?? 'Any spot'}</b> · {e.guild ? `${e.guild} · ` : ''}{duration(now - e.joinedAt)}{e.skips ? ` · ${e.skips} skip` : ''}{e.trainingMin ? ` · plans ${plannedLabel(e.trainingMin)}` : ''}</div>
       </div>
       {e.want === LEAD_WANT && e.userId && owner && <Button kind="text" onClick={() => act({ a: 'set_colead', entryId: e.id, on: true })} title={`Bring ${e.ign} into the party as a co-leader, without a spot`}>Bring in</Button>}
       <IconButton small icon="up" label={`Move ${e.ign} up`} disabled={pos === 1} onClick={() => act({ a: 'move', entryId: e.id, toIndex: pos - 2 })} />
@@ -387,7 +386,6 @@ export function MemberBody({ v, subscribed }: { v: MemberView; subscribed: boole
           <div class="member-hero">
             <div class="member-hero__label">Your place in line{e.want ? ` for ${e.want}` : ''}</div>
             <div class="bigpos" aria-live="polite">#{v.myPos}</div>
-            {v.myEta && <p class="muted" style={{ margin: 0 }}>You’re up {etaLabel(v.myEta, serverNow())} · around {clockTime(v.myEta.at)}</p>}
             {<WantSelect types={types} value={e.want ?? ''} onChange={(w) => act({ a: 'set_want', want: w || null })} label="Waiting for" />}
             <p class="muted">We’ll alert you here and in the overlay when you’re called.</p>
           </div>
@@ -510,7 +508,7 @@ export function WhosTraining({ v }: { v: MemberView; openByDefault?: boolean }) 
           <div class={`party-row${e.me ? ' party-row--me' : ''}`}>
             <span class="lrow__pos" style={{ flex: 'none' }}>{i + 1}</span>
             <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{e.ign}{e.me ? ' (you)' : ''}</b><span class="muted"> · {e.want ?? 'Any spot'}{e.guild ? ` · ${e.guild}` : ''}</span></span>
-            <span class="muted mono">waiting {duration(now - e.joinedAt)}{e.eta ? ` · up ${etaLabel(e.eta, now)}` : ''}</span>
+            <span class="muted mono">waiting {duration(now - e.joinedAt)}</span>
           </div>
         ))}
       </section>

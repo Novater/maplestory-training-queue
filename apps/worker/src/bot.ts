@@ -164,7 +164,7 @@ function describe(l: Lang, view: any, q: QRow): string {
   if (!me) return t.notIn;
   const now = Date.now();
   if (me.state === 'waiting') {
-    const m = v.myEta ? Math.max(0, Math.round((v.myEta.at - now) / 60_000)) : null;
+    const m = null as number | null;
     return t.inLine(v.myPos ?? 0, q.channel, q.map_name, m === null ? '' : t.approx(m <= 0 ? t.upNext : t.inMin(m)));
   }
   if (me.state === 'called') return t.called(v.myCalledTag ?? '', q.channel);

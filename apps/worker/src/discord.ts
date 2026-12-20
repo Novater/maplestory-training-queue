@@ -1,7 +1,7 @@
 // Talking to Discord: the bot's REST calls, the messages it posts, and its text in English and Vietnamese.
 // Everything here is a no-op until the bot is set up (DISCORD_BOT_TOKEN and friends).
 
-import { type Board, type QueueState, boardFor, entryOfUser, leaderIgnOf, lineEtas, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
+import { type Board, type QueueState, boardFor, entryOfUser, leaderIgnOf, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
 import type { Env } from './env';
 
 export type Lang = 'en' | 'vi';
@@ -148,7 +148,6 @@ export function boardMsg(s: QueueState, now: number): Msg {
   const title = `Ch ${s.settings.channel} · ${s.settings.mapName}`;
   if (s.status === 'closed') return { embeds: [{ title, description: t.closedBoard, color: 0x9e9e9e }], components: [] };
   const b: Board = boardFor(s, '', now);
-  const etas = lineEtas(s, now);
   const party = sortedSlots(s).map((sl) => {
     const h = slotHolder(s, sl.id);
     const g = sl.reservedGuild ? ` · *${sl.reservedGuild} first*` : '';
@@ -161,7 +160,7 @@ export function boardMsg(s: QueueState, now: number): Msg {
   });
   const line = waitingLine(s);
   const lineTxt = line.length
-    ? line.slice(0, 15).map((e, i) => `${i + 1}. ${e.ign}${e.want ? ` · ${e.want}` : ''}${etas[e.id] ? ` · ${t.inMin(mins(etas[e.id].at - now))}` : ''}`).join('\n') + (line.length > 15 ? `\n+${line.length - 15}` : '')
+    ? line.slice(0, 15).map((e, i) => `${i + 1}. ${e.ign}${e.want ? ` · ${e.want}` : ''}`).join('\n') + (line.length > 15 ? `\n+${line.length - 15}` : '')
     : `*${t.nobody}*`;
   const desc = [
     s.status === 'paused' ? `⏸ ${t.paused}\n` : '',
