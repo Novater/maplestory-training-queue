@@ -89,7 +89,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   const now = serverNow();
   return (
     <>
-      <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`You lead this queue · ${s.status[0].toUpperCase()}${s.status.slice(1)} · ${subscribers} subscribed`}>
+      <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`${owner ? 'You lead this queue' : 'You co-lead this queue'} · ${s.status[0].toUpperCase()}${s.status.slice(1)} · ${subscribers} subscribed`}>
         <div style={{ position: 'relative' }}>
           <IconButton icon="more" label="Queue actions" onClick={() => setMenu(!menu)} />
           {menu && (
