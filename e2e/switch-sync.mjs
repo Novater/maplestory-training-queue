@@ -26,5 +26,14 @@ await W.getByText('Firsty').first().waitFor();
 await O.waitForTimeout(2500);
 await O.getByText(/Not in a queue/).waitFor().catch(() => {});
 check(/Firsty/.test(await O.locator('body').innerText()), 'after switching on the website, the overlay follows', (await O.locator('body').innerText()).slice(0, 200));
+// The website opened the always-on-top window: switching in the overlay must not reload the
+// website (that would close the window). Pretend the window is open, and mark the page.
+await W.evaluate(() => { Object.defineProperty(window, 'documentPictureInPicture', { value: { window: {} }, configurable: true }); window.__mark = 1; });
+await O.evaluate(async () => { const a = await (await fetch('/auth/accounts')).json(); const f = a.accounts.find((x) => x.ign === 'Secondy'); await fetch('/auth/switch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: f.userId }) }); });
+await O.reload();
+await O.getByText(/Secondy/).first().waitFor({ timeout: 8000 }).catch(() => {});
+await W.getByText('Secondy').first().waitFor({ timeout: 8000 }).catch(() => {});
+check(await W.evaluate(() => window.__mark === 1), 'switching in the overlay doesn’t reload the website, so the overlay window stays open');
+check(/Secondy/.test(await W.locator('body').innerText()), 'and the website still follows to the other character', (await W.locator('body').innerText()).slice(0, 200));
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

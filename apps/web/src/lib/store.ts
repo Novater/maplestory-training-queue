@@ -40,8 +40,22 @@ export const maps = signal<MapPreset[]>([]);
 const acctChannel: BroadcastChannel | null = !isTauri && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('tq-account') : null;
 acctChannel?.addEventListener('message', (ev) => {
   const id = (ev.data as { userId?: string | null })?.userId ?? null;
-  if (me.value !== undefined && (me.value?.userId ?? null) !== id) location.reload();
+  if (me.value !== undefined && (me.value?.userId ?? null) !== id) followAccount();
 });
+/**
+ * Show the other character. Normally a reload, but not on the page that opened the always-on-top
+ * overlay window: reloading it would close that window. There, start over in place instead.
+ */
+function followAccount() {
+  const dpip = (window as unknown as { documentPictureInPicture?: { window: Window | null } }).documentPictureInPicture;
+  if (!dpip?.window) { location.reload(); return; }
+  closeQueue();
+  stopLobby();
+  inbox?.close();
+  inbox = null;
+  me.value = undefined;
+  void loadMe();
+}
 const announceAccount = (userId: string | null) => { try { acctChannel?.postMessage({ userId }); } catch { /* closed */ } };
 
 export async function loadMe() {
