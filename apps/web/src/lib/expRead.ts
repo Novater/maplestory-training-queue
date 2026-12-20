@@ -358,14 +358,16 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   let edge = cols;
   for (let i = gl.length - 1; i >= 0; i--) {
     // The number starts right by the bracket; inside it, characters are close together.
-    if (edge - gl[i].x1 - 1 > (numG.length ? 6 : 3)) break;
+    if (edge - gl[i].x1 - 1 > (numG.length ? 6 : 5)) break;
     const m = match(gl[i].g, TEXT_GLYPHS);
-    if (!m[0] || m[0].d > (blurry ? 14 : 6) || !/[\d.,]/.test(m[0].ch)) break;
+    if (!m[0] || m[0].d > (blurry ? 14 : 9) || !/[\d.,]/.test(m[0].ch)) break; // live video adds a little noise
     numG.unshift(m);
     edge = gl[i].x0;
   }
   while (numG.length && !/\d/.test(numG[0][0].ch)) numG.shift();
-  const exp = numG.length && numG.some((g) => /\d/.test(g[0].ch)) ? candidates(numG).filter((x) => /^\d[\d.,]*$/.test(x)) : [];
+  // A real EXP number: up to 7 digits, single separators between them (the EXP label isn't).
+  const numberLike = (x: string) => /^\d([.,]?\d)*$/.test(x) && x.replace(/[.,]/g, '').length <= 7;
+  const exp = numG.length && numG.some((g) => /\d/.test(g[0].ch)) ? candidates(numG).filter(numberLike) : [];
   // Level: the orange boxes left of the first bracket.
   const lv = readLevel(img, top, bot, s, pairs[0].a.x);
   // Where to look next time: the bar's row, with room for the level boxes below it.
@@ -380,9 +382,13 @@ function readLevel(img: Img, top: number, bot: number, s: number, xMax: number):
   // Columns with a tall orange run are inside a level box.
   const boxCols: number[] = [];
   for (let x = 0; x < Math.min(xMax, W); x++) {
-    let n = 0;
-    for (let y = ya; y <= yb; y++) if (isOrange(d, (y * W + x) * 4)) n++;
-    boxCols.push(n >= 6 * s ? 1 : 0);
+    // Orange, plus the white digit inside the box (a column through the digit has less orange).
+    let n = 0, o = 0;
+    for (let y = ya; y <= yb; y++) {
+      const i = (y * W + x) * 4;
+      if (isOrange(d, i)) { n++; o++; } else if (Math.min(d[i], d[i + 1], d[i + 2]) > 150) n++;
+    }
+    boxCols.push(n >= 6 * s && o >= 2 * s ? 1 : 0);
   }
   const boxes: Array<[number, number]> = [];
   for (let x = 0; x < boxCols.length; x++) {

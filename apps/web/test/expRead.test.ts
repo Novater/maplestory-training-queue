@@ -57,6 +57,11 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
       else expect(Math.floor((got.exp * 10000) / 2295216)).toBe(144);
     });
   }
+  it('the exact strip the overlay got live (2562×69, video noise and all): Lv 72 · 33,064 · 1.44%', () => {
+    const r = readBar(load('live_strip'))!;
+    expect(r.read.lv[0]).toBe('72');
+    expect(resolveRead(r.read)).toEqual({ lv: 72, exp: 33064, exact: true });
+  });
   it('reads again from the spot it found, and is quick', () => {
     const img = load('w1663_lv72');
     const first = readBar(img)!;
