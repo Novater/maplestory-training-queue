@@ -23,17 +23,21 @@ await fetch(BASE + '/api/profile', { method: 'PUT', headers: { cookie, 'content-
 const pr = await (await fetch(BASE + '/api/admin/discord/pin', { method: 'POST', headers: { cookie } })).json();
 const log = await mlog();
 const posted = log.find((x) => x.method === 'POST' && /\/messages$/.test(x.url) && /Training Queue/.test(x.body?.content ?? ''));
-check(!!posted && /\/\?open=overlay$/.test(posted.body.components?.[0]?.components?.[0]?.url ?? ''), 'the admin page posts the message with an Open the overlay button', JSON.stringify(pr));
+check(!!posted && posted.body.components?.[0]?.components?.[0]?.custom_id === 'ov', 'the admin page posts the message with an Open the overlay button', JSON.stringify(pr));
 check(pr.pinned && log.some((x) => x.method === 'PUT' && /\/pins\//.test(x.url)), 'and pins it');
 
-// A brand-new Discord user taps it: just the IGN form, then a sign-in link to the overlay
+// A brand-new Discord user taps it: no form, straight to a link (account linked to their Discord)
 const a = await send(g('373737373737373737', { custom_id: 'ov' }, 3));
-check(a?.type === 9 && a.data.custom_id === 'signup|o', 'a new user tapping it gets only the IGN + guild form', JSON.stringify(a));
-const a2 = await modal('373737373737373737', 'signup|o', 'Pinny');
-const linkBtn = a2?.data?.components?.[0]?.components?.[0];
-check(/Ready, \*\*Pinny\*\*/.test(a2?.data?.content ?? '') && /\/auth\/magic\?t=/.test(linkBtn?.url ?? ''), 'after the form they get a one-tap link that signs them in to open the overlay', JSON.stringify(a2));
+const link = a?.data?.components?.[0]?.components?.[0]?.url ?? '';
+check(a?.type === 4 && /\/auth\/magic\?t=/.test(link), 'a new user tapping it gets a sign-in link right away, no form', JSON.stringify(a));
+const go = await fetch(link, { redirect: 'manual' });
+check(/\/\?open=overlay$/.test(go.headers.get('location') ?? ''), 'the link signs them in and lands on Open the overlay', go.headers.get('location'));
+const ck = (go.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ');
+const me1 = await (await fetch(BASE + '/api/me', { headers: { cookie: ck } })).json();
+check(me1.userId && !me1.profile && me1.linked.includes('discord'), 'they’re signed in, linked to Discord, and the overlay will ask their IGN', JSON.stringify(me1));
+await fetch(BASE + '/api/profile', { method: 'PUT', headers: { cookie: ck, 'content-type': 'application/json' }, body: JSON.stringify({ ign: 'Pinny' }) });
 const again = await send(g('373737373737373737', { custom_id: 'ov' }, 3));
-check(/Ready, \*\*Pinny\*\*/.test(again?.data?.content ?? ''), 'next time it skips the form');
+check(/Ready, \*\*Pinny\*\*/.test(again?.data?.content ?? ''), 'next time it greets them by IGN with a fresh link');
 
 // Someone else (same person, other Discord) picks the same IGN: offered "That's me"
 const b1 = await modal('474747474747474747', 'signup|o', 'pinny');

@@ -36,7 +36,7 @@ const B = {
     unfollowed: (ch: number) => `You stopped following Ch ${ch}.`,
     gotFill: (tag: string, ch: number) => `You got it! Head to Ch ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Whisper the leader in game:\n\`/w ${ign}\``,
-    overlayReady: (ign: string) => `Ready, **${ign}**. Tap below to open the overlay.`, claimQ: (ign: string) => `**${ign}** is already on another account. If it’s yours (another device, or you signed up on the site), tap below to use it here.`, thatsMe: (ign: string) => `Yes, that’s me: use ${ign}`, ignProtected: 'That IGN belongs to an admin account. Ask an admin.', ignInQueue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue.',
+    overlayReady: (ign: string) => `Ready, **${ign}**. Tap below to open the overlay.`, overlayNew: 'Tap below to open the overlay. It asks your IGN the first time, and you’re linked to this Discord, so the bot DMs you when you’re called.', claimQ: (ign: string) => `**${ign}** is already on another account. If it’s yours (another device, or you signed up on the site), tap below to use it here.`, thatsMe: (ign: string) => `Yes, that’s me: use ${ign}`, ignProtected: 'That IGN belongs to an admin account. Ask an admin.', ignInQueue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue.',
     overlay: 'Open the overlay', overlayNote: 'The button signs you in on the site (it works once, for 15 minutes). Then tap Open overlay to keep the queue on top of the game.',
     onTheWay: 'On your way ✓', noQueue: 'That queue isn’t open any more.', setupFirst: 'Create your character first with /join.',
     approx: (m: string) => ` · ${m}`, upNext: 'up next', inMin: (m: number) => (m < 60 ? `~in ${m}m` : `~in ${Math.floor(m / 60)}h ${m % 60}m`),
@@ -70,7 +70,7 @@ const B = {
     unfollowed: (ch: number) => `Bạn đã ngừng theo dõi Kênh ${ch}.`,
     gotFill: (tag: string, ch: number) => `Bạn đã nhận! Hãy tới Kênh ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Nhắn mật đội trưởng trong game:\n\`/w ${ign}\``,
-    overlayReady: (ign: string) => `Xong, **${ign}**. Bấm bên dưới để mở overlay.`, claimQ: (ign: string) => `**${ign}** đã thuộc một tài khoản khác. Nếu là của bạn (thiết bị khác, hoặc bạn đã đăng ký trên web), bấm bên dưới để dùng nó ở đây.`, thatsMe: (ign: string) => `Đúng, là tôi: dùng ${ign}`, ignProtected: 'IGN này thuộc tài khoản quản trị. Hãy hỏi quản trị viên.', ignInQueue: 'IGN này đang ở trong một hàng chờ trên tài khoản khác. Thử lại khi nó rời hàng.',
+    overlayReady: (ign: string) => `Xong, **${ign}**. Bấm bên dưới để mở overlay.`, overlayNew: 'Bấm bên dưới để mở overlay. Lần đầu sẽ hỏi IGN của bạn, và bạn được liên kết với Discord này nên bot sẽ nhắn khi bạn được gọi.', claimQ: (ign: string) => `**${ign}** đã thuộc một tài khoản khác. Nếu là của bạn (thiết bị khác, hoặc bạn đã đăng ký trên web), bấm bên dưới để dùng nó ở đây.`, thatsMe: (ign: string) => `Đúng, là tôi: dùng ${ign}`, ignProtected: 'IGN này thuộc tài khoản quản trị. Hãy hỏi quản trị viên.', ignInQueue: 'IGN này đang ở trong một hàng chờ trên tài khoản khác. Thử lại khi nó rời hàng.',
     overlay: 'Mở overlay', overlayNote: 'Nút này đăng nhập cho bạn trên web (dùng được một lần, trong 15 phút). Sau đó bấm Mở overlay để giữ hàng chờ nằm trên game.',
     onTheWay: 'Đang tới ✓', noQueue: 'Hàng chờ đó không còn mở.', setupFirst: 'Hãy tạo nhân vật trước bằng /join.',
     approx: (m: string) => ` · ${m}`, upNext: 'kế tiếp', inMin: (m: number) => (m < 60 ? `~sau ${m}m` : `~sau ${Math.floor(m / 60)}h ${m % 60}m`),
@@ -190,7 +190,7 @@ function signupModal(l: Lang, pending: string) {
 }
 
 /** A link button that signs them in on the site, where Open overlay is. */
-const overlayBtn = async (env: Env, l: Lang, u: BotUser) => ({ type: 2, style: 5, label: B[l].overlay, url: await magicLink(env, u) });
+const overlayBtn = async (env: Env, l: Lang, u: BotUser) => ({ type: 2, style: 5, label: B[l].overlay, url: await magicLink(env, u, true) });
 
 // ---------- actions ----------
 
@@ -284,8 +284,8 @@ export function pinMessage(env: Env) {
       '-# Xếp hàng vào vị trí luyện mà không cần spam chat. Bấm **Open the overlay** để giữ hàng chờ nằm trên game. Lần đầu, chỉ cần nhập IGN (bang hội không bắt buộc).',
       '-# Or use `/queues` and `/join` right here.',
     ].join('\n'),
-    // A plain link: one tap opens the site's Open the overlay page, and the overlay asks for the IGN itself.
-    components: [row({ type: 2, style: 5, label: 'Open the overlay', url: `${env.APP_URL}/?open=overlay` }, { type: 2, style: 5, label: 'How it works', url: `${env.APP_URL}/guide` })],
+    // The bot knows who tapped, so the account is linked to their Discord from the start.
+    components: [row(btn('Open the overlay', 'ov', 1), { type: 2, style: 5, label: 'How it works', url: `${env.APP_URL}/guide` })],
   };
 }
 
@@ -407,7 +407,22 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
   if (i.type === 3) {
     const [kind, qid, arg] = String(i.data?.custom_id ?? '').split('|');
     if (kind === 'noop') return Response.json({ type: 6 });
-    if (kind === 'ov') return ready ? runPending(env, l, ready, ['o']) : signupModal(l, 'o');
+    if (kind === 'ov') {
+      // The pinned button: straight to a sign-in link that opens the overlay. A new player gets an
+      // account linked to this Discord right away; the overlay asks their IGN.
+      let me = u;
+      if (!me) {
+        const id = randomId(14);
+        const now = Date.now();
+        await env.DB.batch([
+          env.DB.prepare('INSERT INTO users (id, role, world, created_at) VALUES (?, ?, ?, ?)').bind(id, 'member', env.WORLD, now),
+          env.DB.prepare("INSERT OR IGNORE INTO accounts (provider, provider_id, user_id, created_at) VALUES ('discord', ?, ?, ?)").bind(discordId, id, now),
+        ]);
+        me = await userFor(env, discordId);
+        if (!me) return reply('?');
+      }
+      return reply(me.ign ? t.overlayReady(me.ign) : t.overlayNew, [row({ type: 2, style: 5, label: t.overlay, url: await magicLink(env, me, true) })]);
+    }
     if (kind === 'claim') {
       const parts = String(i.data?.custom_id ?? '').split('|');
       return saveCharacter(env, l, u, discordId, parts[1] ?? '', parts[2] || null, parts.slice(3), true);

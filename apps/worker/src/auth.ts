@@ -342,16 +342,16 @@ function backToApp(env: Env, client: 'web' | 'overlay', port: number | null, q: 
 const MAGIC_MIN = 15;
 
 /** A link that signs this player in on the site once, within 15 minutes. */
-export async function magicLink(env: Env, u: { id: string }): Promise<string> {
+export async function magicLink(env: Env, u: { id: string }, openOverlay = false): Promise<string> {
   const row = await env.DB.prepare('SELECT session_gen FROM users WHERE id = ?').bind(u.id).first<{ session_gen: number }>();
-  const t = await sign(env, { k: 'magic', uid: u.id, gen: row?.session_gen ?? 0, n: randomId(12), exp: Date.now() + MAGIC_MIN * 60_000 });
+  const t = await sign(env, { k: 'magic', uid: u.id, gen: row?.session_gen ?? 0, n: randomId(12), exp: Date.now() + MAGIC_MIN * 60_000, ...(openOverlay ? { ov: 1 } : {}) });
   return `${env.APP_URL}/auth/magic?t=${encodeURIComponent(t)}`;
 }
 
 /** GET /auth/magic?t=…: sign in and go to the home page (with the Open overlay button). */
 export async function useMagicLink(env: Env, req: Request): Promise<Response> {
   const t = new URL(req.url).searchParams.get('t') ?? '';
-  const p = await verify<{ k: string; exp: number; uid: string; gen: number; n: string }>(env, t, 'magic');
+  const p = await verify<{ k: string; exp: number; uid: string; gen: number; n: string; ov?: number }>(env, t, 'magic');
   const home = (q = '') => new Response(null, { status: 302, headers: { location: `${env.APP_URL}/${q}` } });
   if (!p) return home('?link=expired');
   // Each link works once.
@@ -359,7 +359,7 @@ export async function useMagicLink(env: Env, req: Request): Promise<Response> {
   if (!used) return home('?link=expired');
   const u = await env.DB.prepare('SELECT id, session_gen FROM users WHERE id = ?').bind(p.uid).first<{ id: string; session_gen: number }>();
   if (!u || u.session_gen !== p.gen) return home('?link=expired');
-  const h = new Headers([['location', `${env.APP_URL}/`], ...(await signedInCookies(env, req, u))]);
+  const h = new Headers([['location', `${env.APP_URL}/${p.ov ? '?open=overlay' : ''}`], ...(await signedInCookies(env, req, u))]);
   return new Response(null, { status: 302, headers: h });
 }
 
