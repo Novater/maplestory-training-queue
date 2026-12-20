@@ -84,7 +84,7 @@ const T = {
   en: {
     youreUp: 'You’re up!', comeBy: (t: number) => `Come <t:${Math.floor(t / 1000)}:R>.`, whisper: 'Whisper the leader:',
     onMyWay: 'On my way', cantMake: 'Can’t make it', leaderName: 'Leader’s name', onTheWay: 'On your way ✓',
-    seated: (tag: string, ch: number) => `✅ You’re in **${tag}** · Ch ${ch}. Have fun!`, noShow: (ch: number) => `⌛ You were marked as a no-show for Ch ${ch}.`,
+    seated: (tag: string, ch: number, ign = '') => `✅ ${ign ? `**${ign}** is` : 'You’re'} in **${tag}** · Ch ${ch}. Have fun!`, noShow: (ch: number) => `⌛ You were marked as a no-show for Ch ${ch}.`,
     left: (ch: number) => `You left the queue for Ch ${ch}.`, removed: (ch: number) => `The leader took you out of the queue for Ch ${ch}.`,
     closed: (ch: number, map: string) => `The queue for Ch ${ch} · ${map} closed.`,
     fillNeeded: (tag: string, ch: number, map: string, leader: string) => `**${tag} needed now** in Ch ${ch} · ${map} (leader ${leader}). First to tap gets it.`,
@@ -92,7 +92,7 @@ const T = {
     nudge: (leader: string, ch: number, map: string, where: string) => `📣 **${leader} is pinging you** · Ch ${ch} · ${map}${where}. Check the overlay or whisper them: \`/w ${leader}\``,
     nudgePos: (p: number) => ` · you’re #${p} in line`, nudgeCalled: (tag: string) => ` · you’re called to ${tag}`,
     join: 'Join', status: 'My status', follow: 'Follow (fill pings)', leaveBtn: 'Leave', openOverlay: 'Open the overlay',
-    imDone: 'I’m done', plus1h: '+1h, still training', timeUp: (tag: string, ch: number) => `⏰ Your planned time in **${tag}** · Ch ${ch} is up. Still training? Or tap **I’m done** and the next player gets your spot.`,
+    imDone: 'I’m done', plus1h: '+1h, still training', timeUp: (tag: string, ch: number, ign = '') => `⏰ ${ign ? `**${ign}**: y` : 'Y'}our planned time in **${tag}** · Ch ${ch} is up. Still training? Or tap **I’m done** and the next player gets your spot.`,
     extended: (ch: number) => `Got it: +1h in Ch ${ch}. Have fun!`, doneThanks: (ch: number) => `Thanks! Your spot in Ch ${ch} goes to the next player.`,
     party: 'Party', line: 'Line', waiting: (n: number) => `${n} waiting`, open: 'open', called: 'called', left2: 'left', nobody: 'Nobody waiting.',
     paused: 'Paused: not taking new players.', closedBoard: 'This queue is closed.', leader: 'Leader', live: 'Updates live',
@@ -101,7 +101,7 @@ const T = {
   vi: {
     youreUp: 'Đến lượt bạn!', comeBy: (t: number) => `Hãy tới <t:${Math.floor(t / 1000)}:R>.`, whisper: 'Nhắn mật đội trưởng:',
     onMyWay: 'Đang tới', cantMake: 'Không tới được', leaderName: 'Tên đội trưởng', onTheWay: 'Đang tới ✓',
-    seated: (tag: string, ch: number) => `✅ Bạn đã vào **${tag}** · Kênh ${ch}. Chúc vui!`, noShow: (ch: number) => `⌛ Bạn bị đánh dấu không đến ở Kênh ${ch}.`,
+    seated: (tag: string, ch: number, ign = '') => `✅ ${ign ? `**${ign}**` : 'Bạn'} đã vào **${tag}** · Kênh ${ch}. Chúc vui!`, noShow: (ch: number) => `⌛ Bạn bị đánh dấu không đến ở Kênh ${ch}.`,
     left: (ch: number) => `Bạn đã rời hàng chờ Kênh ${ch}.`, removed: (ch: number) => `Đội trưởng đã cho bạn ra khỏi hàng chờ Kênh ${ch}.`,
     closed: (ch: number, map: string) => `Hàng chờ Kênh ${ch} · ${map} đã đóng.`,
     fillNeeded: (tag: string, ch: number, map: string, leader: string) => `**Cần ${tag} ngay** ở Kênh ${ch} · ${map} (đội trưởng ${leader}). Ai bấm trước sẽ được.`,
@@ -109,7 +109,7 @@ const T = {
     nudge: (leader: string, ch: number, map: string, where: string) => `📣 **${leader} đang gọi bạn** · Kênh ${ch} · ${map}${where}. Xem overlay hoặc nhắn mật: \`/w ${leader}\``,
     nudgePos: (p: number) => ` · bạn đứng #${p} trong hàng`, nudgeCalled: (tag: string) => ` · bạn được gọi vào ${tag}`,
     join: 'Vào hàng', status: 'Trạng thái của tôi', follow: 'Theo dõi (gọi lấp chỗ)', leaveBtn: 'Rời hàng', openOverlay: 'Mở overlay',
-    imDone: 'Tôi xong', plus1h: '+1 giờ, vẫn luyện', timeUp: (tag: string, ch: number) => `⏰ Đã hết thời gian dự kiến ở **${tag}** · Kênh ${ch}. Vẫn luyện tiếp? Hoặc bấm **Tôi xong** để người tiếp theo nhận vị trí.`,
+    imDone: 'Tôi xong', plus1h: '+1 giờ, vẫn luyện', timeUp: (tag: string, ch: number, ign = '') => `⏰ ${ign ? `**${ign}**: ` : ''}Đã hết thời gian dự kiến ở **${tag}** · Kênh ${ch}. Vẫn luyện tiếp? Hoặc bấm **Tôi xong** để người tiếp theo nhận vị trí.`,
     extended: (ch: number) => `Đã thêm 1 giờ ở Kênh ${ch}. Chúc vui!`, doneThanks: (ch: number) => `Cảm ơn! Vị trí của bạn ở Kênh ${ch} sẽ dành cho người tiếp theo.`,
     party: 'Tổ đội', line: 'Hàng chờ', waiting: (n: number) => `${n} đang chờ`, open: 'trống', called: 'đã gọi', left2: 'còn', nobody: 'Chưa ai chờ.',
     paused: 'Tạm dừng: không nhận người mới.', closedBoard: 'Hàng chờ này đã đóng.', leader: 'Đội trưởng', live: 'Cập nhật trực tiếp',
@@ -123,10 +123,10 @@ export const tx = (l: Lang) => T[l];
 const btn = (label: string, custom_id: string, style = 2, disabled = false) => ({ type: 2, style, label, custom_id, disabled });
 export const row = (...components: unknown[]) => ({ type: 1, components });
 
-export function calledDm(l: Lang, n: { queueId: string; mapName: string; channel: number; slotTag: string; calledAt: number; graceSec: number; leaderIgn: string }, acked = false): Msg {
+export function calledDm(l: Lang, n: { queueId: string; mapName: string; channel: number; slotTag: string; calledAt: number; graceSec: number; leaderIgn: string }, acked = false, ign = ''): Msg {
   const t = tx(l);
   return {
-    content: `**${t.youreUp}** Ch ${n.channel} · ${n.mapName} · **${n.slotTag}**\n${t.comeBy(n.calledAt + n.graceSec * 1000)} ${t.whisper} \`/w ${n.leaderIgn}\``,
+    content: `${ign ? `**${ign}** · ` : ''}**${t.youreUp}** Ch ${n.channel} · ${n.mapName} · **${n.slotTag}**\n${t.comeBy(n.calledAt + n.graceSec * 1000)} ${t.whisper} \`/w ${n.leaderIgn}\``,
     components: [row(
       acked ? btn(t.onTheWay, `noop`, 3, true) : btn(t.onMyWay, `ack|${n.queueId}`, 3),
       btn(t.cantMake, `leave|${n.queueId}`, 4),
@@ -182,9 +182,9 @@ export function boardMsg(s: QueueState, now: number): Msg {
 }
 
 /** When a player's planned time runs out: stay longer, or hand the spot on. */
-export function timeUpDm(l: Lang, queueId: string, tag: string, ch: number): Msg {
+export function timeUpDm(l: Lang, queueId: string, tag: string, ch: number, ign = ''): Msg {
   const t = tx(l);
-  return { content: t.timeUp(tag, ch), components: [row(btn(t.plus1h, `ext|${queueId}|60`, 1), btn(t.imDone, `done|${queueId}`, 4))] };
+  return { content: t.timeUp(tag, ch, ign), components: [row(btn(t.plus1h, `ext|${queueId}|60`, 1), btn(t.imDone, `done|${queueId}`, 4))] };
 }
 
 export const myEntry = entryOfUser;

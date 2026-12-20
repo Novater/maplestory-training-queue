@@ -387,7 +387,7 @@ export class QueueObject extends DurableObject<Env> {
       for (const [u, l] of links) {
         const e = this.state && entryOfUser(this.state, u);
         if (!e) continue;
-        const sent = await dm(this.env, l.discordId, calledDm(l.lang, note, e.ack));
+        const sent = await dm(this.env, l.discordId, calledDm(l.lang, note, e.ack, e.ign));
         if (sent) { this.callDms[e.id] = { ...sent, userId: u, lang: l.lang, channel: note.channel, slotTag: note.slotTag }; this.putMeta('_dms', this.callDms); }
       }
     } else if (note.k === 'fill_ping') {
@@ -444,7 +444,7 @@ export class QueueObject extends DurableObject<Env> {
       const e = s.entries[id];
       const t = tx(d.lang);
       const before = prev?.entries[id];
-      const text = e?.state === 'party' ? t.seated(e.slotId ? s.slots[e.slotId]?.tag ?? d.slotTag : d.slotTag, d.channel)
+      const text = e?.state === 'party' ? t.seated(e.slotId ? s.slots[e.slotId]?.tag ?? d.slotTag : d.slotTag, d.channel, e.ign)
         : e?.state === 'waiting' ? t.noShow(d.channel)
         : before?.ack === false && !e ? t.noShow(d.channel) : t.left(d.channel);
       // Seated: the DM keeps an "I'm done" button for when they finish.
@@ -591,7 +591,7 @@ export class QueueObject extends DurableObject<Env> {
     const links = await discordLinks(this.env, due.map((x) => x.e.userId!));
     await Promise.all(due.map(({ e }) => {
       const l = links.get(e.userId!);
-      return l ? dm(this.env, l.discordId, timeUpDm(l.lang, s.id, e.slotId ? s.slots[e.slotId]?.tag ?? '' : '', s.settings.channel)) : null;
+      return l ? dm(this.env, l.discordId, timeUpDm(l.lang, s.id, e.slotId ? s.slots[e.slotId]?.tag ?? '' : '', s.settings.channel, e.ign)) : null;
     }));
   }
 

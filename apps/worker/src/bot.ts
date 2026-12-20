@@ -18,11 +18,11 @@ const B = {
   en: {
     noQueues: 'No queues are open right now.', openQueues: 'Open queues', joinBtn: (ch: number) => `Join Ch ${ch}`,
     pickSpot: (ch: number) => `Which spot do you want in Ch ${ch}?`, anySpot: 'Any spot', asLeader: 'As leader (no spot)',
-    inLine: (pos: number, ch: number, map: string, eta: string) => `You’re **#${pos}** in line for Ch ${ch} · ${map}${eta}.`,
-    called: (tag: string, ch: number) => `You’re called to **${tag}**! Head to Ch ${ch}.`,
-    inParty: (tag: string, ch: number, left: string) => `You’re in the party: **${tag}** · Ch ${ch}${left}.`,
-    inPartyNoSpot: (ch: number) => `You’re in the party for Ch ${ch}.`,
-    leading: (ch: number) => `You’re leading Ch ${ch}. Run it from the overlay.`,
+    inLine: (ign: string, pos: number, ch: number, map: string, eta: string) => `**${ign}** is **#${pos}** in line for Ch ${ch} · ${map}${eta}.`,
+    called: (ign: string, tag: string, ch: number) => `**${ign}** is called to **${tag}**! Head to Ch ${ch}.`,
+    inParty: (ign: string, tag: string, ch: number, left: string) => `**${ign}** is in the party: **${tag}** · Ch ${ch}${left}.`,
+    inPartyNoSpot: (ign: string, ch: number) => `**${ign}** is in the party for Ch ${ch}.`,
+    leading: (ign: string, ch: number) => `**${ign}** is leading Ch ${ch}. Run it from the overlay.`,
     notIn: 'You’re not in a queue. Use /queues or /join.', leave: 'Leave', left: 'You left the queue.',
     inOther: (ch: number) => `You’re already in the queue for Ch ${ch}. Use /leave first.`,
     signupTitle: 'Your character', ignLabel: 'IGN (your in-game name)', guildLabel: 'Guild (optional)',
@@ -53,11 +53,11 @@ const B = {
   vi: {
     noQueues: 'Hiện chưa có hàng chờ nào mở.', openQueues: 'Hàng chờ đang mở', joinBtn: (ch: number) => `Vào Kênh ${ch}`,
     pickSpot: (ch: number) => `Bạn muốn vị trí nào ở Kênh ${ch}?`, anySpot: 'Vị trí bất kỳ', asLeader: 'Làm đội trưởng (không chiếm vị trí)',
-    inLine: (pos: number, ch: number, map: string, eta: string) => `Bạn đứng **#${pos}** trong hàng chờ Kênh ${ch} · ${map}${eta}.`,
-    called: (tag: string, ch: number) => `Bạn được gọi vào **${tag}**! Hãy tới Kênh ${ch}.`,
-    inParty: (tag: string, ch: number, left: string) => `Bạn đang trong tổ đội: **${tag}** · Kênh ${ch}${left}.`,
-    inPartyNoSpot: (ch: number) => `Bạn đang trong tổ đội Kênh ${ch}.`,
-    leading: (ch: number) => `Bạn đang làm đội trưởng Kênh ${ch}. Hãy điều hành bằng overlay.`,
+    inLine: (ign: string, pos: number, ch: number, map: string, eta: string) => `**${ign}** đứng **#${pos}** trong hàng chờ Kênh ${ch} · ${map}${eta}.`,
+    called: (ign: string, tag: string, ch: number) => `**${ign}** được gọi vào **${tag}**! Hãy tới Kênh ${ch}.`,
+    inParty: (ign: string, tag: string, ch: number, left: string) => `**${ign}** đang trong tổ đội: **${tag}** · Kênh ${ch}${left}.`,
+    inPartyNoSpot: (ign: string, ch: number) => `**${ign}** đang trong tổ đội Kênh ${ch}.`,
+    leading: (ign: string, ch: number) => `**${ign}** đang làm đội trưởng Kênh ${ch}. Hãy điều hành bằng overlay.`,
     notIn: 'Bạn chưa vào hàng chờ nào. Dùng /queues hoặc /join.', leave: 'Rời đi', left: 'Bạn đã rời hàng chờ.',
     inOther: (ch: number) => `Bạn đang ở hàng chờ Kênh ${ch}. Hãy dùng /leave trước.`,
     signupTitle: 'Nhân vật của bạn', ignLabel: 'IGN (tên nhân vật trong game)', guildLabel: 'Bang hội (không bắt buộc)',
@@ -163,22 +163,20 @@ async function toQueue(env: Env, queueId: string, path: '/act' | '/status', body
 const act = (env: Env, queueId: string, u: BotUser, a: unknown) => toQueue(env, queueId, '/act', { userId: u.id, profile: profileOf(u), act: a, via: 'discord' });
 
 /** One line about where this player stands, from the queue's own view for them. */
-function describe(l: Lang, view: any, q: QRow): string {
+function describe(l: Lang, view: any, q: QRow, ign = ''): string {
   const t = B[l];
-  if (!view || view.role === 'leader') return view ? t.leading(q.channel) : t.notIn;
+  if (!view || view.role === 'leader') return view ? t.leading(ign, q.channel) : t.notIn;
   const v = view.state;
   const me = v.me;
   if (!me) return t.notIn;
+  const who = me.ign || ign;
   const now = Date.now();
-  if (me.state === 'waiting') {
-    const m = null as number | null;
-    return t.inLine(v.myPos ?? 0, q.channel, q.map_name, m === null ? '' : t.approx(m <= 0 ? t.upNext : t.inMin(m)));
-  }
-  if (me.state === 'called') return t.called(v.myCalledTag ?? '', q.channel);
+  if (me.state === 'waiting') return t.inLine(who, v.myPos ?? 0, q.channel, q.map_name, '');
+  if (me.state === 'called') return t.called(who, v.myCalledTag ?? '', q.channel);
   const slot = v.board?.slots?.find((s: any) => s.who?.me);
-  if (!slot) return t.inPartyNoSpot(q.channel);
+  if (!slot) return t.inPartyNoSpot(who, q.channel);
   const left = me.trainingMin && me.seatedAt ? t.leftMin(Math.max(0, Math.round((me.seatedAt + me.trainingMin * 60_000 - now) / 60_000))) : '';
-  return t.inParty(slot.tag, q.channel, left);
+  return t.inParty(who, slot.tag, q.channel, left);
 }
 
 function signupModal(l: Lang, pending: string) {
@@ -213,7 +211,7 @@ async function doJoin(env: Env, l: Lang, u: BotUser, queueId: string, want: stri
   const r = await act(env, queueId, u, { a: 'join', want: want && want !== 'any' ? want : null });
   if (!r.ok && r.error !== 'already_in') return reply(t.err(r.error));
   const view = r.ok ? r.view : (await toQueue(env, queueId, '/status', { userId: u.id, profile: profileOf(u) })).view;
-  return reply(`${describe(l, view, q)}\n-# ${t.overlayNote}`, [row(btn(t.leave, `leave|${queueId}`, 4), btn('↻', 'status'), await overlayBtn(env, l, u))]);
+  return reply(`${describe(l, view, q, u.ign ?? '')}\n-# ${t.overlayNote}`, [row(btn(t.leave, `leave|${queueId}`, 4), btn('↻', 'status'), await overlayBtn(env, l, u))]);
 }
 
 async function doFollow(env: Env, l: Lang, u: BotUser, queueId: string): Promise<Response> {
@@ -326,7 +324,7 @@ async function statusReply(env: Env, l: Lang, u: BotUser | null): Promise<Respon
   if (!q) return reply(t.notIn);
   const r = await toQueue(env, cur.id, '/status', { userId: u.id, profile: profileOf(u) });
   const leading = r.view?.role === 'leader';
-  return reply(describe(l, r.view, q), [row(...(leading ? [] : [btn(t.leave, `leave|${cur.id}`, 4), btn('↻', 'status')]), await overlayBtn(env, l, u))]);
+  return reply(describe(l, r.view, q, u.ign ?? ''), [row(...(leading ? [] : [btn(t.leave, `leave|${cur.id}`, 4), btn('↻', 'status')]), await overlayBtn(env, l, u))]);
 }
 
 async function queueChoices(env: Env, typed: string) {
