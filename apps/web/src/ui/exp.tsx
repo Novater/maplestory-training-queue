@@ -55,6 +55,14 @@ export function ExpLine({ eid }: { eid?: string }) {
   );
 }
 
+/** "now 310k": EXP/hr over the last 2 minutes, green when well above the steady rate, red when well below. */
+export function NowPill({ r }: { r: ExpView }) {
+  if (r.st !== 'live' || r.now === undefined || r.now === null || r.rate === null) return null;
+  const cls = r.now >= r.rate * 1.1 ? ' now--up' : r.now <= r.rate * 0.7 ? ' now--dn' : '';
+  return <span class={`now${cls}`} title="EXP/hr over the last 2 minutes"><i aria-hidden="true" />{`now ${fmtExp(r.now)}`}</span>;
+}
+const falling = (r: ExpView) => r.st === 'live' && r.rate !== null && r.now !== undefined && r.now !== null && r.now <= r.rate * 0.7;
+
 /** Overlay rows: the level and EXP/hr, a game-style EXP gauge with the %, and time to the next level. */
 export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
   const r = eid ? expRows.value[eid] : undefined;
@@ -63,19 +71,20 @@ export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
   const off = r.st !== 'live';
   const up = !!r.up && now - r.up < 10 * 60_000;
   return (
-    <div class={`xg${off ? ' xg--off' : ''}${up ? ' xg--up' : ''}`} title="EXP read from their game, checked by the server">
+    <div class={`xg${off ? ' xg--off' : ''}${up ? ' xg--up' : ''}${r.quiet ? ' xg--quiet' : ''}`} title="EXP read from their game, checked by the server">
       <div class="xg__top">
         <span class="lvb">{`Lv ${r.lv}`}</span>
         {up && <span class="xp__up" title="Levelled up in the last 10 minutes">▲</span>}
+        <span class="xg__right"><NowPill r={r} />
         <span class="xp__rate">
-          {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}
-        </span>
+          {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring…' : <>{fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling"> ▼</span>}</>}
+        </span></span>
         {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
       </div>
       <span class="xg__bar" role="img" aria-label={`EXP ${pctText(r.pct)}`}><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /><span class="xp__pct">{pctText(r.pct)}</span></span>
-      {(r.eta && !off) || (up && gz) ? (
+      {(r.eta && !off) || (up && gz) || r.quiet ? (
         <div class="xg__sub">
-          <span class="xp__eta">{r.eta && !off ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span>
+          {r.quiet ? <span class="xp__quiet">{`No EXP for ${r.quiet}m · AFK?`}</span> : <span class="xp__eta">{r.eta && !off ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span>}
           {up && gz && <button class="b b--mini" type="button" title="Copies a congrats to paste in game chat" onClick={() => copyGz(gz)}>GZ</button>}
         </div>
       ) : null}
@@ -230,8 +239,9 @@ export function MyExp({ eid }: { eid: string }) {
       {st === 'lost' && <ExpReport />}
       {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
       <button class="xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="xm__rate">{r.rate === null ? 'measuring…' : fmtRate(r.rate)}</span></span>
+        <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="xm__rate"><NowPill r={r} />{r.rate === null ? 'measuring…' : fmtRate(r.rate)}</span></span>
         {r.me && <ExpGraph pts={r.me.spark} h={34} avg={r.me.avg} />}
+        {r.quiet ? <span class="xm__sub"><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
         <span class="xm__sub"><span>{r.me && (r.me.avg || r.me.best) ? [r.me.avg ? `avg ${fmtExp(r.me.avg)}` : '', r.me.best ? `peak ${fmtExp(r.me.best)}` : ''].filter(Boolean).join(' · ') : 'avg and peak after a few minutes'}</span><span>{r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span></span>
         <span class="xm__more">{open ? 'Hide session ▴' : 'Your session ▾'}</span>
       </button>
@@ -243,7 +253,7 @@ export function MyExp({ eid }: { eid: string }) {
 function Session({ r }: { r: ExpView }) {
   const m = r.me;
   const [span, setSpan] = useState<15 | 60>(60);
-  const pts = m ? m.spark.slice(-span) : [];
+  const pts = m ? m.spark.slice(-span * 2) : []; // a point every 30 s
   return (
     <div class="xp-card">
       <div class="xs__bar">
@@ -252,12 +262,12 @@ function Session({ r }: { r: ExpView }) {
       </div>
       {m && <ExpGraph pts={pts} h={88} avg={m.avg} grid />}
       <div class="xp-stats xp-stats--3">
-        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>last 10 min</span></div>
+        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>steady</span></div>
+        <div><b>{r.now == null ? '…' : fmtRate(r.now)}</b><span>last 2 min</span></div>
         <div><b>{m?.avg ? fmtRate(m.avg) : '…'}</b><span>average</span></div>
         <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 10 min</span></div>
         <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
         <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
-        <div><b>{`Lv ${r.lv}`}</b><span>{pctText(r.pct)}</span></div>
       </div>
       <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button></div>
       <ExpReport />
@@ -282,7 +292,7 @@ export function ExpGraph({ pts, h, avg, marks = true, grid = false }: { pts: Arr
   const top = vals.indexOf(Math.max(...vals));
   const lines = grid ? [100_000, 200_000, 300_000, 500_000, 1_000_000].filter((g) => g < mx).slice(-3) : [];
   return (
-    <div class="xgraph" style={{ height: `${h}px` }} aria-label="EXP per hour, one point a minute" role="img">
+    <div class="xgraph" style={{ height: `${h}px` }} aria-label="EXP per hour over time" role="img">
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
         {lines.map((g) => <line x1="0" x2={w} y1={y(g)} y2={y(g)} stroke="#d4cec2" stroke-width="1" vector-effect="non-scaling-stroke" />)}
         {segs.map((sg) => sg.length > 1 ? <polygon points={`${sg[0][0]},${h} ${sg.map((p) => p.join(',')).join(' ')} ${sg[sg.length - 1][0]},${h}`} class="xgraph__fill" /> : null)}
@@ -305,8 +315,9 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
     <div class="mini-xp" title="Your EXP, read from your game">
       {m && m.spark.length >= 2 && <div class="mini-xp__g"><ExpGraph pts={m.spark} h={22} marks={false} /></div>}
       <div class="mini-xp__t">
-        <span><span class="lvb">{`Lv ${r.lv}`}</span><b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b></span>
-        {m && (m.avg || m.best) ? <span class="mini-xp__s">{[m.avg ? `avg ${fmtExp(m.avg)}` : '', m.best ? `peak ${fmtExp(m.best)}` : ''].filter(Boolean).join(' · ')}</span> : null}
+        <span><span class="lvb">{`Lv ${r.lv}`}</span><b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span>
+        {r.quiet ? <span class="mini-xp__s"><span class="xp__quiet">{`now 0 · no EXP for ${r.quiet}m`}</span></span>
+          : (r.now != null || m?.avg || m?.best) ? <span class="mini-xp__s">{[r.now != null && r.st === 'live' ? `now ${fmtExp(r.now)}` : '', m?.avg ? `avg ${fmtExp(m.avg)}` : '', m?.best ? `peak ${fmtExp(m.best)}` : ''].filter(Boolean).join(' · ')}</span> : null}
       </div>
     </div>
   );

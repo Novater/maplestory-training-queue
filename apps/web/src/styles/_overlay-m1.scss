@@ -345,3 +345,17 @@ body.phone .r__k { width: 82px; }
 .mini-xp__t > span:first-child { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .mini-xp__t .lvb { background: $pk; margin: 0; }
 .mini-xp__s { font-size: 10px; color: $ink2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+// "now" (last 2 min), falling and quiet.
+.xg__right { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
+.xg .xg__right .xp__rate { margin-left: 0; }
+.now { display: inline-flex; align-items: center; gap: 3px; font: 700 9.5px/13px Inter, sans-serif; padding: 0 4px; border-radius: 2px; background: #fff; border: 1px solid #b5c2d3; color: #2b3a52; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.now i { width: 5px; height: 5px; border-radius: 50%; background: #7fb236; display: inline-block; }
+.now--up { color: #55600f; border-color: #c9d36a; background: #f6f9d8; }
+.now--dn { color: #a52b25; border-color: #e3a19b; background: #fbe2df; }
+.now--dn i { background: $rd; }
+.xm__rate { display: inline-flex; align-items: center; gap: 5px; }
+.xp__fall { color: $rd; font-weight: 800; font-size: 10px; }
+.xp__quiet { color: #a52b25; font-weight: 700; }
+.r:has(.xg--quiet) { background: #eef0f3; }
+.r:has(.xg--quiet) > .r__k { background: $gy; border-color: #6f7b8c; color: #fff; }

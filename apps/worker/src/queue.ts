@@ -455,12 +455,12 @@ export class QueueObject extends DurableObject<Env> {
         if (!quiet) {
           this.expQuiet.delete(id); live = true;
           // The rate and time-to-level move with time even when the EXP doesn't (standing still,
-          // slow kills): refresh live rows every 15 s, not only when a reading changes.
+          // slow kills): refresh live rows every 5 s, not only when a reading changes.
           if (t.cur) this.expMark(id);
         }
       }
       if (live) this.expArmSweep();
-    }, 15_000);
+    }, 5_000);
   }
 
   /** Someone left the party or stopped sharing: their summary, then the row goes. */

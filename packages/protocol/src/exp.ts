@@ -143,7 +143,7 @@ export interface ExpTrack {
   lastMsg: number;
   lost: boolean;
   best: number;
-  /** Rate snapshots, one a minute, for the owner's graph; null marks a death. */
+  /** Rate snapshots, one every 30 s, for the owner's graph; null marks a death. */
   spark: Array<number | null>;
   sparkAt: number;
   levelUpAt: number | null;
@@ -152,7 +152,15 @@ export interface ExpTrack {
   why?: string;
 }
 
+/** "Best 10 min" is the best rate over any 10 minutes. */
 export const EXP_WINDOW_MS = 10 * 60_000;
+/** The steady rate weighs recent EXP most: EXP from 3 minutes ago counts about a third as much. */
+export const EXP_STEADY_TAU_MS = 3 * 60_000;
+/** "now": EXP over the last 2 minutes. */
+export const EXP_NOW_MS = 2 * 60_000;
+/** No EXP for this long while sharing: the row says so (AFK, stuck, dead). */
+export const EXP_QUIET_MS = 3 * 60_000;
+export const SPARK_STEP_MS = 30_000;
 export const EXP_PAUSE_MS = 60_000;
 const HIST_KEEP_MS = 30 * 60_000;
 
@@ -269,22 +277,47 @@ function push(t: ExpTrack, now: number, gained: number) {
   t.g += gained;
   t.hist.push({ at: now, g: t.g });
   while (t.hist.length > 2 && t.hist[1].at < now - HIST_KEEP_MS) t.hist.shift();
+  const r10 = windowRate(t, now, EXP_WINDOW_MS);
+  if (r10 !== null && now - (t.first?.at ?? now) >= EXP_WINDOW_MS) t.best = Math.max(t.best, r10);
   const r = expRate(t, now);
-  if (r !== null && now - (t.first?.at ?? now) >= EXP_WINDOW_MS) t.best = Math.max(t.best, r);
-  while (now - t.sparkAt >= 60_000) {
-    t.sparkAt += 60_000;
+  while (now - t.sparkAt >= SPARK_STEP_MS) {
+    t.sparkAt += SPARK_STEP_MS;
     t.spark.push(r === null ? 0 : Math.round(r));
-    if (t.spark.length > 90) t.spark.shift();
+    if (t.spark.length > 180) t.spark.shift();
   }
 }
 
-/** EXP per hour over the last 10 minutes (or since the start, after the first minute). */
-export function expRate(t: ExpTrack, now: number): number | null {
+/** EXP per hour over the last `ms` (or since the start, after the first minute). */
+export function windowRate(t: ExpTrack, now: number, ms: number): number | null {
   if (!t.hist.length || !t.first || now - t.first.at < 60_000) return null;
-  const from = now - EXP_WINDOW_MS;
+  const from = now - ms;
   let base = t.hist[0];
   for (const p of t.hist) { if (p.at <= from) base = p; else break; }
   return ((t.g - base.g) / Math.max(now - base.at, 1)) * 3_600_000;
+}
+
+/**
+ * The steady EXP per hour: every gain counts, recent ones most (weight e^(−age/3 min)). It's
+ * nearly as smooth as a 10-minute average but shows a stop or a better spot in 2–3 minutes.
+ * Early in a session it's scaled up for the short time there's been.
+ */
+export function expRate(t: ExpTrack, now: number): number | null {
+  if (!t.hist.length || !t.first || now - t.first.at < 60_000) return null;
+  let sum = 0;
+  for (let i = t.hist.length - 1; i > 0; i--) {
+    const d = t.hist[i].g - t.hist[i - 1].g;
+    const age = now - (t.hist[i].at + t.hist[i - 1].at) / 2; // earned over the gap between readings
+    if (age > EXP_STEADY_TAU_MS * 10) break;
+    if (d > 0) sum += d * Math.exp(-age / EXP_STEADY_TAU_MS);
+  }
+  const span = 1 - Math.exp(-(now - t.first.at) / EXP_STEADY_TAU_MS);
+  return (sum / EXP_STEADY_TAU_MS / Math.max(span, 1e-6)) * 3_600_000;
+}
+
+/** When EXP last went up (or the session started). */
+function lastGainAt(t: ExpTrack): number {
+  for (let i = t.hist.length - 1; i > 0; i--) if (t.hist[i].g > t.hist[i - 1].g) return t.hist[i].at;
+  return t.first?.at ?? 0;
 }
 
 /** What the party sees on a row. */
@@ -296,6 +329,10 @@ export interface ExpView {
   rate: number | null;
   /** Minutes to the next level at this rate. */
   eta: number | null;
+  /** EXP per hour over the last 2 minutes (jumpier; null while measuring). */
+  now?: number | null;
+  /** Minutes since EXP last went up, once it's been 3 or more while sharing. */
+  quiet?: number;
   st: 'live' | 'paused' | 'lost';
   up?: number;
   died?: { at: number; lostPct: number };
@@ -315,11 +352,15 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
     eta: rate && rate > 0 ? Math.ceil((left / rate) * 60) : null,
     st: t.lost ? 'lost' : now - t.lastMsg > EXP_PAUSE_MS ? 'paused' : 'live',
   };
+  const rn = windowRate(t, now, EXP_NOW_MS);
+  if (rn !== null) v.now = Math.round(rn);
+  const still = now - lastGainAt(t);
+  if (v.st === 'live' && still >= EXP_QUIET_MS) v.quiet = Math.floor(still / 60_000);
   if (t.levelUpAt && now - t.levelUpAt < 10 * 60_000) v.up = t.levelUpAt;
   if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
   if (owner) {
     const ms = (c.at ?? now) - (t.first?.at ?? now);
-    v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-60), avg: ms >= 120_000 ? Math.round((t.g / ms) * 3_600_000) : null };
+    v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-120), avg: ms >= 120_000 ? Math.round((t.g / ms) * 3_600_000) : null };
   }
   return v;
 }

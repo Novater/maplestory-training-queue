@@ -230,7 +230,7 @@ describe('EXP/hr across a level-up', () => {
       const r = sim(start, rate, lvText, showNum);
       expect(r.levelled).toBe(true);
       expect(r.wrongLv).toBeLessThanOrEqual(1); // one reading while a level-up is confirmed
-      expect(r.worst).toBeLessThan(0.05);
+      expect(r.worst).toBeLessThan(0.07); // the steady rate looks back ~3 min, so %-only steps wobble it a little more
     });
   }
 });
@@ -252,5 +252,45 @@ describe('a jump forward after missed readings', () => {
     expect(v.lv).toBe(73);
     expect(v.me!.since).toBe(since);
     expect(v.rate!).toBeLessThan(400_000);
+  });
+});
+
+describe('the steady rate and "now"', () => {
+  const T = expToNext(72);
+  const read = (exp: number) => ({ lv: ['72'], exp: [String(exp)], pct: [`${Math.floor((exp * 10000) / T / 100)}.${String(Math.floor((exp * 10000) / T) % 100).padStart(2, '0')}%`] });
+  // Kill waves: 3 kills in the first 3 s of every 8 s, ~270k/hr. AFK from 30 to 36 min.
+  function run(untilS: number) {
+    const t = newTrack(0);
+    let exp = 100_000;
+    for (let s = 0; s <= untilS; s += 2) {
+      const m = s / 60;
+      if (!(m >= 30 && m < 36) && s % 8 < 4) exp += 300;
+      trackRead(t, read(exp), s * 1000);
+    }
+    return t;
+  }
+  it('reads about right when training steadily', () => {
+    const t = run(25 * 60);
+    const v = expView(t, 25 * 60_000, true)!;
+    expect(Math.abs(v.rate! - 270_000) / 270_000).toBeLessThan(0.06);
+    expect(Math.abs(v.now! - 270_000) / 270_000).toBeLessThan(0.1);
+    expect(v.quiet).toBeUndefined();
+  });
+  it('shows a stop within 3 minutes, and flags it', () => {
+    const t = run(33 * 60);
+    const v = expView(t, 33 * 60_000, true)!;
+    expect(v.now).toBe(0);
+    expect(v.rate!).toBeLessThan(270_000 * 0.4); // a 10-minute average would still say ~190k
+    expect(v.quiet).toBe(3);
+  });
+  it('recovers within a few minutes of training again', () => {
+    const t = run(40 * 60);
+    const v = expView(t, 40 * 60_000, true)!;
+    expect(v.rate!).toBeGreaterThan(270_000 * 0.7);
+    expect(v.quiet).toBeUndefined();
+  });
+  it('keeps a graph point every 30 s', () => {
+    const t = run(20 * 60);
+    expect(expView(t, 20 * 60_000, true)!.me!.spark.length).toBeGreaterThanOrEqual(39);
   });
 });
