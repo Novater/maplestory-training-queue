@@ -239,11 +239,11 @@ export function MyExp({ eid }: { eid: string }) {
       {st === 'lost' && <ExpReport />}
       {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
       <button class="xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="xm__rate"><NowPill r={r} />{r.rate === null ? 'measuring…' : fmtRate(r.rate)}</span></span>
-        {r.me && <ExpGraph pts={r.me.spark} h={34} avg={r.me.avg} />}
+        <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="xm__rate">{r.rate === null ? 'measuring…' : fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span></span>
+        {r.me && <ExpGraph pts={r.me.spark} h={40} avg={r.me.avg} nowDot />}
+        <StatTiles r={r} />
         {r.quiet ? <span class="xm__sub"><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
-        <span class="xm__sub"><span>{r.me && (r.me.avg || r.me.best) ? [r.me.avg ? `avg ${fmtExp(r.me.avg)}` : '', r.me.best ? `peak ${fmtExp(r.me.best)}` : ''].filter(Boolean).join(' · ') : 'avg and peak after a few minutes'}</span><span>{r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span></span>
-        <span class="xm__more">{open ? 'Hide session ▴' : 'Your session ▾'}</span>
+        <span class="xm__foot">{r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<span class="xm__more">{open ? 'Hide session ▴' : 'Your session ▾'}</span></span>
       </button>
       {open && <Session r={r} />}
     </>
@@ -277,7 +277,7 @@ function Session({ r }: { r: ExpView }) {
 
 /** EXP/hr per minute as a small area graph. Gaps are deaths; the dashed line is the average; the
  *  gold dot is the best minute. Stretches to its box's width. */
-export function ExpGraph({ pts, h, avg, marks = true, grid = false }: { pts: Array<number | null>; h: number; avg?: number | null; marks?: boolean; grid?: boolean }) {
+export function ExpGraph({ pts, h, avg, marks = true, grid = false, nowDot = false }: { pts: Array<number | null>; h: number; avg?: number | null; marks?: boolean; grid?: boolean; nowDot?: boolean }) {
   if (pts.length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
   const w = 300;
   const vals = pts.map((v) => v ?? 0);
@@ -302,7 +302,22 @@ export function ExpGraph({ pts, h, avg, marks = true, grid = false }: { pts: Arr
       {lines.map((g) => <span class="xgraph__g" style={{ top: `${(y(g) / h) * 100}%` }}>{fmtExp(g)}</span>)}
       {marks && vals[top] > 0 && <i class="xgraph__peak" style={{ left: `${xp(top)}%`, top: `${(y(vals[top]) / h) * 100}%` }} title={`Best minute: ${fmtRate(vals[top])}`} />}
       {marks && pts.map((v, i) => (v === null ? <i class="xgraph__died" style={{ left: `${xp(i)}%` }} title="Died here" /> : null))}
+      {nowDot && pts[pts.length - 1] !== null && <i class="xgraph__now" style={{ left: '100%', top: `${(y(vals[vals.length - 1]) / h) * 100}%` }} />}
     </div>
+  );
+}
+
+/** Now, average and peak as three small tiles, keyed to the graph's marks. */
+function StatTiles({ r, small }: { r: ExpView; small?: boolean }) {
+  const m = r.me;
+  const live = r.st === 'live';
+  const nowTxt = !live ? '—' : r.now == null ? '…' : fmtExp(r.now);
+  return (
+    <span class={`tiles${small ? ' tiles--sm' : ''}`}>
+      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last 2 minutes"><span class="tile__k"><i class="sw sw--now" />now</span><b>{nowTxt}</b></span>
+      <span class="tile" title="EXP/hr over the whole session"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? fmtExp(m.avg) : '…'}</b></span>
+      <span class="tile" title="Best 10 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? fmtExp(m.best) : '…'}</b></span>
+    </span>
   );
 }
 
@@ -313,11 +328,14 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
   const m = r.me;
   return (
     <div class="mini-xp" title="Your EXP, read from your game">
-      {m && m.spark.length >= 2 && <div class="mini-xp__g"><ExpGraph pts={m.spark} h={22} marks={false} /></div>}
-      <div class="mini-xp__t">
-        <span><span class="lvb">{`Lv ${r.lv}`}</span><b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span>
-        {r.quiet ? <span class="mini-xp__s"><span class="xp__quiet">{`now 0 · no EXP for ${r.quiet}m`}</span></span>
-          : (r.now != null || m?.avg || m?.best) ? <span class="mini-xp__s">{[r.now != null && r.st === 'live' ? `now ${fmtExp(r.now)}` : '', m?.avg ? `avg ${fmtExp(m.avg)}` : '', m?.best ? `peak ${fmtExp(m.best)}` : ''].filter(Boolean).join(' · ')}</span> : null}
+      <div class="mini-xp__top">
+        <span class="lvb">{`Lv ${r.lv}`}</span>
+        <b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
+        {r.quiet ? <span class="xp__quiet mini-xp__q">{`no EXP for ${r.quiet}m`}</span> : null}
+      </div>
+      <div class="mini-xp__row">
+        {m && m.spark.length >= 2 && <div class="mini-xp__g"><ExpGraph pts={m.spark} h={30} avg={m.avg} marks nowDot /></div>}
+        <StatTiles r={r} small />
       </div>
     </div>
   );

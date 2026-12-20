@@ -359,3 +359,29 @@ body.phone .r__k { width: 82px; }
 .xp__quiet { color: #a52b25; font-weight: 700; }
 .r:has(.xg--quiet) { background: #eef0f3; }
 .r:has(.xg--quiet) > .r__k { background: $gy; border-color: #6f7b8c; color: #fff; }
+
+// Now / average / peak tiles (keyed to the graph: green dot, blue dashed line, gold dot).
+.tiles { display: flex; gap: 3px; min-width: 0; }
+.tile { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 4px 6px 5px; background: #fff; border: 1px solid $cell-line; border-radius: 2px; }
+.tile b { font: 800 14px/16px Inter, sans-serif; font-variant-numeric: tabular-nums; color: $ink; white-space: nowrap; }
+.tile__k { display: flex; align-items: center; gap: 4px; font: 700 9px/11px Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: $ink2; white-space: nowrap; }
+.tile--dn b { color: #a52b25; }
+.tiles--sm .tile { padding: 2px 5px 3px; }
+.tiles--sm .tile b { font-size: 12px; line-height: 14px; }
+.tiles--sm .tile__k { font-size: 8.5px; }
+.sw { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.sw--now { background: #7fb236; }
+.sw--avg { width: 10px; height: 0; border-radius: 0; border-top: 2px dashed $bl; }
+.sw--pk { background: $yl; border: 1px solid #7a5200; box-sizing: border-box; }
+.xgraph__now { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #7fb236; border: 1px solid #fff; box-sizing: border-box; }
+.xm__foot { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; font-size: 10.5px; color: $link; }
+.xm__foot .xm__more { align-self: auto; }
+
+// Collapsed: level and rate, then graph and tiles side by side.
+.mini-xp { flex-direction: column; align-items: stretch; gap: 3px; }
+.mini-xp__top { display: flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap; }
+.mini-xp__top .lvb { background: $pk; margin: 0; }
+.mini-xp__q { margin-left: auto; font-size: 10px; }
+.mini-xp__row { display: flex; align-items: center; gap: 6px; }
+.mini-xp__g { flex: 0 0 70px; }
+.mini-xp__row .tiles { flex: 1; }
