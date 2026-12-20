@@ -91,7 +91,8 @@ const ignInUse = (s: QueueState, ign: string) =>
 export const freeSlots = (s: QueueState): Slot[] => sortedSlots(s).filter((sl) => !slotHolder(s, sl.id));
 
 /** A spot's type, from its name: "Octo spot 2" → "Octo", "Duskmander 3" → "Duskmander". */
-export const spotType = (tag: string): string => tag.replace(/\s*(spot)?\s*#?\d+\s*$/i, '').trim() || tag.trim();
+// Unnamed spots ("Spot 1", "Spot 2"…) are all one kind: "Spot".
+export const spotType = (tag: string): string => tag.replace(/\s*(spot)?\s*#?\d+\s*$/i, '').trim() || (/^\s*spot\b/i.test(tag) ? 'Spot' : tag.trim());
 
 /** The spot types in this queue, in spot order. */
 export const spotTypes = (s: QueueState): string[] => [...new Set(sortedSlots(s).map((x) => spotType(x.tag)))];

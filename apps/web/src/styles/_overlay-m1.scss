@@ -282,3 +282,13 @@ body.phone .r__k { width: 82px; }
 // Your own row keeps its pink chip after a level-up (the ▲ on the EXP line is enough).
 .r:has(.xg--up) > .r__k::after { content: none; }
 .r.r--me:has(.xg--up) > .r__k { background: $pk; border-color: #a8325f; color: #fff; }
+
+// Spot chips are just the number (or ★ for a leader); a named spot shows its name by the player.
+.r__k.r__k--n { width: 24px; padding: 5px 0; text-align: center; font-size: 11px; letter-spacing: 0; text-overflow: clip; }
+.spot-name { flex: none; margin-left: 6px; padding: 0 5px; border-radius: 2px; background: #e3ecf8; color: #2b5a92; border: 1px solid #a9c2e3; font-size: 9.5px; font-weight: 700; line-height: 14px; letter-spacing: 0.03em; text-transform: uppercase; }
+.r__name .okb + .spot-name { margin-left: 0; margin-right: 6px; }
+
+// Leader: hide the controls for a while (the players' view of the board).
+.sec-btn { border: 1px solid #7d8ea6; border-radius: 3px; background: linear-gradient(#fff, #dfe6ee); color: #2b3a52; font: 700 9.5px/14px Inter, sans-serif; padding: 0 6px; cursor: pointer; }
+.sec-btn:hover { color: #1f5fa8; border-color: $blue; }
+.quiet-bar { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; background: #fdf3cf; border: 1px solid #e2c25a; border-radius: 2px; font-size: 11px; font-weight: 600; color: #6b4a00; }

@@ -31,7 +31,7 @@ await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const A = await ov(AC, 'NextLead', 'Dewdrop');
 await A.getByLabel('Search map, channel or leader').fill('7');
 const r = A.locator('.r', { hasText: 'Ch 7' }).first();
-await r.getByRole('button', { name: /^Join/ }).click();
+await r.getByRole('button', { name: 'More ways to join' }).click(); // unnamed spots: Join is one tap, so leader is under ⋯
 await A.getByRole('button', { name: 'As leader', exact: true }).click();
 await A.waitForTimeout(1200);
 check(/waiting to lead/.test(await A.locator('body').innerText()), 'the player sees they are waiting to lead');

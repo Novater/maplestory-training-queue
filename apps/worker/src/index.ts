@@ -203,11 +203,13 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   if (path === '/api/queues' && req.method === 'POST') {
     const profile = profileOf(me);
     if (!profile) return errorJson(400, 'no_profile');
-    const b = await body<{ mapId: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean }>(req);
+    const b = await body<{ mapId: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean; namedSpots?: boolean }>(req);
     const channel = Math.floor(Number(b?.channel));
     if (!(channel >= 1 && channel <= LIMITS.channelMax)) return errorJson(400, 'bad_channel');
-    const map = (await mapList(env)).find((m) => m.id === b?.mapId);
-    if (!map) return errorJson(400, 'bad_map');
+    const preset = (await mapList(env)).find((m) => m.id === b?.mapId);
+    if (!preset) return errorJson(400, 'bad_map');
+    // Spots are unnamed (Spot 1, Spot 2…) unless the leader asks for the map's spot names.
+    const map = b?.namedSpots ? preset : { ...preset, slots: preset.slots.map((_, i) => ({ tag: `Spot ${i + 1}` })) };
     const leads = await env.DB.prepare("SELECT id FROM queues WHERE leader_id = ? AND status != 'closed'").bind(me.id).first<{ id: string }>();
     if (leads) return errorJson(409, 'already_leading', { queueId: leads.id });
     const inQueue = await env.DB.prepare("SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed'").bind(me.id).first<{ id: string }>();

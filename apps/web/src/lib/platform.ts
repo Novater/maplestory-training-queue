@@ -14,7 +14,7 @@ export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
 export const isTauri = !!tauri;
 
 const SETTINGS_KEY = 'tq.settings';
-export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; /** Folded down to a one-line bar. */ collapsed?: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean; /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean }
+export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; /** Folded down to a one-line bar. */ collapsed?: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean; /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean; /** A leader's controls hidden for now (they see the players' view). */ leadQuiet?: boolean }
 
 /** v2: the overlay opens in the expanded view; a compact choice saved since then is kept. */
 export function loadSettings(): LocalSettings {

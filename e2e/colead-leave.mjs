@@ -29,7 +29,7 @@ await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const A = await ov(AC, 'Coleo');
 await A.getByLabel('Search map, channel or leader').fill('7');
-await A.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
+await A.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: 'More ways to join' }).first().click(); // unnamed spots: leader is under ⋯
 await A.getByRole('button', { name: 'As leader', exact: true }).click();
 await L.waitForTimeout(1500);
 await L.locator('.list-row', { hasText: 'Coleo' }).first().getByRole('button', { name: 'Bring in' }).click();

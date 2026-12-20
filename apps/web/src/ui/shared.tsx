@@ -16,6 +16,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const [note, setNote] = useState('');
   const [mine, setMine] = useState<'spot' | 'nospot' | 'out'>('spot');
   const [autoNew, setAutoNew] = useState(true);
+  const [named, setNamed] = useState(false);
   const [busy, setBusy] = useState(false);
   const ch = Number(channel);
   const chOk = Number.isInteger(ch) && ch >= 1 && ch <= LIMITS.channelMax;
@@ -24,7 +25,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const submit = async () => {
     if (!chOk || !mapId) return;
     setBusy(true);
-    const id = await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out', autoNew);
+    const id = await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out', autoNew, named);
     setBusy(false);
     if (id) onCreated(id);
   };
@@ -40,7 +41,8 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
       </>}
     >
       <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />
-      {map && <p class="small muted">Party spots from the preset: {map.slots.map((s) => s.tag).join(' · ')}. You can change them after opening.</p>}
+      {map && <p class="small muted">{`${map.slots.length} party spots. You can add or remove spots after opening.`}</p>}
+      {map && map.slots.some((s) => !/^spot\s*#?\d+$/i.test(s.tag.trim())) && <label class="radio-row"><input type="checkbox" checked={named} onChange={() => setNamed(!named)} /><span><span style={{ display: 'block' }}>Name the spots</span><span class="small muted">{`${map.slots.map((s) => s.tag).join(' · ')}. Players can then queue for a kind of spot.`}</span></span></label>}
       <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
       {dupe && <p class="field__error">{dupe.leaderIgn} already has an open queue for this map on Ch {ch}.</p>}
       <div role="radiogroup" aria-label="Your place in the party">

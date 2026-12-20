@@ -2,7 +2,7 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, LIMITS, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, LIMITS, memberView, spotType, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -74,13 +74,22 @@ const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 
 /** A row's label chip (pink: you, blue: party, lime: open, yellow: your turn or leaders, grey: off, red: problem). */
 function K({ c, children, title }: { c: 'pk' | 'bl' | 'gr' | 'yl' | 'gy' | 'rd'; children: preact.ComponentChildren; title?: string }) {
-  // A spot's chip drops the word "spot" ("Octo 2"); screen readers still hear the full name.
-  if (typeof children === 'string' && / spot\b/i.test(children)) {
-    // Long names shorten to their first four letters ("Duskmander spot 1" → "Dusk 1").
-    const short = children.replace(/ spot\b/i, '').replace(/^(\S{4})\S{3,}/, '$1');
-    return <span class={`r__k k--${c}`} title={title ?? children}><span aria-hidden="true">{short}</span><span class="sr">{children}</span></span>;
-  }
   return <span class={`r__k k--${c}`} title={title}>{children}</span>;
+}
+
+/** "Spot 3" is a spot nobody named. */
+const plainTag = (tag: string) => /^spot\s*#?\d+$/i.test(tag.trim());
+/** A spot's chip: just its number. Screen readers hear the spot's full name. */
+function SpotK({ c, tag, n, title }: { c: 'pk' | 'bl' | 'gr' | 'yl' | 'gy' | 'rd'; tag: string; n: number; title?: string }) {
+  return <span class={`r__k r__k--n k--${c}`} title={title ?? tag}><span aria-hidden="true">{n}</span><span class="sr">{tag}</span></span>;
+}
+/** A named spot's name ("Octo"), next to who's in it. Unnamed spots show nothing. */
+function SpotName({ tag }: { tag: string }) {
+  return plainTag(tag) ? null : <span class="spot-name">{spotType(tag)}</span>;
+}
+/** A leader's chip: a star. */
+function LeadK({ c, role }: { c: 'pk' | 'yl'; role: string }) {
+  return <span class={`r__k r__k--n k--${c}`} title={role}><span aria-hidden="true">★</span><span class="sr">{role}</span></span>;
 }
 
 type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add'; replace?: Entry } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
@@ -178,7 +187,7 @@ export function Overlay() {
       {!mini && !isTauri && !inPip && !phone && m && hostWin.value === window && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body">
-        {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} />}
+        {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
       </div>
       {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
         : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag">Queue</span>}</div>
@@ -234,7 +243,7 @@ function Stale() {
   return <div class="ov__stale" role="status">May be out of date · reconnecting…</div>;
 }
 
-function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded: boolean; setDlg: (d: Dlg) => void }) {
+function Body({ m, expanded, setDlg, quiet, setQuiet }: { m: MeInfo | null | undefined; expanded: boolean; setDlg: (d: Dlg) => void; quiet: boolean; setQuiet: (q: boolean) => void }) {
   if (m === undefined) return <p class="muted">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</p>;
   if (m === null) return <OverlaySignIn />;
   if (choosing.value && accounts.value.length > 1) return <AccountPicker overlay />;
@@ -254,7 +263,7 @@ function Body({ m, expanded, setDlg }: { m: MeInfo | null | undefined; expanded:
           <button class="b b--acc" type="button" onClick={() => { closeQueue(); if (me.value) me.value = { ...me.value, currentQueueId: null }; }}>Find or start another queue</button>
         </div>
       ) : v.role === 'leader' ? (
-        <LeaderPanel s={v.state} subscribers={v.subscribers} expanded={expanded} setDlg={setDlg} />
+        quiet ? <LeaderQuiet s={v.state} onShow={() => setQuiet(false)} /> : <LeaderPanel s={v.state} subscribers={v.subscribers} expanded={expanded} setDlg={setDlg} onHide={() => setQuiet(true)} />
       ) : (
         <MemberPanel v={v.state} expanded={expanded} />
       )}
@@ -659,22 +668,22 @@ function PartyList({ v }: { v: MemberView }) {
       {b.leaders.length > 0 && <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>run the queue</span></div>}
       {b.leaders.map((l) => (
         <div class={`r r--leader${l.spot ? ' r--leader-spot' : ''}${l.me ? ' r--me' : ''}`}>
-          <K c={l.me ? 'pk' : 'yl'}>{l.role === 'leader' ? 'Leader' : 'Co-lead'}</K>
+          <LeadK c={l.me ? 'pk' : 'yl'} role={l.role === 'leader' ? 'Leader' : 'Co-leader'} />
           <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : ''}</div><div class="r__meta">{l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpGauge eid={l.eid} gz={l.me ? undefined : l.ign} />}</div>
         </div>
       ))}
       <div class="ov__sec"><span>Party</span><span><PartyRate eids={[...b.slots.map((x) => x.who?.eid), ...b.leaders.filter((l) => !l.spot).map((l) => l.eid)]} />{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
-      {b.slots.map((sl) => {
+      {b.slots.map((sl, si) => {
         const w = sl.who;
         if (!w) return (
-          <div class="r r--open-spot"><K c="gr">{sl.tag}</K><div class="r__main"><div class="r__name"><span class="okb">OPEN</span>{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}</div>{sl.guild && <div class="r__meta">{`${sl.guild} called first`}</div>}</div></div>
+          <div class="r r--open-spot"><SpotK c="gr" tag={sl.tag} n={si + 1} /><div class="r__main"><div class="r__name"><span class="okb">OPEN</span><SpotName tag={sl.tag} />{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}</div>{sl.guild && <div class="r__meta">{`${sl.guild} called first`}</div>}</div></div>
         );
         const t = w.since ? now - w.since : 0;
         return (
           <div class={`r${w.me ? ' r--me' : ''}`}>
-            <K c={w.me ? 'pk' : w.state === 'called' ? 'yl' : 'bl'}>{sl.tag}</K>
+            <SpotK c={w.me ? 'pk' : w.state === 'called' ? 'yl' : 'bl'} tag={sl.tag} n={si + 1} />
             <div class="r__main">
-              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}</div>
+              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : ''}<SpotName tag={sl.tag} /></div>
               {(sl.guild || w.covering || w.leader || w.colead || w.fill || w.guild) && <div class="r__meta">{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{[w.covering ? `covering for ${w.covering.forIgn} (away)` : '', w.leader ? 'leader' : w.colead ? 'co-leader' : '', w.fill ? 'fill' : '', w.guild ?? ''].filter(Boolean).join(' · ')}</div>}
               <ExpGauge eid={w.eid} gz={w.me ? undefined : w.ign} />
             </div>
@@ -701,7 +710,7 @@ function PartyList({ v }: { v: MemberView }) {
 
 // ---------- leader (O3) ----------
 
-function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subscribers: number; expanded: boolean; setDlg: (d: Dlg) => void }) {
+function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueState; subscribers: number; expanded: boolean; setDlg: (d: Dlg) => void; onHide: () => void }) {
   const slots = sortedSlots(s);
   const line = waitingLine(s);
   const party = seatedEntries(s).length;
@@ -752,13 +761,13 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
   }
   return (
     <>
-      <div class="ov__sec ov__sec--leaders"><span>Leaders</span><span>run the queue</span></div>
+      <div class="ov__sec ov__sec--leaders"><span>Leaders</span><button class="sec-btn" type="button" title="See the overlay the way players do. Calls, auto-call and auto-seat keep working." onClick={onHide}>Hide leader controls</button></div>
       {allLeaders(s).map((l) => {
         const you = l.userId === me.value?.userId;
         const spot = l.entry?.slotId ? s.slots[l.entry.slotId]?.tag : null;
         return (
           <div class={`r r--leader${spot ? ' r--leader-spot' : ''}`} key={l.userId}>
-            <K c={you ? 'pk' : 'yl'}>{l.role === 'Co-leader' ? 'Co-lead' : l.role}</K>
+            <LeadK c={you ? 'pk' : 'yl'} role={l.role} />
             <div class="r__main"><div class="r__name">{!spot && <LvBadge eid={l.entry?.id} />}{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div>{!spot && <ExpGauge eid={l.entry?.id} gz={you ? undefined : l.ign} />}</div>
             {spot ? null : l.entry && <TakeSpot s={s} compact userId={l.userId} />}
             {l.entry
@@ -786,8 +795,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           return (
             <Fragment key={sl.id}>
             <div {...dropProps(sl.id, null, null)} class={`${dropProps(sl.id, null, null).class} r--free`}>
-              <K c="gr">{sl.tag}</K>
-              <div class="r__main"><div class="r__name"><span class="okb">OPEN</span>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{meta}</div></div>
+              <SpotK c="gr" tag={sl.tag} n={sl.idx + 1} />
+              <div class="r__main"><div class="r__name"><span class="okb">OPEN</span><SpotName tag={sl.tag} />{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}</div><div class="r__meta">{meta}</div></div>
               {pinging ? <button class="b b--out" type="button" onClick={() => act({ a: 'cancel_ping' })}>Cancel</button>
                 : next ? <button class="b b--acc call-btn" type="button" title={`Call ${next.ign} to ${sl.tag} (copies their name to whisper)`} onClick={() => callNextAndCopy(sl.id)}><span class="ellipsis">Call {next.ign}</span></button>
                 : <button class="b b--you" type="button" onClick={() => setDlg({ k: 'ping', slotId: sl.id })}>Ping for fill{free[0]?.id === sl.id && <Key k="P" />}</button>}
@@ -807,8 +816,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           return (
             <div key={sl.id} {...dropProps(sl.id, h.id, h.state)} draggable title="Drag onto another spot to move or swap"
               onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
-              <K c="gy">{sl.tag}</K>
-              <div class="r__main"><div class="r__name">{h.ign}</div><div class="r__meta">not from the queue</div></div>
+              <SpotK c="gy" tag={sl.tag} n={sl.idx + 1} />
+              <div class="r__main"><div class="r__name">{h.ign}<SpotName tag={sl.tag} /></div><div class="r__meta">not from the queue</div></div>
               <button class="ib" type="button" aria-label={`Free ${sl.tag}`} title="Free this spot" onClick={() => act({ a: 'remove_from_party', entryId: h.id, reason: 'done' })}><Icon name="close" small /></button>
             </div>
           );
@@ -827,8 +836,8 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
           <div {...dropProps(sl.id, h.id, h.state)} class={`${dropProps(sl.id, h.id, h.state).class}${open ? ' r--open' : ''}${due ? ' r--due' : ''}`}
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
-            <K c={isMe ? 'pk' : due ? 'yl' : h.covering || h.fill ? 'gy' : 'bl'} title={due ? 'Their planned time is up' : undefined}>{sl.tag}</K>
-            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}</div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild) && <div class="r__meta">{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
+            <SpotK c={isMe ? 'pk' : due ? 'yl' : h.covering || h.fill ? 'gy' : 'bl'} tag={sl.tag} n={sl.idx + 1} title={due ? `${sl.tag}: their planned time is up` : undefined} />
+            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}<SpotName tag={sl.tag} /></div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild) && <div class="r__meta">{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
@@ -927,6 +936,23 @@ function LeaderPanel({ s, subscribers, expanded, setDlg }: { s: QueueState; subs
 }
 
 
+/** A leader who hid the controls: the players' view of the board, plus anyone called (to seat). */
+function LeaderQuiet({ s, onShow }: { s: QueueState; onShow: () => void }) {
+  useTick(true, 5_000);
+  const now = serverNow();
+  const uid = me.value?.userId ?? '';
+  const mv = memberView(s, { userId: uid, now, ign: null, watchParty: false, isSubscriber: false });
+  const mine = entryOfUser(s, uid);
+  return (
+    <>
+      <div class="quiet-bar"><span class="grow">Leader controls hidden</span><button class="b b--mini" type="button" onClick={onShow}>Show leader controls</button></div>
+      {calledEntries(s).map((e) => <CalledRow key={e.id} e={e} s={s} now={now} />)}
+      {mine?.state === 'party' && <MyExp eid={mine.id} />}
+      <PartyList v={mv} />
+    </>
+  );
+}
+
 /** Leader: make the party bigger or smaller. Only empty spots can go, so it never drops below
  *  the number of people already in it. */
 function PartySize({ s }: { s: QueueState }) {
@@ -938,7 +964,9 @@ function PartySize({ s }: { s: QueueState }) {
   // Remove the last empty spot (one without a fill ping out, if possible).
   const shrink = () => {
     const pick = [...empty].reverse().find((x) => s.ping?.slotId !== x.id) ?? empty[empty.length - 1];
-    if (pick) send(slots.filter((x) => x.id !== pick.id));
+    if (!pick) return;
+    const left = slots.filter((x) => x.id !== pick.id);
+    send(left.every((x) => plainTag(x.tag)) ? left.map((x, i) => ({ ...x, tag: `Spot ${i + 1}` })) : left);
   };
   const canShrink = slots.length > 1 && empty.length > 0;
   return (

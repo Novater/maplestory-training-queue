@@ -25,6 +25,7 @@ const L = await ov(LC, 'TofuDew', 900);
 await L.getByRole('button', { name: 'New queue' }).click();
 await L.locator('.dlg select').nth(1).selectOption('7');
 await L.getByLabel(/Call players automatically/).uncheck();
+await L.getByLabel(/Name the spots/).check(); // this test uses the map's spot names (Octo, Duskmander)
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const join = async (P, want) => {
