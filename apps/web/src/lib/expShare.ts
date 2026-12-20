@@ -146,3 +146,17 @@ effect(() => {
   const e = v.role === 'leader' ? entryOfUser(v.state, uid) : v.state.me;
   if (!e || e.state !== 'party') endExpShare();
 });
+
+/** "Save this picture": the exact strip the reader got, full size, as a file on this computer. */
+export function saveExpPicture() {
+  const c = canvas;
+  if (!c) return;
+  c.toBlob((b) => {
+    if (!b) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = `exp-bar-${c.width}x${c.height}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, 'image/png');
+}

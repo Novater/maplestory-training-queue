@@ -46,6 +46,17 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
     expect(resolveRead(readBar(img, r.spot)!.read)).toEqual({ lv: 72, exp: 33064, exact: true });
     console.log('whole window', ms.toFixed(0), 'ms; from the spot', (performance.now() - t1).toFixed(1), 'ms');
   });
+  // Windows display scaling (or Chrome shrinking a big window) hands the overlay a smaller,
+  // blurrier copy of the game. The server must still get Lv 72 · 33,064 from it.
+  for (const [n, exact] of [['full_2129', true], ['full_1920', true], ['full_1703', true], ['full_1600', true], ['full_1280', false]] as const) {
+    it(`the whole window shrunk to ${n.slice(5)} wide still gives Lv 72 · 1.44%${exact ? ' · 33,064' : ''}`, () => {
+      const r = readBar(load(n))!;
+      const got = resolveRead(r.read)!;
+      expect(got.lv).toBe(72);
+      if (exact) expect(got).toEqual({ lv: 72, exp: 33064, exact: true });
+      else expect(Math.floor((got.exp * 10000) / 2295216)).toBe(144);
+    });
+  }
   it('reads again from the spot it found, and is quick', () => {
     const img = load('w1663_lv72');
     const first = readBar(img)!;

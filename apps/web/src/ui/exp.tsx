@@ -6,7 +6,7 @@ import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
 import { learnLevel } from '../lib/expRead';
 import { loadSettings } from '../lib/platform';
-import { canShareScreen, expDiag, expPeek, expPeekOn, expShare, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, expDiag, expPeek, expPeekOn, expShare, saveExpPicture, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -196,6 +196,7 @@ function ExpPeek() {
       {rd ? <p class="small">{`Read: Lv ${rd.lv[0] ?? '?'} · ${rd.exp[0] ?? '(no number)'} · ${rd.pct[0] ?? '?'}%`}</p> : null}
       {rd && expNote.value ? <p class="small">{`Server: ${expNote.value}.`}</p> : null}
       <p class="small muted">The bar should be along the bottom of this picture. If it shows something else, Stop and share the game window itself. This picture stays on your computer.</p>
+      <button class="linkish" type="button" onClick={saveExpPicture} title="Saves the exact picture the reader got, full size, to your computer (to send if it can't read it)">Save this picture</button>
     </div>
   );
 }

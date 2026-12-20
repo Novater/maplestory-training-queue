@@ -272,7 +272,7 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   // Scale from the typical bracket height (one bracket a pixel off mustn't skew it).
   const hs = row.map((st) => st.bot - st.top + 1).sort((a, b) => a - b);
   const mid = hs[Math.floor(hs.length / 2)];
-  const s = mid / NATIVE;
+  let s = mid / NATIVE;
   const same = row.filter((st) => st.bot - st.top + 1 === mid);
   const top = Math.min(...same.map((st) => st.top));
   const bot = top + mid - 1;
@@ -293,6 +293,15 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   const pairs: Array<{ a: Stem; b: Stem }> = [];
   for (let i = 0; i < row.length - 1; i++) if (opens(row[i]) && !opens(row[i + 1])) { pairs.push({ a: row[i], b: row[i + 1] }); i++; }
   if (!pairs.length) { why ||= 'green marks, but no [ ] pairs'; return null; }
+  // A steadier ruler than the bracket height: the HP and MP brackets follow their labels at fixed
+  // places on the bar, 111 game pixels apart. A pixel of blur is <1% there, not 10–15%.
+  // (The EXP bracket moves with the length of the EXP number.)
+  if (pairs.length >= 3) {
+    const [hp, mp] = pairs.slice(-3).map((p) => p.a.x);
+    const s1 = (mp - hp) / 111;
+    if (Math.abs(s1 - s) / s < 0.3) s = s1;
+  }
+  blurry = Math.abs(s - Math.round(s)) > 0.05;
   const y0 = top - s; // one native row above
   const readText = (xa: number, xb: number) => {
     const cols = Math.max(1, Math.round((xb - xa) / s));
