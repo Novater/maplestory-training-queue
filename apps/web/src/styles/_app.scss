@@ -332,3 +332,20 @@ button { font-family: inherit; }
 .claim-ign .b { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 6px; border: 1px solid #c98f12; background: #f0b429; cursor: pointer; }
 .have-code > summary { cursor: pointer; color: #5f6368; margin: 4px 0 8px; }
 .have-code[open] > summary { margin-bottom: 12px; }
+
+// ---------- EXP from the overlay (party rows on the website) ----------
+.lvb { display: inline-block; background: #3a332d; color: #fff; border-radius: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; line-height: 17px; margin-right: 6px; vertical-align: 1px; }
+.xp { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; line-height: 15px; min-width: 0; flex-wrap: wrap; }
+.xp__bar { flex: 1 1 60px; min-width: 50px; height: 6px; background: #e8e2d6; border-radius: 3px; overflow: hidden; }
+.xp__bar i { display: block; height: 100%; background: linear-gradient(90deg, #e0a92a, #f3d36b); transition: width .6s ease; }
+.xp__pct { color: #6b6157; font-weight: 600; font-variant-numeric: tabular-nums; }
+.xp__rate { color: #2e6b1f; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xp__eta { color: #6b6157; font-weight: 500; }
+.xp--off .xp__rate { color: #6b6157; font-weight: 500; }
+.xp--off .xp__bar i { background: #c9c1b1; }
+.xp__died { color: #b3261e; font-weight: 700; white-space: nowrap; }
+.xp__up { color: #a36b00; font-weight: 700; white-space: nowrap; }
+.xp-total { display: inline-block; background: #2e6b1f; color: #fff; border-radius: 4px; padding: 0 6px; font-weight: 700; margin-right: 8px; }
+.party-row { flex-wrap: wrap; }
+.party-row__xp { flex: 1 0 100%; }
+.party-row__xp:empty { display: none; }

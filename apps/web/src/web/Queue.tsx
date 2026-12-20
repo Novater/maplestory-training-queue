@@ -1,6 +1,6 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
-import { earningExp } from '../ui/exp';
+import { earningExp, ExpLine, LvBadge, PartyRate } from '../ui/exp';
 import { calledEntries, entryOfUser, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
@@ -264,7 +264,8 @@ const SlotCard = memo(function SlotCard({ s, slotId, holder, now, onRemove, onPi
         <span class="grow" />
         {!isLeader && <IconButton small icon="person-remove" label={`Remove ${holder.ign} from party`} onClick={() => onRemove(holder)} />}
       </div>
-      <div class="slot__name"><CopyName ign={holder.ign} />{isLeader ? (me.value?.userId === s.leaderId ? ' (you)' : ' (leader)') : <>{holder.userId && isCoLeader(s, holder.userId) && <span class="chip chip--tag" style={{ marginLeft: '6px' }}>Co-leader</span>}<OverlayDot userId={holder.userId} hand /></>}</div>
+      <div class="slot__name"><LvBadge eid={holder.id} /><CopyName ign={holder.ign} />{isLeader ? (me.value?.userId === s.leaderId ? ' (you)' : ' (leader)') : <>{holder.userId && isCoLeader(s, holder.userId) && <span class="chip chip--tag" style={{ marginLeft: '6px' }}>Co-leader</span>}<OverlayDot userId={holder.userId} hand /></>}</div>
+      <ExpLine eid={holder.id} />
       {holder.guild && <div class="slot__meta">{holder.guild}</div>}
       <div class={`slot__note${holder.trainingMin && holder.seatedAt && leftLabel(holder.seatedAt + holder.trainingMin * 60_000, now).late ? ' late' : ''}`}>
         {isLeader ? 'Leader · ' : holder.fill ? 'Filling · ' : ''}In for {inFor}{holder.trainingMin && holder.seatedAt ? ` · ${leftLabel(holder.seatedAt + holder.trainingMin * 60_000, now).text}` : ''}
@@ -488,10 +489,11 @@ export function WhosTraining({ v }: { v: MemberView; openByDefault?: boolean }) 
   return (
     <>
       <section class="card" aria-label="Party">
-        <div class="card__head"><h2>Party</h2><span class="small muted">{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
+        <div class="card__head"><h2>Party</h2><span class="small muted"><PartyRate eids={[...b.slots.map((x) => x.who?.eid), ...b.leaders.filter((l) => !l.spot).map((l) => l.eid)]} />{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
         {b.leaders.map((l) => (
           <div class={`party-row${l.me ? ' party-row--me' : ''}`}>
-            <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{l.ign}{l.me ? ' (you)' : ''}</b><span class="muted"> · {l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.inParty ? 'in the party, no spot' : 'not in the party'}</span></span>
+            <span class="grow ellipsis">{!l.spot && <LvBadge eid={l.eid} />}<b style={{ fontWeight: 500 }}>{l.ign}{l.me ? ' (you)' : ''}</b><span class="muted"> · {l.role === 'leader' ? 'Leader' : 'Co-leader'} · {l.inParty ? 'in the party, no spot' : 'not in the party'}</span></span>
+            {!l.spot && <div class="party-row__xp"><ExpLine eid={l.eid} /></div>}
           </div>
         ))}
         {b.slots.map((sl) => {
@@ -501,8 +503,9 @@ export function WhosTraining({ v }: { v: MemberView; openByDefault?: boolean }) 
               <span class="chip" style={{ flex: 'none' }}>{sl.tag}</span>
               {w ? (
                 <>
-                  <span class="grow ellipsis"><b style={{ fontWeight: 500 }}>{w.ign}{w.me ? ' (you)' : ''}</b><span class="muted">{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</span></span>
+                  <span class="grow ellipsis"><LvBadge eid={w.eid} /><b style={{ fontWeight: 500 }}>{w.ign}{w.me ? ' (you)' : ''}</b><span class="muted">{w.covering ? ` · covering for ${w.covering.forIgn} (away)` : ''}{w.leader ? ' · leader' : w.colead ? ' · co-leader' : ''}{w.fill ? ' · fill' : ''}{w.guild ? ` · ${w.guild}` : ''}</span></span>
                   <span class={`mono${w.trainingMin && w.since && leftLabel(w.since + w.trainingMin * 60_000, now).late ? ' late' : ' muted'}`}>{w.state === 'called' ? 'on the way' : w.covering ? `back by ${clockTime(w.covering.until)}` : w.trainingMin && w.since ? leftLabel(w.since + w.trainingMin * 60_000, now).text : w.since ? duration(now - w.since) : ''}</span>
+                  <div class="party-row__xp"><ExpLine eid={w.eid} /></div>
                 </>
               ) : <span class="grow muted">Open</span>}
             </div>

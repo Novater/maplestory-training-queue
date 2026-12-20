@@ -110,7 +110,7 @@ export function MyExp({ eid }: { eid: string }) {
         <p class="small">The overlay reads the EXP number off your game and shows your EXP/hr to the party.</p>
         {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
         <button class="b b--acc" type="button" onClick={() => { void startExpShare(); }}>Share my EXP</button>
-        <p class="small muted">🔒 Nobody sees your screen. The overlay only shares your level and EXP %.</p>
+        <p class="small muted">🔒 Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.</p>
         <p class="small muted">Next, your browser asks what to share: pick the game window.</p>
         {st !== 'denied' && <button class="linkish" type="button" onClick={() => { notNow.add(eid); setAsk(false); }}>Not now</button>}
       </div>

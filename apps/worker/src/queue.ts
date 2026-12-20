@@ -381,13 +381,9 @@ export class QueueObject extends DurableObject<Env> {
 
   // ---------- EXP sharing ----------
 
-  /** Party members, leaders and anyone watching the party see the EXP rows. */
+  /** Everyone viewing this queue sees the EXP rows (the party list is visible to them too). */
   private expSees(att: Attachment): boolean {
-    const s = this.state;
-    if (!s) return false;
-    if (att.role === 'leader' || att.watchParty) return true;
-    const e = entryOfUser(s, att.userId);
-    return !!e && (e.state === 'party' || e.state === 'called');
+    return !!this.state && !!att;
   }
   private expRows(ids: string[], viewer: string, now: number) {
     const rows: Record<string, ReturnType<typeof expView>> = {};

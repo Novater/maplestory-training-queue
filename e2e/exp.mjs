@@ -83,7 +83,7 @@ await A.evaluate(({ FONT, png }) => {
   navigator.mediaDevices.getDisplayMedia = async () => { const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
 }, { FONT: font, png });
 check(await A.locator('.xp-ask').isVisible(), 'in the party, the share card shows by default (sharing is opt-out)');
-check(await A.getByText('Nobody sees your screen. The overlay only shares your level and EXP %.', { exact: false }).isVisible(), 'sharing explains that nobody sees your screen');
+check(await A.getByText('Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.', { exact: false }).isVisible(), 'sharing explains that nobody sees your screen');
 await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
 check(/Found your EXP bar · Lv 72/.test(await A.locator('body').innerText()), 'the overlay finds the EXP bar by itself and the server confirms Lv 72', (await A.locator('body').innerText()).slice(0, 400));
@@ -101,6 +101,24 @@ check(m && Math.abs(Number(m[1]) - 270) <= 30, 'after a minute the leader sees a
 check(/Lv 73 in/.test(t), 'and the time to the next level', t);
 check(!/On the way/.test(t) && !(await row.getByRole('button', { name: 'No-show' }).count()), 'earning EXP shows they’ve arrived: no more “On the way” or No-show', t);
 await L.screenshot({ path: '/tmp/shots/x2-leader.png' });
+// A friend on a phone, not in the queue, opens it on the website: they see the EXP too.
+const qid = (await L.evaluate(async () => (await fetch('/api/me')).json())).currentQueueId;
+const fctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+await fctx.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+const F = await fctx.newPage();
+await F.goto(BASE + '/');
+await F.getByLabel('IGN', { exact: true }).fill('Friendo');
+await F.getByRole('button', { name: 'Start', exact: true }).click();
+await F.waitForTimeout(1500);
+await F.goto(BASE + '/q/' + qid);
+await F.getByRole('button', { name: 'Skip' }).click({ timeout: 3000 }).catch(() => {});
+const frow = F.locator('.party-row', { hasText: 'TofuDew' }).first();
+await frow.locator('.lvb').waitFor({ timeout: 10000 }).catch(() => {});
+const ft = await frow.innerText().catch(() => '');
+check(/Lv 72/.test(ft) && /k\/hr/.test(ft), 'a friend on a phone (not in the queue) sees TofuDew’s level and EXP/hr on the website', ft);
+await frow.scrollIntoViewIfNeeded().catch(() => {});
+await F.screenshot({ path: '/tmp/shots/x6-phone.png' });
+await fctx.close();
 // Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
 await A.evaluate(() => { window.__freeze = true; });
 const before = await row.locator('.xp__rate').innerText();
