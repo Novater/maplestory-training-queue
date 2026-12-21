@@ -77,7 +77,7 @@ export type ClientMsg =
   | { t: 'sync' }
   | { t: 'watch_party'; on: boolean }
   /** EXP sharing: raw text read off the game (r), the game window was lost, or sharing turned off. */
-  | { t: 'exp'; r?: RawRead; lost?: true; off?: true }
+  | { t: 'exp'; r?: RawRead; lost?: true; off?: true; /** The player says the level is wrong: start over from this reading. */ fix?: true }
   | { t: 'ping' };
 
 /** Queue object → client. */

@@ -80,6 +80,7 @@ export class QueueObject extends DurableObject<Env> {
   private expTimer: ReturnType<typeof setTimeout> | null = null;
   private expSweep: ReturnType<typeof setTimeout> | null = null;
   private expLast = new Map<WebSocket, number>();
+  private expFixAt = new Map<string, number>();
   private expQuiet = new Set<string>();
   private expWhy = new Map<WebSocket, string>();
 
@@ -399,6 +400,13 @@ export class QueueObject extends DurableObject<Env> {
     const e = entryOfUser(s, att.userId);
     if (!e || e.state !== 'party' || s.status === 'closed') return;
     if (msg.off) { this.expEnd(e.id, false); return; }
+    // The player corrected their level: start the session over from this reading (once per 10 s).
+    if (msg.fix && msg.r?.lv.length === 1 && /^\d{1,3}$/.test(msg.r.lv[0])) {
+      if (now - (this.expFixAt.get(e.id) ?? 0) < 10_000) return;
+      this.expFixAt.set(e.id, now);
+      this.exp.set(e.id, newTrack(now));
+      this.expLast.delete(ws);
+    }
     // At most one reading every 1.5 s per connection.
     if (now - (this.expLast.get(ws) ?? 0) < 1500) return;
     this.expLast.set(ws, now);

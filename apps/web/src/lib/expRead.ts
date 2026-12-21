@@ -496,5 +496,24 @@ export function teachLevel(lv: number): boolean {
   learnLevel(lv);
   return true;
 }
+/**
+ * The player says the level we read is wrong. Relearn each digit shape from their answer: a shape
+ * we learned before that disagrees is replaced. A built-in shape is kept (those came from real
+ * screenshots), so only the server is corrected then.
+ */
+export function correctLevel(lv: number) {
+  const digits = String(lv);
+  if (lastLevel.length !== digits.length) return;
+  const font = levelFont();
+  lastLevel.forEach((g, i) => {
+    const m = match(g, font)[0];
+    if (m && m.d <= 8 && m.ch[0] === digits[i]) return; // already right
+    if (m && m.d <= 8 && !m.ch.includes('~l')) return; // a built-in shape: leave it
+    if (m && m.d <= 8) delete learned![m.ch];
+    learned![`${digits[i]}~l${Date.now().toString(36)}${i}`] = asText(g);
+  });
+  try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch { /* private mode */ }
+}
+
 /** How many level digits the last picture had (0 when the level boxes weren't found). */
 export const levelDigitCount = () => lastLevel.length;

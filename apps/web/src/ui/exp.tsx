@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
-import { learnLevel, levelDigitCount, teachLevel } from '../lib/expRead';
+import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expRead';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
-import { canShareScreen, setLevelHint, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -181,6 +181,30 @@ function GoldLeaf() {
   );
 }
 
+/** "Wrong level?": the player types the right one; the overlay relearns the digits and the session starts over. */
+function FixLevel({ lv }: { lv: number }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState('');
+  const [msg, setMsg] = useState('');
+  if (msg) return <span class="small muted" style={{ marginLeft: 'auto' }}>{msg}</span>;
+  if (!open) return <button class="linkish" type="button" style={{ marginLeft: 'auto' }} onClick={() => setOpen(true)}>{`Not Lv ${lv}?`}</button>;
+  const submit = () => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 99) { setMsg(''); return; }
+    if (n === lv) { setOpen(false); return; }
+    correctLevel(n);
+    fixLevel(n);
+    setMsg(`Sent: Lv ${n}. Your session starts over from it.`);
+  };
+  return (
+    <form class="lvask__row" style={{ marginLeft: 'auto' }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <input class="lvask__in" style={{ width: '56px' }} onFocus={() => void grabFocus()} inputMode="numeric" maxLength={2} placeholder={String(lv)} aria-label="Your real level" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value.replace(/\D/g, ''))} />
+      <button class="b b--acc" type="submit" disabled={!v}>Fix</button>
+      <button class="linkish" type="button" onClick={() => setOpen(false)}>Cancel</button>
+    </form>
+  );
+}
+
 /** The level can't be read yet and the EXP number is hidden: ask once, then the overlay knows those digits. */
 function LevelAsk() {
   const [v, setV] = useState('');
@@ -297,7 +321,7 @@ function Session({ r }: { r: ExpView }) {
         <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
         <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
       </div>
-      <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button></div>
+      <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button><FixLevel lv={r.lv} /></div>
       <ExpReport />
     </div>
   );

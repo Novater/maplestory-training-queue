@@ -35,7 +35,7 @@ let lastSentAt = 0;
 let misses = 0;
 let skip = 0;
 
-const send = (m: { r?: RawRead; lost?: true; off?: true }) => queueConn.value?.send({ t: 'exp', ...m });
+const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true }) => queueConn.value?.send({ t: 'exp', ...m });
 
 export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
 
@@ -158,9 +158,13 @@ function readOnce() {
   if (expShare.value === 'lost' || expShare.value === 'finding') expShare.value = expShare.value === 'lost' ? 'on' : 'finding';
   // The player told us their level (we can't read it, and the EXP number is hidden): send it
   // until the server has taken a reading. After that it follows the level itself.
-  if (levelHint && !expNote.value && sentWithHint) { levelHint = null; sentWithHint = false; }
+  // Done once the server has a reading; a correction gives up after 30 s (the EXP number, when
+  // it shows, can prove the level, and then the server keeps it).
+  if (levelHint && ((!expNote.value && sentWithHint) || (hintForce && Date.now() > fixUntil))) { levelHint = null; sentWithHint = false; hintForce = false; }
   let read = r.read;
-  if (levelHint && (!read.lv.length || read.lv.every((x) => x.includes('?')))) {
+  lastRead = r.read;
+  if (levelHint && hintForce) { read = { ...read, lv: [String(levelHint)] }; sentWithHint = true; }
+  else if (levelHint && (!read.lv.length || read.lv.every((x) => x.includes('?')))) {
     const h = String(levelHint);
     const fits = !read.lv.length || read.lv.some((p) => p.length === h.length && [...p].every((ch, i) => ch === '?' || ch === h[i]));
     if (fits) { read = { ...read, lv: [h] }; sentWithHint = true; }
@@ -176,6 +180,18 @@ function readOnce() {
 
 let levelHint: number | null = null;
 let sentWithHint = false;
+let hintForce = false;
+let fixUntil = 0;
+let lastRead: RawRead | null = null;
+/**
+ * The player says the level shown is wrong: the server starts their session over from this level,
+ * and it's sent with every reading until the server has confirmed it.
+ */
+export function fixLevel(lv: number) {
+  levelHint = lv; hintForce = true; sentWithHint = false; lastSent = ''; fixUntil = Date.now() + 30_000;
+  expNote.value = 'checking your level';
+  if (lastRead) { send({ r: { ...lastRead, lv: [String(lv)] }, fix: true }); sentWithHint = true; }
+}
 /** Use this level until the server has a reading (it can't be read from the game yet). */
 export function setLevelHint(lv: number) { levelHint = lv; sentWithHint = false; lastSent = ''; }
 
