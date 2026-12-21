@@ -146,7 +146,7 @@ const after = await row.locator('.xp__rate').innerText();
 check(before !== after && /\/hr/.test(after), 'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)', `${before} → ${after}`);
 await A.evaluate(() => { window.__freeze = false; });
 await A.locator('.xp-mine').click();
-check(/last 2 min/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
+check(/last minute/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });
 check(await A.locator('.r', { hasText: 'Leaddo' }).locator('.ovdot--dot').count() > 0, 'a player sees the leader’s status dot');
 await A.getByRole('button', { name: 'Collapse overlay' }).click();

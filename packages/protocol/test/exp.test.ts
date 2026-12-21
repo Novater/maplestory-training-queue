@@ -230,7 +230,7 @@ describe('EXP/hr across a level-up', () => {
       const r = sim(start, rate, lvText, showNum);
       expect(r.levelled).toBe(true);
       expect(r.wrongLv).toBeLessThanOrEqual(1); // one reading while a level-up is confirmed
-      expect(r.worst).toBeLessThan(0.07); // the steady rate looks back ~3 min, so %-only steps wobble it a little more
+      expect(r.worst).toBeLessThan(0.09); // the steady rate looks back ~2 min, so %-only steps wobble it more
     });
   }
 });
@@ -289,8 +289,8 @@ describe('the steady rate and "now"', () => {
     expect(v.rate!).toBeGreaterThan(270_000 * 0.7);
     expect(v.quiet).toBeUndefined();
   });
-  it('keeps a graph point every 30 s', () => {
+  it('keeps a graph point every 15 s', () => {
     const t = run(20 * 60);
-    expect(expView(t, 20 * 60_000, true)!.me!.spark.length).toBeGreaterThanOrEqual(39);
+    expect(expView(t, 20 * 60_000, true)!.me!.spark.length).toBeGreaterThanOrEqual(79);
   });
 });

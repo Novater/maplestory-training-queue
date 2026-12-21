@@ -22,7 +22,7 @@ let sameFrames = 0;
 let sentCount = 0;
 let readCount = 0;
 
-const READ_MS = 2000;
+const READ_MS = 1000;
 const HEARTBEAT_MS = 20_000;
 
 let stream: MediaStream | null = null;
@@ -40,14 +40,15 @@ const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true }) => queueC
 export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
 
 /** Ask the browser to share the game window, then start reading. Call from a click. */
-export async function startExpShare() {
+/** Start sharing. `fresh`: a new session (nothing carries over); Share again keeps the session. */
+export async function startExpShare(fresh = true) {
   loadSharedGlyphs();
   if (stream) return;
   expShare.value = 'picking';
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       // Full size: by default the browser may shrink a big window, which blurs the game's small digits.
-      video: { frameRate: { ideal: 1, max: 2 }, width: { ideal: 4096 }, height: { ideal: 4096 }, displaySurface: 'window' } as MediaTrackConstraints,
+      video: { frameRate: { ideal: 2, max: 3 }, width: { ideal: 4096 }, height: { ideal: 4096 }, displaySurface: 'window' } as MediaTrackConstraints,
       audio: false,
       // Hints (where supported): the game is a window; don't offer this tab or switching.
       ...({ selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude' } as object),
@@ -58,7 +59,7 @@ export async function startExpShare() {
   }
   const track = stream.getVideoTracks()[0];
   // If the browser still sends it smaller than it is, ask once more for full size.
-  try { void track?.applyConstraints({ width: { ideal: 4096 }, height: { ideal: 4096 }, frameRate: { ideal: 1, max: 2 } }); } catch { /* fine */ }
+  try { void track?.applyConstraints({ width: { ideal: 4096 }, height: { ideal: 4096 }, frameRate: { ideal: 2, max: 3 } }); } catch { /* fine */ }
   track?.addEventListener('ended', () => { stopReading(); expShare.value = 'closed'; send({ lost: true }); });
   video = document.createElement('video');
   video.muted = true;
@@ -68,6 +69,9 @@ export async function startExpShare() {
   canvas = document.createElement('canvas');
   spot = null; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null; expBlank.value = false; sameFrames = 0;
   expShare.value = 'finding';
+  // Starting to share is a new session: nothing carries over from the last one (a long idle
+  // stretch before stopping would otherwise drag the average down). Share again keeps it.
+  if (fresh) send({ off: true });
   readOnce();
   timer = setInterval(readOnce, READ_MS);
 }
@@ -76,7 +80,7 @@ export async function startExpShare() {
 export async function reshareExp() {
   stopReading();
   expShare.value = 'off';
-  await startExpShare();
+  await startExpShare(false);
 }
 
 /** Stop sharing (the party row says "not sharing"). */

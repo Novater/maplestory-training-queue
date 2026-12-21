@@ -40,3 +40,16 @@ describe('a level the player typed in', () => {
     expect(v.pct).toBe(6309);
   });
 });
+
+describe('the average', () => {
+  it('leaves out time with the tracker paused', () => {
+    const t = newTrack(0);
+    const rd = (n: number) => ({ lv: ['72'], exp: [String(n)], pct: [pctOf(n)] });
+    let e = 33_000;
+    // 10 min training at ~270k/hr, then 30 min with no readings at all, then 10 min more.
+    for (let s = 0; s <= 600; s += 2) { e += 150; trackRead(t, rd(e), s * 1000); }
+    for (let s = 2400; s <= 3000; s += 2) { e += 150; trackRead(t, rd(e), s * 1000); }
+    const avg = expView(t, 3000_000, true)!.me!.avg!;
+    expect(Math.abs(avg - 270_000) / 270_000).toBeLessThan(0.05);
+  });
+});

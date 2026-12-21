@@ -407,8 +407,8 @@ export class QueueObject extends DurableObject<Env> {
       this.exp.set(e.id, newTrack(now));
       this.expLast.delete(ws);
     }
-    // At most one reading every 1.5 s per connection.
-    if (now - (this.expLast.get(ws) ?? 0) < 1500) return;
+    // At most one reading every 0.8 s per connection (the overlay reads once a second).
+    if (now - (this.expLast.get(ws) ?? 0) < 800) return;
     this.expLast.set(ws, now);
     let t = this.exp.get(e.id);
     if (!t) { t = newTrack(now); this.exp.set(e.id, t); }
@@ -433,11 +433,11 @@ export class QueueObject extends DurableObject<Env> {
     this.expSaved.set(id, Date.now());
   }
 
-  /** Party updates go out together, at most every 2.5 s. */
+  /** Party updates go out together, at most every second. */
   private expMark(id: string) {
     this.expDirty.add(id);
     if (this.expTimer) return;
-    this.expTimer = setTimeout(() => this.expFlush(), 2500);
+    this.expTimer = setTimeout(() => this.expFlush(), 1000);
   }
   private expFlush() {
     this.expTimer = null;
@@ -463,12 +463,12 @@ export class QueueObject extends DurableObject<Env> {
         if (!quiet) {
           this.expQuiet.delete(id); live = true;
           // The rate and time-to-level move with time even when the EXP doesn't (standing still,
-          // slow kills): refresh live rows every 5 s, not only when a reading changes.
+          // slow kills): refresh live rows every 2 s, not only when a reading changes.
           if (t.cur) this.expMark(id);
         }
       }
       if (live) this.expArmSweep();
-    }, 5_000);
+    }, 2_000);
   }
 
   /** Someone left the party or stopped sharing: their summary, then the row goes. */

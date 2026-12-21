@@ -152,17 +152,19 @@ export interface ExpTrack {
   why?: string;
   /** The most EXP reached (as a running total); only going past it counts as EXP earned. */
   top?: number;
+  /** Milliseconds actually sharing (pauses over a minute left out), for the average. */
+  act?: number;
 }
 
-/** "Best 10 min" is the best rate over any 10 minutes. */
-export const EXP_WINDOW_MS = 10 * 60_000;
-/** The steady rate weighs recent EXP most: EXP from 3 minutes ago counts about a third as much. */
-export const EXP_STEADY_TAU_MS = 3 * 60_000;
-/** "now": EXP over the last 2 minutes. */
-export const EXP_NOW_MS = 2 * 60_000;
+/** "Peak" is the best rate over any 5 minutes. */
+export const EXP_WINDOW_MS = 5 * 60_000;
+/** The steady rate weighs recent EXP most: EXP from 2 minutes ago counts about a third as much. */
+export const EXP_STEADY_TAU_MS = 2 * 60_000;
+/** "now": EXP over the last minute. */
+export const EXP_NOW_MS = 60_000;
 /** No EXP for this long while sharing: the row says so (AFK, stuck, dead). */
 export const EXP_QUIET_MS = 3 * 60_000;
-export const SPARK_STEP_MS = 30_000;
+export const SPARK_STEP_MS = 15_000;
 export const EXP_PAUSE_MS = 60_000;
 const HIST_KEEP_MS = 30 * 60_000;
 
@@ -283,6 +285,10 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
 }
 
 function push(t: ExpTrack, now: number, gained: number) {
+  // Time actually sharing: gaps longer than a pause (game hidden, overlay closed) don't count,
+  // so the average is EXP per hour of training, not per hour since the session began.
+  const prev = t.hist[t.hist.length - 1]?.at;
+  if (prev !== undefined && now > prev) t.act = (t.act ?? 0) + Math.min(now - prev, EXP_PAUSE_MS);
   t.g += gained;
   t.hist.push({ at: now, g: t.g });
   while (t.hist.length > 2 && t.hist[1].at < now - HIST_KEEP_MS) t.hist.shift();
@@ -292,7 +298,7 @@ function push(t: ExpTrack, now: number, gained: number) {
   while (now - t.sparkAt >= SPARK_STEP_MS) {
     t.sparkAt += SPARK_STEP_MS;
     t.spark.push(r === null ? 0 : Math.round(r));
-    if (t.spark.length > 180) t.spark.shift();
+    if (t.spark.length > 360) t.spark.shift();
   }
 }
 
@@ -369,7 +375,8 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
   if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
   if (owner) {
     const ms = (c.at ?? now) - (t.first?.at ?? now);
-    v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-120), avg: ms >= 120_000 ? Math.round((t.g / ms) * 3_600_000) : null };
+    const act = t.act ?? ms;
+    v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-240), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null };
   }
   return v;
 }
@@ -388,5 +395,5 @@ export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
   if (!t.cur || !t.first) return null;
   const ms = (t.cur.at ?? now) - t.first.at;
   if (ms < 60_000) return null;
-  return { fromLv: t.first.lv, toLv: t.cur.lv, gainedPct: gainedPct(t), ms, avg: Math.round((t.g / ms) * 3_600_000), best: t.best ? Math.round(t.best) : null };
+  return { fromLv: t.first.lv, toLv: t.cur.lv, gainedPct: gainedPct(t), ms, avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000), best: t.best ? Math.round(t.best) : null };
 }

@@ -55,11 +55,11 @@ export function ExpLine({ eid }: { eid?: string }) {
   );
 }
 
-/** "now 310k": EXP/hr over the last 2 minutes, green when well above the steady rate, red when well below. */
+/** "now 310k": EXP/hr over the last minute, green when well above the steady rate, red when well below. */
 export function NowPill({ r }: { r: ExpView }) {
   if (r.st !== 'live' || r.now === undefined || r.now === null || r.rate === null) return null;
   const cls = r.now >= r.rate * 1.1 ? ' now--up' : r.now <= r.rate * 0.7 ? ' now--dn' : '';
-  return <span class={`now${cls}`} title="EXP/hr over the last 2 minutes"><i aria-hidden="true" />{`now ${fmtExp(r.now)}`}</span>;
+  return <span class={`now${cls}`} title="EXP/hr over the last minute"><i aria-hidden="true" />{`now ${fmtExp(r.now)}`}</span>;
 }
 const falling = (r: ExpView) => r.st === 'live' && r.rate !== null && r.now !== undefined && r.now !== null && r.now <= r.rate * 0.7;
 
@@ -266,7 +266,7 @@ export function MyExp({ eid }: { eid: string }) {
         <b>Share your EXP with the party</b>
         <p class="small">The overlay reads the EXP number off your game and shows your EXP/hr to the party.</p>
         {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
-        <button class="b b--acc" type="button" onClick={() => { void startExpShare(); }}>Share my EXP</button>
+        <button class="b b--acc" type="button" onClick={() => { void startExpShare(true); }}>Share my EXP</button>
         <p class="small muted">🔒 Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.</p>
         <p class="small muted">Next, your browser asks what to share: pick the game window.</p>
         {st !== 'denied' && <button class="linkish" type="button" onClick={() => { notNow.add(eid); setAsk(false); }}>Not now</button>}
@@ -275,7 +275,7 @@ export function MyExp({ eid }: { eid: string }) {
   }
   if (st === 'picking') return <p class="small muted xp-share">Pick the game window in your browser’s box…</p>;
   if (st === 'closed') return (
-    <div class="xp-warn-row"><span class="grow">The game window closed.</span><button class="b b--out" type="button" onClick={() => { void startExpShare(); }}>Share it again</button></div>
+    <div class="xp-warn-row"><span class="grow">The game window closed.</span><button class="b b--out" type="button" onClick={() => { void startExpShare(true); }}>Share it again</button></div>
   );
   if (!r) return (
     <>
@@ -308,7 +308,7 @@ export function MyExp({ eid }: { eid: string }) {
 function Session({ r }: { r: ExpView }) {
   const m = r.me;
   const [span, setSpan] = useState<15 | 60>(60);
-  const pts = m ? m.spark.slice(-span * 2) : []; // a point every 30 s
+  const pts = m ? m.spark.slice(-span * 4) : []; // a point every 15 s
   return (
     <div class="xp-card">
       <div class="xs__bar">
@@ -318,9 +318,9 @@ function Session({ r }: { r: ExpView }) {
       {m && <ExpGraph pts={pts} h={88} avg={m.avg} grid />}
       <div class="xp-stats xp-stats--3">
         <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>steady</span></div>
-        <div><b>{r.now == null ? '…' : fmtRate(r.now)}</b><span>last 2 min</span></div>
+        <div><b>{r.now == null ? '…' : fmtRate(r.now)}</b><span>last minute</span></div>
         <div><b>{m?.avg ? fmtRate(m.avg) : '…'}</b><span>average</span></div>
-        <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 10 min</span></div>
+        <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 5 min</span></div>
         <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
         <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
       </div>
@@ -369,9 +369,9 @@ function StatTiles({ r, small }: { r: ExpView; small?: boolean }) {
   const nowTxt = !live ? '—' : r.now == null ? '…' : fmtExp(r.now);
   return (
     <span class={`tiles${small ? ' tiles--sm' : ''}`}>
-      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last 2 minutes"><span class="tile__k"><i class="sw sw--now" />now</span><b>{nowTxt}</b></span>
-      <span class="tile" title="EXP/hr over the whole session"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? fmtExp(m.avg) : '…'}</b></span>
-      <span class="tile" title="Best 10 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? fmtExp(m.best) : '…'}</b></span>
+      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last minute"><span class="tile__k"><i class="sw sw--now" />now</span><b>{nowTxt}</b></span>
+      <span class="tile" title="EXP/hr over the time you’ve been sharing this session"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? fmtExp(m.avg) : '…'}</b></span>
+      <span class="tile" title="Best 5 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? fmtExp(m.best) : '…'}</b></span>
     </span>
   );
 }
