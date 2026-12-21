@@ -132,8 +132,8 @@ const vi = await send({ ...guild('111111111111111111', { name: 'status' }), loca
 check(/hàng chờ/i.test(vi.j?.data?.content ?? ''), 'replies in Vietnamese for Vietnamese Discord users', vi.j?.data?.content);
 
 // --- closing updates the board
-await L.getByRole('button', { name: 'Settings' }).click();
-await L.getByRole('button', { name: 'Close queue' }).click();
+await L.locator('.ov__bar').getByRole('button', { name: 'Close queue' }).click();
+await L.getByRole('button', { name: 'Close for everyone?' }).click();
 await wait(4500);
 log = await mlog();
 check(log.some((x) => x.method === 'PATCH' && x.url.startsWith('/channels/999999999999999999/') && /closed/.test(JSON.stringify(x.body?.embeds ?? ''))), 'closing the queue marks its board closed');

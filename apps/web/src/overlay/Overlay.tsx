@@ -7,7 +7,7 @@ import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { callAlarm, chime, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
+import { callAlarm, chime, grabFocus, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
 import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
@@ -184,6 +184,7 @@ export function Overlay() {
         <Icon name="grip" small />
         {(!tv || tv.state.settings.room) && <MushroomHouse size={14} />}
         <span class="ov__title" data-tauri-drag-region>{title}</span>
+        {leader && leader.state.leaderId === m?.userId && leader.state.status !== 'closed' && m?.currentQueueId && <CloseBtn room={!!leader.state.settings.room} />}
         <button class="ib" type="button" aria-label="Settings" title="Settings and guides" onClick={() => setDlg({ k: 'settings' })}><Icon name="more" small /></button>
         {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Open the overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
@@ -278,6 +279,16 @@ function Body({ m, expanded, setDlg, quiet, setQuiet }: { m: MeInfo | null | und
       )}
     </>
   );
+}
+
+/** Close the queue or room from the title bar: one tap arms it, a second tap within 4 s closes it for everyone. */
+function CloseBtn({ room }: { room: boolean }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = window.setTimeout(() => setArmed(false), 4000); return () => window.clearTimeout(t); }, [armed]);
+  const what = room ? 'room' : 'queue';
+  return armed
+    ? <button class="b b--mini b--close is-armed" type="button" aria-live="polite" title={`Everyone in the ${what} is told`} onClick={() => { setArmed(false); act({ a: 'set_status', status: 'closed' }); }}>Close for everyone?</button>
+    : <button class="b b--mini b--close" type="button" title={`Close this ${what} for everyone`} onClick={() => setArmed(true)}>{room ? 'Close room' : 'Close queue'}</button>;
 }
 
 /** "★ Mochiko reached Lv 52!" for everyone in the party. */
@@ -438,6 +449,8 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
   const [q, setQ] = useState('');
   const [choosing, setChoosing] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'queues' | 'rooms'>('all');
+  const [searching, setSearching] = useState(false);
+  const closeSearch = () => { setSearching(false); setQ(''); void releaseFocus(); };
   const subs = me.value!.subscriptions;
   const needle = q.trim().toLowerCase();
   const open = [...lobby.value.values()].filter((x) => x.status === 'open');
@@ -449,13 +462,19 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
     .slice(0, expanded ? 12 : 4);
   return (
     <>
-      <div class="ov__sec"><span>Find a party</span><span>{open.length} open</span></div>
-      {nRooms > 0 && (
+      <div class="ov__sec"><span>Find a party</span><span class="ov__sec-r">{open.length} open<button class={`sec-ib${searching ? ' is-on' : ''}`} type="button" aria-label={searching ? 'Close search' : 'Search'} aria-expanded={searching} title="Search map, channel, room or leader" onClick={() => (searching ? closeSearch() : setSearching(true))}><Icon name={searching ? 'close' : 'search'} small /></button></span></div>
+      {searching ? (
+        <div class="sbox">
+          <Icon name="search" small />
+          <input ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; void grabFocus().then(() => el.focus()); } }} type="search" aria-label="Search map, channel, room or leader" placeholder="Map, channel, room or leader" value={q}
+            onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Escape') closeSearch(); }} />
+          {q && <button class="sbox__x" type="button" aria-label="Clear search" onClick={() => setQ('')}>×</button>}
+        </div>
+      ) : nRooms > 0 && (
         <div class="tabs" role="tablist" aria-label="Show">
           {(['all', 'queues', 'rooms'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} class={`tabs__t${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>{k === 'all' ? 'All' : k === 'queues' ? 'Queues' : `Rooms · ${nRooms}`}</button>)}
         </div>
       )}
-      {expanded && <TextField label="Search map, channel, room or leader" value={q} onInput={setQ} grabsFocus />}
       {list.length === 0 && <p class="small muted">{tab === 'rooms' ? 'No open rooms' : tab === 'queues' ? 'No open queues' : 'Nothing open'}{needle ? ' matches' : ''}.</p>}
       {list.map((x) => {
         if (x.room) {

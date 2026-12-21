@@ -107,8 +107,9 @@ await shot(w, 'room-web');
 await w.getByRole('button', { name: 'Leave room' }).click();
 
 // Close: everyone is told.
+check(await A.locator('.ov__bar').getByRole('button', { name: 'Close room' }).isVisible(), 'the host has Close room right in the title bar');
 await A.getByRole('button', { name: 'Close room' }).click();
-await A.getByRole('button', { name: 'Close for everyone' }).click();
+await A.getByRole('button', { name: 'Close for everyone?' }).click();
 await B.getByText(/The room “Chill KPQ” was closed by the host/).first().waitFor({ timeout: 6000 }).catch(() => {});
 check(/was closed by the host/.test(await B.locator('body').innerText()), 'closing tells the others', await B.locator('body').innerText());
 check(/Maya’s House/i.test(await B.locator('.ov__title').innerText()), 'and their title bar goes back to Maya’s House', await B.locator('.ov__title').innerText());

@@ -14,6 +14,7 @@ const PATHS: Record<string, string> = {
   up: 'M18 15l-6-6-6 6',
   down: 'M6 9l6 6 6-6',
   close: 'M18 6L6 18M6 6l12 12',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.35-4.35',
   plus: 'M12 5v14M5 12h14',
   'person-remove': 'M15 19c0-3.3-2.7-6-6-6s-6 2.7-6 6M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M16 11h6',
   more: 'M12 5h.01M12 12h.01M12 19h.01',

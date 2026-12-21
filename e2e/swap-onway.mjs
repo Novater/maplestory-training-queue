@@ -29,6 +29,7 @@ await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const A = await ov(AC, 'Alpha'); const B = await ov(BC, 'Bravo');
 for (const P of [A, B]) {
+  await P.getByRole('button', { name: 'Search', exact: true }).click();
   await P.getByLabel('Search map, channel, room or leader').fill('7');
   await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
   const any = P.getByRole('button', { name: 'Any spot', exact: true });

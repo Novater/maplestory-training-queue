@@ -155,8 +155,7 @@ check('reload to current state', true, `${Date.now() - r0} ms`);
 
 // Close: everyone told.
 lead.page.on('dialog', (d) => d.accept());
-await lead.page.getByRole('button', { name: 'Queue actions' }).click();
-await lead.page.getByRole('menuitem', { name: 'Close queue' }).click();
+await lead.page.locator('.appbar').getByRole('button', { name: 'Close queue' }).click();
 await m1.page.getByText(/closed by the leader/).first().waitFor();
 check('closing tells everyone in the queue', true);
 

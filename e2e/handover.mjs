@@ -24,6 +24,7 @@ async function ov(code, ign) {
   return o;
 }
 const join = async (P) => {
+  await P.getByRole('button', { name: 'Search', exact: true }).click();
   await P.getByLabel('Search map, channel, room or leader').fill('7');
   await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
   const any = P.getByRole('button', { name: 'Any spot', exact: true });

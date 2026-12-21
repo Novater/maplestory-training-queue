@@ -32,7 +32,8 @@ check(/\/overlay/.test(P.url()), 'on a phone, the site opens the overlay’s vie
 await P.getByLabel('IGN', { exact: true }).fill('Phoney');
 await P.getByRole('button', { name: 'Start', exact: true }).click();
 await P.getByText(/Find a party/).waitFor({ timeout: 8000 }).catch(() => {});
-await P.getByLabel('Search map, channel, room or leader').fill('7');
+await P.getByRole('button', { name: 'Search', exact: true }).click();
+  await P.getByLabel('Search map, channel, room or leader').fill('7');
 await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
 const any = P.getByRole('button', { name: 'Any spot', exact: true });
 if (await any.isVisible({ timeout: 1500 }).catch(() => false)) await any.click();

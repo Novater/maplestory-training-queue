@@ -29,6 +29,7 @@ await L.getByLabel(/Name the spots/).check(); // this test uses the map's spot n
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const join = async (P, want) => {
+  await P.getByRole('button', { name: 'Search', exact: true }).click();
   await P.getByLabel('Search map, channel, room or leader').fill('7');
   await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
   const w = P.getByRole('button', { name: want, exact: true });

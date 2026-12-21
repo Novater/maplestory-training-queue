@@ -369,3 +369,7 @@ button { font-family: inherit; }
 .bar--room span { background: #8a5cc8 !important; }
 .room-card .card__head h2 { display: flex; align-items: center; gap: 8px; }
 .qrow__ch--room { background: #efe6fb; color: #6b42a6; display: inline-flex; align-items: center; justify-content: center; }
+.appbar .close-btn { margin-right: 4px; color: #fff; border-color: rgba(255, 255, 255, 0.6); }
+.wsbox { display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; height: 34px; padding: 0 10px; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 6px; color: rgba(0, 0, 0, 0.5); }
+.wsbox:focus-within { border-color: #b84d00; box-shadow: 0 0 0 1px #b84d00; }
+.wsbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: rgba(0, 0, 0, 0.87); }

@@ -105,6 +105,7 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
   return (
     <>
       <QueueHeader title={`${st.mapName} · Ch ${st.channel}`} sub={`${owner ? 'You lead this queue' : 'You co-lead this queue'} · ${s.status[0].toUpperCase()}${s.status.slice(1)} · ${subscribers} subscribed`}>
+        {owner && s.status !== 'closed' && <Button kind="outlined" class="on-bar close-btn" onClick={() => { if (confirm(t('Close the queue? Everyone in it is told.'))) act({ a: 'set_status', status: 'closed' }); }}>Close queue</Button>}
         <div style={{ position: 'relative' }}>
           <IconButton icon="more" label="Queue actions" onClick={() => setMenu(!menu)} />
           {menu && (
@@ -112,7 +113,6 @@ function LeaderView({ s, subscribers }: { s: QueueState; subscribers: number }) 
               <MenuItem onClick={() => setDlg({ k: 'edit' })}>Queue settings…</MenuItem>
               {s.status === 'open' && <MenuItem onClick={() => act({ a: 'set_status', status: 'paused' })}>Pause (no new joins)</MenuItem>}
               {s.status === 'paused' && <MenuItem onClick={() => act({ a: 'set_status', status: 'open' })}>Resume</MenuItem>}
-              {owner && <MenuItem onClick={() => { if (confirm(t('Close the queue? Everyone in it is told.'))) { act({ a: 'set_status', status: 'closed' }); } }}>Close queue</MenuItem>}
             </div>
           )}
         </div>
@@ -560,7 +560,9 @@ function WebRoom() {
   const now = serverNow();
   return (
     <>
-      <QueueHeader title={room.name} sub={['Room', roomWhere(st)].filter(Boolean).join(' · ')} />
+      <QueueHeader title={room.name} sub={['Room', roomWhere(st)].filter(Boolean).join(' · ')}>
+        {host && !closed && <Button kind="outlined" class="on-bar close-btn" onClick={() => { if (confirm('Close the room for everyone?')) act({ a: 'set_status', status: 'closed' }); }}>Close room</Button>}
+      </QueueHeader>
       <StaleNotice />
       <div class="page stack">
         <section class="card room-card" aria-label="Inside the room">
@@ -586,7 +588,6 @@ function WebRoom() {
           {host && !closed && room.size !== null && <Button kind="text" disabled={room.size <= Math.max(2, inside.length)} onClick={() => act({ a: 'room_update', size: room.size! - 1 })}>Size −</Button>}
           {host && !closed && room.size !== null && <Button kind="text" disabled={room.size >= 30} onClick={() => act({ a: 'room_update', size: room.size! + 1 })}>Size +</Button>}
           {host && !closed && <Button kind="text" onClick={() => act({ a: 'room_update', size: room.size === null ? Math.max(6, inside.length) : null })}>{room.size === null ? 'Set a size limit' : 'No size limit'}</Button>}
-          {host && !closed && <Button kind="text" onClick={() => { if (confirm('Close the room for everyone?')) act({ a: 'set_status', status: 'closed' }); }}>Close room</Button>}
           {closed && <Button kind="outlined" onClick={() => { if (me.value) me.value = { ...me.value, currentQueueId: null }; go('/'); }}>This room closed · Back</Button>}
         </div>
       </div>

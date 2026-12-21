@@ -28,7 +28,8 @@ await L.locator('.dlg select').nth(1).selectOption('7');
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const A = await ov(AC, 'Coleo');
-await A.getByLabel('Search map, channel, room or leader').fill('7');
+await A.getByRole('button', { name: 'Search', exact: true }).click();
+  await A.getByLabel('Search map, channel, room or leader').fill('7');
 await A.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: 'More ways to join' }).first().click(); // unnamed spots: leader is under ⋯
 await A.getByRole('button', { name: 'As leader', exact: true }).click();
 await L.waitForTimeout(1500);

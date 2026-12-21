@@ -419,3 +419,15 @@ $room-lo: #6b42a6;
 .tabs { display: flex; gap: 3px; margin: 0 0 6px; }
 .tabs__t { flex: 1; height: 20px; border-radius: 3px; border: 1px solid #a9b5c6; background: #f3f6f9; color: $ink2; font: 700 10px/1 Inter, sans-serif; cursor: pointer; }
 .tabs__t.is-on { background: #fff; color: $ink; border-color: #7d8ea6; box-shadow: inset 0 -2px 0 $room; }
+.ov__bar .b--close { margin-right: 4px; color: #a52b25; border-color: #c98b87; background: linear-gradient(#fff, #f6dedd); white-space: nowrap; }
+.ov__bar .b--close.is-armed { color: #fff; background: linear-gradient(#e46a63, $rd); border-color: #a52b25; }
+.ov__sec-r { display: inline-flex; align-items: center; gap: 6px; }
+.sec-ib { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 17px; padding: 0; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.15); color: #fff; cursor: pointer; }
+.sec-ib.is-on, .sec-ib:hover { background: #fff; color: $frame-lo; }
+.sec-ib .icon { width: 12px; height: 12px; filter: none; }
+.sbox { display: flex; align-items: center; gap: 5px; height: 22px; margin: 0 0 6px; padding: 0 6px; border: 1px solid #7d8ea6; border-radius: 3px; background: #fff; color: $gy; box-shadow: inset 0 -2px 0 $room; }
+.sbox .icon { width: 12px; height: 12px; filter: none; flex: none; }
+.sbox input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: 600 11px Inter, sans-serif; color: $ink; }
+.sbox input::placeholder { color: $gy; font-weight: 500; }
+.sbox input::-webkit-search-cancel-button { display: none; }
+.sbox__x { border: 0; background: transparent; color: $ink2; font-size: 14px; line-height: 1; cursor: pointer; padding: 0 2px; }

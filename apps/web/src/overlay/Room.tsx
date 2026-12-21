@@ -75,7 +75,6 @@ export function RoomHost({ s }: { s: QueueState }) {
   const uid = me.value?.userId;
   const mine = inside.find((e) => e.userId === uid);
   const [menu, setMenu] = useState<string | null>(null);
-  const [confirmClose, setConfirmClose] = useState(false);
   const setSize = (size: number | null) => act({ a: 'room_update', size });
   const link = `${location.origin}/q/${s.id}`;
   return (
@@ -109,13 +108,6 @@ export function RoomHost({ s }: { s: QueueState }) {
       ))}
       <div class="brow">
         <button class="b b--out" type="button" title={inside.length > 1 ? 'Whoever has been inside longest becomes the host' : 'You’re the only one inside: the room closes'} onClick={() => act({ a: 'leave' })}>Leave room</button>
-        <span class="grow" />
-        {confirmClose ? (
-          <>
-            <button class="b b--err" type="button" onClick={() => act({ a: 'set_status', status: 'closed' })}>Close for everyone</button>
-            <button class="linkish" type="button" onClick={() => setConfirmClose(false)}>Cancel</button>
-          </>
-        ) : <button class="b b--out" type="button" onClick={() => setConfirmClose(true)}>Close room</button>}
       </div>
     </>
   );

@@ -14,6 +14,7 @@ export function Lobby() {
   const [creating, setCreating] = useState<false | 'queue' | 'room'>(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
+  const [searching, setSearching] = useState(false);
   const m = me.value!;
   const all = [...lobby.value.values()];
   const list = useMemo(() => {
@@ -74,13 +75,20 @@ export function Lobby() {
         <div class="card">
           <div class="card__head" style={{ flexWrap: 'wrap' }}>
             <h2>Open now</h2>
+            <IconButton icon={searching ? 'close' : 'search'} on={searching} label={searching ? 'Close search' : 'Search'} onClick={() => { if (searching) setQ(''); setSearching(!searching); }} />
             {(['all', 'rooms', 'open-slot', 'subscribed'] as const).map((f) => (
               <button type="button" class={`filter${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
                 {f === 'all' ? 'All' : f === 'rooms' ? 'Rooms' : f === 'open-slot' ? 'Has open spot' : 'Subscribed'}
               </button>
             ))}
           </div>
-          <div style={{ padding: '0 16px 8px' }}><TextField label="Search map, channel, room or leader" value={q} onInput={setQ} /></div>
+          {searching && (
+            <div class="wsbox">
+              <Icon name="search" small />
+              <input ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus(); } }} type="search" aria-label="Search map, channel, room or leader" placeholder="Map, channel, room or leader" value={q}
+                onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Escape') { setSearching(false); setQ(''); } }} />
+            </div>
+          )}
           {list.length === 0 && <div class="empty">{all.length ? 'Nothing matches.' : 'Nothing open yet. Start a queue or a room!'}</div>}
           {list.map((x) => <QueueRow key={x.id} q={x} subscribed={m.subscriptions.includes(x.id)} mine={m.currentQueueId === x.id} />)}
         </div>
