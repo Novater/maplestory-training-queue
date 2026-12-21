@@ -156,14 +156,28 @@ function readOnce() {
   misses = 0;
   spot = { ...r.spot, y0: r.spot.y0 + y0, y1: r.spot.y1 + y0 };
   if (expShare.value === 'lost' || expShare.value === 'finding') expShare.value = expShare.value === 'lost' ? 'on' : 'finding';
-  const key = JSON.stringify(r.read);
+  // The player told us their level (we can't read it, and the EXP number is hidden): send it
+  // until the server has taken a reading. After that it follows the level itself.
+  if (levelHint && !expNote.value && sentWithHint) { levelHint = null; sentWithHint = false; }
+  let read = r.read;
+  if (levelHint && (!read.lv.length || read.lv.every((x) => x.includes('?')))) {
+    const h = String(levelHint);
+    const fits = !read.lv.length || read.lv.some((p) => p.length === h.length && [...p].every((ch, i) => ch === '?' || ch === h[i]));
+    if (fits) { read = { ...read, lv: [h] }; sentWithHint = true; }
+  }
+  const key = JSON.stringify(read);
   if (key !== lastSent || now - lastSentAt >= HEARTBEAT_MS) {
     lastSent = key;
     lastSentAt = now;
     sentCount++;
-    send({ r: r.read });
+    send({ r: read });
   }
 }
+
+let levelHint: number | null = null;
+let sentWithHint = false;
+/** Use this level until the server has a reading (it can't be read from the game yet). */
+export function setLevelHint(lv: number) { levelHint = lv; sentWithHint = false; lastSent = ''; }
 
 // Sharing ends by itself when you leave the party (the server sends your summary).
 effect(() => {
@@ -198,8 +212,13 @@ export async function sendExpReport(note: string): Promise<boolean> {
     const W = v.videoWidth, H = v.videoHeight;
     const y0 = Math.floor(H * 0.55);
     const c = document.createElement('canvas');
-    c.width = W; c.height = H - y0;
-    c.getContext('2d')?.drawImage(v, 0, y0, W, H - y0, 0, 0, W, H - y0);
+    // Under it, the exact pixels the reader last worked on: they can differ from a fresh
+    // picture (some browsers give the reader duller colours).
+    const strip = canvas && canvas.width === W ? canvas : null;
+    c.width = W; c.height = H - y0 + (strip ? strip.height + 4 : 0);
+    const g = c.getContext('2d');
+    g?.drawImage(v, 0, y0, W, H - y0, 0, 0, W, H - y0);
+    if (g && strip) { g.fillStyle = '#ff00ff'; g.fillRect(0, H - y0, W, 4); g.drawImage(strip, 0, H - y0 + 4); }
     size = `${W}x${H}`;
     image = c.toDataURL('image/png');
     if (image.length > 1_500_000) image = c.toDataURL('image/jpeg', 0.92);
@@ -217,7 +236,7 @@ export async function sendExpReport(note: string): Promise<boolean> {
   const info = {
     state: expShare.value,
     frame: size,
-    picture: image ? 'bottom 45% of the shared window' : 'none',
+    picture: image ? 'bottom 45% of the shared window, then (under a pink line) the reader’s last strip' : 'none',
     track: track?.getSettings ? track.getSettings() : null,
     spot,
     misses,

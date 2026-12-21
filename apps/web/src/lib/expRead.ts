@@ -239,7 +239,32 @@ export let why = '';
 /** The last read's measurements, for problem reports. */
 export const lastInfo: { scale?: number; blurry?: boolean; rows?: number; pairs?: string; level?: string[]; levelBoxes?: number } = {};
 
-export function readBar(img: Img, hint?: BarSpot | null): { read: RawRead; spot: BarSpot } | null {
+/**
+ * Some browsers hand over the shared window in "limited range" colour (black is 16, white 235),
+ * which dulls the orange level boxes and white digits enough that they aren't recognised. When
+ * nothing in the picture is near full black or full white, stretch it back to full range.
+ */
+function fullRange(img: Img): Img {
+  const d = img.data;
+  let lo = 255, hi = 0;
+  for (let i = 0; i < d.length; i += 4 * 7) {
+    const a = Math.min(d[i], d[i + 1], d[i + 2]), b = Math.max(d[i], d[i + 1], d[i + 2]);
+    if (a < lo) lo = a;
+    if (b > hi) hi = b;
+  }
+  if (lo < 12 || hi > 240) return img;
+  const out = new Uint8ClampedArray(d.length);
+  for (let i = 0; i < d.length; i += 4) {
+    out[i] = ((d[i] - 16) * 255) / 219;
+    out[i + 1] = ((d[i + 1] - 16) * 255) / 219;
+    out[i + 2] = ((d[i + 2] - 16) * 255) / 219;
+    out[i + 3] = 255;
+  }
+  return { width: img.width, height: img.height, data: out };
+}
+
+export function readBar(img0: Img, hint?: BarSpot | null): { read: RawRead; spot: BarSpot } | null {
+  const img = fullRange(img0);
   const tryIn = (y0: number, y1: number, x0: number, x1: number) => {
     // Start a little higher so a bracket crossing the edge is measured whole.
     const pad = 60;

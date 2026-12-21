@@ -25,3 +25,18 @@ describe('idle, with the reading flickering', () => {
     expect(Math.abs(v.rate! - 270_000) / 270_000).toBeLessThan(0.05);
   });
 });
+
+describe('a level the player typed in', () => {
+  it('starts the session from a typed level, then carries on with % only', () => {
+    const t = newTrack(0);
+    const r = (lv: string[], p: string) => ({ lv, exp: [] as string[], pct: [p] });
+    trackRead(t, r(['71'], '63.01%'), 0);
+    trackRead(t, r(['71'], '63.01%'), 20_000);
+    expect(expView(t, 20_000, true)?.lv).toBe(71);
+    trackRead(t, r([], '63.05%'), 22_000);
+    trackRead(t, r([], '63.09%'), 24_000);
+    const v = expView(t, 24_000, true)!;
+    expect(v.lv).toBe(71);
+    expect(v.pct).toBe(6309);
+  });
+});

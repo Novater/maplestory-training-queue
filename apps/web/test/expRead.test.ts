@@ -8,6 +8,16 @@ const DIR = process.env.EXP_FIX ?? 'test/.screens';
 const load = (n: string) => ({ ...JSON.parse(readFileSync(`${DIR}/${n}.json`, 'utf8')), data: new Uint8Array(readFileSync(`${DIR}/${n}.rgba`)) });
 
 describe.runIf(existsSync(DIR))('reading real screenshots', () => {
+  it('the same window in limited-range colour (as some browsers share it): still reads Lv 71', () => {
+    if (!existsSync(`${DIR}/v_lim.json`)) return;
+    const img = load('v_lim');
+    const spot = { y0: 325, y1: 351, x0: 0, x1: 798 };
+    const y0 = spot.y0 - 8, y1 = spot.y1 + 8, W = img.width;
+    const crop = { width: W, height: y1 - y0, data: img.data.slice(y0 * W * 4, y1 * W * 4) };
+    const r = readBar(crop, { ...spot, y0: 8, y1: 8 + 26 })!;
+    expect(r.read.lv[0]).toBe('71');
+    expect(r.read.pct).toContain('64.71');
+  });
   it('a reported window (1368 wide, Lv 71, % only): reads the 1 and the percentage', () => {
     if (!existsSync(`${DIR}/w1368_lv71_pct.json`)) return;
     const r = readBar(load('w1368_lv71_pct'))!;

@@ -7,7 +7,7 @@ import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
 import { learnLevel, levelDigitCount, teachLevel } from '../lib/expRead';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
-import { canShareScreen, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, setLevelHint, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -189,8 +189,10 @@ function LevelAsk() {
   if (done) return <p class="small muted">Thanks! Reading your level now…</p>;
   const submit = () => {
     const n = Number(v);
-    if (!levelDigitCount()) { setErr('Can’t see the level boxes yet. Keep the game window visible and try again.'); return; }
-    if (!teachLevel(n)) { setErr(`That doesn’t match the level in your game. Check the number next to LV. and try again.`); return; }
+    if (!Number.isInteger(n) || n < 1 || n > 99) { setErr('Type your level, 1 to 99.'); return; }
+    // Learn the digit shapes when the level boxes can be seen; either way, use this level now.
+    if (levelDigitCount() && !teachLevel(n)) { setErr('That doesn’t match the level in your game. Check the number next to LV. and try again.'); return; }
+    setLevelHint(n);
     setDone(true);
   };
   return (
