@@ -124,8 +124,28 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return json(await bugExport(env, url));
   }
 
+  if (path === '/api/exp/glyphs' && req.method === 'GET') {
+    await ensureGlyphTable(env);
+    const rows = await env.DB.prepare('SELECT digit, shape, user_id AS u FROM level_glyphs ORDER BY at DESC LIMIT 2000').all<{ digit: string; shape: string; u: string }>();
+    return json({ glyphs: trustedGlyphs(rows.results ?? []) }, 200, { 'cache-control': 'public, max-age=600' });
+  }
+
   const me = await currentUser(env, req);
   if (!me) return errorJson(401, 'signed_out');
+
+  if (path === '/api/exp/glyphs' && req.method === 'POST') {
+    // Level digit shapes this player's overlay learned (from a confirmed or typed level).
+    const b = await body<{ glyphs: Array<{ digit: string; shape: string[] }> }>(req);
+    const list = Array.isArray(b?.glyphs) ? b!.glyphs.slice(0, 3) : [];
+    const ok = list.filter((g) => typeof g?.digit === 'string' && /^\d$/.test(g.digit) && validShape(g.shape));
+    if (!ok.length) return errorJson(400, 'bad_input');
+    await ensureGlyphTable(env);
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM level_glyphs WHERE user_id = ? AND at > ?').bind(me.id, Date.now() - 86_400_000).first<{ n: number }>();
+    if ((n?.n ?? 0) >= 30) return errorJson(429, 'rate_limited');
+    for (const g of ok)
+      await env.DB.prepare('INSERT OR IGNORE INTO level_glyphs (digit, shape, user_id, at) VALUES (?, ?, ?, ?)').bind(g.digit, g.shape.join('/'), me.id, Date.now()).run();
+    return json({ ok: true });
+  }
 
   if (path === '/api/bugs' && req.method === 'POST') {
     // A player's problem report: at most 10 a day each.
@@ -489,4 +509,36 @@ async function bugExport(env: Env, url: URL) {
   const since = Number(url.searchParams.get('since') ?? 0) || 0;
   const rows = await env.DB.prepare('SELECT id, ign, created_at AS createdAt, kind, note, info, image FROM bug_reports WHERE created_at > ? ORDER BY created_at DESC LIMIT 50').bind(since).all<{ info: string }>();
   return rows.results.map((r) => ({ ...r, info: JSON.parse(r.info) }));
+}
+
+/** A digit shape: 5-12 rows of '#'/'.', all the same width (2-12). */
+function validShape(x: unknown): x is string[] {
+  return Array.isArray(x) && x.length >= 5 && x.length <= 12 && x.every((r) => typeof r === 'string' && /^[#.]{2,12}$/.test(r) && r.length === (x[0] as string).length);
+}
+
+let glyphTable = false;
+async function ensureGlyphTable(env: Env) {
+  if (glyphTable) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS level_glyphs (digit TEXT NOT NULL, shape TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (digit, shape, user_id))').run();
+  glyphTable = true;
+}
+
+/**
+ * Shapes to share: a shape counts once at least two different players sent one within 3 pixels of
+ * it for the same digit, and nobody sent a near-identical shape for a different digit.
+ */
+export function trustedGlyphs(rows: Array<{ digit: string; shape: string; u: string }>): Record<string, string[][]> {
+  const dist = (a: string, b: string) => { if (a.length !== b.length) return Infinity; let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
+  const out: Record<string, string[][]> = {};
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (seen.has(`${r.digit}|${r.shape}`)) continue;
+    seen.add(`${r.digit}|${r.shape}`);
+    const near = rows.filter((x) => dist(x.shape, r.shape) <= 3);
+    const users = new Set(near.filter((x) => x.digit === r.digit).map((x) => x.u));
+    const clash = near.some((x) => x.digit !== r.digit);
+    if (users.size >= 2 && !clash) (out[r.digit] ??= []).push(r.shape.split('/'));
+  }
+  for (const d of Object.keys(out)) out[d] = out[d].slice(0, 8);
+  return out;
 }

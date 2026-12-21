@@ -387,3 +387,11 @@ body.phone .r__k { width: 82px; }
 .mini-xp__row .tiles { flex: 1; }
 .lvask__row { display: flex; gap: 6px; align-items: center; }
 .lvask__in { width: 70px; height: 24px; box-sizing: border-box; padding: 0 7px; border: 1px solid #9aa7b8; border-radius: 2px; font: 600 13px Inter, sans-serif; }
+
+// Your level badge: tap to fix a wrong level.
+.lvb--edit { display: inline-flex; align-items: center; gap: 3px; border: 0; cursor: pointer; font: inherit; font-weight: 700; color: #fff; }
+.lvb--edit:hover, .lvb--edit:focus-visible { filter: brightness(1.1); outline: 2px solid #f2b632; outline-offset: 1px; }
+.lvb__pen { font-size: 9px; opacity: 0.9; }
+.xm__fix { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; background: #fff8dc; border: 1px solid #e2c25a; border-radius: 2px; cursor: default; }
+
+button.xm__more { border: 0; background: none; padding: 0; font: inherit; font-size: 10.5px; color: $link; text-decoration: underline; cursor: pointer; }

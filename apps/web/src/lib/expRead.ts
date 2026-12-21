@@ -465,8 +465,26 @@ const LEARN_KEY = 'tq.lvGlyphs';
 let learned: Record<string, string[]> | null = null;
 function levelFont(): Record<string, string[]> {
   if (!learned) { try { learned = JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}'); } catch { learned = {}; } }
-  return { ...learned, ...LEVEL_GLYPHS };
+  return { ...shared, ...learned, ...LEVEL_GLYPHS };
 }
+
+/** Digit shapes other players' overlays learned (only ones at least two players agree on). */
+let shared: Record<string, string[]> = {};
+const BAD_KEY = 'tq.lvBadShared';
+export function addSharedGlyphs(g: Record<string, string[][]>) {
+  let bad: string[] = [];
+  try { bad = JSON.parse(localStorage.getItem(BAD_KEY) ?? '[]'); } catch { /* none */ }
+  const out: Record<string, string[]> = {};
+  for (const [d, list] of Object.entries(g)) {
+    if (!/^\d$/.test(d) || !Array.isArray(list)) continue;
+    list.forEach((sh, i) => { if (Array.isArray(sh) && !bad.includes(sh.join('/'))) out[`${d}~s${i}`] = sh; });
+  }
+  shared = out;
+}
+/** Shapes this overlay learned, waiting to be sent so other overlays can learn them too. */
+const toShare: Array<{ digit: string; shape: string[] }> = [];
+export const takeGlyphsToShare = () => toShare.splice(0, 3);
+const share = (digit: string, shape: string[]) => { if (!toShare.some((x) => x.digit === digit && x.shape.join('/') === shape.join('/'))) toShare.push({ digit, shape }); };
 /** The server confirmed this level for the last reading: remember any digit shapes we didn't know. */
 export function learnLevel(lv: number) {
   const digits = String(lv);
@@ -477,6 +495,7 @@ export function learnLevel(lv: number) {
     const m = match(g, font)[0];
     if (m && m.d <= 8) return; // already known
     learned![`${digits[i]}~l${Object.keys(learned!).length}`] = asText(g);
+    share(digits[i], asText(g));
     added = true;
   });
   if (added) try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch { /* private mode */ }
@@ -508,9 +527,14 @@ export function correctLevel(lv: number) {
   lastLevel.forEach((g, i) => {
     const m = match(g, font)[0];
     if (m && m.d <= 8 && m.ch[0] === digits[i]) return; // already right
-    if (m && m.d <= 8 && !m.ch.includes('~l')) return; // a built-in shape: leave it
-    if (m && m.d <= 8) delete learned![m.ch];
+    if (m && m.d <= 8 && !m.ch.includes('~')) return; // a built-in shape: leave it
+    if (m && m.d <= 8 && m.ch.includes('~s')) {
+      // A shared shape that's wrong for this player: stop using it here.
+      try { const bad: string[] = JSON.parse(localStorage.getItem(BAD_KEY) ?? '[]'); bad.push(shared[m.ch].join('/')); localStorage.setItem(BAD_KEY, JSON.stringify(bad.slice(-20))); } catch { /* private mode */ }
+      delete shared[m.ch];
+    } else if (m && m.d <= 8) delete learned![m.ch];
     learned![`${digits[i]}~l${Date.now().toString(36)}${i}`] = asText(g);
+    share(digits[i], asText(g));
   });
   try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch { /* private mode */ }
 }

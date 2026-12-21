@@ -182,8 +182,8 @@ function GoldLeaf() {
 }
 
 /** "Wrong level?": the player types the right one; the overlay relearns the digits and the session starts over. */
-function FixLevel({ lv }: { lv: number }) {
-  const [open, setOpen] = useState(false);
+function FixLevel({ lv, startOpen, onDone }: { lv: number; startOpen?: boolean; onDone?: () => void }) {
+  const [open, setOpen] = useState(!!startOpen);
   const [v, setV] = useState('');
   const [msg, setMsg] = useState('');
   if (msg) return <span class="small muted" style={{ marginLeft: 'auto' }}>{msg}</span>;
@@ -191,16 +191,17 @@ function FixLevel({ lv }: { lv: number }) {
   const submit = () => {
     const n = Number(v);
     if (!Number.isInteger(n) || n < 1 || n > 99) { setMsg(''); return; }
-    if (n === lv) { setOpen(false); return; }
+    if (n === lv) { setOpen(false); onDone?.(); return; }
     correctLevel(n);
     fixLevel(n);
     setMsg(`Sent: Lv ${n}. Your session starts over from it.`);
+    setTimeout(() => onDone?.(), 4000);
   };
   return (
     <form class="lvask__row" style={{ marginLeft: 'auto' }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <input class="lvask__in" style={{ width: '56px' }} onFocus={() => void grabFocus()} inputMode="numeric" maxLength={2} placeholder={String(lv)} aria-label="Your real level" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value.replace(/\D/g, ''))} />
       <button class="b b--acc" type="submit" disabled={!v}>Fix</button>
-      <button class="linkish" type="button" onClick={() => setOpen(false)}>Cancel</button>
+      <button class="linkish" type="button" onClick={() => { setOpen(false); onDone?.(); }}>Cancel</button>
     </form>
   );
 }
@@ -244,6 +245,7 @@ export function MyExp({ eid }: { eid: string }) {
   const optIn = loadSettings().shareExp !== false;
   const [ask, setAsk] = useState(optIn && !notNow.has(eid));
   const [open, setOpen] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const [found, setFound] = useState(false);
   const wasOn = useRef(false);
   // The first checked reading back from the server: "Found your EXP bar" for a few seconds.
@@ -287,16 +289,17 @@ export function MyExp({ eid }: { eid: string }) {
   );
   return (
     <>
-      {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`}</div>}
+      {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`} <button class="linkish" type="button" onClick={() => setFixing(true)}>{`Not Lv ${r.lv}?`}</button></div>}
       {st === 'lost' && <ExpReport />}
       {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
-      <button class="xp-mine" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="xm__rate">{r.rate === null ? 'measuring…' : fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span></span>
+      <div class="xp-mine" onClick={() => setOpen(!open)}>
+        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b>{pctText(r.pct)}</b><span class="xm__rate">{r.rate === null ? 'measuring…' : fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span></span>
         {r.me && <ExpGraph pts={r.me.spark} h={40} avg={r.me.avg} nowDot />}
         <StatTiles r={r} />
         {r.quiet ? <span class="xm__sub"><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
-        <span class="xm__foot">{r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<span class="xm__more">{open ? 'Hide session ▴' : 'Your session ▾'}</span></span>
-      </button>
+        {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
+        <span class="xm__foot">{r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide session ▴' : 'Your session ▾'}</button></span>
+      </div>
       {open && <Session r={r} />}
     </>
   );

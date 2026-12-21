@@ -4,7 +4,7 @@
 
 import { effect, signal } from '@preact/signals';
 import { entryOfUser, type RawRead } from '@tq/protocol';
-import { type BarSpot, lastInfo, readBar, why } from './expRead';
+import { addSharedGlyphs, type BarSpot, lastInfo, readBar, takeGlyphsToShare, why } from './expRead';
 import { api } from './api';
 import { expNote, expRows, me, queueConn, shown } from './store';
 
@@ -41,6 +41,7 @@ export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
 
 /** Ask the browser to share the game window, then start reading. Call from a click. */
 export async function startExpShare() {
+  loadSharedGlyphs();
   if (stream) return;
   expShare.value = 'picking';
   try {
@@ -163,6 +164,7 @@ function readOnce() {
   if (levelHint && ((!expNote.value && sentWithHint) || (hintForce && Date.now() > fixUntil))) { levelHint = null; sentWithHint = false; hintForce = false; }
   let read = r.read;
   lastRead = r.read;
+  shareGlyphs();
   if (levelHint && hintForce) { read = { ...read, lv: [String(levelHint)] }; sentWithHint = true; }
   else if (levelHint && (!read.lv.length || read.lv.every((x) => x.includes('?')))) {
     const h = String(levelHint);
@@ -176,6 +178,23 @@ function readOnce() {
     sentCount++;
     send({ r: read });
   }
+}
+
+/** Learn the digit shapes other players' overlays agreed on, once per page. */
+let sharedLoaded = false;
+export function loadSharedGlyphs() {
+  if (sharedLoaded) return;
+  sharedLoaded = true;
+  void api<{ glyphs: Record<string, string[][]> }>('/api/exp/glyphs').then((r) => addSharedGlyphs(r.glyphs ?? {})).catch(() => { sharedLoaded = false; });
+}
+let sharing = false;
+/** Send shapes this overlay learned, so other overlays can learn them too. */
+function shareGlyphs() {
+  if (sharing) return;
+  const g = takeGlyphsToShare();
+  if (!g.length) return;
+  sharing = true;
+  void api('/api/exp/glyphs', { method: 'POST', json: { glyphs: g } }).catch(() => undefined).finally(() => { sharing = false; });
 }
 
 let levelHint: number | null = null;
