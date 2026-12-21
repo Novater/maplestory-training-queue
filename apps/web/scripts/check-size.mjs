@@ -1,9 +1,9 @@
-// Fails the build if the overlay's JavaScript passes its budget (80 KB gzipped).
+// Fails the build if the overlay's JavaScript passes its budget (88 KB gzipped; raised from 80 when rooms were added).
 import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
-const BUDGET = 80 * 1024;
+const BUDGET = 88 * 1024;
 const dist = new URL('../dist/', import.meta.url).pathname;
 const html = readFileSync(join(dist, 'overlay.html'), 'utf8');
 // The overlay page loads its entry script and any chunks it imports.
@@ -20,7 +20,7 @@ while (queue.length) {
 }
 const css = readdirSync(join(dist, 'assets')).filter((f) => f.startsWith('overlay') && f.endsWith('.css'));
 const cssGz = css.reduce((n, f) => n + gzipSync(readFileSync(join(dist, 'assets', f))).length, 0);
-console.log(`overlay JS: ${(total / 1024).toFixed(1)} KB gzipped (budget 80 KB) across ${seen.size} file(s); CSS ${(cssGz / 1024).toFixed(1)} KB gzipped`);
+console.log(`overlay JS: ${(total / 1024).toFixed(1)} KB gzipped (budget 88 KB) across ${seen.size} file(s); CSS ${(cssGz / 1024).toFixed(1)} KB gzipped`);
 if (total > BUDGET) {
   console.error('Overlay JavaScript is over budget.');
   process.exit(1);
