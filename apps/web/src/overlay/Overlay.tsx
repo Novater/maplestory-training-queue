@@ -2,19 +2,20 @@
 
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
-import { calledEntries, LIMITS, memberView, spotType, spotTypes, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, insideRoom, LIMITS, memberView, spotType, spotTypes, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { callAlarm, chime, grabFocus, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setToken, tauri } from '../lib/platform';
+import { callAlarm, chime, grabFocus, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setOnTop, setToken, tauri } from '../lib/platform';
+import { openOverlayWindow, openPlainWindow } from '../lib/overlayWindow';
 import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
-import { earningExp, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { RoomHost, RoomMember } from './Room';
 import { MushroomHouse, roomWhere } from '../ui/brand';
 import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
@@ -73,6 +74,8 @@ const inPip = new URLSearchParams(location.search).get('pip') === '1';
 /** On a phone the overlay is the whole page (there's no game to sit on top of). */
 const phone = !isTauri && !inPip && isPhone();
 const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
+/** Opened as an ordinary window because "Keep on top of the game" is off. */
+const inPlainWin = new URLSearchParams(location.search).get('win') === '1';
 
 /** A row's label chip (pink: you, blue: party, lime: open, yellow: your turn or leaders, grey: off, red: problem). */
 function K({ c, children, title }: { c: 'pk' | 'bl' | 'gr' | 'yl' | 'gy' | 'rd'; children: preact.ComponentChildren; title?: string }) {
@@ -103,6 +106,8 @@ export function Overlay() {
   const panel = useRef<HTMLDivElement>(null);
   const update = (p: Partial<typeof settings>) => { const n = { ...settings, ...p }; setSettings(n); saveSettings(n); };
   const leading = shown.value?.role === 'leader';
+  // Desktop app: it starts on top (its config); apply the player's choice if they turned that off.
+  useEffect(() => { if (isTauri && settings.onTop === false) void setOnTop(false); }, []);
   // Fit the pop-out window to the overlay after each click or key (resizing needs a user action):
   // width from the saved width (or the small bar's), height from the content. One resize call per
   // action, since the always-on-top window allows only one.
@@ -190,7 +195,7 @@ export function Overlay() {
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
       <Stale />
-      {!mini && !isTauri && !inPip && !phone && m && hostWin.value === window && <BrowserBar />}
+      {!mini && !isTauri && !inPip && !inPlainWin && !phone && m && hostWin.value === window && settings.onTop !== false && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body">
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
@@ -205,12 +210,22 @@ export function Overlay() {
 }
 
 /** The collapsed overlay: one line with what matters now. Click it to open back up. */
-function MiniBody({ onOpen }: { onOpen: () => void }) {
+export function MiniBody({ onOpen }: { onOpen: () => void }) {
   const v = shown.value;
   const mineId = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
   useTick(true, 15_000);
   const now = serverNow();
   if (!v) return <button class="mini" type="button" onClick={onOpen}><span class="grow">Not in a queue</span><span class="muted small">Open</span></button>;
+  const group = <MiniGroup mineId={mineId ?? null} onOpen={onOpen} />;
+  if (v.state.settings.room) {
+    const n = v.role === 'leader' ? insideRoom(v.state).length : v.state.board?.inside?.length ?? 0;
+    return (
+      <>
+        <button class="mini" type="button" onClick={onOpen}><span class="grow">{`${n} inside`}</span><span class="muted small">Open</span></button>
+        {group ?? null}
+      </>
+    );
+  }
   if (v.role === 'leader') {
     const s = v.state;
     const free = freeSlots(s).length, waiting = waitingLine(s).length, called = calledEntries(s).length;
@@ -221,7 +236,7 @@ function MiniBody({ onOpen }: { onOpen: () => void }) {
         <button class="mini__txt grow" type="button" title="Open the overlay" onClick={onOpen}>{`${free} open · ${waiting} waiting`}{called ? ` · ${called} called` : ''}{due ? <span class="late">{` · ${due} time up`}</span> : null}</button>
         {free > 0 && waiting > 0 && <button class="b b--acc" type="button" onClick={() => callNextAndCopy()}>Call next</button>}
       </div>
-      <MiniExpLine eid={mineId} />
+      {group}
       </>
     );
   }
@@ -236,8 +251,63 @@ function MiniBody({ onOpen }: { onOpen: () => void }) {
   return (
     <>
       <button class="mini" type="button" onClick={onOpen}><span class="grow">{txt}</span><span class="muted small">Open</span></button>
-      {e && <MiniExpLine eid={e.id} />}
+      {e && group}
     </>
+  );
+}
+
+/** Who's in the party (by entry id), for names on the collapsed bar. */
+function partyNames(): Map<string, { ign: string; host: boolean }> {
+  const v = shown.value;
+  const out = new Map<string, { ign: string; host: boolean }>();
+  if (!v) return out;
+  if (v.role === 'leader') {
+    for (const e of Object.values(v.state.entries)) out.set(e.id, { ign: e.ign, host: !!e.userId && e.userId === v.state.leaderId });
+  } else {
+    const b = v.state.board;
+    for (const p of b?.inside ?? []) out.set(p.eid, { ign: p.ign, host: !!p.host });
+    for (const sl of b?.slots ?? []) if (sl.who) out.set(sl.who.eid, { ign: sl.who.ign, host: !!sl.who.leader });
+    for (const l of b?.leaders ?? []) if (l.eid) out.set(l.eid, { ign: l.ign, host: l.role === 'leader' });
+  }
+  return out;
+}
+
+/**
+ * The collapsed bar with the whole group: one short line per person sharing EXP (you first, then
+ * the fastest), with their status, EXP/hr and time to the next level. On your own, it's your
+ * usual EXP line (graph and tiles).
+ */
+export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: () => void }) {
+  const rows = expRows.value;
+  const names = partyNames();
+  const ids = Object.keys(rows).filter((id) => names.has(id));
+  const others = ids.filter((id) => id !== mineId).sort((a, b) => (rows[b].rate ?? 0) - (rows[a].rate ?? 0));
+  if (!others.length) return <MiniExpLine eid={mineId} />;
+  const list = [...(mineId && rows[mineId] ? [mineId] : []), ...others];
+  const shownIds = list.slice(0, 4);
+  const more = list.length - shownIds.length;
+  const training = list.filter((id) => expStatus(rows[id])?.k === 'tr').length;
+  return (
+    <div class="mg" aria-label="Your group's EXP">
+      <div class="mg__h"><span class="mg__n">{`${training} of ${list.length} training`}</span><span class="mg__c">EXP/hr</span><span class="mg__t">Next Lv in</span></div>
+      {shownIds.map((id, i) => {
+        const r = rows[id];
+        const st = expStatus(r)!;
+        const t = ttlText(r);
+        const who = names.get(id)!;
+        const you = id === mineId;
+        return (
+          <div key={id} class={`mg__r${st.k === 'aw' ? ' mg__r--aw' : ''}`} title={`${who.ign}: ${st.label}`}>
+            <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : i + 1}</span>
+            <span class={`mg__dot mg__dot--${st.k}`} aria-label={st.label} role="img" />
+            <span class="mg__nm">{who.ign}{you ? ' (you)' : ''}</span>
+            <span class="mg__c">{r.st !== 'live' ? '—' : r.idle ? 'idle' : r.rate === null ? '…' : fmtExp(r.rate)}</span>
+            <span class={`mg__t${t.faint ? ' mg__t--faint' : ''}`} title={t.title}>{t.txt}</span>
+          </div>
+        );
+      })}
+      {more > 0 && <button class="linkish mg__more" type="button" onClick={onOpen}>{`+${more} more · show all`}</button>}
+    </div>
   );
 }
 
@@ -721,7 +791,7 @@ function PartyList({ v }: { v: MemberView }) {
       {b.leaders.map((l) => (
         <div class={`r r--leader${l.spot ? ' r--leader-spot' : ''}${l.me ? ' r--me' : ''}`}>
           <LeadK c={l.me ? 'pk' : 'yl'} role={l.role === 'leader' ? 'Leader' : 'Co-leader'} />
-          <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : <StatusDot on={l.on} dot />}</div><div class="r__meta">{l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpGauge eid={l.eid} gz={l.me ? undefined : l.ign} />}</div>
+          <div class="r__main"><div class="r__name">{!l.spot && <LvBadge eid={l.eid} />}{l.ign}{l.me ? ' (you)' : <StatusDot on={l.on} dot />}{!l.spot && <ExpChips eid={l.eid} />}</div><div class="r__meta">{l.spot ? `training in ${l.spot}` : l.inParty ? 'in the party, no spot' : 'running the queue'}</div>{!l.spot && <ExpGauge eid={l.eid} gz={l.me ? undefined : l.ign} />}</div>
         </div>
       ))}
       <div class="ov__sec"><span>Party</span><span><PartyRate eids={[...b.slots.map((x) => x.who?.eid), ...b.leaders.filter((l) => !l.spot).map((l) => l.eid)]} />{v.counts.party} in · {v.counts.called} called · {v.counts.slots - v.counts.party - v.counts.called} open</span></div>
@@ -735,7 +805,7 @@ function PartyList({ v }: { v: MemberView }) {
           <div class={`r${w.me ? ' r--me' : ''}`}>
             <SpotK c={w.me ? 'pk' : w.state === 'called' ? 'yl' : 'bl'} tag={sl.tag} n={si + 1} />
             <div class="r__main">
-              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : <StatusDot on={w.on} hand={w.hand} dot />}</div>
+              <div class="r__name"><LvBadge eid={w.eid} />{w.ign}{w.me ? ' (you)' : <StatusDot on={w.on} hand={w.hand} dot />}<ExpChips eid={w.eid} /></div>
               {(sl.guild || w.covering || w.leader || w.colead || w.fill || w.guild || ((v.types?.length ?? 0) > 1 && !plainTag(sl.tag))) && <div class="r__meta"><SpotName tag={sl.tag} kinds={(v.types?.length ?? 0) > 1} />{sl.guild && <span class="want-tag guild-tag">{sl.guild}</span>}{[w.covering ? `covering for ${w.covering.forIgn} (away)` : '', w.leader ? 'leader' : w.colead ? 'co-leader' : '', w.fill ? 'fill' : '', w.guild ?? ''].filter(Boolean).join(' · ')}</div>}
               <ExpGauge eid={w.eid} gz={w.me ? undefined : w.ign} />
             </div>
@@ -821,7 +891,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
         return (
           <div class={`r r--leader${spot ? ' r--leader-spot' : ''}`} key={l.userId}>
             <LeadK c={you ? 'pk' : 'yl'} role={l.role} />
-            <div class="r__main"><div class="r__name">{!spot && <LvBadge eid={l.entry?.id} />}{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}</div><div class="r__meta">{spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div>{!spot && <ExpGauge eid={l.entry?.id} gz={you ? undefined : l.ign} />}</div>
+            <div class="r__main"><div class="r__name">{!spot && <LvBadge eid={l.entry?.id} />}{l.ign}{you ? ' (you)' : <OverlayDot userId={l.userId} />}{!spot && <ExpChips eid={l.entry?.id} />}</div><div class="r__meta">{spot ? `training in ${spot}` : l.entry ? 'in the party, no spot' : 'running the queue'}</div>{!spot && <ExpGauge eid={l.entry?.id} gz={you ? undefined : l.ign} />}</div>
             {spot ? null : l.entry && <TakeSpot s={s} compact userId={l.userId} />}
             {l.entry
               ? <button class="b b--out" type="button" title={spot ? 'Out of the party, freeing their spot; still runs the queue' : 'Out of the party; still runs the queue'} onClick={() => act({ a: 'leader_party', userId: l.userId, inParty: false })}>Out</button>
@@ -890,7 +960,7 @@ function LeaderPanel({ s, subscribers, expanded, setDlg, onHide }: { s: QueueSta
             draggable title="Drag onto another spot to move or swap"
             onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', h.id); setDragId(h.id); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>
             <SpotK c={isMe ? 'pk' : due ? 'yl' : h.covering || h.fill ? 'gy' : 'bl'} tag={sl.tag} n={sl.idx + 1} title={due ? `${sl.tag}: their planned time is up` : undefined} />
-            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}</div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild || (kinds && !plainTag(sl.tag))) && <div class="r__meta"><SpotName tag={sl.tag} kinds={kinds} />{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
+            <div class="r__main"><div class="r__name"><LvBadge eid={h.id} /><CopyName ign={h.ign} />{isMe ? ' (you)' : isLead ? ' (leader)' : null}{!isMe && !isLead && <OverlayDot userId={h.userId} hand dot />}<ExpChips eid={h.id} /></div>{(h.covering || sl.reservedGuild || (h.userId && isCoLeader(s, h.userId)) || h.guild || (kinds && !plainTag(sl.tag))) && <div class="r__meta"><SpotName tag={sl.tag} kinds={kinds} />{h.covering ? <>covering for <b>{s.entries[h.covering.forId]?.ign ?? 'someone'}</b> (away)</> : <>{sl.reservedGuild && <span class="want-tag guild-tag">{sl.reservedGuild}</span>}{[h.userId && isCoLeader(s, h.userId) ? 'co-leader' : '', h.guild ?? ''].filter(Boolean).join(' · ')}</>}</div>}<ExpGauge eid={h.id} gz={isMe ? undefined : h.ign} /></div>
             {h.covering ? (
               <>
                 <span class={`r__right${h.covering.until < now ? ' late' : ''}`}>{h.covering.until < now ? `over ${mmss(now - h.covering.until)}` : `back in ${mmss(h.covering.until - now)}`}</span>
@@ -1186,6 +1256,12 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
               <input id="op" type="range" min={20} max={100} step={5} value={Math.round(settings.opacity * 100)} onInput={(e) => update({ opacity: Number((e.target as HTMLInputElement).value) / 100 })} />
             </>
           )}
+          {(isTauri || inPip || inPlainWin) && (
+            <label class="radio-row">
+              <input type="checkbox" checked={settings.onTop !== false} onChange={() => switchOnTop(settings.onTop === false, update)} />
+              <span><span style={{ display: 'block' }}>Keep on top of the game</span><span class="small muted">{settings.onTop === false ? 'Off: an ordinary window. Alt+Tab to it, and it goes behind the game.' : 'Turn off to make it an ordinary window you can Alt+Tab to.'}</span></span>
+            </label>
+          )}
           <label class="row" data-notranslate style={{ gap: '8px' }}><span class="small">Language / Ngôn ngữ</span>
             <select class="select" style={{ width: 'auto', height: '24px' }} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value as 'en' | 'vi')}>
               <option value="en">English</option><option value="vi">Tiếng Việt</option>
@@ -1260,6 +1336,21 @@ function BrowserBar() {
       <button class="ib" type="button" aria-label="Hide this tip" title="Hide" onClick={hide}><Icon name="close" small /></button>
     </div>
   );
+}
+
+/**
+ * Keep on top of the game, or not. The desktop app just changes its window. In the browser the
+ * always-on-top window can't become an ordinary one, so this opens the overlay in the other kind
+ * of window (from this click) and closes the current one.
+ */
+function switchOnTop(on: boolean, update: (p: { onTop?: boolean }) => void) {
+  update({ onTop: on });
+  if (isTauri) { void setOnTop(on); return; }
+  if (on && inPlainWin) {
+    void openOverlayWindow().then((ok) => { if (ok) window.close(); });
+  } else if (!on && inPip) {
+    if (openPlainWindow()) window.parent.close();
+  }
 }
 
 async function popOut() {

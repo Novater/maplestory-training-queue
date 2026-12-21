@@ -289,6 +289,27 @@ describe('the steady rate and "now"', () => {
     expect(v.rate!).toBeGreaterThan(270_000 * 0.7);
     expect(v.quiet).toBeUndefined();
   });
+  it('training: no idle, with a time to level', () => {
+    const v = expView(run(25 * 60), 25 * 60_000, true)!;
+    expect(v.idle).toBeUndefined();
+    expect(v.eta).toBeGreaterThan(0);
+    expect(v.awayAt).toBeUndefined();
+  });
+  it('idle after a minute with no EXP, keeping the last pace for time to level', () => {
+    const v = expView(run(34 * 60), 34 * 60_000, true)!;
+    expect(v.idle).toBe(4);
+    // The steady rate has dropped, but the "last pace" estimate stays close to the training one.
+    const t = run(29.9 * 60);
+    const before = expView(t, Math.floor(29.9 * 60 / 2) * 2000, true)!;
+    expect(Math.abs(v.lastEta! - before.eta!)).toBeLessThanOrEqual(Math.ceil(before.eta! * 0.1) + 1);
+    expect(v.eta!).toBeGreaterThan(v.lastEta!);
+  });
+  it('away once readings stop, from when they stopped', () => {
+    const t = run(20 * 60);
+    const v = expView(t, 20 * 60_000 + 5 * 60_000, true)!;
+    expect(v.st).toBe('paused');
+    expect(v.awayAt).toBe(20 * 60_000);
+  });
   it('keeps a graph point every 15 s', () => {
     const t = run(20 * 60);
     expect(expView(t, 20 * 60_000, true)!.me!.spark.length).toBeGreaterThanOrEqual(79);

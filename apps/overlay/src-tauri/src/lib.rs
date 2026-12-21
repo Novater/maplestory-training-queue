@@ -97,6 +97,16 @@ fn hide_overlay(app: AppHandle) {
     }
 }
 
+/// "Keep on top of the game": on top and out of the taskbar (the default), or an ordinary
+/// window that shows in the taskbar and Alt+Tab.
+#[tauri::command]
+fn set_on_top(app: AppHandle, on: bool) {
+    if let Some(w) = overlay(&app) {
+        let _ = w.set_always_on_top(on);
+        let _ = w.set_skip_taskbar(!on);
+    }
+}
+
 /// Fit the window height to the panel so the see-through area doesn't block clicks.
 #[tauri::command]
 fn fit_height(app: AppHandle, height: f64) {
@@ -208,7 +218,8 @@ pub fn run() {
             hide_overlay,
             fit_height,
             grab_focus,
-            release_focus
+            release_focus,
+            set_on_top
         ])
         .setup(|app| {
             // Tray menu: the overlay is hidden from the taskbar, so this is how to quit.
@@ -230,7 +241,7 @@ pub fn run() {
             let menu = Menu::with_items(app, &[&show_item, &click_item, &quit_item])?;
             let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Training queue")
+                .tooltip("Maya’s House")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => toggle_visible(app),
                     "click" => toggle_click_through(app),

@@ -119,6 +119,8 @@ const t = await row.innerText();
 const m = t.match(/([\d.]+)k\/hr/);
 check(m && Math.abs(Number(m[1]) - 270) <= 30, 'after a minute the leader sees about 270k EXP/hr', t);
 check(/Lv 73 in/.test(t), 'and the time to the next level', t);
+check(await row.locator('.xst--tr').isVisible() && /Training/.test(t), 'a Training chip on their row (worked out from their EXP)', t);
+check(await row.locator('.xttl').isVisible() && /Lv 73 in \d/.test(await row.locator('.xttl').innerText()), 'and a labelled time-to-level chip', await row.locator('.xttl').innerText().catch(() => ''));
 check(!/On the way/.test(t) && !(await row.getByRole('button', { name: 'No-show' }).count()), 'earning EXP shows they’ve arrived: no more “On the way” or No-show', t);
 await L.screenshot({ path: '/tmp/shots/x2-leader.png' });
 // A friend on a phone, not in the queue, opens it on the website: they see the EXP too.

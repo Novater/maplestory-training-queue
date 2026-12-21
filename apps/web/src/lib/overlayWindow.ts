@@ -8,6 +8,18 @@ const dpip = () => (window as unknown as { documentPictureInPicture?: DPiP }).do
 /** True where the overlay can stay on top of the game (desktop Chrome and Edge). */
 export const overlaySupported = () => !!dpip();
 
+/** The player's "Keep on top of the game" choice (on unless turned off). */
+export const keepOnTop = () => { try { return JSON.parse(localStorage.getItem('tq.settings') ?? '{}').onTop !== false; } catch { return true; } };
+
+/** An ordinary window with the overlay in it. Must be called from a click. */
+export function openPlainWindow(size?: { w: number; h: number }): boolean {
+  let s = size ?? { w: 380, h: 520 };
+  if (!size) try { const v = JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'); if (v?.w >= 200 && v?.h >= 40) s = v; } catch { /* first time */ }
+  const w = window.open('/overlay.html?win=1', 'tq-overlay', `popup,width=${s.w},height=${s.h}`);
+  if (w) overlayOpen.value = true;
+  return !!w;
+}
+
 /** Whether this tab has the overlay window open right now. */
 export const overlayOpen = signal(false);
 
@@ -19,10 +31,9 @@ export async function openOverlayWindow(): Promise<boolean> {
   const d = dpip();
   let size = { w: 380, h: 520 };
   try { const v = JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'); if (v?.w >= 200 && v?.h >= 40) size = v; } catch { /* first time */ }
-  if (!d) {
-    const w = window.open('/overlay.html', 'tq-overlay', `popup,width=${size.w},height=${size.h}`);
-    return !!w;
-  }
+  // No always-on-top window here, or the player turned "Keep on top of the game" off: an
+  // ordinary popup window, which Alt+Tab can switch to and from.
+  if (!d || !keepOnTop()) return openPlainWindow(size);
   try {
     if (d.window) {
       // Already open: reload it so it shows whoever is signed in now (e.g. after Switch character).

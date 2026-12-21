@@ -3,8 +3,8 @@
 
 import { useState } from 'preact/hooks';
 import { insideRoom, type MemberView, type QueueState } from '@tq/protocol';
-import { act, closeQueue, copyName, me, toast } from '../lib/store';
-import { ExpGauge, MyExp } from '../ui/exp';
+import { act, closeQueue, copyName, expRows, me, toast } from '../lib/store';
+import { ExpChips, ExpGauge, MyExp } from '../ui/exp';
 import { StatusDot } from '../ui/kit';
 import { MushroomHouse, roomWhere } from '../ui/brand';
 
@@ -30,7 +30,7 @@ function InsideRow({ n, eid, ign, host, you, since, on, menu }: { n: number; eid
     <div class={`r${you ? ' r--me' : ''}`}>
       <span class={`r__k r__k--n ${you ? 'k--pk' : host ? 'k--yl' : 'k--bl'}`} title={host ? 'Host' : undefined}><span aria-hidden="true">{host ? '★' : n}</span><span class="sr">{host ? 'Host' : `Number ${n}`}</span></span>
       <div class="r__main">
-        <div class="r__name">{ign}{you ? ' (you)' : <StatusDot on={on} dot />}{host && !you && <span class="room-host">host</span>}</div>
+        <div class="r__name"><span class="r__ign">{ign}{you ? ' (you)' : ''}</span>{!you && !expRows.value[eid] && <StatusDot on={on} dot />}{host && !you && <span class="room-host">host</span>}<ExpChips eid={eid} /></div>
         <ExpGauge eid={eid} gz={you ? undefined : ign} />
       </div>
       <span class="r__right">{fmtFor(since)}</span>

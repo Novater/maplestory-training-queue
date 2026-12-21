@@ -14,7 +14,7 @@ export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
 export const isTauri = !!tauri;
 
 const SETTINGS_KEY = 'tq.settings';
-export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; /** Folded down to a one-line bar. */ collapsed?: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean; /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean; /** A leader's controls hidden for now (they see the players' view). */ leadQuiet?: boolean }
+export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; /** Folded down to a one-line bar. */ collapsed?: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean; /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean; /** A leader's controls hidden for now (they see the players' view). */ leadQuiet?: boolean; /** Stay on top of the game (default). Off: an ordinary window you can Alt+Tab to. */ onTop?: boolean }
 
 /** v2: the overlay opens in the expanded view; a compact choice saved since then is kept. */
 export function loadSettings(): LocalSettings {
@@ -157,6 +157,10 @@ export async function grabFocus() {
 /** Give focus back to the window that had it before (the game). */
 export async function releaseFocus() {
   if (isTauri) await tauri!.core.invoke('release_focus').catch(() => undefined);
+}
+/** Desktop app: stay on top of the game, or be an ordinary window (in the taskbar, Alt+Tab-able). */
+export async function setOnTop(on: boolean) {
+  if (isTauri) await tauri!.core.invoke('set_on_top', { on }).catch(() => undefined);
 }
 export async function hideOverlay() {
   if (isTauri) await tauri!.core.invoke('hide_overlay').catch(() => undefined);

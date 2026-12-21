@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
-import { expDone, expNote, expRows, toast } from '../lib/store';
+import { expDone, expNote, expRows, serverNow, toast } from '../lib/store';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expRead';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
@@ -28,6 +28,40 @@ const pctText = (p: number) => `${(p / 100).toFixed(2)}%`;
 export function earningExp(eid: string): boolean {
   const r = expRows.value[eid];
   return !!r && r.st === 'live' && (r.rate ?? 0) > 0;
+}
+
+/** Training / Idle 4m / Away 12m, worked out from their EXP (null when they don't share it). */
+export type ExpStatus = { k: 'tr' | 'id' | 'aw'; label: string };
+export function expStatus(r: ExpView | undefined): ExpStatus | null {
+  if (!r) return null;
+  if (r.st !== 'live') {
+    const m = r.awayAt ? Math.floor((serverNow() - r.awayAt) / 60_000) : 0;
+    return { k: 'aw', label: m >= 1 ? `Away ${m}m` : 'Away' };
+  }
+  if (r.idle) return { k: 'id', label: `Idle ${r.idle}m` };
+  return { k: 'tr', label: 'Training' };
+}
+/** Time to the next level, as a short text: "41m", "~6m" (idle, at their last pace) or "—". */
+export function ttlText(r: ExpView): { txt: string; faint: boolean; title: string } {
+  const next = `Lv ${r.lv + 1}`;
+  if (r.st !== 'live') return { txt: '—', faint: true, title: 'Not training right now' };
+  if (r.idle) return r.lastEta ? { txt: `~${fmtMin(r.lastEta)}`, faint: true, title: `${next} in about ${fmtMin(r.lastEta)} at their pace before they stopped` } : { txt: '—', faint: true, title: 'Not training right now' };
+  return r.eta ? { txt: fmtMin(r.eta), faint: false, title: `${next} in ${fmtMin(r.eta)} at the current pace` } : { txt: '…', faint: true, title: 'Measuring (about a minute)' };
+}
+
+/** The status chip and "Lv 73 in 41m" chip on a party row's name line. */
+export function ExpChips({ eid }: { eid?: string }) {
+  const r = eid ? expRows.value[eid] : undefined;
+  const st = expStatus(r);
+  if (!r || !st) return null;
+  return <span class={`xst xst--${st.k}`}><i aria-hidden="true" />{st.label}</span>;
+}
+
+/** "Lv 73 in 41m": time to the next level, as a small yellow chip. */
+export function TtlChip({ r }: { r: ExpView }) {
+  const t = ttlText(r);
+  if (t.txt === '—') return null;
+  return <span class={`xttl${t.faint ? ' xttl--faint' : ''}`} title={t.title}>{`Lv ${r.lv + 1} in ${t.txt}`}</span>;
 }
 
 /** "Lv 72" before a name, when that player shares EXP. */
@@ -71,23 +105,22 @@ export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
   const off = r.st !== 'live';
   const up = !!r.up && now - r.up < 10 * 60_000;
   return (
-    <div class={`xg${off ? ' xg--off' : ''}${up ? ' xg--up' : ''}${r.quiet ? ' xg--quiet' : ''}`} title="EXP read from their game, checked by the server">
-      <div class="xg__top">
-        <span class="lvb">{`Lv ${r.lv}`}</span>
-        {up && <span class="xp__up" title="Levelled up in the last 10 minutes">▲</span>}
-        <span class="xg__right"><NowPill r={r} />
-        <span class="xp__rate">
-          {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring…' : <>{fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling"> ▼</span>}</>}
-        </span></span>
-        {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
-      </div>
+    <div class={`xg${off ? ' xg--off' : ''}${up ? ' xg--up' : ''}${r.idle ? ' xg--quiet' : ''}`} title="EXP read from their game, checked by the server">
       <span class="xg__bar" role="img" aria-label={`EXP ${pctText(r.pct)}`}><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /><span class="xp__pct">{pctText(r.pct)}</span></span>
-      {(r.eta && !off) || (up && gz) || r.quiet ? (
-        <div class="xg__sub">
-          {r.quiet ? <span class="xp__quiet">{`No EXP for ${r.quiet}m · AFK?`}</span> : <span class="xp__eta">{r.eta && !off ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span>}
+      <div class="xg__sub">
+        <span class="xg__left">
+          <span class="lvb">{`Lv ${r.lv}`}</span>
+          {up && <span class="xp__up" title="Levelled up in the last 10 minutes">▲</span>}
+          {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
           {up && gz && <button class="b b--mini" type="button" title="Copies a congrats to paste in game chat" onClick={() => copyGz(gz)}>GZ</button>}
-        </div>
-      ) : null}
+        </span>
+        <span class="xg__right">
+          <span class="xp__rate">
+            {r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.rate === null ? 'measuring…' : r.idle ? '0/hr now' : <>{fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling"> ▼</span>}</>}
+          </span>
+          <TtlChip r={r} />
+        </span>
+      </div>
     </div>
   );
 }

@@ -154,6 +154,8 @@ export interface ExpTrack {
   top?: number;
   /** Milliseconds actually sharing (pauses over a minute left out), for the average. */
   act?: number;
+  /** The steady EXP/hr when EXP last went up: the "last pace" shown while someone is idle. */
+  pace?: number;
 }
 
 /** "Peak" is the best rate over any 5 minutes. */
@@ -164,6 +166,8 @@ export const EXP_STEADY_TAU_MS = 2 * 60_000;
 export const EXP_NOW_MS = 60_000;
 /** No EXP for this long while sharing: the row says so (AFK, stuck, dead). */
 export const EXP_QUIET_MS = 3 * 60_000;
+/** No EXP for this long while sharing: shown as Idle. */
+export const EXP_IDLE_MS = 60_000;
 export const SPARK_STEP_MS = 15_000;
 export const EXP_PAUSE_MS = 60_000;
 const HIST_KEEP_MS = 30 * 60_000;
@@ -295,6 +299,7 @@ function push(t: ExpTrack, now: number, gained: number) {
   const r10 = windowRate(t, now, EXP_WINDOW_MS);
   if (r10 !== null && now - (t.first?.at ?? now) >= EXP_WINDOW_MS) t.best = Math.max(t.best, r10);
   const r = expRate(t, now);
+  if (gained > 0 && r !== null && r > 0) t.pace = r;
   while (now - t.sparkAt >= SPARK_STEP_MS) {
     t.sparkAt += SPARK_STEP_MS;
     t.spark.push(r === null ? 0 : Math.round(r));
@@ -348,6 +353,12 @@ export interface ExpView {
   now?: number | null;
   /** Minutes since EXP last went up, once it's been 3 or more while sharing. */
   quiet?: number;
+  /** Minutes since EXP last went up, once it's been 1 or more while sharing ("Idle 4m"). */
+  idle?: number;
+  /** While idle: minutes to the next level at the pace they had before stopping. */
+  lastEta?: number;
+  /** While paused or lost: when they stopped (server time), for "Away 12m". */
+  awayAt?: number;
   st: 'live' | 'paused' | 'lost';
   up?: number;
   died?: { at: number; lostPct: number };
@@ -371,6 +382,11 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
   if (rn !== null) v.now = Math.round(rn);
   const still = now - lastGainAt(t);
   if (v.st === 'live' && still >= EXP_QUIET_MS) v.quiet = Math.floor(still / 60_000);
+  if (v.st === 'live' && still >= EXP_IDLE_MS) {
+    v.idle = Math.floor(still / 60_000);
+    if (t.pace) v.lastEta = Math.ceil((left / t.pace) * 60);
+  }
+  if (v.st !== 'live') v.awayAt = v.st === 'paused' ? t.lastMsg : lastGainAt(t);
   if (t.levelUpAt && now - t.levelUpAt < 10 * 60_000) v.up = t.levelUpAt;
   if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
   if (owner) {

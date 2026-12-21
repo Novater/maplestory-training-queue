@@ -82,7 +82,7 @@ const VI: Record<string, string> = {
   "★ Lv up": "★ Lên cấp",
   "Nice session": "Phiên luyện tốt lắm",
   // Common
-  'Maya’s House': 'Maya’s House', 'Hang out, train together.': 'Tụ tập, cùng luyện cấp.', 'Loading…': 'Đang tải…', 'Cancel': 'Hủy', 'Done': 'Xong', 'Save': 'Lưu', 'Close': 'Đóng',
+  'Maya’s House': 'Maya’s House', 'Keep on top of the game': 'Luôn nằm trên game', 'Off: an ordinary window. Alt+Tab to it, and it goes behind the game.': 'Tắt: cửa sổ bình thường. Alt+Tab để chuyển qua lại, nó sẽ nằm sau game.', 'Turn off to make it an ordinary window you can Alt+Tab to.': 'Tắt để thành cửa sổ bình thường, chuyển bằng Alt+Tab.', 'Hang out, train together.': 'Tụ tập, cùng luyện cấp.', 'Loading…': 'Đang tải…', 'Cancel': 'Hủy', 'Done': 'Xong', 'Save': 'Lưu', 'Close': 'Đóng',
   'OK': 'OK', 'Back': 'Quay lại', 'Skip': 'Bỏ qua', 'Next': 'Tiếp', 'Show': 'Hiện', 'Hide': 'Ẩn', 'More': 'Thêm', 'Settings': 'Cài đặt',
   'Undo': 'Hoàn tác', 'Undone': 'Đã hoàn tác', 'Admin': 'Quản trị', 'Open': 'Mở', 'Paused': 'Tạm dừng', 'Closed': 'Đã đóng',
   'Any spot': 'Vị trí bất kỳ', 'Any': 'Bất kỳ', 'You': 'Bạn', 'leader': 'đội trưởng', 'co-leader': 'phó đội trưởng',
