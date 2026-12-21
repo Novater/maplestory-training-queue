@@ -19,7 +19,7 @@ async function ov(code, ign, h = 760) {
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
   await o.getByRole('button', { name: 'Save and find a queue' }).click();
-  await o.getByText(/Not in a queue/).waitFor();
+  await o.getByText(/Find a party/).waitFor();
   return o;
 }
 const L = await ov(LC, 'TofuDew', 900);
@@ -32,7 +32,7 @@ await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const chips = await L.locator('.r__k--n [aria-hidden="true"]').allInnerTexts();
 check(chips.includes('1') && chips.includes('2') && !(await L.locator('.spot-name').count()), 'unnamed spots show just a number, no name', chips.join(','));
 const A = await ov(AC, 'Lumenaria');
-await A.getByLabel('Search map, channel or leader').fill('7');
+await A.getByLabel('Search map, channel, room or leader').fill('7');
 await A.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
 await A.getByText(/in line/).first().waitFor();
 await L.screenshot({ path: '/tmp/shots/q1-controls.png' });

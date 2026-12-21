@@ -19,7 +19,7 @@ async function ov(code, ign, guild) {
   await o.getByLabel('IGN', { exact: true }).fill(ign);
   await o.getByLabel('Guild (optional)').fill(guild);
   await o.getByRole('button', { name: 'Save and find a queue' }).click();
-  await o.getByText(/Not in a queue/).waitFor();
+  await o.getByText(/Find a party/).waitFor();
   return o;
 }
 const L = await ov(LC, 'TofuDew', 'Dewdrop');
@@ -29,7 +29,7 @@ await L.getByLabel(/Call players automatically/).uncheck(); // this test calls p
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const A = await ov(AC, 'NextLead', 'Dewdrop');
-await A.getByLabel('Search map, channel or leader').fill('7');
+await A.getByLabel('Search map, channel, room or leader').fill('7');
 const r = A.locator('.r', { hasText: 'Ch 7' }).first();
 await r.getByRole('button', { name: 'More ways to join' }).click(); // unnamed spots: Join is one tap, so leader is under ⋯
 await A.getByRole('button', { name: 'As leader', exact: true }).click();

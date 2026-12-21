@@ -8,6 +8,7 @@ import { Lobby } from './Lobby';
 import { Home } from './Home';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
+import { MushroomHouse } from '../ui/brand';
 import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
 import { Guide, guideOpen, initGuide } from './Guide';
 import { GuidePage } from './GuidePage';
@@ -54,7 +55,7 @@ function TopBar() {
   return (
     <>
     <header class="appbar">
-      <a href="/" class="appbar__title" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}>Training queue</a>
+      <a href="/" class="appbar__title brand" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}><MushroomHouse size={22} /><span>Maya’s House</span><span class="brand__tag">Hang out, train together.</span></a>
       <span class="grow" />
       {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
       <Button kind="text" class="on-bar" href="/guide">Guide</Button>
@@ -87,7 +88,7 @@ function Alerts() {
 
 function AlertCard({ a }: { a: Alert }) {
   const n = a.note;
-  const where = 'channel' in n ? `Ch ${n.channel} · ${n.mapName}` : '';
+  const where = 'room' in n && n.room ? `the room “${n.room}”` : 'channel' in n ? `Ch ${n.channel} · ${n.mapName}` : '';
   if (n.k === 'fill_ping') {
     if (n.expiresAt < Date.now()) return null;
     return (
@@ -104,7 +105,7 @@ function AlertCard({ a }: { a: Alert }) {
   const text =
     n.k === 'called' ? `You’re up: ${where} · ${n.slotTag}` :
     n.k === 'channel' ? `Your queue moved to Ch ${n.channel} (${n.mapName})` :
-    n.k === 'closed' ? `${where} was closed by the leader` :
+    n.k === 'closed' ? (n.room ? `The room “${n.room}” was closed by the host` : `${where} was closed by the leader`) :
     n.k === 'nudge' ? `${n.leaderIgn} is pinging you: ${n.called ? `you’re called to ${n.called}` : n.pos ? `you’re #${n.pos} in line` : ''} · ${where}` :
     n.k === 'removed' ? `You were removed from ${where}` :
     n.k === 'added' ? (n.colead ? `${n.leaderIgn} made you a co-leader: ${where}` : `${n.leaderIgn} added you to the line: ${where}`) : '';
@@ -173,7 +174,9 @@ function OpenOverlayLanding() {
   return (
     <div class="signin">
       <div class="card card__pad stack" style={{ textAlign: 'center' }}>
-        <h1 class="card__title">Training queue</h1>
+        <MushroomHouse size={56} />
+        <h1 class="card__title">Maya’s House</h1>
+        <p class="brand-slogan">Hang out, train together.</p>
         <p class="muted">{opened ? 'The overlay is open. Enter your IGN there if it asks, then keep it on top of the game.' : 'Opens a small window that stays on top of the game.'}</p>
         <Button you icon="expand" onClick={() => void open()}>{opened ? 'Open it again' : 'Open the overlay'}</Button>
         <button class="linkish small" type="button" onClick={leaveLanding}>Use the website instead</button>

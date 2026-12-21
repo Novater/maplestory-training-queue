@@ -33,7 +33,7 @@ export function Home() {
           </>
         )}
         <div class="home__status small">
-          {mine ? <>You’re in a queue: <b>{mine.mapName} · Ch {mine.channel}</b></> : m.currentQueueId ? 'You’re in a queue.' : `${openCount} open ${openCount === 1 ? 'queue' : 'queues'} right now`}
+          {mine ? <>{mine.room ? 'You’re in a room' : 'You’re in a queue'}: <b>{mine.room ? mine.room.name : `${mine.mapName} · Ch ${mine.channel}`}</b></> : m.currentQueueId ? 'You’re in a queue.' : `${openCount} open ${openCount === 1 ? 'queue' : 'queues'} right now`}
         </div>
       </div>
       <GuideLinks />

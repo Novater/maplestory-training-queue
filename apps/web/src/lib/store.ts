@@ -183,9 +183,9 @@ export async function setSubscribed(queueId: string, on: boolean) {
   }
 }
 
-export async function createQueue(mapId: string, channel: number, note: string, leaderTakesSpot = true, leaderInParty = true, autoCall = true, namedSpots = false): Promise<string | null> {
+export async function createQueue(mapId: string | null, channel: number | null, note: string, leaderTakesSpot = true, leaderInParty = true, autoCall = true, namedSpots = false, room?: { name: string; size: number | null }): Promise<string | null> {
   try {
-    const r = await api<{ id: string }>('/api/queues', { method: 'POST', json: { mapId, channel, note, leaderTakesSpot, leaderInParty, autoCall, namedSpots } });
+    const r = await api<{ id: string }>('/api/queues', { method: 'POST', json: room ? { mapId, channel, note, room } : { mapId, channel, note, leaderTakesSpot, leaderInParty, autoCall, namedSpots } });
     me.value = { ...me.value!, currentQueueId: r.id };
     return r.id;
   } catch (e) {
@@ -193,7 +193,7 @@ export async function createQueue(mapId: string, channel: number, note: string, 
     const qid = e instanceof ApiError && (e.code === 'already_leading' || e.code === 'in_another_queue') ? String(e.extra.queueId ?? '') : '';
     if (qid) {
       const q = lobby.value.get(qid);
-      const name = q ? `${q.mapName} · Ch ${q.channel}` : 'another queue';
+      const name = q ? (q.room ? `the room “${q.room.name}”` : `${q.mapName} · Ch ${q.channel}`) : 'another queue';
       toast(e instanceof ApiError && e.code === 'already_leading' ? `You still lead ${name}. Close it first to open a new one.` : `You’re still in ${name}. Leave it first to open a new one.`,
         { label: 'Open it', run: () => { me.value = { ...me.value!, currentQueueId: qid }; if (!inOverlay) void import('../web/router').then((r) => r.go(`/q/${qid}`)); } }, 10_000);
     } else toast(errText(e));
@@ -404,11 +404,13 @@ function onNote(a: Alert) {
       void systemNotify('Queue moved', `Now on Ch ${n.channel}, ${n.mapName}`);
       break;
     case 'closed':
-      void systemNotify('Queue closed', `${n.mapName} on Ch ${n.channel} was closed by the leader`);
+      if (n.room) { if (inOverlay) toast(`The room “${n.room}” was closed by the host`); }
+      else void systemNotify('Queue closed', `${n.mapName} on Ch ${n.channel} was closed by the leader`);
       if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
       break;
     case 'removed':
-      if (n.noShow) toast(`You missed your turn in Ch ${n.channel}, so you were taken out of the line. Rejoin any time.`);
+      if (n.room) { if (inOverlay) toast(`You were removed from the room “${n.room}”`); }
+      else if (n.noShow) toast(`You missed your turn in Ch ${n.channel}, so you were taken out of the line. Rejoin any time.`);
       if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
       break;
     case 'added':

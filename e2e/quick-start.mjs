@@ -20,7 +20,7 @@ await A.waitForTimeout(1000);
 // 1. website: just an IGN
 const P = await ctx();
 await P.goto(BASE + '/');
-await P.getByText('Join the training queue').waitFor();
+await P.getByText('Join Maya’s House').waitFor();
 await P.screenshot({ path: '/tmp/shots/q1-web.png' });
 await P.getByLabel('IGN', { exact: true }).fill('Newbie');
 await P.getByLabel('Guild (optional)').fill('Dewdrop');
@@ -48,8 +48,8 @@ await O.goto(BASE + '/overlay');
 await O.getByLabel('IGN', { exact: true }).fill('Ovy');
 await O.screenshot({ path: '/tmp/shots/q4-overlay.png' });
 await O.getByRole('button', { name: 'Start', exact: true }).click();
-await O.getByText(/Not in a queue/).waitFor({ timeout: 8000 }).catch(() => {});
-check(/Not in a queue/i.test(await O.locator('body').innerText()), 'the overlay signs up with just an IGN too');
+await O.getByText(/Find a party/).waitFor({ timeout: 8000 }).catch(() => {});
+check(/Find a party/i.test(await O.locator('body').innerText()), 'the overlay signs up with just an IGN too');
 
 // 4. admin's IGN is protected
 const R = await ctx();

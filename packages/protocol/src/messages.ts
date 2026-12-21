@@ -62,6 +62,8 @@ export type Action =
   | { a: 'reserve'; slotId: string; guild: string | null }
   | { a: 'extend'; minutes: number }
   | { a: 'transfer_leader'; entryId: string }
+  /** Rooms: rename or resize (size null = no limit). */
+  | { a: 'room_update'; name?: string; size?: number | null }
   | { a: 'ping_fill'; slotId: string; audience: FillAudience }
   | { a: 'cancel_ping' }
   | { a: 'accept_fill'; pingId: string }
@@ -109,13 +111,15 @@ export type InboxNote =
   | { k: 'ping_over'; queueId: string; pingId: string }
   | { k: 'nudge'; queueId: string; mapName: string; channel: number; leaderIgn: string; pos: number | null; called: string | null }
   | { k: 'channel'; queueId: string; mapName: string; channel: number }
-  | { k: 'closed'; queueId: string; mapName: string; channel: number }
-  | { k: 'removed'; queueId: string; mapName: string; channel: number; noShow?: boolean }
+  | { k: 'closed'; queueId: string; mapName: string; channel: number; room?: string }
+  | { k: 'removed'; queueId: string; mapName: string; channel: number; noShow?: boolean; room?: string }
   | { k: 'added'; queueId: string; mapName: string; channel: number; leaderIgn: string; colead?: boolean };
 
 export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number };
 
 export type ErrorCode =
+  | 'room_full'
+  | 'room_too_small'
   | 'not_open'
   | 'closed'
   | 'already_in'
@@ -148,6 +152,8 @@ export type ErrorCode =
   | 'no_profile';
 
 export const ERROR_TEXT: Record<ErrorCode, string> = {
+  room_full: 'This room is full.',
+  room_too_small: 'More people are inside than that size.',
   not_open: 'The queue isn’t taking new players right now.',
   closed: 'This queue is closed.',
   already_in: 'You’re already in this queue.',
@@ -193,6 +199,8 @@ export const LIMITS = {
   tagMax: 24,
   trainingMaxMin: 1440,
   actionsPerMinute: 30,
+  roomNameMax: 32,
+  roomSizeMax: 30,
 };
 
 /** Game-style IGN: letters and digits only, 2–12 characters. */

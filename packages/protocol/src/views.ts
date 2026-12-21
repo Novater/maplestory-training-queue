@@ -1,4 +1,4 @@
-import { slotHolder, sortedSlots, activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot, inSlotGuild } from './engine';
+import { slotHolder, sortedSlots, activePing, calledEntries, entryOfUser, isCoLeader, handAddedEntry, leaderIgnOf, linePosition, partyEntries, seatedEntries, spotTypes, waitingLine, wantsSlot, inSlotGuild, insideRoom } from './engine';
 import type { Board, Eta, MemberView, OnStatus, PartyMember, Presence, QueueState, QueueSummary } from './types';
 
 export interface ViewerCtx {
@@ -134,6 +134,10 @@ export function boardFor(s: QueueState, viewer: string, now = Date.now(), presen
   };
   addLeader(s.leaderId, leaderIgnOf(s), 'leader');
   for (const [u, ign] of Object.entries(s.coLeads ?? {})) addLeader(u, ign, 'co-leader');
+  if (s.settings.room) {
+    const inside = insideRoom(s).map((e) => ({ eid: e.id, ign: e.ign, guild: e.guild, since: e.seatedAt, ...me(e.userId), ...(e.userId === s.leaderId ? { host: true as const } : {}) }));
+    return { slots, line, leaders, inside };
+  }
   return { slots, line, leaders };
 }
 
@@ -186,6 +190,7 @@ export function summary(s: QueueState): QueueSummary {
     waiting: waitingLine(s).length,
     updatedAt: s.updatedAt,
     types: spotTypes(s),
+    ...(s.settings.room ? { room: s.settings.room, party: insideRoom(s).length } : {}),
   };
 }
 

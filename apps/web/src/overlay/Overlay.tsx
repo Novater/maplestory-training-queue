@@ -15,6 +15,8 @@ import {
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
 import { earningExp, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { RoomHost, RoomMember } from './Room';
+import { MushroomHouse, roomWhere } from '../ui/brand';
 import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -93,7 +95,7 @@ function LeadK({ c, role }: { c: 'pk' | 'yl'; role: string }) {
   return <span class={`r__k r__k--n k--${c}`} title={role}><span aria-hidden="true">★</span><span class="sr">{role}</span></span>;
 }
 
-type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add'; replace?: Entry } | { k: 'edit' } | { k: 'new' } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
+type Dlg = null | { k: 'cover'; e: Entry } | { k: 'add'; replace?: Entry } | { k: 'edit' } | { k: 'new'; room?: boolean } | { k: 'ping'; slotId: string } | { k: 'seat'; e: Entry } | { k: 'settings' };
 
 export function Overlay() {
   const [settings, setSettings] = useState(loadSettings);
@@ -174,11 +176,13 @@ export function Overlay() {
   /** Fold to a one-line bar, or open back up (the window is fitted by the click that did it). */
   const toggleCollapse = (c: boolean) => update({ collapsed: c });
 
-  const title = v ? `${v.state.settings.mapName} · Ch ${v.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m !== null ? 'Training queue' : 'Training queue · sign in';
+  const tv = m?.currentQueueId ? v : null; // not a queue we've left
+  const title = tv?.state.settings.room ? tv.state.settings.room.name : tv ? `${tv.state.settings.mapName} · Ch ${tv.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m !== null ? 'Maya’s House' : 'Maya’s House · sign in';
   return (
     <div ref={panel} class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}`} style={{ '--alpha': String(settings.opacity) }}>
       <div class="ov__bar" data-tauri-drag-region>
         <Icon name="grip" small />
+        {(!tv || tv.state.settings.room) && <MushroomHouse size={14} />}
         <span class="ov__title" data-tauri-drag-region>{title}</span>
         <button class="ib" type="button" aria-label="Settings" title="Settings and guides" onClick={() => setDlg({ k: 'settings' })}><Icon name="more" small /></button>
         {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Open the overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
@@ -191,7 +195,7 @@ export function Overlay() {
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
       </div>
       {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
-        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag">Queue</span>}</div>
+        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag">Maya’s House</span>}</div>
         : null}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}
@@ -258,9 +262,13 @@ function Body({ m, expanded, setDlg, quiet, setQuiet }: { m: MeInfo | null | und
       {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
       {!m.currentQueueId || !v ? (
         m.currentQueueId ? <p class="muted">Loading your queue…</p> : <Picker expanded={expanded} setDlg={setDlg} />
+      ) : v.role === 'leader' && v.state.settings.room && v.state.status !== 'closed' ? (
+        <RoomHost s={v.state} />
+      ) : v.role === 'member' && v.state.settings.room ? (
+        <RoomMember v={v.state} />
       ) : v.role === 'leader' && v.state.status === 'closed' ? (
         <div class="closed-note">
-          <p><b>This queue is closed.</b> Everyone in it was told.</p>
+          <p><b>This {v.state.settings.room ? 'room' : 'queue'} is closed.</b> Everyone in it was told.</p>
           <button class="b b--acc" type="button" onClick={() => { closeQueue(); if (me.value) me.value = { ...me.value, currentQueueId: null }; }}>Find or start another queue</button>
         </div>
       ) : v.role === 'leader' ? (
@@ -429,19 +437,40 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
   useEffect(() => useLobbyFeed(), []);
   const [q, setQ] = useState('');
   const [choosing, setChoosing] = useState<string | null>(null);
+  const [tab, setTab] = useState<'all' | 'queues' | 'rooms'>('all');
   const subs = me.value!.subscriptions;
   const needle = q.trim().toLowerCase();
-  const list = [...lobby.value.values()]
-    .filter((x) => x.status === 'open')
-    .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || String(x.channel) === needle || x.leaderIgn.toLowerCase().includes(needle))
+  const open = [...lobby.value.values()].filter((x) => x.status === 'open');
+  const nRooms = open.filter((x) => x.room).length;
+  const list = open
+    .filter((x) => tab === 'all' || (tab === 'rooms') === !!x.room)
+    .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || String(x.channel) === needle || x.leaderIgn.toLowerCase().includes(needle) || (x.room?.name.toLowerCase().includes(needle) ?? false))
     .sort((a, b) => Number(subs.includes(b.id)) - Number(subs.includes(a.id)) || a.channel - b.channel)
     .slice(0, expanded ? 12 : 4);
   return (
     <>
-      <div class="ov__sec"><span>Not in a queue</span><span>{lobby.value.size} open</span></div>
-      {expanded && <TextField label="Search map, channel or leader" value={q} onInput={setQ} grabsFocus />}
-      {list.length === 0 && <p class="small muted">No open queues{needle ? ' match' : ''}.</p>}
+      <div class="ov__sec"><span>Find a party</span><span>{open.length} open</span></div>
+      {nRooms > 0 && (
+        <div class="tabs" role="tablist" aria-label="Show">
+          {(['all', 'queues', 'rooms'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} class={`tabs__t${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>{k === 'all' ? 'All' : k === 'queues' ? 'Queues' : `Rooms · ${nRooms}`}</button>)}
+        </div>
+      )}
+      {expanded && <TextField label="Search map, channel, room or leader" value={q} onInput={setQ} grabsFocus />}
+      {list.length === 0 && <p class="small muted">{tab === 'rooms' ? 'No open rooms' : tab === 'queues' ? 'No open queues' : 'Nothing open'}{needle ? ' matches' : ''}.</p>}
       {list.map((x) => {
+        if (x.room) {
+          const full = !!x.room.size && x.party >= x.room.size;
+          return (
+            <div class="r r--room" key={x.id}>
+              <span class="r__edge r__edge--room" />
+              <div class="r__main">
+                <div class="r__name"><span class="room-tag"><MushroomHouse size={11} />Room</span>{x.room.name}</div>
+                <div class="r__meta">{[roomWhere(x), `${x.party}${x.room.size ? `/${x.room.size}` : ''} inside`, `host ${x.leaderIgn}`].filter(Boolean).join(' · ')}</div>
+              </div>
+              <button class="b b--room" type="button" disabled={full} onClick={() => { openQueue(x.id); joinWhenReady(x.id, null); }}>{full ? 'Full' : 'Join'}</button>
+            </div>
+          );
+        }
         const sub = subs.includes(x.id);
         return (
           <Fragment key={x.id}>
@@ -471,7 +500,10 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
           </Fragment>
         );
       })}
-      <button class="b b--out" type="button" onClick={() => setDlg({ k: 'new' })}>New queue</button>
+      <div class="brow">
+        <button class="b b--out" type="button" onClick={() => setDlg({ k: 'new' })}>New queue</button>
+        <button class="b b--out b--roomout" type="button" onClick={() => setDlg({ k: 'new', room: true })}><MushroomHouse size={13} /> New room</button>
+      </div>
       <p class="small ov__guide">New here? <a href="/guide" target="_blank" rel="noopener">Player guide</a> · <a href="/guide/leader" target="_blank" rel="noopener">Party leader guide</a></p>
     </>
   );
@@ -1112,7 +1144,7 @@ function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; set
   const v = shown.value;
   const s = v?.role === 'leader' ? v.state : null;
   switch (dlg.k) {
-    case 'new': return <NewQueueDialog overlay lobby={[...lobby.value.values()]} onClose={close} onCreated={(id) => { close(); openQueue(id); }} />;
+    case 'new': return <NewQueueDialog overlay startRoom={dlg.room} lobby={[...lobby.value.values()]} onClose={close} onCreated={(id) => { close(); openQueue(id); }} />;
     case 'cover': return s ? <CoverDialog overlay entry={dlg.e} state={s} onClose={close} /> : null;
     case 'add': return <AddPlayerDialog overlay replace={dlg.replace} onClose={close} />;
     case 'edit': return s ? <EditQueueDialog overlay state={s} onClose={close} /> : null;
@@ -1224,7 +1256,7 @@ async function popOut() {
     win.document.head.appendChild(copy);
   }
   win.document.body.classList.add('pip');
-  win.document.title = 'Training queue';
+  win.document.title = 'Maya’s House';
   win.document.body.append(app);
   hostWin.value = win;
   const placeholder = document.getElementById('popped');

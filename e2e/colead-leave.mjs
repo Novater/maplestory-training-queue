@@ -19,7 +19,7 @@ async function ov(code, ign) {
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
   await o.getByRole('button', { name: 'Save and find a queue' }).click();
-  await o.getByText(/Not in a queue/).waitFor();
+  await o.getByText(/Find a party/).waitFor();
   return o;
 }
 const L = await ov(LC, 'Leaddo');
@@ -28,7 +28,7 @@ await L.locator('.dlg select').nth(1).selectOption('7');
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const A = await ov(AC, 'Coleo');
-await A.getByLabel('Search map, channel or leader').fill('7');
+await A.getByLabel('Search map, channel, room or leader').fill('7');
 await A.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: 'More ways to join' }).first().click(); // unnamed spots: leader is under ⋯
 await A.getByRole('button', { name: 'As leader', exact: true }).click();
 await L.waitForTimeout(1500);
@@ -38,8 +38,8 @@ const me = A.locator('.r--leader', { hasText: 'Coleo' }).first();
 check(await me.getByRole('button', { name: 'Leave queue' }).isVisible(), 'a co-leader has Leave queue on their own row');
 check(!(await L.locator('.r--leader', { hasText: 'Leaddo' }).getByRole('button', { name: 'Leave queue' }).count()), 'the leader doesn’t (they close or hand over the queue instead)');
 await me.getByRole('button', { name: 'Leave queue' }).click();
-await A.getByText(/Not in a queue/).waitFor({ timeout: 8000 }).catch(() => {});
-check(/Not in a queue/i.test(await A.locator('body').innerText()), 'Leave queue takes the co-leader out of the queue entirely');
+await A.getByText(/Find a party/).waitFor({ timeout: 8000 }).catch(() => {});
+check(/Find a party/i.test(await A.locator('body').innerText()), 'Leave queue takes the co-leader out of the queue entirely');
 await L.waitForTimeout(1200);
 check(!(await L.locator('.r--leader', { hasText: 'Coleo' }).count()), 'and they’re gone from the leader’s Leaders list');
 await b.close();

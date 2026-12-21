@@ -223,10 +223,12 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   if (path === '/api/queues' && req.method === 'POST') {
     const profile = profileOf(me);
     if (!profile) return errorJson(400, 'no_profile');
-    const b = await body<{ mapId: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean; namedSpots?: boolean }>(req);
-    const channel = Math.floor(Number(b?.channel));
-    if (!(channel >= 1 && channel <= LIMITS.channelMax)) return errorJson(400, 'bad_channel');
-    const preset = (await mapList(env)).find((m) => m.id === b?.mapId);
+    const b = await body<{ mapId?: string; channel?: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean; namedSpots?: boolean; room?: { name?: string; size?: number | null } }>(req);
+    const room = b?.room ? { name: clean(b.room.name ?? '', LIMITS.roomNameMax), size: b.room.size ?? null } : undefined;
+    // Rooms don't need a map or channel (channel 0 = none); queues always do.
+    const channel = room && !b?.channel ? 0 : Math.floor(Number(b?.channel));
+    if (!(room && channel === 0) && !(channel >= 1 && channel <= LIMITS.channelMax)) return errorJson(400, 'bad_channel');
+    const preset = room && !b?.mapId ? { id: '', name: '', slots: [] } : (await mapList(env)).find((m) => m.id === b?.mapId);
     if (!preset) return errorJson(400, 'bad_map');
     // Spots are unnamed (Spot 1, Spot 2…) unless the leader asks for the map's spot names.
     const map = b?.namedSpots ? preset : { ...preset, slots: preset.slots.map((_, i) => ({ tag: `Spot ${i + 1}` })) };
@@ -238,7 +240,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     const stub = env.QUEUE.get(env.QUEUE.idFromName(id));
     const r = await stub.fetch('https://queue/init', {
       method: 'POST',
-      body: JSON.stringify({ id, leader: profile, preset: map, world: me.world, channel, note: clean(b?.note ?? '', LIMITS.noteMax), leaderTakesSpot: b?.leaderTakesSpot !== false, leaderInParty: b?.leaderInParty !== false, autoCall: b?.autoCall !== false }),
+      body: JSON.stringify({ id, leader: profile, preset: map, world: me.world, channel, note: clean(b?.note ?? '', LIMITS.noteMax), leaderTakesSpot: b?.leaderTakesSpot !== false, leaderInParty: b?.leaderInParty !== false, autoCall: b?.autoCall !== false, room }),
     });
     if (!r.ok) return errorJson(500, 'create_failed');
     return json({ id, summary: await r.json() });
@@ -327,7 +329,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       if (!botReady(env)) return errorJson(400, 'bot_not_ready');
       const st = await botSettings(env);
       if (!st.channelId) return errorJson(400, 'no_channel');
-      const id = await post(env, st.channelId, { content: 'Training Queue bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
+      const id = await post(env, st.channelId, { content: 'Maya’s House bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
       return id ? json({ ok: true }) : errorJson(502, 'discord_error');
     }
     // ----- problem reports -----

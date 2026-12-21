@@ -4,13 +4,14 @@ import { lobby, me, setSubscribed, useLobbyFeed } from '../lib/store';
 import { Button, Icon, IconButton, TextField } from '../ui/kit';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 import { NewQueueDialog } from '../ui/shared';
+import { MushroomHouse } from '../ui/brand';
 import { go } from './router';
 
-type Filter = 'all' | 'open-slot' | 'subscribed';
+type Filter = 'all' | 'rooms' | 'open-slot' | 'subscribed';
 
 export function Lobby() {
   useEffect(() => useLobbyFeed(), []);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<false | 'queue' | 'room'>(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const m = me.value!;
@@ -19,9 +20,10 @@ export function Lobby() {
     const needle = q.trim().toLowerCase();
     return all
       .filter((x) => x.status !== 'closed')
-      .filter((x) => filter !== 'open-slot' || x.party < x.slots)
+      .filter((x) => filter !== 'rooms' || !!x.room)
+      .filter((x) => filter !== 'open-slot' || (x.room ? !x.room.size || x.party < x.room.size : x.party < x.slots))
       .filter((x) => filter !== 'subscribed' || m.subscriptions.includes(x.id))
-      .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || x.leaderIgn.toLowerCase().includes(needle) || `ch ${x.channel}` === needle || String(x.channel) === needle)
+      .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || x.leaderIgn.toLowerCase().includes(needle) || (x.room?.name.toLowerCase().includes(needle) ?? false) || `ch ${x.channel}` === needle || String(x.channel) === needle)
       .sort((a, b) => a.channel - b.channel || a.mapName.localeCompare(b.mapName));
   }, [lobby.value, filter, q, m.subscriptions]);
   const mine = m.currentQueueId ? lobby.value.get(m.currentQueueId) : undefined;
@@ -33,8 +35,8 @@ export function Lobby() {
       {m.currentQueueId && (
         <div class="your-queue">
           <div class="grow">
-            <div style={{ fontWeight: 500 }}>Your queue{mine ? `: ${mine.mapName} · Ch ${mine.channel}` : ''}</div>
-            <div class="small muted">You can be in one queue at a time.</div>
+            <div style={{ fontWeight: 500 }}>{mine?.room ? `Your room: ${mine.room.name}` : `Your queue${mine ? `: ${mine.mapName} · Ch ${mine.channel}` : ''}`}</div>
+            <div class="small muted">You can be in one queue or room at a time.</div>
           </div>
           <Button you href={`/q/${m.currentQueueId}`}>Open</Button>
         </div>
@@ -43,19 +45,19 @@ export function Lobby() {
         <div class="stack">
           <div class="card card__pad stack" style={{ gap: '12px' }}>
             <div>
-              <h2 class="section-title">Hold a spot?</h2>
-              <p class="small muted">Pick a map and channel. Party spots come from the map’s preset.</p>
+              <h2 class="section-title">Start something</h2>
+              <p class="small muted">A <b>queue</b> has spots and a waiting line. A <b>room</b> has no line: anyone can walk in and train together.</p>
             </div>
             {m.currentQueueId ? (() => {
               // In a queue already: say which one and how to get to it, not just a greyed-out button.
               const q = lobby.value.get(m.currentQueueId!);
               return (
                 <div class="stack" style={{ gap: '6px' }}>
-                  <p class="small">{q ? `You’re in ${q.mapName} · Ch ${q.channel}${q.leaderIgn === m.profile?.ign ? ' (you lead it)' : ''}.` : 'You’re in a queue already.'} Close or leave it to open a new one.</p>
+                  <p class="small">{q ? `You’re in ${q.room ? `the room “${q.room.name}”` : `${q.mapName} · Ch ${q.channel}`}${q.leaderIgn === m.profile?.ign ? ' (you lead it)' : ''}.` : 'You’re in a queue already.'} Close or leave it to open a new one.</p>
                   <Button icon="arrow" onClick={() => go(`/q/${m.currentQueueId}`)}>Open it</Button>
                 </div>
               );
-            })() : <Button icon="plus" onClick={() => setCreating(true)}>New queue</Button>}
+            })() : <div class="row" style={{ gap: '8px', flexWrap: 'wrap' }}><Button icon="plus" onClick={() => setCreating('queue')}>New queue</Button><Button kind="outlined" onClick={() => setCreating('room')}><MushroomHouse size={16} /> New room</Button></div>}
           </div>
           <div class="card">
             <div class="card__head"><h2>Subscribed</h2></div>
@@ -71,25 +73,45 @@ export function Lobby() {
         </div>
         <div class="card">
           <div class="card__head" style={{ flexWrap: 'wrap' }}>
-            <h2>Open queues</h2>
-            {(['all', 'open-slot', 'subscribed'] as const).map((f) => (
+            <h2>Open now</h2>
+            {(['all', 'rooms', 'open-slot', 'subscribed'] as const).map((f) => (
               <button type="button" class={`filter${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : f === 'open-slot' ? 'Has open spot' : 'Subscribed'}
+                {f === 'all' ? 'All' : f === 'rooms' ? 'Rooms' : f === 'open-slot' ? 'Has open spot' : 'Subscribed'}
               </button>
             ))}
           </div>
-          <div style={{ padding: '0 16px 8px' }}><TextField label="Search map, channel or leader" value={q} onInput={setQ} /></div>
-          {list.length === 0 && <div class="empty">{all.length ? 'No queues match.' : 'No open queues yet. Open one!'}</div>}
+          <div style={{ padding: '0 16px 8px' }}><TextField label="Search map, channel, room or leader" value={q} onInput={setQ} /></div>
+          {list.length === 0 && <div class="empty">{all.length ? 'Nothing matches.' : 'Nothing open yet. Start a queue or a room!'}</div>}
           {list.map((x) => <QueueRow key={x.id} q={x} subscribed={m.subscriptions.includes(x.id)} mine={m.currentQueueId === x.id} />)}
         </div>
       </div>
       <p class="small muted" style={{ marginTop: '8px' }}>The list updates live. Queues with no activity for 2 hours drop off.</p>
-      {creating && <NewQueueDialog lobby={all} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); if (overlaySupported()) void openOverlayWindow(); go(`/q/${id}`); }} />}
+      {creating && <NewQueueDialog lobby={all} startRoom={creating === 'room'} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); if (overlaySupported()) void openOverlayWindow(); go(`/q/${id}`); }} />}
     </div>
   );
 }
 
 function QueueRow({ q, subscribed, mine }: { q: QueueSummary; subscribed: boolean; mine: boolean }) {
+  if (q.room) {
+    const full = !!q.room.size && q.party >= q.room.size;
+    return (
+      <div class="qrow qrow--room">
+        <span class="qrow__ch qrow__ch--room">{q.channel ? `Ch ${q.channel}` : <MushroomHouse size={22} />}</span>
+        <a class="qrow__main" href={`/q/${q.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+          <div class="qrow__name ellipsis"><span class="room-tag"><MushroomHouse size={11} />Room</span>{q.room.name}</div>
+          <div class="qrow__meta ellipsis">{[q.mapName, `host ${q.leaderIgn}`].filter(Boolean).join(' · ')}</div>
+        </a>
+        <div class="qrow__slots">
+          {q.party}{q.room.size ? `/${q.room.size}` : ''} inside
+          {q.room.size && <div class="bar bar--room"><span style={{ width: `${(100 * q.party) / q.room.size}%` }} /></div>}
+        </div>
+        <div class="qrow__wait">No line</div>
+        {mine
+          ? <Button kind="outlined" href={`/q/${q.id}`}>Open</Button>
+          : <Button disabled={full} title="Walk in and open the overlay on top of the game" onClick={() => { if (overlaySupported()) void openOverlayWindow(); go(`/q/${q.id}?join=1`); }}>{full ? 'Full' : 'Join'}</Button>}
+      </div>
+    );
+  }
   return (
     <div class="qrow">
       <span class="qrow__ch">Ch {q.channel}</span>
@@ -130,7 +152,7 @@ function OverlayHero() {
         <div class="overlay-hero__title">{open ? 'The overlay is open' : 'Play with the overlay'}</div>
         <div class="small">{open
           ? 'Join a queue, see your place and get called right from the small window on top of the game. You can close this tab.'
-          : 'Join queues, see your place and get called in a small window that stays on top of the game. Play in windowed or borderless mode.'}</div>
+          : 'Join queues and rooms, see your place and get called in a small window that stays on top of the game. Play in windowed or borderless mode.'}</div>
       </div>
       <Button you={!open} kind={open ? 'outlined' : 'contained'} onClick={() => void openOverlayWindow()}>{open ? 'Show overlay' : 'Open overlay'}</Button>
     </div>

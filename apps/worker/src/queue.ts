@@ -31,6 +31,7 @@ import {
   projectFor,
   summary,
 } from '@tq/protocol';
+import { ensureRoomColumn } from './rooms';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
 import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, discordLinksAll, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
@@ -148,8 +149,8 @@ export class QueueObject extends DurableObject<Env> {
     const url = new URL(req.url);
     if (url.pathname === '/init' && req.method === 'POST') {
       if (this.state) return new Response('exists', { status: 409 });
-      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean };
-      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note, leaderTakesSpot: b.leaderTakesSpot !== false, leaderInParty: b.leaderInParty !== false, autoCall: b.autoCall !== false }, { now: Date.now(), newId: () => randomId(8) });
+      const b = (await req.json()) as { id: string; leader: Profile; preset: MapPreset; world: string; channel: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean; room?: { name: string; size: number | null } };
+      const s = createQueue(b.id, b.leader, b.preset, { world: b.world, channel: b.channel, note: b.note, leaderTakesSpot: b.leaderTakesSpot !== false, leaderInParty: b.leaderInParty !== false, autoCall: b.autoCall !== false, room: b.room }, { now: Date.now(), newId: () => randomId(8) });
       this.v = 1;
       this.save(null, s);
       this.state = s;
@@ -644,6 +645,10 @@ export class QueueObject extends DurableObject<Env> {
     const sum = summary(s);
     const db = this.env.DB;
     const stmts: D1PreparedStatement[] = [];
+    if (s.settings.room) {
+      await ensureRoomColumn(this.env);
+      // After the queue row exists (below); the room's name and size for the lobby.
+    }
     const leaderIgn = sum.leaderIgn;
     if (!prev) {
       stmts.push(db.prepare(`INSERT INTO queues (id, world, channel, map_id, map_name, leader_id, leader_ign, status, slots, party, waiting, created_at, updated_at, types)
@@ -680,11 +685,12 @@ export class QueueObject extends DurableObject<Env> {
       const cur = await this.ctx.storage.getAlarm();
       if (!cur) await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
     }
-    if (botReady(this.env)) {
+    if (botReady(this.env) && !s.settings.room) { // rooms aren't on Discord yet
       this.ctx.waitUntil(this.settleCallDms(prev, s).catch(() => undefined));
       await this.scheduleBoard();
       await this.scheduleTimeUp();
     }
+    if (s.settings.room) stmts.push(db.prepare('UPDATE queues SET room = ? WHERE id = ?').bind(JSON.stringify(s.settings.room), s.id));
     await db.batch(stmts);
     // Lobby: only when the card would look different.
     const prevSum = prev ? summary(prev) : null;

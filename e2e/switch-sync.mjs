@@ -17,14 +17,14 @@ await W.goto(BASE + '/');
 await W.getByText('Secondy').first().waitFor();
 const O = await c.newPage(); // the overlay (same browser, same sign-in)
 await O.goto(BASE + '/overlay');
-await O.getByText(/Not in a queue/).waitFor();
+await O.getByText(/Find a party/).waitFor();
 check(/Secondy/.test(await O.locator('body').innerText()), 'the overlay starts as the signed-in character');
 // Switch on the website
 await W.evaluate(async () => { const a = await (await fetch('/auth/accounts')).json(); const f = a.accounts.find((x) => x.ign === 'Firsty'); await fetch('/auth/switch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: f.userId }) }); });
 await W.reload();
 await W.getByText('Firsty').first().waitFor();
 await O.waitForTimeout(2500);
-await O.getByText(/Not in a queue/).waitFor().catch(() => {});
+await O.getByText(/Find a party/).waitFor().catch(() => {});
 check(/Firsty/.test(await O.locator('body').innerText()), 'after switching on the website, the overlay follows', (await O.locator('body').innerText()).slice(0, 200));
 // The website opened the always-on-top window: switching in the overlay must not reload the
 // website (that would close the window). Pretend the window is open, and mark the page.

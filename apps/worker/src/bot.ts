@@ -171,7 +171,7 @@ const MAX_CHARS = 6;
 interface QRow { id: string; channel: number; map_name: string; leader_ign: string; status: string; types: string | null; waiting: number; party: number; slots: number }
 const queueRow = (env: Env, id: string) => env.DB.prepare('SELECT id, channel, map_name, leader_ign, status, types, waiting, party, slots FROM queues WHERE id = ?').bind(id).first<QRow>();
 const openQueues = (env: Env) =>
-  env.DB.prepare("SELECT id, channel, map_name, leader_ign, status, types, waiting, party, slots FROM queues WHERE world = ? AND status != 'closed' ORDER BY channel LIMIT 25").bind(env.WORLD).all<QRow>();
+  env.DB.prepare("SELECT id, channel, map_name, leader_ign, status, types, waiting, party, slots FROM queues WHERE world = ? AND status != 'closed' AND slots > 0 ORDER BY channel LIMIT 25").bind(env.WORLD).all<QRow>();
 const typesOf = (q: QRow): string[] => { try { return JSON.parse(q.types ?? '[]'); } catch { return []; } };
 const currentQueue = (env: Env, userId: string) =>
   env.DB.prepare("SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1").bind(userId).first<{ id: string }>();
@@ -320,7 +320,7 @@ async function ensureCommands(env: Env) {
 export function pinMessage(env: Env) {
   return {
     content: [
-      '## 🍁 Training Queue',
+      '## 🍄 Maya’s House',
       '**How to queue**',
       '1. Tap **Join** on a queue’s board below (or **Open the overlay** here to keep it on top of the game). The first time, it asks your IGN.',
       '2. When it’s your turn, I DM you. Tap **On my way** and go to the channel.',

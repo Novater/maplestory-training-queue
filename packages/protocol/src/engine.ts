@@ -13,6 +13,7 @@ import type {
   Profile,
   QueueSettings,
   QueueState,
+  RoomInfo,
   Slot,
 } from './types';
 
@@ -305,16 +306,19 @@ export function createQueue(
   id: string,
   leader: Profile,
   preset: MapPreset,
-  opts: { world: string; channel: number; note?: string; graceSec?: number; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean },
+  opts: { world: string; channel: number; note?: string; graceSec?: number; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean; room?: RoomInfo },
   ctx: EngineCtx,
 ): QueueState {
   const now = ctx.now;
+  const room = opts.room ? { name: clean(opts.room.name, LIMITS.roomNameMax) || `${leader.ign}’s room`, size: roomSize(opts.room.size) } : null;
   const slots: Record<string, Slot> = {};
-  preset.slots.slice(0, LIMITS.slotsMax).forEach((p, idx) => {
-    const sid = `s${idx + 1}`;
-    slots[sid] = { id: sid, idx, tag: clean(p.tag, LIMITS.tagMax) || `Spot ${idx + 1}`, reservedGuild: null };
-  });
-  if (!Object.keys(slots).length) slots.s1 = { id: 's1', idx: 0, tag: 'Spot 1', reservedGuild: null };
+  if (!room) {
+    preset.slots.slice(0, LIMITS.slotsMax).forEach((p, idx) => {
+      const sid = `s${idx + 1}`;
+      slots[sid] = { id: sid, idx, tag: clean(p.tag, LIMITS.tagMax) || `Spot ${idx + 1}`, reservedGuild: null };
+    });
+    if (!Object.keys(slots).length) slots.s1 = { id: 's1', idx: 0, tag: 'Spot 1', reservedGuild: null };
+  }
   const settings: QueueSettings = {
     world: opts.world,
     channel: opts.channel,
@@ -322,12 +326,13 @@ export function createQueue(
     mapName: preset.name,
     note: clean(opts.note ?? '', LIMITS.noteMax),
     graceSec: opts.graceSec ?? 180,
-    autoCall: opts.autoCall !== false,
+    autoCall: room ? false : opts.autoCall !== false,
     autoSeat: true,
+    ...(room ? { room } : {}),
   };
   const leaderEntry = blankEntry(`u:${leader.userId}`, leader, now, 0);
   leaderEntry.state = 'party';
-  leaderEntry.slotId = opts.leaderTakesSpot === false ? null : 's1';
+  leaderEntry.slotId = room || opts.leaderTakesSpot === false ? null : 's1';
   leaderEntry.seatedAt = now;
   const s: QueueState = {
     id,
@@ -338,23 +343,36 @@ export function createQueue(
     settings,
     slots,
     // The leader can also just run the queue from outside the party.
-    entries: opts.leaderInParty === false ? {} : { [leaderEntry.id]: leaderEntry },
+    // The leader can run a queue from outside the party; a room's host is always inside.
+    entries: !room && opts.leaderInParty === false ? {} : { [leaderEntry.id]: leaderEntry },
     log: {},
     logSeq: 0,
     ping: null,
     createdAt: now,
     updatedAt: now,
   };
-  log(s, now, `${leader.ign} opened the queue on Ch ${opts.channel}`);
+  log(s, now, room ? `${leader.ign} opened the room “${room.name}” on Ch ${opts.channel}` : `${leader.ign} opened the queue on Ch ${opts.channel}`);
   return s;
 }
+
+/** A room's size: 2 to 30 people, or null for no limit. */
+export function roomSize(n: unknown): number | null {
+  if (n === null || n === undefined) return null;
+  const v = Math.round(Number(n));
+  return Number.isFinite(v) ? Math.min(LIMITS.roomSizeMax, Math.max(2, v)) : null;
+}
+/** Is this a room (not a queue)? */
+export const isRoom = (s: QueueState): boolean => !!s.settings.room;
+/** Everyone inside a room, longest first. */
+export const insideRoom = (s: QueueState): Entry[] =>
+  Object.values(s.entries).filter((e) => e.state === 'party').sort((a, b) => (a.seatedAt ?? 0) - (b.seatedAt ?? 0) || a.joinedAt - b.joinedAt);
 
 // ---------- applying an action ----------
 
 const LEADER_ONLY = new Set<Action['a']>([
   'nudge',
   'call_next', 'reserve', 'seat', 'seat_random', 'leader_spot', 'move_slot', 'no_show', 'remove', 'move', 'add_player', 'add_member', 'set_status', 'update',
-  'transfer_leader', 'set_colead', 'leader_party', 'cover_start', 'cover_end', 'swap', 'set_training', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
+  'transfer_leader', 'set_colead', 'leader_party', 'room_update', 'cover_start', 'cover_end', 'swap', 'set_training', 'ping_fill', 'cancel_ping', 'remove_from_party', 'promote_fill', 'release_fill',
 ]);
 
 /** End a cover: the away player gets their spot back; the cover goes back to the line or leaves. */
@@ -396,6 +414,7 @@ function fixCovers(s: QueueState) {
   // Nobody is left "in the party" with no spot by accident (e.g. their cover left and the spot
   // was refilled): only the leader and co-leaders sit in the party without a spot. Anyone else
   // goes back to the front of the line, so they show up and keep their turn.
+  if (s.settings.room) return; // a room has no spots: everyone inside is "in the party"
   for (const e of Object.values(s.entries)) {
     if (e.state !== 'party' || e.slotId || e.away || e.colead || e.random || e.userId === s.leaderId) continue;
     if (e.userId && s.coLeads?.[e.userId]) continue;
@@ -450,6 +469,18 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (s.status !== 'open') return fail('not_open');
       if (!actor.profile) return fail('no_profile');
       if (entryOfUser(s, actor.userId)) return fail('already_in');
+      if (s.settings.room) {
+        // A room: walk straight in, if there's space.
+        const size = s.settings.room.size;
+        if (size && insideRoom(s).length >= size) return fail('room_full');
+        if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
+        const e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
+        e.state = 'party';
+        e.seatedAt = now;
+        s.entries[e.id] = e;
+        log(s, now, `${e.ign} joined the room`);
+        break;
+      }
       // The leader added this player by hand (or it's them on another account): joining claims that entry, keeping its place.
       const mine = handAddedEntry(s, actor.profile.ign) ?? sameIgnEntry(s, actor.profile.ign, actor.userId);
       if (mine) {
@@ -493,6 +524,23 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
     case 'leave': {
       const e = entryOfUser(s, actor.userId);
       if (!e) return fail('not_in');
+      if (s.settings.room) {
+        delete s.entries[e.id];
+        if (s.coLeads?.[actor.userId]) { const rest = { ...s.coLeads }; delete rest[actor.userId]; s.coLeads = rest; }
+        if (isOwner) {
+          // The host left: whoever has been inside longest takes over; an empty room closes.
+          const next = insideRoom(s).find((x) => x.userId);
+          if (next) {
+            s.leaderId = next.userId!;
+            s.leaderIgn = next.ign;
+            log(s, now, `${e.ign} left the room; ${next.ign} is the host now`);
+          } else {
+            s.status = 'closed';
+            log(s, now, `${e.ign} left and the room closed`);
+          }
+        } else log(s, now, `${e.ign} left the room`);
+        break;
+      }
       if (isOwner) return fail('leader_cannot_leave');
       delete s.entries[e.id];
       log(s, now, e.state === 'party' ? `${e.ign} left the party` : `${e.ign} left the line`);
@@ -668,7 +716,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       // A no-show is taken out of the queue (they can rejoin any time); the next player is called.
       delete s.entries[e.id];
       log(s, now, wasFill ? `${e.ign} didn’t show for the fill` : `${e.ign} didn’t show and was taken out of the line`);
-      if (e.userId && !wasFill) effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, noShow: true } });
+      if (e.userId && !wasFill) effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, ...(s.settings.room ? { room: s.settings.room.name } : {}), noShow: true } });
       const r = callNext(s, now, slotId ?? undefined, e.id, lIgn);
       if (typeof r !== 'string') effects.push(...calledNote(s, r.called, r.slot, lIgn));
       break;
@@ -693,7 +741,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (e.userId === s.leaderId) return fail('leader_cannot_leave');
       delete s.entries[e.id];
       log(s, now, `${lIgn} removed ${e.ign}`);
-      if (e.userId) effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel } });
+      if (e.userId) effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, ...(s.settings.room ? { room: s.settings.room.name } : {}) } });
       autoCall(s, now, effects);
       break;
     }
@@ -791,7 +839,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       log(s, now, act.status === 'closed' ? `${lIgn} closed the queue` : act.status === 'paused' ? `${lIgn} paused the queue` : `${lIgn} reopened the queue`);
       if (act.status === 'closed') {
         s.ping = null;
-        effects.push({ e: 'notify', userIds: pubUserIds(s, actor.userId), note: { k: 'closed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel } });
+        effects.push({ e: 'notify', userIds: pubUserIds(s, actor.userId), note: { k: 'closed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, ...(s.settings.room ? { room: s.settings.room.name } : {}) } });
       }
       if (act.status === 'open') autoCall(s, now, effects);
       break;
@@ -842,7 +890,21 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       s.leaderId = e.userId;
       s.leaderIgn = e.ign;
       if (s.coLeads?.[e.userId]) { const rest = { ...s.coLeads }; delete rest[e.userId]; s.coLeads = rest; }
-      log(s, now, `${lIgn} handed leadership to ${e.ign}`);
+      log(s, now, s.settings.room ? `${lIgn} made ${e.ign} the host` : `${lIgn} handed leadership to ${e.ign}`);
+      break;
+    }
+
+    case 'room_update': {
+      const r = s.settings.room;
+      if (!r) return fail('bad_input');
+      const next = { ...r };
+      if (act.name !== undefined) { const n = clean(act.name, LIMITS.roomNameMax); if (!n) return fail('bad_input'); next.name = n; }
+      if (act.size !== undefined) {
+        next.size = roomSize(act.size);
+        if (next.size && next.size < insideRoom(s).length) return fail('room_too_small');
+      }
+      s.settings = { ...s.settings, room: next };
+      log(s, now, next.name !== r.name ? `${lIgn} renamed the room to “${next.name}”` : `${lIgn} set the room size to ${next.size ?? 'no limit'}`);
       break;
     }
 
@@ -1048,7 +1110,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         delete s.entries[e.id];
         log(s, now, act.reason === 'done' ? `${e.ign} finished in ${tag}` : `${lIgn} removed ${e.ign} from the party`);
         if (act.reason === 'removed' && e.userId)
-          effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel } });
+          effects.push({ e: 'notify', userIds: [e.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, ...(s.settings.room ? { room: s.settings.room.name } : {}) } });
       } else return fail('bad_input');
       autoCall(s, now, effects);
       break;

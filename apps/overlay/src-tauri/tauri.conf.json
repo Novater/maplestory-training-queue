@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Training Queue Overlay",
+  "productName": "Mayas House Overlay",
   "version": "0.1.0",
   "identifier": "app.trainingqueue.overlay",
   "build": {
@@ -15,7 +15,7 @@
       {
         "label": "overlay",
         "url": "overlay.html",
-        "title": "Training queue",
+        "title": "Maya’s House",
         "width": 380,
         "height": 240,
         "minWidth": 300,

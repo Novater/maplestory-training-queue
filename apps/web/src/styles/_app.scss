@@ -358,3 +358,14 @@ button { font-family: inherit; }
 .lvup-stack--web .ib { background: transparent; border-color: transparent; padding: 2px 6px; }
 @keyframes lvup-in { from { transform: translateY(-6px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes lvup-pop { 0%, 100% { transform: scale(1) rotate(0); } 40% { transform: scale(1.35) rotate(-12deg); } }
+
+// ---------- Maya's House brand and rooms on the website ----------
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand__tag { font-size: 12px; font-weight: 400; opacity: 0.8; }
+@media (max-width: 640px) { .brand__tag { display: none; } }
+.brand-slogan { margin: -6px 0 4px; font-style: italic; color: #6b42a6; }
+.signin .card > .mh, .signin .card__pad > .mh { margin: 0 auto; }
+.qrow--room { box-shadow: inset 3px 0 0 #8a5cc8; }
+.bar--room span { background: #8a5cc8 !important; }
+.room-card .card__head h2 { display: flex; align-items: center; gap: 8px; }
+.qrow__ch--room { background: #efe6fb; color: #6b42a6; display: inline-flex; align-items: center; justify-content: center; }

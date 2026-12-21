@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { LobbyMsg, QueueSummary } from '@tq/protocol';
 import type { Env } from './env';
 import { api } from './discord';
+import { ensureRoomColumn } from './rooms';
 
 /** Private ("Only you can see this") bot replies to delete later: interaction token + when. */
 type Expiring = { token: string; at: number };
@@ -23,14 +24,17 @@ export class LobbyObject extends DurableObject<Env> {
 
   private async ensure() {
     if (this.loaded) return;
+    await ensureRoomColumn(this.env);
     const rows = await this.env.DB.prepare(
-      `SELECT id, world, channel, map_id AS mapId, map_name AS mapName, leader_ign AS leaderIgn, status, slots, party, waiting, updated_at AS updatedAt, types
+      `SELECT id, world, channel, map_id AS mapId, map_name AS mapName, leader_ign AS leaderIgn, status, slots, party, waiting, updated_at AS updatedAt, types, room
        FROM queues WHERE status != 'closed' AND updated_at > ?`,
-    ).bind(Date.now() - STALE_MS).all<Omit<QueueSummary, 'types'> & { types: string | null }>();
-    for (const q of rows.results) {
+    ).bind(Date.now() - STALE_MS).all<Omit<QueueSummary, 'types' | 'room'> & { types: string | null; room: string | null }>();
+    for (const { room, ...q } of rows.results) {
       let types: string[] = [];
       try { types = q.types ? (JSON.parse(q.types) as string[]) : []; } catch { /* old row */ }
-      this.queues.set(q.id, { ...q, types });
+      let r: QueueSummary['room'];
+      try { r = room ? (JSON.parse(room) as QueueSummary['room']) : undefined; } catch { /* bad row */ }
+      this.queues.set(q.id, { ...q, types, ...(r ? { room: r } : {}) });
     }
     this.loaded = true;
   }

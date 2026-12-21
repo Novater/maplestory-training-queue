@@ -32,7 +32,7 @@ async function ov(ctx, code, ign) {
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
   await o.getByRole('button', { name: 'Save and find a queue' }).click();
-  await o.getByText(/Not in a queue/).waitFor();
+  await o.getByText(/Find a party/).waitFor();
   return o;
 }
 const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); return c; };
@@ -46,7 +46,7 @@ await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const actx = await newCtx();
 const A = await ov(actx, AC, 'TofuDew');
 const frames = []; A.on('websocket', (ws) => ws.on('framereceived', (f) => { if (/exp_done|"t":"exp"/.test(f.payload)) frames.push(String(f.payload).slice(0, 300)); }));
-await A.getByLabel('Search map, channel or leader').fill('7');
+await A.getByLabel('Search map, channel, room or leader').fill('7');
 await A.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
 const any = A.getByRole('button', { name: 'Any spot', exact: true });
 if (await any.isVisible({ timeout: 1500 }).catch(() => false)) await any.click();

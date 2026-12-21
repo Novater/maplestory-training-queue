@@ -18,7 +18,7 @@ async function ov(code, ign, h = 760) {
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
   await o.getByRole('button', { name: 'Save and find a queue' }).click();
-  await o.getByText(/Not in a queue/).waitFor();
+  await o.getByText(/Find a party/).waitFor();
   return o;
 }
 const L = await ov(LC, 'TofuDew', 900);
@@ -29,7 +29,7 @@ await L.getByLabel(/Name the spots/).check(); // this test uses the map's spot n
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 const join = async (P, want) => {
-  await P.getByLabel('Search map, channel or leader').fill('7');
+  await P.getByLabel('Search map, channel, room or leader').fill('7');
   await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
   const w = P.getByRole('button', { name: want, exact: true });
   if (await w.isVisible({ timeout: 1500 }).catch(() => false)) await w.click();

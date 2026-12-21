@@ -20,11 +20,11 @@ async function ov(code, ign) {
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
   await o.getByRole('button', { name: 'Save and find a queue' }).click();
-  await o.getByText(/Not in a queue/).waitFor();
+  await o.getByText(/Find a party/).waitFor();
   return o;
 }
 const join = async (P) => {
-  await P.getByLabel('Search map, channel or leader').fill('7');
+  await P.getByLabel('Search map, channel, room or leader').fill('7');
   await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
   const any = P.getByRole('button', { name: 'Any spot', exact: true });
   if (await any.isVisible({ timeout: 1500 }).catch(() => false)) await any.click();
@@ -58,8 +58,8 @@ await A.getByRole('button', { name: '+1h, still training' }).click();
 await A.waitForTimeout(1500);
 check(!(await A.getByText('Your planned time is up').isVisible()), '+1h keeps them in and the prompt goes away');
 await A.getByRole('button', { name: 'I’m done' }).first().click();
-await A.getByText(/Not in a queue/).waitFor({ timeout: 8000 }).catch(() => {});
-check(/Not in a queue/i.test(await A.locator('body').innerText()), 'I’m done takes them out of the party');
+await A.getByText(/Find a party/).waitFor({ timeout: 8000 }).catch(() => {});
+check(/Find a party/i.test(await A.locator('body').innerText()), 'I’m done takes them out of the party');
 await L.waitForTimeout(1000);
 check(!(await L.locator('.r:not(.r--leader)', { hasText: 'Alphaa' }).count()), 'and their spot is free for the next player');
 await b.close();

@@ -19,7 +19,7 @@ async function ov(code, ign, guild) {
   await o.getByLabel('IGN', { exact: true }).fill(ign);
   await o.getByLabel('Guild (optional)').fill(guild);
   await o.getByRole('button', { name: 'Save and find a queue' }).click();
-  await o.getByText(/Not in a queue/).waitFor();
+  await o.getByText(/Find a party/).waitFor();
   return o;
 }
 const L = await ov(LC, 'TofuDew', 'Dewdrop');
@@ -41,7 +41,7 @@ check(/Dewdrop/.test(await L.locator('.r', { hasText: tag }).first().innerText()
 const A = await ov(AC, 'Lumen', 'Mapleleaf');
 const B = await ov(BC, 'Sakuraa', 'dewdrop');
 for (const P of [A, B]) {
-  await P.getByLabel('Search map, channel or leader').fill('7');
+  await P.getByLabel('Search map, channel, room or leader').fill('7');
   await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
   await P.getByRole('button', { name: 'Any spot', exact: true }).click();
   await P.waitForTimeout(900);

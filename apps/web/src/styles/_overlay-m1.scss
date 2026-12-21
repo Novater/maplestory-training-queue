@@ -395,3 +395,27 @@ body.phone .r__k { width: 82px; }
 .xm__fix { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; background: #fff8dc; border: 1px solid #e2c25a; border-radius: 2px; cursor: default; }
 
 button.xm__more { border: 0; background: none; padding: 0; font: inherit; font-size: 10.5px; color: $link; text-decoration: underline; cursor: pointer; }
+
+// ---------- Rooms (purple) and the Maya's House mark ----------
+$room: #8a5cc8;
+$room-lo: #6b42a6;
+.mh { flex: none; vertical-align: -2px; }
+.ov__bar .mh { margin-right: 2px; }
+.room-tag { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; padding: 1px 5px 1px 3px; border-radius: 3px; background: #efe6fb; color: $room-lo; border: 1px solid #c7b0e8; font: 800 8.5px/12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; vertical-align: 1px; }
+.r__edge--room { background: $room; }
+.b--room { background: linear-gradient(#b48ae8, $room); color: #fff; border: 1px solid $room-lo; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.b--roomout { display: inline-flex; align-items: center; gap: 4px; color: $room-lo; }
+.room-strip { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 2px 0 6px; border-radius: 4px; background: linear-gradient(#f4edfd, #e7dbf8); border: 1px solid #c7b0e8; }
+.room-strip .room-tag { margin: 0; }
+.room-strip__t { display: flex; flex-direction: column; min-width: 0; }
+.room-strip__t b { font: 800 12.5px/16px Inter, sans-serif; color: $ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-strip__t span { font-size: 10.5px; color: $ink2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-host { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #fff3cc; color: #7a5a00; font: 700 8.5px/12px Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
+.room-ctl { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.room-ctl .psize { margin: 0; }
+.room-ctl__l { font: 700 9.5px/1 Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: $ink2; }
+.room-ctl .grow { flex: 1; }
+.brow .grow { flex: 1; }
+.tabs { display: flex; gap: 3px; margin: 0 0 6px; }
+.tabs__t { flex: 1; height: 20px; border-radius: 3px; border: 1px solid #a9b5c6; background: #f3f6f9; color: $ink2; font: 700 10px/1 Inter, sans-serif; cursor: pointer; }
+.tabs__t.is-on { background: #fff; color: $ink; border-color: #7d8ea6; box-shadow: inset 0 -2px 0 $room; }

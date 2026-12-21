@@ -1,10 +1,11 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
 import { earningExp, ExpLine, LevelUpBanners, LvBadge, PartyRate, useLevelUps } from '../ui/exp';
-import { calledEntries, entryOfUser, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
+import { calledEntries, entryOfUser, insideRoom, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
-import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown } from '../lib/store';
+import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown, toast } from '../lib/store';
+import { MushroomHouse, roomWhere } from '../ui/brand';
 import { Button, CopyName, Countdown, WhisperInvite, Icon, IconButton, OverlayDot, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, CoverDialog, TrainingPick, allLeaders, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
 import { go } from './router';
@@ -29,6 +30,7 @@ export function QueuePage({ id }: { id: string }) {
 
   if (queueGone.value) return <div class="page"><div class="card empty">This queue no longer exists. <a href="/">Back to home</a></div></div>;
   if (!v) return <div class="page"><div class="card empty">Loading queue…</div></div>;
+  if (v.state.settings.room) return <><WebRoom /><WebLevelUps /></>;
   return <>{v.role === 'leader' ? <LeaderView s={v.state} subscribers={v.subscribers} /> : <MemberPage v={v.state} />}<OverlayNudge leader={v.role === 'leader'} /><WebLevelUps /></>;
 }
 
@@ -535,6 +537,60 @@ export function WhosTraining({ v }: { v: MemberView; openByDefault?: boolean }) 
           </div>
         ))}
       </section>
+    </>
+  );
+}
+
+// ---------------- rooms ----------------
+
+/** A room on the website: who's inside with their EXP, and join / leave (plus the host's tools). */
+function WebRoom() {
+  useTick(true, 15_000);
+  const v = shown.value!;
+  const uid = me.value?.userId;
+  const st = v.state.settings;
+  const room = st.room!;
+  const host = v.role === 'leader';
+  const inside: { eid: string; ign: string; host: boolean; me: boolean; since: number | null; userId?: string | null }[] = host
+    ? insideRoom(v.state).map((e) => ({ eid: e.id, ign: e.ign, host: e.userId === v.state.leaderId, me: e.userId === uid, since: e.seatedAt, userId: e.userId }))
+    : (v.state.board?.inside ?? []).map((p) => ({ eid: p.eid, ign: p.ign, host: !!p.host, me: !!p.me, since: p.since }));
+  const meIn = host ? inside.some((p) => p.me) : !!v.state.me;
+  const full = !!room.size && inside.length >= room.size;
+  const closed = v.state.status === 'closed';
+  const now = serverNow();
+  return (
+    <>
+      <QueueHeader title={room.name} sub={['Room', roomWhere(st)].filter(Boolean).join(' · ')} />
+      <StaleNotice />
+      <div class="page stack">
+        <section class="card room-card" aria-label="Inside the room">
+          <div class="card__head">
+            <h2><MushroomHouse size={18} /> Inside</h2>
+            <span class="small muted"><PartyRate eids={inside.map((p) => p.eid)} />{inside.length}{room.size ? ` of ${room.size}` : ''} inside{closed ? ' · closed' : ' · anyone can join'}</span>
+          </div>
+          {st.note && <p class="small muted" style={{ padding: '0 16px 8px' }}>{st.note}</p>}
+          {inside.map((p) => (
+            <div class={`party-row${p.me ? ' party-row--me' : ''}`} key={p.eid}>
+              <span class="grow ellipsis"><LvBadge eid={p.eid} /><b style={{ fontWeight: 500 }}>{p.ign}{p.me ? ' (you)' : ''}</b>{p.host && <span class="muted"> · host</span>}</span>
+              <span class="muted mono">{p.since ? duration(now - p.since) : ''}</span>
+              {host && !p.me && p.userId && <Button kind="text" onClick={() => act({ a: 'transfer_leader', entryId: p.eid })}>Make host</Button>}
+              {host && !p.me && <Button kind="text" onClick={() => act({ a: 'remove', entryId: p.eid })}>Remove</Button>}
+              <div class="party-row__xp"><ExpLine eid={p.eid} /></div>
+            </div>
+          ))}
+        </section>
+        <div class="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+          {meIn && !closed && <Button kind="outlined" onClick={() => act({ a: 'leave' })}>Leave room</Button>}
+          {!meIn && !closed && <Button disabled={full} onClick={() => act({ a: 'join' })}>{full ? 'Room is full' : 'Join room'}</Button>}
+          {host && !closed && <Button kind="outlined" onClick={() => void navigator.clipboard?.writeText(location.href).then(() => toast('Room link copied'))}>Copy invite link</Button>}
+          {host && !closed && room.size !== null && <Button kind="text" disabled={room.size <= Math.max(2, inside.length)} onClick={() => act({ a: 'room_update', size: room.size! - 1 })}>Size −</Button>}
+          {host && !closed && room.size !== null && <Button kind="text" disabled={room.size >= 30} onClick={() => act({ a: 'room_update', size: room.size! + 1 })}>Size +</Button>}
+          {host && !closed && <Button kind="text" onClick={() => act({ a: 'room_update', size: room.size === null ? Math.max(6, inside.length) : null })}>{room.size === null ? 'Set a size limit' : 'No size limit'}</Button>}
+          {host && !closed && <Button kind="text" onClick={() => { if (confirm('Close the room for everyone?')) act({ a: 'set_status', status: 'closed' }); }}>Close room</Button>}
+          {closed && <Button kind="outlined" onClick={() => { if (me.value) me.value = { ...me.value, currentQueueId: null }; go('/'); }}>This room closed · Back</Button>}
+        </div>
+      </div>
+      <OverlayNudge leader={false} />
     </>
   );
 }

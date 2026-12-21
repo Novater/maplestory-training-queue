@@ -23,9 +23,9 @@ const s = L.getByRole('button', { name: 'I’ve saved it' });
 if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
 await L.getByLabel('IGN', { exact: true }).fill('Leaddo');
 await L.getByRole('button', { name: 'Save and find a queue' }).click();
-await L.getByText(/Not in a queue/).waitFor();
+await L.getByText(/Find a party/).waitFor();
 const width = () => L.evaluate(() => window.innerWidth);
-await L.getByLabel('Search map, channel or leader').click();
+await L.getByLabel('Search map, channel, room or leader').click();
 await L.waitForTimeout(400);
 check(Math.abs((await width()) - 380) <= 4, 'the first click fits the window to the overlay’s width (380)', String(await width()));
 

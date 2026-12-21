@@ -18,7 +18,7 @@ const s = L.getByRole('button', { name: 'I’ve saved it' });
 if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
 await L.getByLabel('IGN', { exact: true }).fill('Safarii');
 await L.getByRole('button', { name: 'Save and find a queue' }).click();
-await L.getByText(/Not in a queue/).waitFor();
+await L.getByText(/Find a party/).waitFor();
 check(await L.getByText('Safari can’t keep this on top of the game. Open the site in Chrome or Edge.').isVisible(), 'in Safari, the overlay says it can’t stay on top and to use Chrome or Edge');
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

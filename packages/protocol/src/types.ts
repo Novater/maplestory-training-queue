@@ -73,7 +73,11 @@ export interface QueueSettings {
   autoCall: boolean;
   /** Seat a called player as soon as they tap "On my way". On by default for new queues. */
   autoSeat?: boolean;
+  /** A room, not a queue: no spots or waiting line; anyone can walk in (up to `size`, if set). */
+  room?: RoomInfo;
 }
+
+export interface RoomInfo { name: string; /** Most people inside, or null for no limit. */ size: number | null }
 
 export interface FillPing {
   id: string;
@@ -164,6 +168,8 @@ export interface QueueSummary {
   updatedAt: number;
   /** Spot types players can queue for (from the spot names). */
   types?: string[];
+  /** A room (then `party` is how many are inside). */
+  room?: RoomInfo;
 }
 
 /** For the leader: who has the overlay open on the queue, and who has the site open anywhere. */
@@ -193,7 +199,9 @@ export interface BoardLine extends BoardPerson { joinedAt: number; want: string 
 /** Estimated time someone gets a spot. approx: based partly on assumed training times. */
 export interface Eta { at: number; approx: boolean }
 export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean; /** Entry id while in the party. */ eid?: string; /** Their spot, if they're training in one (also listed in the party). */ spot?: string }
-export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[] }
+/** Someone inside a room. */
+export interface BoardInside extends BoardPerson { eid: string; since: number | null; host?: true }
+export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[]; /** Rooms: everyone inside, longest first. */ inside?: BoardInside[] }
 
 /** overlay/app: who can see alerts now; discord: who else the Discord bot can reach by DM. */
 export interface Presence { overlay: string[]; app: string[]; discord?: string[] }

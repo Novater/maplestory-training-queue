@@ -32,7 +32,7 @@ async function player(name, invite, ign, job, level, guild, viewport = { width: 
   await page.getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('heading', { name: 'Play from the overlay' }).waitFor(); // home is the overlay launcher
   await page.getByRole('link', { name: 'Browse queues in the browser' }).click();
-  await page.getByRole('heading', { name: 'Open queues' }).waitFor();
+  await page.getByRole('heading', { name: 'Open now' }).waitFor();
   return { ctx, page };
 }
 

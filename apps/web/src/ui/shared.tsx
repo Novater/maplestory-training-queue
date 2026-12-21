@@ -4,13 +4,14 @@ import type { Entry, PartyRemoveReason, QueueState, QueueSummary } from '@tq/pro
 import { freeSlots, LIMITS, slotHolder, sortedSlots, spotTypes, waitingLine } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
+import { MushroomHouse } from './brand';
 import { act, createQueue, errText, maps, me, shown, toast } from '../lib/store';
 import { Button, Dialog, Select, TextField } from './kit';
 
 /** Channels 1–40, for the channel dropdowns. */
 const CHANNELS = Array.from({ length: LIMITS.channelMax }, (_, i) => ({ value: String(i + 1), label: `Ch ${i + 1}` }));
 
-export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose: () => void; onCreated: (id: string) => void; overlay?: boolean; lobby: QueueSummary[] }) {
+export function NewQueueDialog({ onClose, onCreated, overlay, lobby, startRoom }: { onClose: () => void; onCreated: (id: string) => void; overlay?: boolean; lobby: QueueSummary[]; startRoom?: boolean }) {
   const [mapId, setMapId] = useState(maps.value[0]?.id ?? '');
   const [channel, setChannel] = useState('1');
   const [note, setNote] = useState('');
@@ -18,40 +19,64 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby }: { onClose
   const [autoNew, setAutoNew] = useState(true);
   const [named, setNamed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [kind, setKind] = useState<'queue' | 'room'>(startRoom ? 'room' : 'queue');
+  const [roomName, setRoomName] = useState('');
+  const [size, setSize] = useState<number | null>(6);
   const ch = Number(channel);
   const chOk = Number.isInteger(ch) && ch >= 1 && ch <= LIMITS.channelMax;
   const map = maps.value.find((m) => m.id === mapId);
-  const dupe = chOk && lobby.find((q) => q.mapId === mapId && q.channel === ch);
+  const isRoom = kind === 'room';
+  const dupe = !isRoom && chOk && lobby.find((q) => !q.room && q.mapId === mapId && q.channel === ch);
+  const defaultName = `${me.value?.profile?.ign ?? 'My'}’s room`;
   const submit = async () => {
-    if (!chOk || !mapId) return;
+    if (kind === 'queue' && (!chOk || !mapId)) return;
     setBusy(true);
-    const id = await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out', autoNew, named);
+    const id = isRoom
+      ? await createQueue(null, null, note, true, true, false, false, { name: roomName.trim() || defaultName, size })
+      : await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out', autoNew, named);
     setBusy(false);
     if (id) onCreated(id);
   };
   return (
     <Dialog
-      title="New queue"
+      title={isRoom ? 'New room' : 'New queue'}
       onClose={onClose}
       onSubmit={() => void submit()}
       releaseOnClose={overlay}
       actions={<>
         <Button kind="text" onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={!chOk || busy || !mapId}>Open queue</Button>
+        <Button type="submit" disabled={busy || (!isRoom && (!chOk || !mapId))}>{isRoom ? 'Open room' : 'Open queue'}</Button>
       </>}
     >
-      <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />
-      {map && <p class="small muted">{`${map.slots.length} party spots. You can add or remove spots after opening.`}</p>}
-      {map && map.slots.some((s) => !/^spot\s*#?\d+$/i.test(s.tag.trim())) && <label class="radio-row"><input type="checkbox" checked={named} onChange={() => setNamed(!named)} /><span><span style={{ display: 'block' }}>Name the spots</span><span class="small muted">{`${map.slots.map((s) => s.tag).join(' · ')}. Players can then queue for a kind of spot.`}</span></span></label>}
-      <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />
+      <div class="kind-pick" role="radiogroup" aria-label="What to open">
+        <button type="button" role="radio" aria-checked={!isRoom} class={`kind-pick__o${!isRoom ? ' is-on' : ''}`} onClick={() => setKind('queue')}><b>Queue</b><span>Spots and a waiting line. Players are called in order.</span></button>
+        <button type="button" role="radio" aria-checked={isRoom} class={`kind-pick__o kind-pick__o--room${isRoom ? ' is-on' : ''}`} onClick={() => setKind('room')}><b><MushroomHouse size={14} /> Room</b><span>No line. Anyone can walk in and train together.</span></button>
+      </div>
+      {isRoom && <TextField label="Room name" value={roomName} onInput={setRoomName} maxLength={LIMITS.roomNameMax} help={`Leave empty for “${defaultName}”`} grabsFocus={overlay} />}
+      {!isRoom && <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />}
+      {map && !isRoom && <p class="small muted">{`${map.slots.length} party spots. You can add or remove spots after opening.`}</p>}
+      {map && !isRoom && map.slots.some((s) => !/^spot\s*#?\d+$/i.test(s.tag.trim())) && <label class="radio-row"><input type="checkbox" checked={named} onChange={() => setNamed(!named)} /><span><span style={{ display: 'block' }}>Name the spots</span><span class="small muted">{`${map.slots.map((s) => s.tag).join(' · ')}. Players can then queue for a kind of spot.`}</span></span></label>}
+      {!isRoom && <Select label="Channel" value={channel} onChange={setChannel} options={CHANNELS} />}
       {dupe && <p class="field__error">{dupe.leaderIgn} already has an open queue for this map on Ch {ch}.</p>}
-      <div role="radiogroup" aria-label="Your place in the party">
+      {isRoom && (
+        <div class="room-ctl room-ctl--dlg">
+          <span class="room-ctl__l">Room size</span>
+          <span class="psize">
+            <button class="psize__b" type="button" aria-label="Smaller room" disabled={size === null || size <= 2} onClick={() => setSize(size! - 1)}>−</button>
+            <b aria-label={size ? `${size} people` : 'No limit'}>{size ?? '∞'}</b>
+            <button class="psize__b" type="button" aria-label="Bigger room" disabled={size === null} onClick={() => setSize(size! >= LIMITS.roomSizeMax ? null : size! + 1)}>+</button>
+          </span>
+          <button class="linkish" type="button" onClick={() => setSize(size === null ? 6 : null)}>{size === null ? 'Set a limit' : 'No limit'}</button>
+        </div>
+      )}
+      {isRoom && <label class="radio-row is-off"><input type="checkbox" disabled /><span><span style={{ display: 'block' }}>Password <span class="soon">coming later</span></span><span class="small muted">For now anyone who sees the room can join</span></span></label>}
+      {!isRoom && <div role="radiogroup" aria-label="Your place in the party">
         <label class="radio-row"><input type="radio" name="spot" checked={mine === 'spot'} onChange={() => setMine('spot')} /><span>I’m training in one of the spots</span></label>
         <label class="radio-row"><input type="radio" name="spot" checked={mine === 'nospot'} onChange={() => setMine('nospot')} /><span>I’m in the party but not in a spot <span class="small muted">(e.g. buffing)</span></span></label>
         <label class="radio-row"><input type="radio" name="spot" checked={mine === 'out'} onChange={() => setMine('out')} /><span>I’m just running the queue, not in the party</span></label>
         <label class="radio-row"><input type="checkbox" checked={autoNew} onChange={() => setAutoNew(!autoNew)} /><span><span style={{ display: 'block' }}>Call players automatically</span><span class="small muted">When a spot opens, the next player is called without a click</span></span></label>
-      </div>
-      <TextField label="Rules note (optional)" value={note} onInput={setNote} maxLength={LIMITS.noteMax} help="e.g. no leech, rotate every 30 min" grabsFocus={overlay} />
+      </div>}
+      <TextField label={isRoom ? 'Note (optional)' : 'Rules note (optional)'} value={note} onInput={setNote} maxLength={LIMITS.noteMax} help={isRoom ? 'e.g. chill, mages welcome' : 'e.g. no leech, rotate every 30 min'} grabsFocus={overlay && !isRoom} />
     </Dialog>
   );
 }
