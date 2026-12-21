@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, toast } from '../lib/store';
-import { learnLevel } from '../lib/expRead';
-import { fanfare, loadSettings } from '../lib/platform';
+import { learnLevel, levelDigitCount, teachLevel } from '../lib/expRead';
+import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { canShareScreen, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
@@ -181,6 +181,31 @@ function GoldLeaf() {
   );
 }
 
+/** The level can't be read yet and the EXP number is hidden: ask once, then the overlay knows those digits. */
+function LevelAsk() {
+  const [v, setV] = useState('');
+  const [err, setErr] = useState('');
+  const [done, setDone] = useState(false);
+  if (done) return <p class="small muted">Thanks! Reading your level now…</p>;
+  const submit = () => {
+    const n = Number(v);
+    if (!levelDigitCount()) { setErr('Can’t see the level boxes yet. Keep the game window visible and try again.'); return; }
+    if (!teachLevel(n)) { setErr(`That doesn’t match the level in your game. Check the number next to LV. and try again.`); return; }
+    setDone(true);
+  };
+  return (
+    <form class="xp-card lvask" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <b>What level are you?</b>
+      <p class="small">Your EXP number is hidden, so the overlay needs to learn your level’s digits once. After that it reads them by itself.</p>
+      <div class="lvask__row">
+        <input class="lvask__in" onFocus={() => void grabFocus()} inputMode="numeric" pattern="[0-9]*" maxLength={3} placeholder="e.g. 71" aria-label="Your level" value={v} onInput={(e) => { setV((e.target as HTMLInputElement).value.replace(/\D/g, '')); setErr(''); }} />
+        <button class="b b--acc" type="submit" disabled={!v}>Set level</button>
+      </div>
+      {err && <p class="small xp-warn">{err}</p>}
+    </form>
+  );
+}
+
 /** "Not now" for this stay in the party (asked again next time you're seated). */
 const notNow = new Set<string>();
 
@@ -228,6 +253,7 @@ export function MyExp({ eid }: { eid: string }) {
     <>
       {expBlank.value && <p class="small xp-warn">The game’s picture is black or frozen. In full-screen mode the browser can’t see the game: switch it to windowed (or borderless window) mode.</p>}
       {expNote.value && st !== 'lost' && !expBlank.value && <p class="small xp-warn">{`Not shown yet: ${expNote.value}.`}</p>}
+      {/level digits/.test(expNote.value) && st !== 'lost' && !expBlank.value && <LevelAsk />}
       <p class="small muted xp-share">{st === 'lost' ? 'Looking for your EXP bar…' : 'Finding your EXP bar…'} <button class="linkish" type="button" onClick={() => { expPeekOn.value = !expPeekOn.value; }}>{expPeekOn.value ? 'Hide what it sees' : 'What the overlay sees'}</button> · <button class="linkish" type="button" title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button> · <button class="linkish" type="button" onClick={stopExpShare}>Stop</button></p>
       {expPeekOn.value && <ExpPeek />}
       <ExpReport />

@@ -456,3 +456,20 @@ export function learnLevel(lv: number) {
   });
   if (added) try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch { /* private mode */ }
 }
+
+/**
+ * The player told us their level (the digits aren't known yet and the EXP number is hidden, so
+ * the server can't work it out). Learn the unknown digits from it, but only if it agrees with
+ * the digits we can already read, so a typo can't teach a wrong shape.
+ */
+export function teachLevel(lv: number): boolean {
+  const digits = String(lv);
+  if (!Number.isInteger(lv) || lv < 1 || lv > 200 || lastLevel.length !== digits.length) return false;
+  const font = levelFont();
+  const ok = lastLevel.every((g, i) => { const m = match(g, font)[0]; return !(m && m.d <= 8) || m.ch[0] === digits[i]; });
+  if (!ok) return false;
+  learnLevel(lv);
+  return true;
+}
+/** How many level digits the last picture had (0 when the level boxes weren't found). */
+export const levelDigitCount = () => lastLevel.length;

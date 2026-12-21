@@ -8,6 +8,13 @@ const DIR = process.env.EXP_FIX ?? 'test/.screens';
 const load = (n: string) => ({ ...JSON.parse(readFileSync(`${DIR}/${n}.json`, 'utf8')), data: new Uint8Array(readFileSync(`${DIR}/${n}.rgba`)) });
 
 describe.runIf(existsSync(DIR))('reading real screenshots', () => {
+  it('a reported window (1368 wide, Lv 71, % only): reads the 1 and the percentage', () => {
+    if (!existsSync(`${DIR}/w1368_lv71_pct.json`)) return;
+    const r = readBar(load('w1368_lv71_pct'))!;
+    expect(r.read.lv[0]).toBe('71');
+    expect(r.read.exp).toEqual([]);
+    expect(r.read.pct).toContain('59.80');
+  });
   it('normal size (800 wide): Lv 72, 1,256 [0.05%]', () => {
     const r = readBar(load('w800_lv72'))!;
     console.log(JSON.stringify(r.read));
