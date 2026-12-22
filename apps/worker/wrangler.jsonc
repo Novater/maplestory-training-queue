@@ -3,6 +3,8 @@
   "name": "training-queue",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
+  // Keep the worker's logs (errors from logErr, see src/log.ts) in the dashboard: Workers Logs.
+  "observability": { "enabled": true },
   // The web app and the overlay UI are served from the same origin as the API.
   "assets": {
     "directory": "../web/dist",

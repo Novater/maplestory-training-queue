@@ -1,3 +1,4 @@
+import { watchVersion } from './lib/version';
 import { render } from 'preact';
 import './styles/web.scss';
 import { loadMe } from './lib/store';
@@ -9,3 +10,5 @@ void loadMe();
 function Root() { return <App key={lang.value} />; }
 render(<Root />, document.getElementById('app')!);
 startTranslator();
+
+watchVersion();

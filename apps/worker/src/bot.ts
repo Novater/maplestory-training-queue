@@ -8,6 +8,7 @@ import { IGN_RE, LIMITS, type Profile } from '@tq/protocol';
 import { type Lang, botReady, botSettings, discord, langOf, linkChar, post, row, tx } from './discord';
 import { type Env, randomId } from './env';
 import { magicLink } from './auth';
+import { logErr } from './log';
 
 const EPHEMERAL = 64;
 const clean = (t: unknown, max: number) => String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
@@ -385,7 +386,7 @@ export async function interactions(env: Env, req: Request, ctx: ExecutionContext
       if (j.type === 4 && ((j.data?.flags ?? 0) & 64)) {
         const hasLink = JSON.stringify(j.data?.components ?? []).includes('/auth/magic');
         const at = Date.now() + (Number(env.DISCORD_TIDY_MS) || (hasLink ? EXPIRE_LINK_MS : EXPIRE_MS));
-        ctx.waitUntil(env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch('https://lobby/expire', { method: 'POST', body: JSON.stringify({ token: i.token, at }) }).catch(() => undefined));
+        ctx.waitUntil(env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch('https://lobby/expire', { method: 'POST', body: JSON.stringify({ token: i.token, at }) }).catch(logErr('lobby expire')));
       }
     }
   } catch { /* tidying is best effort */ }
@@ -399,14 +400,14 @@ async function handleInteraction(env: Env, req: Request, ctx: ExecutionContext):
   const i = JSON.parse(body) as any;
   (req as Request & { _i?: any })._i = i;
   // Keep the slash commands up to date by themselves (after the endpoint check, and after each update).
-  ctx.waitUntil(ensureCommands(env).catch(() => undefined));
+  ctx.waitUntil(ensureCommands(env).catch(logErr('discord commands')));
   if (i.type === 1) return Response.json({ type: 1 }); // Discord checking the endpoint
   const discordId: string | undefined = (i.member?.user ?? i.user)?.id;
   if (!discordId) return reply('?');
   const l = langOf(i.locale);
   const t = B[l];
   ctx.waitUntil(env.DB.prepare('INSERT INTO discord_prefs (discord_id, locale, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET locale = excluded.locale, updated_at = excluded.updated_at')
-    .bind(discordId, i.locale ?? null, Date.now()).run().catch(() => undefined));
+    .bind(discordId, i.locale ?? null, Date.now()).run().catch(logErr('discord locale')));
   const chars = await charsFor(env, discordId);
   const named = chars.filter((c) => c.ign);
   const u = chars.find((c) => !c.ign) ?? chars[0] ?? null; // an empty placeholder (from Open the overlay) gets the IGN first
@@ -459,7 +460,7 @@ async function handleInteraction(env: Env, req: Request, ctx: ExecutionContext):
       ctx.waitUntil((async () => {
         const id = await post(env, channelId, pinMessage(env));
         if (id) await (discord(env, 'PUT', `/channels/${channelId}/messages/pins/${id}`).then((r) => r ?? discord(env, 'PUT', `/channels/${channelId}/pins/${id}`)));
-      })().catch(() => undefined));
+      })().catch(logErr('discord setup pin')));
       return reply(t.setupDone(role ? `<@&${role}>` : null));
     }
     if (name === 'queues') {

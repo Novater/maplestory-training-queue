@@ -4,7 +4,8 @@
 
 import { effect, signal } from '@preact/signals';
 import { entryOfUser, type RawRead } from '@tq/protocol';
-import { addSharedGlyphs, type BarSpot, lastInfo, readBar, takeGlyphsToShare, why } from './expRead';
+import type { BarSpot } from './expRead';
+import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, takeGlyphsToShare, takeWrongToReport } from './expReader';
 import { api } from './api';
 import { expNote, expRows, me, queueConn, shown } from './store';
 
@@ -28,7 +29,8 @@ const HEARTBEAT_MS = 20_000;
 let stream: MediaStream | null = null;
 let video: HTMLVideoElement | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
-let canvas: HTMLCanvasElement | null = null;
+/** A read is still running (on the background thread): skip ticks until it's back. */
+let busy = false;
 let spot: BarSpot | null = null;
 let lastSent = '';
 let lastSentAt = 0;
@@ -68,7 +70,7 @@ export async function startExpShare(fresh = true) {
   video.playsInline = true;
   video.srcObject = stream;
   await video.play().catch(() => undefined);
-  canvas = document.createElement('canvas');
+  busy = false;
   spot = null; band = 0; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null; expBlank.value = false; sameFrames = 0;
   expShare.value = 'finding';
   // Starting to share is a new session: nothing carries over from the last one (a long idle
@@ -104,7 +106,6 @@ function stopReading() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   video = null;
-  canvas = null;
 }
 
 /**
@@ -122,9 +123,14 @@ function bands(H: number): Array<[number, number]> {
 }
 
 function readOnce() {
+  if (busy) return;
+  busy = true;
+  void readTick().finally(() => { busy = false; });
+}
+
+async function readTick() {
   const v = video;
-  const c = canvas;
-  if (!v || !c) return;
+  if (!v) return;
   // Not finding the bar: look every 6 seconds instead of 2, to stay light on the computer.
   if (misses > 5 && ++skip % 3) return;
   if (!v.videoWidth) { expDiag.value = { size: 'no picture yet', why: 'the browser hasn’t sent a picture of the window yet', read: null, sent: sentCount, reads: readCount }; return; }
@@ -139,38 +145,23 @@ function readOnce() {
   const y1 = spot ? Math.min(H, spot.y1 + 8) : cur![1];
   const h = y1 - y0;
   if (h <= 0) { spot = null; return; }
-  if (c.width !== W || c.height !== h) { c.width = W; c.height = h; }
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return;
-  ctx.drawImage(v, 0, y0, W, h, 0, 0, W, h);
-  const img = ctx.getImageData(0, 0, W, h);
   const local = spot ? { ...spot, y0: spot.y0 - y0, y1: spot.y1 - y0 } : null;
-  const r = readBar(img, local);
+  const { r, why, stats } = await readFrame(v, y0, h, local);
+  if (v !== video) return; // stopped sharing while it read
   const now = Date.now();
   readCount++;
   if (expPeekOn.value) {
     // A small copy of what was read, for the player only.
     const p = document.createElement('canvas');
     p.width = Math.min(W, 760); p.height = Math.round((h * p.width) / W);
-    p.getContext('2d')?.drawImage(c, 0, 0, W, h, 0, 0, p.width, p.height);
+    p.getContext('2d')?.drawImage(v, 0, y0, W, h, 0, 0, p.width, p.height);
     expPeek.value = p.toDataURL('image/jpeg', 0.8);
   }
   expDiag.value = { size: `${W}×${H}`, why: r ? '' : why || 'no status bar found', read: r?.read ?? null, sent: sentCount, reads: readCount };
   // A black picture, or one that never changes: the browser can't see a full-screen game.
-  {
-    let bright = 0, hash = 0;
-    const px = img.data;
-    for (let k = 0; k < 400; k++) {
-      const i = (Math.floor((k * 7919) % (W * h)) * 4);
-      const v = Math.min(px[i], px[i + 1], px[i + 2]);
-      if (v > 24) bright++;
-      hash = (hash * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0;
-    }
-    const key = String(hash);
-    sameFrames = !r && key === lastHash ? sameFrames + 1 : 0;
-    lastHash = key;
-    expBlank.value = !r && (bright < 8 || sameFrames >= 10);
-  }
+  sameFrames = !r && stats.hash === lastHash ? sameFrames + 1 : 0;
+  lastHash = stats.hash;
+  expBlank.value = !r && (stats.bright < 8 || sameFrames >= 10);
   if (!r) {
     misses++;
     if (bs) band++;
@@ -217,9 +208,10 @@ let sharing = false;
 function shareGlyphs() {
   if (sharing) return;
   const g = takeGlyphsToShare();
-  if (!g.length) return;
+  const wrong = takeWrongToReport();
+  if (!g.length && !wrong.length) return;
   sharing = true;
-  void api('/api/exp/glyphs', { method: 'POST', json: { glyphs: g } }).catch(() => undefined).finally(() => { sharing = false; });
+  void api('/api/exp/glyphs', { method: 'POST', json: { glyphs: g, wrong } }).catch(() => undefined).finally(() => { sharing = false; });
 }
 
 let levelHint: number | null = null;
@@ -249,14 +241,18 @@ effect(() => {
 });
 
 /** "Save this picture": the exact strip the reader got, full size, as a file on this computer. */
-export function saveExpPicture() {
-  const c = canvas;
-  if (!c) return;
+export async function saveExpPicture() {
+  const src = await lastStrip();
+  if (!src) return;
+  const w = (src as { width: number }).width, h = (src as { height: number }).height;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d')?.drawImage(src, 0, 0);
   c.toBlob((b) => {
     if (!b) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b);
-    a.download = `exp-bar-${c.width}x${c.height}.png`;
+    a.download = `exp-bar-${w}x${h}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }, 'image/png');
@@ -274,7 +270,8 @@ export async function sendExpReport(note: string): Promise<boolean> {
     const c = document.createElement('canvas');
     // Under it, the exact pixels the reader last worked on: they can differ from a fresh
     // picture (some browsers give the reader duller colours).
-    const strip = canvas && canvas.width === W ? canvas : null;
+    const s0 = await lastStrip();
+    const strip = s0 && (s0 as { width: number }).width === W ? (s0 as HTMLCanvasElement | ImageBitmap) : null;
     c.width = W; c.height = H - y0 + (strip ? strip.height + 4 : 0);
     const g = c.getContext('2d');
     g?.drawImage(v, 0, y0, W, H - y0, 0, 0, W, H - y0);
@@ -288,7 +285,7 @@ export async function sendExpReport(note: string): Promise<boolean> {
       d.getContext('2d')?.drawImage(c, 0, 0, d.width, d.height);
       image = d.toDataURL('image/jpeg', 0.9);
     }
-  } else if (canvas) image = canvas.toDataURL('image/png');
+  }
   const track = stream?.getVideoTracks()[0];
   const v0 = shown.value;
   const uid = me.value?.userId;
@@ -301,8 +298,8 @@ export async function sendExpReport(note: string): Promise<boolean> {
     spot,
     misses,
     diag: expDiag.value,
-    why,
-    reader: { ...lastInfo },
+    why: readerWhy(),
+    reader: { ...lastInfo, thread: onThread() },
     serverNote: expNote.value,
     row: e ? expRows.value[e.id] ?? null : null,
     blank: expBlank.value,

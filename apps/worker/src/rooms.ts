@@ -1,15 +1,9 @@
-// Rooms keep their name and size in a `room` column on the queues table. It's added here the
-// first time it's needed, so it doesn't depend on a migration having run.
+// Rooms keep their name and size in the queue_rooms table (migration 0015), which the lobby joins
+// to the queues table when it reloads its list.
 
 import type { Env } from './env';
+import type { RoomInfo } from '@tq/protocol';
 
-let ready = false;
-export async function ensureRoomColumn(env: Env): Promise<void> {
-  if (ready) return;
-  try {
-    await env.DB.prepare('ALTER TABLE queues ADD COLUMN room TEXT').run();
-  } catch {
-    /* already there */
-  }
-  ready = true;
-}
+/** Save a room's name and size (as part of the queue's other updates). */
+export const roomRow = (env: Env, queueId: string, room: RoomInfo) =>
+  env.DB.prepare('INSERT INTO queue_rooms (queue_id, room) VALUES (?, ?) ON CONFLICT(queue_id) DO UPDATE SET room = excluded.room').bind(queueId, JSON.stringify(room));

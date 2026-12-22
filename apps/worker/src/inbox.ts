@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { InboxMsg, InboxNote } from '@tq/protocol';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
+import { logErr } from './log';
 
 /** Notes newer than this are replayed to a socket that connects late. */
 const REPLAY_MS = 5 * 60_000;
@@ -64,6 +65,6 @@ export class InboxObject extends DurableObject<Env> {
     const rows = await this.env.DB.prepare("SELECT m.queue_id AS id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed'")
       .bind(userId).all<{ id: string }>();
     await Promise.all(rows.results.map((r) =>
-      this.env.QUEUE.get(this.env.QUEUE.idFromName(r.id)).fetch('https://queue/presence', { method: 'POST', body: JSON.stringify({ userId, online }) }).catch(() => undefined)));
+      this.env.QUEUE.get(this.env.QUEUE.idFromName(r.id)).fetch('https://queue/presence', { method: 'POST', body: JSON.stringify({ userId, online }) }).catch(logErr('presence'))));
   }
 }

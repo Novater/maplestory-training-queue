@@ -6,11 +6,11 @@
     "test": "pnpm --filter @tq/protocol test && pnpm --filter @tq/worker test && pnpm --filter @tq/overlay test",
     "build": "pnpm --filter @tq/web build",
     "dev": "pnpm --filter @tq/web build && pnpm --filter @tq/worker dev",
-    "e2e": "node e2e/flow.mjs",
+    "e2e": "TESTS=\"flow rooms exp overlay-polish\" tools/test/run.sh",
     "deploy": "pnpm --filter @tq/web build && pnpm --filter @tq/worker deploy",
     "overlay:build": "pnpm --filter @tq/overlay build",
     "typecheck": "pnpm -r --if-present typecheck",
-    "cf:build": "pnpm --filter @tq/web build",
+    "cf:build": "pnpm --filter @tq/protocol test && pnpm --filter @tq/web test && pnpm --filter @tq/web build && pnpm --filter @tq/worker test",
     "cf:deploy": "cd apps/worker && npx wrangler d1 migrations apply DB --remote && npx wrangler deploy"
   },
   "packageManager": "pnpm@9.15.0"

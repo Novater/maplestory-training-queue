@@ -19,6 +19,7 @@ import { expShare } from '../lib/expShare';
 import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { RoomHost, RoomMember } from './Room';
 import { MushroomHouse, roomWhere } from '../ui/brand';
+import { updateReady } from '../lib/version';
 import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
@@ -199,6 +200,7 @@ export function Overlay() {
       {!mini && !isTauri && !inPip && !inPlainWin && !phone && m && hostWin.value === window && settings.onTop !== false && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body">
+        {updateReady.value && <UpdateBar />}
         {m && m.profile && <ExpToasts mini={mini} />}
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
       </div>
@@ -344,6 +346,17 @@ function CloseBtn({ room }: { room: boolean }) {
   return armed
     ? <button class="b b--mini b--close is-armed" type="button" aria-live="polite" title={`Everyone in the ${what} is told`} onClick={() => { setArmed(false); act({ a: 'set_status', status: 'closed' }); }}>Close for everyone?</button>
     : <button class="b b--mini b--close" type="button" title={`Close this ${what} for everyone`} onClick={() => setArmed(true)}>{room ? 'Close room' : 'Close queue'}</button>;
+}
+
+/** A newer version is live: a slim bar with Reload (sharing EXP stops, so it says so). */
+function UpdateBar() {
+  const sharing = expShare.value !== 'off' && expShare.value !== 'denied' && expShare.value !== 'closed';
+  return (
+    <div class="upd" role="status">
+      <span class="grow">{sharing ? 'Maya’s House was updated. Reload when you’re ready (you’ll share EXP again).' : 'Maya’s House was updated.'}</span>
+      <button class="b b--mini" type="button" onClick={() => location.reload()}>Reload</button>
+    </div>
+  );
 }
 
 /**

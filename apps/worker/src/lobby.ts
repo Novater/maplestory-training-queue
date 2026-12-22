@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { LobbyMsg, QueueSummary } from '@tq/protocol';
 import type { Env } from './env';
 import { api } from './discord';
-import { ensureRoomColumn } from './rooms';
+import { logErr } from './log';
 
 /** Private ("Only you can see this") bot replies to delete later: interaction token + when. */
 type Expiring = { token: string; at: number };
@@ -24,11 +24,12 @@ export class LobbyObject extends DurableObject<Env> {
 
   private async ensure() {
     if (this.loaded) return;
-    await ensureRoomColumn(this.env);
-    const rows = await this.env.DB.prepare(
-      `SELECT id, world, channel, map_id AS mapId, map_name AS mapName, leader_ign AS leaderIgn, status, slots, party, waiting, updated_at AS updatedAt, types, room
-       FROM queues WHERE status != 'closed' AND updated_at > ?`,
-    ).bind(Date.now() - STALE_MS).all<Omit<QueueSummary, 'types' | 'room'> & { types: string | null; room: string | null }>();
+    type Row = Omit<QueueSummary, 'types' | 'room'> & { types: string | null; room: string | null };
+    const cols = 'q.id, q.world, q.channel, q.map_id AS mapId, q.map_name AS mapName, q.leader_ign AS leaderIgn, q.status, q.slots, q.party, q.waiting, q.updated_at AS updatedAt, q.types';
+    const since = Date.now() - STALE_MS;
+    const rows = await this.env.DB.prepare(`SELECT ${cols}, r.room FROM queues q LEFT JOIN queue_rooms r ON r.queue_id = q.id WHERE q.status != 'closed' AND q.updated_at > ?`).bind(since).all<Row>()
+      // Before migration 0015 has run: the list without room names (rooms fill in as they check in).
+      .catch((e) => { logErr('lobby load rooms')(e); return this.env.DB.prepare(`SELECT ${cols}, NULL AS room FROM queues q WHERE q.status != 'closed' AND q.updated_at > ?`).bind(since).all<Row>(); });
     for (const { room, ...q } of rows.results) {
       let types: string[] = [];
       try { types = q.types ? (JSON.parse(q.types) as string[]) : []; } catch { /* old row */ }
@@ -89,7 +90,7 @@ export class LobbyObject extends DurableObject<Env> {
     const list = (await this.ctx.storage.get<Expiring[]>('expire')) ?? [];
     const due = list.filter((x) => x.at <= now + 1000);
     const rest = list.filter((x) => x.at > now + 1000);
-    await Promise.all(due.map((x) => fetch(`${api(this.env)}/webhooks/${this.env.DISCORD_CLIENT_ID}/${x.token}/messages/@original`, { method: 'DELETE', headers: { authorization: `Bot ${this.env.DISCORD_BOT_TOKEN}` } }).catch(() => undefined)));
+    await Promise.all(due.map((x) => fetch(`${api(this.env)}/webhooks/${this.env.DISCORD_CLIENT_ID}/${x.token}/messages/@original`, { method: 'DELETE', headers: { authorization: `Bot ${this.env.DISCORD_BOT_TOKEN}` } }).catch(logErr('discord cleanup'))));
     await this.ctx.storage.put('expire', rest);
     if (rest.length) await this.ctx.storage.setAlarm(Math.min(...rest.map((x) => x.at)));
   }

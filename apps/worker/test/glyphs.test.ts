@@ -16,3 +16,21 @@ describe('shared level digits', () => {
     expect(g['3']).toBeUndefined();
   });
 });
+describe('unlearning shared level digits', () => {
+  const five = ['#######', '##.....', '##.....', '.#####.', '.....##', '##...##', '.#####.'].join('/');
+  // Two players taught a 3 as "5" (the bug from the Lv 73 report); two others the real 3.
+  const taught = [{ digit: '5', shape: three, u: 'a' }, { digit: '5', shape: threeB, u: 'b' }, { digit: '3', shape: three, u: 'c' }, { digit: '3', shape: three, u: 'd' }, { digit: '5', shape: five, u: 'a' }, { digit: '5', shape: five, u: 'e' }];
+  it('a clash blocks both until it is reported', () => {
+    const g = trustedGlyphs(taught);
+    expect(g['3']).toBeUndefined();
+    expect(g['5']).toEqual([five.split('/')]);
+  });
+  it('one report is not enough', () => {
+    expect(trustedGlyphs(taught, [{ digit: '5', shape: three, u: 'c' }])['3']).toBeUndefined();
+  });
+  it('two players reporting it wrong drops it, and the right shape is shared again', () => {
+    const g = trustedGlyphs(taught, [{ digit: '5', shape: three, u: 'c' }, { digit: '5', shape: threeB, u: 'd' }]);
+    expect(g['5']).toEqual([five.split('/')]);
+    expect(g['3']).toEqual([three.split('/')]);
+  });
+});

@@ -35,7 +35,9 @@ async function ov(ctx, code, ign) {
   await o.getByText(/Find a party/).waitFor();
   return o;
 }
-const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); return c; };
+// NO_THREAD=1: a browser without OffscreenCanvas, so the reader falls back to reading on the page.
+const NO_THREAD = !!process.env.NO_THREAD;
+const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); if (NO_THREAD) await c.addInitScript(() => { delete window.OffscreenCanvas; }); return c; };
 
 const L = await ov(await newCtx(), LC, 'Leaddo');
 await L.getByRole('button', { name: 'New queue' }).click();
@@ -107,6 +109,7 @@ check(await A.getByText('Nobody sees your screen. The overlay only shares your l
 await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
 check(/Found your EXP bar · Lv 72/.test(await A.locator('body').innerText()), 'the overlay finds the EXP bar by itself and the server confirms Lv 72', (await A.locator('body').innerText()).slice(0, 400));
+check((await A.evaluate(() => performance.getEntriesByType('resource').some((e) => /expReadWorker/.test(e.name)))) === !NO_THREAD, NO_THREAD ? 'without OffscreenCanvas it reads on the page instead' : 'the reading runs on its own background thread');
 await A.screenshot({ path: '/tmp/shots/x1-found.png' });
 
 const row = L.locator('.r', { hasText: 'TofuDew' }).first();

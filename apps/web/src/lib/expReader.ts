@@ -1,0 +1,140 @@
+// The EXP reader as the rest of the app uses it. Where the browser allows, the reading runs on a
+// background thread (expReadWorker.ts), so a slow read can never make the overlay stutter; the
+// page only grabs the part of the frame to read and hands it over. Elsewhere (older browsers, or
+// if the thread fails to start) it reads here, on the page, like before.
+
+import type { RawRead } from '@tq/protocol';
+import * as R from './expRead';
+
+type Stats = { bright: number; hash: string };
+type Extras = { share: Array<{ digit: string; shape: string[] }>; wrong: Array<{ digit: string; shape: string[] }>; digits: number };
+export type ReaderRequest =
+  | { t: 'init'; store: Record<string, string | null> }
+  | { t: 'shared'; g: Record<string, string[][]> }
+  | { t: 'learn'; lv: number }
+  | { t: 'correct'; lv: number }
+  | { t: 'teach'; id: number; lv: number }
+  | { t: 'strip'; id: number }
+  | { t: 'read'; id: number; bmp: ImageBitmap; hint: R.BarSpot | null };
+export type ReaderReply =
+  | { t: 'ready' }
+  | { t: 'store'; k: string; v: string }
+  | ({ t: 'state' } & Extras)
+  | ({ t: 'teach'; id: number; ok: boolean } & Extras)
+  | { t: 'strip'; id: number; bmp: ImageBitmap | null }
+  | ({ t: 'read'; id: number; r: { read: RawRead; spot: R.BarSpot } | null; why: string; info: typeof R.lastInfo; stats: Stats } & Extras);
+
+export interface ReadResult { r: { read: RawRead; spot: R.BarSpot } | null; why: string; stats: Stats }
+
+let worker: Worker | null = null;
+let failed = false;
+let seq = 0;
+const waiting = new Map<number, (m: ReaderReply) => void>();
+/** Mirrors of the reader's state on the thread, for the parts of the app that ask synchronously. */
+export const lastInfo: typeof R.lastInfo = {};
+let digits = 0;
+let why = '';
+const toShare: Extras['share'] = [];
+const toReport: Extras['wrong'] = [];
+
+/** Whether reading happens on the background thread (for problem reports). */
+export const onThread = () => !!worker;
+
+function take(x: Extras) {
+  toShare.push(...x.share);
+  toReport.push(...x.wrong);
+  digits = x.digits;
+}
+
+/** Start the background thread if this browser has what it needs; otherwise read on the page. */
+function thread(): Worker | null {
+  if (worker || failed) return worker;
+  try {
+    if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined' || typeof Worker === 'undefined') throw new Error('no OffscreenCanvas');
+    const w = new Worker(new URL('./expReadWorker.ts', import.meta.url), { type: 'module' });
+    const store: Record<string, string | null> = {};
+    for (const k of [R.LEARN_KEY, R.BAD_KEY]) try { store[k] = localStorage.getItem(k); } catch { /* private mode */ }
+    w.onmessage = (e: MessageEvent<ReaderReply>) => {
+      const m = e.data;
+      if (m.t === 'store') { try { localStorage.setItem(m.k, m.v); } catch { /* private mode */ } return; }
+      if (m.t === 'state') { take(m); return; }
+      if ('id' in m) { const f = waiting.get(m.id); waiting.delete(m.id); f?.(m); }
+    };
+    // If the thread breaks, fall back to reading on the page from the next read on.
+    w.onerror = () => { failed = true; worker = null; for (const f of waiting.values()) f({ t: 'read', id: -1, r: null, why: 'reader thread stopped', info: {}, stats: { bright: 0, hash: '' }, share: [], wrong: [], digits }); waiting.clear(); };
+    w.postMessage({ t: 'init', store } satisfies ReaderRequest);
+    worker = w;
+  } catch {
+    failed = true;
+  }
+  return worker;
+}
+
+function ask(m: ReaderRequest, transfer: Transferable[] = []): Promise<ReaderReply> {
+  return new Promise((res) => { waiting.set((m as { id: number }).id, res); worker!.postMessage(m, transfer); });
+}
+
+let pageCanvas: HTMLCanvasElement | null = null;
+
+/** Read rows y0..y0+h of the shared window (full width). */
+export async function readFrame(video: HTMLVideoElement, y0: number, h: number, hint: R.BarSpot | null): Promise<ReadResult> {
+  const W = video.videoWidth;
+  const w = thread();
+  if (w) {
+    const bmp = await createImageBitmap(video, 0, y0, W, h);
+    const m = await ask({ t: 'read', id: ++seq, bmp, hint }, [bmp]);
+    if (m.t === 'read' && m.id !== -1) {
+      take(m);
+      Object.assign(lastInfo, m.info);
+      why = m.why;
+      return { r: m.r, why: m.why, stats: m.stats };
+    }
+    // The thread stopped mid-read: read this one here.
+  }
+  const c = (pageCanvas ??= document.createElement('canvas'));
+  if (c.width !== W || c.height !== h) { c.width = W; c.height = h; }
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return { r: null, why: 'no canvas', stats: { bright: 0, hash: '' } };
+  ctx.drawImage(video, 0, y0, W, h, 0, 0, W, h);
+  const img = ctx.getImageData(0, 0, W, h);
+  const r = R.readBar(img, hint);
+  Object.assign(lastInfo, R.lastInfo);
+  why = R.why;
+  digits = R.levelDigitCount();
+  take({ share: R.takeGlyphsToShare(), wrong: R.takeWrongToReport(), digits });
+  return { r, why, stats: R.frameStats(img.data, W * h) };
+}
+
+/** The exact pixels last read (for a problem report), or null. */
+export async function lastStrip(): Promise<CanvasImageSource | null> {
+  if (worker) { const m = await ask({ t: 'strip', id: ++seq }); return m.t === 'strip' ? m.bmp : null; }
+  return pageCanvas;
+}
+
+export const readerWhy = () => why;
+/** How many level digits the last picture had (0 when the level boxes weren't found). */
+export const levelDigitCount = () => digits;
+export const takeGlyphsToShare = () => toShare.splice(0, 3);
+export const takeWrongToReport = () => toReport.splice(0, 3);
+
+export function addSharedGlyphs(g: Record<string, string[][]>) {
+  if (thread()) worker!.postMessage({ t: 'shared', g } satisfies ReaderRequest);
+  else R.addSharedGlyphs(g);
+}
+/** The server confirmed this level for the last reading: learn digit shapes we didn't know. */
+export function learnLevel(lv: number) {
+  if (worker) worker.postMessage({ t: 'learn', lv } satisfies ReaderRequest);
+  else { R.learnLevel(lv); digits = R.levelDigitCount(); toShare.push(...R.takeGlyphsToShare()); }
+}
+/** The player says the level read is wrong: relearn the digits from their answer. */
+export function correctLevel(lv: number) {
+  if (worker) worker.postMessage({ t: 'correct', lv } satisfies ReaderRequest);
+  else { R.correctLevel(lv); toShare.push(...R.takeGlyphsToShare()); toReport.push(...R.takeWrongToReport()); }
+}
+/** The player typed their level: learn unknown digits if it agrees with the ones we can read. */
+export async function teachLevel(lv: number): Promise<boolean> {
+  if (worker) { const m = await ask({ t: 'teach', id: ++seq, lv }); if (m.t === 'teach') { take(m); return m.ok; } return false; }
+  const ok = R.teachLevel(lv);
+  toShare.push(...R.takeGlyphsToShare());
+  return ok;
+}

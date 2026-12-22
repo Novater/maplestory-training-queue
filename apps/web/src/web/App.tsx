@@ -9,6 +9,7 @@ import { Home } from './Home';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
 import { MushroomHouse } from '../ui/brand';
+import { updateReady } from '../lib/version';
 import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
 import { Guide, guideOpen, initGuide } from './Guide';
 import { GuidePage } from './GuidePage';
@@ -69,6 +70,7 @@ function TopBar() {
         </a>
       )}
     </header>
+    {updateReady.value && <div class="upd upd--web" role="status"><span class="grow">Maya’s House was updated.</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload</button></div>}
     {choose && <OverlayChoice onClose={() => setChoose(false)} />}
     </>
   );

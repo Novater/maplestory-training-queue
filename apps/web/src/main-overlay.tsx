@@ -1,3 +1,4 @@
+import { watchVersion } from './lib/version';
 import { render } from 'preact';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
@@ -20,3 +21,5 @@ void loadMe();
 function Root() { return <Overlay key={lang.value} />; }
 render(<Root />, document.getElementById('app')!);
 startTranslator();
+
+watchVersion();

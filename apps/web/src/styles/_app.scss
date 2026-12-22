@@ -373,3 +373,5 @@ button { font-family: inherit; }
 .wsbox { display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; height: 34px; padding: 0 10px; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 6px; color: rgba(0, 0, 0, 0.5); }
 .wsbox:focus-within { border-color: #b84d00; box-shadow: 0 0 0 1px #b84d00; }
 .wsbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: rgba(0, 0, 0, 0.87); }
+.upd--web { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #e4f0ff; color: #1f3f6b; border-bottom: 1px solid #8fb4e3; font-size: 14px; }
+.upd--web .b--mini { padding: 4px 12px; border-radius: 4px; border: 1px solid #5a86c2; background: #fff; color: #1f3f6b; cursor: pointer; }

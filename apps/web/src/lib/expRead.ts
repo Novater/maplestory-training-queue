@@ -14,6 +14,17 @@ export interface Img { width: number; height: number; data: Uint8ClampedArray | 
 /** Where the bar was found last time, so the next read only looks there. */
 export interface BarSpot { y0: number; y1: number; x0: number; x1: number }
 
+/**
+ * Where learned shapes are kept. The browser's storage by default; the background reader thread
+ * (which has no such storage) swaps in its own and passes changes back to the page.
+ */
+export interface KV { get(k: string): string | null; set(k: string, v: string): void }
+let kv: KV = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+export function useStore(s: KV) { kv = s; learned = null; }
+
 const NATIVE = 7; // bracket and digit height at the game's normal size
 
 const lum = (d: Img['data'], i: number) => (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
@@ -463,19 +474,19 @@ function readLevel(img: Img, top: number, bot: number, s: number, xMax: number):
 // it has, the shapes of those digits are kept here, so later readings (even with the EXP
 // number hidden) can read the level too.
 let lastLevel: Glyph[] = [];
-const LEARN_KEY = 'tq.lvGlyphs';
+export const LEARN_KEY = 'tq.lvGlyphs';
 let learned: Record<string, string[]> | null = null;
 function levelFont(): Record<string, string[]> {
-  if (!learned) { try { learned = JSON.parse(localStorage.getItem(LEARN_KEY) ?? '{}'); } catch { learned = {}; } }
+  if (!learned) { try { learned = JSON.parse(kv.get(LEARN_KEY) ?? '{}'); } catch { learned = {}; } }
   return { ...shared, ...learned, ...LEVEL_GLYPHS };
 }
 
 /** Digit shapes other players' overlays learned (only ones at least two players agree on). */
 let shared: Record<string, string[]> = {};
-const BAD_KEY = 'tq.lvBadShared';
+export const BAD_KEY = 'tq.lvBadShared';
 export function addSharedGlyphs(g: Record<string, string[][]>) {
   let bad: string[] = [];
-  try { bad = JSON.parse(localStorage.getItem(BAD_KEY) ?? '[]'); } catch { /* none */ }
+  try { bad = JSON.parse(kv.get(BAD_KEY) ?? '[]'); } catch { /* none */ }
   const out: Record<string, string[]> = {};
   for (const [d, list] of Object.entries(g)) {
     if (!/^\d$/.test(d) || !Array.isArray(list)) continue;
@@ -494,6 +505,10 @@ export function addSharedGlyphs(g: Record<string, string[][]>) {
 const toShare: Array<{ digit: string; shape: string[] }> = [];
 export const takeGlyphsToShare = () => toShare.splice(0, 3);
 const share = (digit: string, shape: string[]) => { if (!toShare.some((x) => x.digit === digit && x.shape.join('/') === shape.join('/'))) toShare.push({ digit, shape }); };
+/** Shapes the player showed to be wrong (they corrected a level read with one), to report. */
+const toReportWrong: Array<{ digit: string; shape: string[] }> = [];
+export const takeWrongToReport = () => toReportWrong.splice(0, 3);
+const reportWrong = (digit: string, shape: string[]) => { if (!toReportWrong.some((x) => x.digit === digit && x.shape.join('/') === shape.join('/'))) toReportWrong.push({ digit, shape }); };
 /** The server confirmed this level for the last reading: remember any digit shapes we didn't know. */
 export function learnLevel(lv: number) {
   const digits = String(lv);
@@ -507,7 +522,7 @@ export function learnLevel(lv: number) {
     share(digits[i], asText(g));
     added = true;
   });
-  if (added) try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch { /* private mode */ }
+  if (added) kv.set(LEARN_KEY, JSON.stringify(learned));
 }
 
 /**
@@ -547,14 +562,33 @@ export function correctLevel(lv: number) {
     }
     if (m && m.d <= 8 && m.key?.includes('~s')) {
       // A shared shape that's wrong for this player: stop using it here.
-      try { const bad: string[] = JSON.parse(localStorage.getItem(BAD_KEY) ?? '[]'); bad.push(shared[m.key!].join('/')); localStorage.setItem(BAD_KEY, JSON.stringify(bad.slice(-20))); } catch { /* private mode */ }
+      // A shared shape that's wrong for this player: stop using it here, and tell the server (it
+      // stops sharing a shape once two players report it).
+      try { const bad: string[] = JSON.parse(kv.get(BAD_KEY) ?? '[]'); bad.push(shared[m.key!].join('/')); kv.set(BAD_KEY, JSON.stringify(bad.slice(-20))); } catch { /* bad list unreadable */ }
+      reportWrong(m.ch, shared[m.key!]);
       delete shared[m.key!];
-    } else if (m && m.d <= 8) delete learned![m.key!];
+    } else if (m && m.d <= 8) {
+      // One we learned here (and may have sent before): replace it, and report the old one.
+      reportWrong(m.ch, learned![m.key!]);
+      delete learned![m.key!];
+    }
     learned![`${digits[i]}~l${Date.now().toString(36)}${i}`] = asText(g);
     share(digits[i], asText(g));
   });
-  try { localStorage.setItem(LEARN_KEY, JSON.stringify(learned)); } catch { /* private mode */ }
+  kv.set(LEARN_KEY, JSON.stringify(learned));
 }
 
 /** How many level digits the last picture had (0 when the level boxes weren't found). */
 export const levelDigitCount = () => lastLevel.length;
+
+/** A cheap look at a picture: how much of it is bright, and a fingerprint to spot frozen frames. */
+export function frameStats(px: Uint8ClampedArray | Uint8Array, n: number) {
+  let bright = 0, hash = 0;
+  for (let k = 0; k < 400; k++) {
+    const i = Math.floor((k * 7919) % n) * 4;
+    const v = Math.min(px[i], px[i + 1], px[i + 2]);
+    if (v > 24) bright++;
+    hash = (hash * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) | 0;
+  }
+  return { bright, hash: String(hash) };
+}

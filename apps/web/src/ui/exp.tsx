@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, serverNow, toast } from '../lib/store';
-import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expRead';
+import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
 
@@ -239,7 +239,7 @@ function FixLevel({ lv, startOpen, onDone }: { lv: number; startOpen?: boolean; 
     setTimeout(() => onDone?.(), 4000);
   };
   return (
-    <form class="lvask__row" style={{ marginLeft: 'auto' }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    <form class="lvask__row" style={{ marginLeft: 'auto' }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <input class="lvask__in" style={{ width: '56px' }} onFocus={() => void grabFocus()} inputMode="numeric" maxLength={2} placeholder={String(lv)} aria-label="Your real level" value={v} onInput={(e) => setV((e.target as HTMLInputElement).value.replace(/\D/g, ''))} />
       <button class="b b--acc" type="submit" disabled={!v}>Fix</button>
       <button class="linkish" type="button" onClick={() => { setOpen(false); onDone?.(); }}>Cancel</button>
@@ -253,11 +253,11 @@ function LevelAsk() {
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
   if (done) return <p class="small muted">Thanks! Reading your level now…</p>;
-  const submit = () => {
+  const submit = async () => {
     const n = Number(v);
     if (!Number.isInteger(n) || n < 1 || n > 99) { setErr('Type your level, 1 to 99.'); return; }
     // Learn the digit shapes when the level boxes can be seen; either way, use this level now.
-    if (levelDigitCount() && !teachLevel(n)) { setErr('That doesn’t match the level in your game. Check the number next to LV. and try again.'); return; }
+    if (levelDigitCount() && !(await teachLevel(n))) { setErr('That doesn’t match the level in your game. Check the number next to LV. and try again.'); return; }
     setLevelHint(n);
     setDone(true);
   };

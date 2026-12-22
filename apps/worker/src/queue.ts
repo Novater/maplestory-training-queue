@@ -31,10 +31,11 @@ import {
   projectFor,
   summary,
 } from '@tq/protocol';
-import { ensureRoomColumn } from './rooms';
+import { roomRow } from './rooms';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
 import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, discordLinksAll, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
+import { logErr } from './log';
 
 /** A Discord DM or post the bot may edit later. */
 interface Sent { ch: string; msg: string }
@@ -510,9 +511,9 @@ export class QueueObject extends DurableObject<Env> {
   private async notify(userIds: string[], note: InboxNote) {
     const ids = [...new Set(userIds)];
     await Promise.all(ids.map((u) =>
-      this.env.INBOX.get(this.env.INBOX.idFromName(u)).fetch('https://inbox/note', { method: 'POST', body: JSON.stringify(note) }).catch(() => undefined),
+      this.env.INBOX.get(this.env.INBOX.idFromName(u)).fetch('https://inbox/note', { method: 'POST', body: JSON.stringify(note) }).catch(logErr('inbox note')),
     ));
-    if (botReady(this.env) && ids.length) this.ctx.waitUntil(this.discordNotify(ids, note).catch(() => undefined));
+    if (botReady(this.env) && ids.length) this.ctx.waitUntil(this.discordNotify(ids, note).catch(logErr('discord notify')));
   }
 
   // ---------- Discord ----------
@@ -606,8 +607,9 @@ export class QueueObject extends DurableObject<Env> {
     const s = this.state;
     if (!s || s.status === 'closed' || !this.ctx.getWebSockets().length) return;
     const now = Date.now();
-    await this.env.DB.prepare('UPDATE queues SET updated_at = ? WHERE id = ?').bind(now, s.id).run().catch(() => undefined);
-    await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/put', { method: 'POST', body: JSON.stringify({ ...summary(s), updatedAt: now }) }).catch(() => undefined);
+    await this.env.DB.prepare('UPDATE queues SET updated_at = ? WHERE id = ?').bind(now, s.id).run().catch(logErr('heartbeat db'));
+    if (s.settings.room) await roomRow(this.env, s.id, s.settings.room).run().catch(logErr('room row'));
+    await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/put', { method: 'POST', body: JSON.stringify({ ...summary(s), updatedAt: now }) }).catch(logErr('lobby put'));
     await this.armHeartbeat();
   }
 
@@ -642,7 +644,7 @@ export class QueueObject extends DurableObject<Env> {
           // Tell everyone who got the ping that the spot is taken or the ping was cancelled.
           const pingId = ef.note.pingId;
           const filled = !!this.state && !this.state.ping && Object.values(this.state.entries).some((e) => e.fill && e.state === 'called');
-          if (botReady(this.env)) this.ctx.waitUntil(this.fillOver(pingId, filled).catch(() => undefined));
+          if (botReady(this.env)) this.ctx.waitUntil(this.fillOver(pingId, filled).catch(logErr('discord fill')));
           await this.notify(this.pingTargets, ef.note);
           this.pingTargets = [];
           this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_pingTargets', '[]');
@@ -659,7 +661,7 @@ export class QueueObject extends DurableObject<Env> {
         this.pingTargets = targets;
         this.ctx.storage.sql.exec('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)', '_pingTargets', JSON.stringify(targets));
         await this.notify(targets, ef.note);
-        if (botReady(this.env) && ef.note.k === 'fill_ping') { const n = ef.note; this.ctx.waitUntil(this.fillToChannel(n).catch(() => undefined)); }
+        if (botReady(this.env) && ef.note.k === 'fill_ping') { const n = ef.note; this.ctx.waitUntil(this.fillToChannel(n).catch(logErr('discord fill ping'))); }
       }
     }
   }
@@ -669,10 +671,6 @@ export class QueueObject extends DurableObject<Env> {
     const sum = summary(s);
     const db = this.env.DB;
     const stmts: D1PreparedStatement[] = [];
-    if (s.settings.room) {
-      await ensureRoomColumn(this.env);
-      // After the queue row exists (below); the room's name and size for the lobby.
-    }
     const leaderIgn = sum.leaderIgn;
     if (!prev) {
       stmts.push(db.prepare(`INSERT INTO queues (id, world, channel, map_id, map_name, leader_id, leader_ign, status, slots, party, waiting, created_at, updated_at, types)
@@ -710,20 +708,22 @@ export class QueueObject extends DurableObject<Env> {
       if (!cur) await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
     }
     if (botReady(this.env) && !s.settings.room) { // rooms aren't on Discord yet
-      this.ctx.waitUntil(this.settleCallDms(prev, s).catch(() => undefined));
+      this.ctx.waitUntil(this.settleCallDms(prev, s).catch(logErr('discord call dms')));
       await this.scheduleBoard();
       await this.scheduleTimeUp();
     }
     this.lastBeat = Date.now();
     await this.armHeartbeat();
-    if (s.settings.room) stmts.push(db.prepare('UPDATE queues SET room = ? WHERE id = ?').bind(JSON.stringify(s.settings.room), s.id));
     await db.batch(stmts);
+    // A room's name and size for the lobby, on its own: if that table is missing (a migration that
+    // hasn't run), the queue itself is still saved.
+    if (s.settings.room) await roomRow(this.env, s.id, s.settings.room).run().catch(logErr('room row'));
     // Lobby: only when the card would look different.
     const prevSum = prev ? summary(prev) : null;
     const { updatedAt: _a, ...cmpA } = sum;
     const cmpB = prevSum ? (({ updatedAt: _b, ...r }) => r)(prevSum) : null;
     if (!cmpB || JSON.stringify(cmpA) !== JSON.stringify(cmpB)) {
-      await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/put', { method: 'POST', body: JSON.stringify(sum) }).catch(() => undefined);
+      await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/put', { method: 'POST', body: JSON.stringify(sum) }).catch(logErr('lobby put'));
     }
   }
 
@@ -764,13 +764,13 @@ export class QueueObject extends DurableObject<Env> {
   async alarm() {
     // Board refresh (also after the object was asleep and forgot it had one pending).
     this.boardPending = false;
-    if (botReady(this.env) && this.state && (this.state.status !== 'closed' || this.board)) await this.updateBoard().catch(() => undefined);
+    if (botReady(this.env) && this.state && (this.state.status !== 'closed' || this.board)) await this.updateBoard().catch(logErr('discord board'));
     if (botReady(this.env) && this.state?.status !== 'closed') {
-      await this.sendTimeUps().catch(() => undefined);
-      await this.scheduleTimeUp().catch(() => undefined);
+      await this.sendTimeUps().catch(logErr('time-up'));
+      await this.scheduleTimeUp().catch(logErr('time-up schedule'));
     }
     if (this.state && this.state.status !== 'closed') {
-      if (Date.now() - this.lastBeat >= HEARTBEAT_MS - 60_000) { this.lastBeat = Date.now(); await this.heartbeat().catch(() => undefined); }
+      if (Date.now() - this.lastBeat >= HEARTBEAT_MS - 60_000) { this.lastBeat = Date.now(); await this.heartbeat().catch(logErr('heartbeat')); }
       else await this.armHeartbeat();
     }
     if (this.state?.status === 'closed') {
