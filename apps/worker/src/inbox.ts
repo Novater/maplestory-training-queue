@@ -9,6 +9,9 @@ import { logErr } from './log';
 
 /** Notes newer than this are replayed to a socket that connects late. */
 const REPLAY_MS = 5 * 60_000;
+/** "You left a room after being away": people see it when they come back, often much later. */
+const AWAY_REPLAY_MS = 12 * 3_600_000;
+const replayFor = (n: InboxNote) => (n.k === 'removed' && n.away ? AWAY_REPLAY_MS : REPLAY_MS);
 const KEEP = 20;
 
 interface Stored { id: string; at: number; note: InboxNote }
@@ -49,7 +52,7 @@ export class InboxObject extends DurableObject<Env> {
       pair[1].serializeAttachment({ uid });
       if (first && uid) this.ctx.waitUntil(this.announce(uid, true));
       const now = Date.now();
-      for (const n of await this.list()) if (now - n.at < REPLAY_MS) pair[1].send(JSON.stringify({ t: 'note', ...n } satisfies InboxMsg));
+      for (const n of await this.list()) if (now - n.at < replayFor(n.note)) pair[1].send(JSON.stringify({ t: 'note', ...n } satisfies InboxMsg));
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     return new Response('not found', { status: 404 });

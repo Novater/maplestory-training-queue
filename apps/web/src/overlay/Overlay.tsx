@@ -13,6 +13,7 @@ import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
   partyNames,
+  leftRoom, roomCount, roomFull, setLeftRoom,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
@@ -222,10 +223,11 @@ export function MiniBody({ onOpen }: { onOpen: () => void }) {
   if (!v) return <button class="mini" type="button" onClick={onOpen}><span class="grow">Not in a queue</span><span class="muted small">Open</span></button>;
   const group = <MiniGroup mineId={mineId ?? null} onOpen={onOpen} />;
   if (v.state.settings.room) {
-    const n = v.role === 'leader' ? insideRoom(v.state).length : v.state.board?.inside?.length ?? 0;
+    const ids = v.role === 'leader' ? insideRoom(v.state).map((e) => e.id) : (v.state.board?.inside ?? []).map((p) => p.eid);
+    const away = roomAway(v)?.size ?? 0;
     return (
       <>
-        <button class="mini" type="button" onClick={onOpen}><span class="grow">{`${n} inside`}</span><span class="muted small">Open</span></button>
+        <button class="mini" type="button" onClick={onOpen}><span class="grow">{`${ids.length - away} here${away ? ` · ${away} away` : ''}`}</span><span class="muted small">Open</span></button>
         {group ?? null}
       </>
     );
@@ -265,36 +267,58 @@ export function MiniBody({ onOpen }: { onOpen: () => void }) {
  * the fastest), with their status, EXP/hr and time to the next level. On your own, it's your
  * usual EXP line (graph and tiles).
  */
+/** Rooms: who the room has marked away (overlay and site closed, no EXP). Null for queues. */
+function roomAway(v: typeof shown.value): Set<string> | null {
+  if (!v?.state.settings.room) return null;
+  return new Set(v.role === 'leader' ? insideRoom(v.state).filter((e) => e.awayAt).map((e) => e.id) : (v.state.board?.inside ?? []).filter((p) => p.away).map((p) => p.eid));
+}
+
 export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: () => void }) {
   const rows = expRows.value;
+  const v = shown.value;
   const names = partyNames();
-  const ids = Object.keys(rows).filter((id) => names.has(id));
-  const others = ids.filter((id) => id !== mineId).sort((a, b) => (rows[b].rate ?? 0) - (rows[a].rate ?? 0));
-  if (!others.length) return <MiniExpLine eid={mineId} />;
-  const list = [...(mineId && rows[mineId] ? [mineId] : []), ...others];
-  const shownIds = list.slice(0, 4);
-  const more = list.length - shownIds.length;
-  const training = list.filter((id) => expStatus(rows[id])?.k === 'tr').length;
+  // Everyone in the party (or the room), sharing EXP or not; for a leader, not the waiting line.
+  const ids = [...names.keys()].filter((id) => v?.role !== 'leader' || v.state.entries[id]?.state === 'party');
+  if (!ids.some((id) => id !== mineId && rows[id])) return <MiniExpLine eid={mineId} />;
+  // You first, then who's training (fastest first), idle, not sharing; away people go on one
+  // folded line at the end, so the people actually here always get the room.
+  // In a room, away means what the room says; in a queue, EXP that stopped.
+  const ra = roomAway(v);
+  const rank = (id: string) => { if (ra?.has(id)) return 3; const k = expStatus(rows[id])?.k; return k === 'tr' ? 0 : k === 'id' ? 1 : k === 'aw' && !ra ? 3 : 2; };
+  const sorted = ids.filter((id) => id !== mineId).sort((a, b) => rank(a) - rank(b) || (rows[b]?.rate ?? 0) - (rows[a]?.rate ?? 0));
+  const here = [...(mineId && ids.includes(mineId) ? [mineId] : []), ...sorted.filter((id) => rank(id) !== 3)];
+  const away = sorted.filter((id) => rank(id) === 3);
+  const MAX = 8;
+  const shownIds = here.slice(0, MAX);
+  const more = here.length - shownIds.length;
+  const training = ids.filter((id) => expStatus(rows[id])?.k === 'tr').length;
   return (
     <div class="mg" aria-label="Your group's EXP">
-      <div class="mg__h"><span class="mg__n">{`${training} of ${list.length} training`}</span><span class="mg__c">EXP/hr</span><span class="mg__t">Next Lv in</span></div>
+      <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c">EXP/hr</span><span class="mg__t">Next Lv in</span></div>
       {shownIds.map((id, i) => {
         const r = rows[id];
-        const st = expStatus(r)!;
-        const t = ttlText(r);
+        const st = expStatus(r);
+        const t = r ? ttlText(r) : { txt: '—', faint: true, title: 'Not sharing EXP' };
         const who = names.get(id)!;
         const you = id === mineId;
         return (
-          <div key={id} class={`mg__r${st.k === 'aw' ? ' mg__r--aw' : ''}`} title={`${who.ign}: ${st.label}`}>
+          <div key={id} class="mg__r" title={`${who.ign}: ${st?.label ?? 'not sharing EXP'}`}>
             <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : i + 1}</span>
-            <span class={`mg__dot mg__dot--${st.k}`} aria-label={st.label} role="img" />
+            <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} aria-label={st?.label ?? 'Not sharing EXP'} role="img" />
             <span class="mg__nm">{who.ign}{you ? ' (you)' : ''}</span>
-            <span class="mg__c">{r.st !== 'live' ? '—' : r.idle ? 'idle' : r.rate === null ? '…' : fmtExp(r.rate)}</span>
+            <span class="mg__c">{!r ? '—' : r.st !== 'live' ? '—' : r.idle ? 'idle' : r.rate === null ? '…' : fmtExp(r.rate)}</span>
             <span class={`mg__t${t.faint ? ' mg__t--faint' : ''}`} title={t.title}>{t.txt}</span>
           </div>
         );
       })}
       {more > 0 && <button class="linkish mg__more" type="button" onClick={onOpen}>{`+${more} more · show all`}</button>}
+      {away.length > 0 && (
+        <div class="mg__away" title="Away: not training, overlay closed">
+          <span class="mg__dot mg__dot--aw" aria-hidden="true" />
+          <span class="mg__awl">{`Away · ${away.length}`}</span>
+          <span class="mg__awn">{away.map((id) => names.get(id)!.ign).join(', ')}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -511,6 +535,26 @@ function OverlaySignIn() {
 
 // ---------- not in a queue: pick one (O8) ----------
 
+/** "You left X after 20 min away" once, and Rejoin while that room is open. */
+function LeftRoomCard() {
+  const l = leftRoom.value;
+  if (!l) return null;
+  const q = lobby.value.get(l.id);
+  const open = q?.status === 'open';
+  return (
+    <>
+      <div class="leftnote" role="status"><span>You left <b>{l.name}</b> after {l.away === 60 ? '1 hour' : `${l.away} min`} away.</span><button class="ib" type="button" aria-label="Dismiss" onClick={() => setLeftRoom(null)}>×</button></div>
+      {open && (
+        <div class="rejoin">
+          <span class="room-tag"><MushroomHouse size={11} />Room</span>
+          <span class="rejoin__t"><b>{l.name}</b><span>{`Your last room · ${roomCount(q!)}`}</span></span>
+          <button class="b b--room" type="button" disabled={roomFull(q!)} onClick={() => { setLeftRoom(null); openQueue(l.id); joinWhenReady(l.id, null); }}>{roomFull(q!) ? 'Full' : 'Rejoin'}</button>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => void }) {
   useEffect(() => useLobbyFeed(), []);
   const [q, setQ] = useState('');
@@ -529,6 +573,7 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
     .slice(0, expanded ? 12 : 4);
   return (
     <>
+      <LeftRoomCard />
       <div class="ov__sec"><span>Find a party</span><span class="ov__sec-r">{open.length} open<button class={`sec-ib${searching ? ' is-on' : ''}`} type="button" aria-label={searching ? 'Close search' : 'Search'} aria-expanded={searching} title="Search map, channel, room or leader" onClick={() => (searching ? closeSearch() : setSearching(true))}><Icon name={searching ? 'close' : 'search'} small /></button></span></div>
       {searching ? (
         <div class="sbox">
@@ -545,13 +590,13 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
       {list.length === 0 && <p class="small muted">{tab === 'rooms' ? 'No open rooms' : tab === 'queues' ? 'No open queues' : 'Nothing open'}{needle ? ' matches' : ''}.</p>}
       {list.map((x) => {
         if (x.room) {
-          const full = !!x.room.size && x.party >= x.room.size;
+          const full = roomFull(x);
           return (
             <div class="r r--room" key={x.id}>
               <span class="r__edge r__edge--room" />
               <div class="r__main">
                 <div class="r__name"><span class="room-tag"><MushroomHouse size={11} />Room</span>{x.room.name}</div>
-                <div class="r__meta">{[roomWhere(x), `${x.party}${x.room.size ? `/${x.room.size}` : ''} inside`, `host ${x.leaderIgn}`].filter(Boolean).join(' · ')}</div>
+                <div class="r__meta">{[roomWhere(x), roomCount(x), `host ${x.leaderIgn}`].filter(Boolean).join(' · ')}</div>
               </div>
               <button class="b b--room" type="button" disabled={full} onClick={() => { openQueue(x.id); joinWhenReady(x.id, null); }}>{full ? 'Full' : 'Join'}</button>
             </div>

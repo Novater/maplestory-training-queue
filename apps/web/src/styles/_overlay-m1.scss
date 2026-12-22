@@ -405,7 +405,9 @@ $room-lo: #6b42a6;
 .r__edge--room { background: $room; }
 .b--room { background: linear-gradient(#b48ae8, $room); color: #fff; border: 1px solid $room-lo; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
 .b--roomout { display: inline-flex; align-items: center; gap: 4px; color: $room-lo; }
-.room-strip { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 2px 0 6px; border-radius: 4px; background: linear-gradient(#f4edfd, #e7dbf8); border: 1px solid #c7b0e8; }
+.room-strip { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; margin: 2px 0 6px; border-radius: 4px; background: linear-gradient(#f4edfd, #e7dbf8); border: 1px solid #c7b0e8; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.room-strip:hover { border-color: $room; }
+.room-strip__chev { width: 10px; flex: none; font-size: 10px; color: $room-lo; }
 .room-strip .room-tag { margin: 0; }
 .room-strip__t { display: flex; flex-direction: column; min-width: 0; }
 .room-strip__t b { font: 800 12.5px/16px Inter, sans-serif; color: $ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -481,3 +483,30 @@ $room-lo: #6b42a6;
 // ---------- "a newer version is live" ----------
 .upd { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 4px 6px; border-radius: 3px; background: #e4f0ff; border: 1px solid #8fb4e3; color: #1f3f6b; font: 500 11px/1.3 Inter, sans-serif; }
 .upd .grow { min-width: 0; }
+.mg__dot--off { background: transparent; border: 1.5px solid $gy; box-sizing: border-box; }
+.mg__away { display: flex; align-items: center; gap: 5px; padding: 1px 0 0; border-top: 1px dashed #b9c4d2; margin-top: 2px; font: 500 10.5px/16px Inter, sans-serif; color: #5a6575; white-space: nowrap; }
+.mg__awl { font-weight: 700; flex: none; }
+.mg__awn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+// Rooms: folded names, and the away people.
+.nchips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0 2px; }
+.nchip { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 3px; background: #ebe7df; color: $ink; font: 600 10.5px/17px Inter, sans-serif; white-space: nowrap; }
+.nchip--aw { opacity: 0.7; }
+.nchip__d { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.nchip__d--tr { background: #8fa21c; } .nchip__d--id { background: $yl; } .nchip__d--aw { background: $gy; }
+.nchip__d--off { background: transparent; border: 1.5px solid $gy; box-sizing: border-box; }
+.away-sec { display: flex; align-items: center; gap: 5px; width: 100%; margin: 4px 0; padding: 2px 6px; border-radius: 3px; background: #e3e8ef; border: 1px dashed #a9b5c6; color: $ink2; font: 700 10px/16px Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.away-sec__chev { width: 10px; font-size: 9px; }
+.away-sec__n { font-weight: 600; letter-spacing: 0; text-transform: none; }
+.away-sec__hint { margin-left: auto; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: 0.85; }
+.r--away { opacity: 0.72; }
+.r--away .r__right { font-size: 10px; white-space: nowrap; }
+.room-ctl .xs__seg button { padding: 0 6px; }
+
+.leftnote { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 3px 4px 3px 8px; border-radius: 3px; background: #fff7e0; border: 1px solid #e8cf86; color: $ink; font-size: 11px; }
+.leftnote span { flex: 1; min-width: 0; }
+.rejoin { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 5px 6px; border-radius: 4px; background: linear-gradient(#f4edfd, #e7dbf8); border: 1px solid #c7b0e8; }
+.rejoin .room-tag { margin: 0; }
+.rejoin__t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rejoin__t b { font: 800 12px/15px Inter, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rejoin__t span { font-size: 10.5px; color: $ink2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

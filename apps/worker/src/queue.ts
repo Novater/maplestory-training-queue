@@ -30,6 +30,9 @@ import {
   guildSeatCounts,
   projectFor,
   summary,
+  insideRoom,
+  awayLimit,
+  ROOM_SELF,
 } from '@tq/protocol';
 import { roomRow } from './rooms';
 import type { Env, Viewer } from './env';
@@ -54,6 +57,8 @@ interface Attachment extends Viewer {
 
 const CLOSED_KEEP_MS = 7 * 86_400_000;
 const HEARTBEAT_MS = 30 * 60_000;
+/** Gone (no overlay or site open, no EXP) this many minutes before someone shows as away. */
+const AWAY_GRACE_MIN = 3;
 
 export class QueueObject extends DurableObject<Env> {
   private state: QueueState | null = null;
@@ -78,6 +83,9 @@ export class QueueObject extends DurableObject<Env> {
   /** When the queue last told the lobby it is still here (see heartbeat). */
   private lastBeat = 0;
   private closedAt: number | null = null;
+  /** Rooms: when each person inside was last seen gone (not yet marked away). Lost on restart, which only restarts the grace. */
+  private goneSince = new Map<string, number>();
+  private sweeping = false;
   // ---- EXP sharing (kept per party entry; saved every so often, never in the queue state) ----
   private exp = new Map<string, ExpTrack>();
   private expSaved = new Map<string, number>();
@@ -167,6 +175,7 @@ export class QueueObject extends DurableObject<Env> {
         const prev = this.presence();
         this.appOpen.set(b.userId, !!b.online);
         this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
+        if (b.online && this.state.settings.room) this.ctx.waitUntil(this.roomSweep().catch(logErr('room sweep')));
       }
       return new Response('ok');
     }
@@ -207,6 +216,7 @@ export class QueueObject extends DurableObject<Env> {
       const att: Attachment = { ...viewer, watchParty: false, isSubscriber, sentV: 0, role: 'member', overlay: req.headers.get('x-client') === 'overlay' };
       const prev = this.presence();
       this.ctx.acceptWebSocket(pair[1]);
+      if (this.state?.settings.room) this.ctx.waitUntil(this.roomSweep().catch(logErr('room sweep')));
       await this.armHeartbeat();
       this.sendSnap(pair[1], att, Date.now());
       this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
@@ -668,6 +678,7 @@ export class QueueObject extends DurableObject<Env> {
 
   /** Keep the queue index, guild seats and lobby in step with the queue. */
   private async afterChange(prev: QueueState | null, s: QueueState) {
+    if (s.settings.room) this.ctx.waitUntil(this.armSweep().catch(logErr('room sweep arm')));
     const sum = summary(s);
     const db = this.env.DB;
     const stmts: D1PreparedStatement[] = [];
@@ -760,6 +771,66 @@ export class QueueObject extends DurableObject<Env> {
     }));
   }
 
+  // ---------- rooms: away people ----------
+
+  /** Has the overlay or the site open, or EXP still coming in. Idle with the overlay open is here. */
+  private isHere(userId: string, entryId: string, p: Presence, now: number) {
+    if (p.overlay.includes(userId) || p.app.includes(userId)) return true;
+    const t = this.exp.get(entryId);
+    return !!t && !t.lost && now - t.lastMsg <= EXP_PAUSE_MS;
+  }
+  /**
+   * Mark people away after a short grace, back as soon as they return, and move out anyone away
+   * longer than the room allows. Runs once a minute while the room has someone in it.
+   */
+  private async roomSweep() {
+    const s0 = this.state;
+    if (!s0?.settings.room || s0.status === 'closed' || this.sweeping) return;
+    this.sweeping = true;
+    try {
+      const now = Date.now();
+      const p = this.presence();
+      const limit = awayLimit(s0.settings.room);
+      const MIN = this.minute();
+      const self = { userId: ROOM_SELF, profile: null };
+      for (const e of insideRoom(s0)) {
+        if (!e.userId) continue;
+        const cur = this.state?.entries[e.id];
+        if (!cur || cur.state !== 'party' || this.state?.status === 'closed') continue;
+        if (this.isHere(e.userId, e.id, p, now)) {
+          this.goneSince.delete(e.id);
+          if (cur.awayAt) await this.run(self, { a: 'room_away', entryId: e.id, since: null }, now, false);
+          continue;
+        }
+        if (!cur.awayAt) {
+          const since = this.goneSince.get(e.id) ?? now;
+          this.goneSince.set(e.id, since);
+          if (now - since >= AWAY_GRACE_MIN * MIN) await this.run(self, { a: 'room_away', entryId: e.id, since }, now, false);
+          continue;
+        }
+        if (limit !== null && now - cur.awayAt >= limit * MIN) {
+          this.goneSince.delete(e.id);
+          const r = await this.run({ userId: e.userId, profile: null }, { a: 'leave', away: limit }, now, false);
+          if (!r.ok) logErr('room away leave')(new Error(r.error));
+        }
+      }
+      for (const id of [...this.goneSince.keys()]) if (!this.state?.entries[id]) this.goneSince.delete(id);
+    } finally { this.sweeping = false; }
+    await this.armSweep();
+  }
+  /** A minute for the away timers (shorter only in tests). */
+  private minute() { return Number(this.env.ROOM_MINUTE_MS) > 0 ? Number(this.env.ROOM_MINUTE_MS) : 60_000; }
+  private async armSweep() {
+    const s = this.state;
+    if (!s?.settings.room || s.status === 'closed') return;
+    const inside = insideRoom(s).filter((e) => e.userId);
+    // Nothing left to do: everyone's already away and the room never moves anyone out.
+    if (!inside.length || (awayLimit(s.settings.room) === null && inside.every((e) => e.awayAt) && !this.ctx.getWebSockets().length)) return;
+    const at = Date.now() + this.minute();
+    const cur = await this.ctx.storage.getAlarm();
+    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+  }
+
   /** Seven days after closing, the queue's storage is deleted. */
   async alarm() {
     // Board refresh (also after the object was asleep and forgot it had one pending).
@@ -769,6 +840,7 @@ export class QueueObject extends DurableObject<Env> {
       await this.sendTimeUps().catch(logErr('time-up'));
       await this.scheduleTimeUp().catch(logErr('time-up schedule'));
     }
+    if (this.state?.settings.room && this.state.status !== 'closed') await this.roomSweep().catch(logErr('room sweep'));
     if (this.state && this.state.status !== 'closed') {
       if (Date.now() - this.lastBeat >= HEARTBEAT_MS - 60_000) { this.lastBeat = Date.now(); await this.heartbeat().catch(logErr('heartbeat')); }
       else await this.armHeartbeat();

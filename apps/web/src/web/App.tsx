@@ -109,7 +109,7 @@ function AlertCard({ a }: { a: Alert }) {
     n.k === 'channel' ? `Your queue moved to Ch ${n.channel} (${n.mapName})` :
     n.k === 'closed' ? (n.room ? `The room “${n.room}” was closed by the host` : `${where} was closed by the leader`) :
     n.k === 'nudge' ? `${n.leaderIgn} is pinging you: ${n.called ? `you’re called to ${n.called}` : n.pos ? `you’re #${n.pos} in line` : ''} · ${where}` :
-    n.k === 'removed' ? `You were removed from ${where}` :
+    n.k === 'removed' ? (n.room && n.away ? `You left the room “${n.room}” after ${n.away === 60 ? '1 hour' : `${n.away} min`} away` : `You were removed from ${where}`) :
     n.k === 'added' ? (n.colead ? `${n.leaderIgn} made you a co-leader: ${where}` : `${n.leaderIgn} added you to the line: ${where}`) : '';
   return (
     <div class="alert" role="alert">

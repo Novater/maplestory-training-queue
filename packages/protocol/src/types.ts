@@ -36,6 +36,8 @@ export interface Entry {
   /** Slot this entry was called to, while called. */
   calledSlot: string | null;
   seatedAt: number | null;
+  /** Rooms: when this person went away (no overlay or site open, no EXP), set by the room itself. */
+  awayAt?: number;
   /** Slot held while in the party. */
   slotId: string | null;
   ack: boolean;
@@ -77,7 +79,15 @@ export interface QueueSettings {
   room?: RoomInfo;
 }
 
-export interface RoomInfo { name: string; /** Most people inside, or null for no limit. */ size: number | null }
+export interface RoomInfo {
+  name: string;
+  /** Most people here (away people don't count), or null for no limit. */
+  size: number | null;
+  /** Minutes someone can be away before they're moved out: 10, 20 (the default when unset), 60, or null for never. */
+  awayMin?: number | null;
+}
+/** How long someone can be away from a room before they're moved out (minutes, or null: never). */
+export const awayLimit = (r: RoomInfo): number | null => (r.awayMin === undefined ? 20 : r.awayMin);
 
 export interface FillPing {
   id: string;
@@ -170,6 +180,8 @@ export interface QueueSummary {
   types?: string[];
   /** A room (then `party` is how many are inside). */
   room?: RoomInfo;
+  /** Rooms: how many of `party` are away. */
+  away?: number;
 }
 
 /** For the leader: who has the overlay open on the queue, and who has the site open anywhere. */
@@ -200,7 +212,7 @@ export interface BoardLine extends BoardPerson { joinedAt: number; want: string 
 export interface Eta { at: number; approx: boolean }
 export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean; /** Entry id while in the party. */ eid?: string; /** Their spot, if they're training in one (also listed in the party). */ spot?: string }
 /** Someone inside a room. */
-export interface BoardInside extends BoardPerson { eid: string; since: number | null; host?: true }
+export interface BoardInside extends BoardPerson { eid: string; since: number | null; host?: true; /** When they went away (rooms move people out after a while). */ away?: number }
 export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[]; /** Rooms: everyone inside, longest first. */ inside?: BoardInside[] }
 
 /** overlay/app: who can see alerts now; discord: who else the Discord bot can reach by DM. */

@@ -16,7 +16,9 @@ export type Action =
   | { a: 'join'; trainingMin?: number | null; want?: string | null }
   /** Change the spot type you're waiting for, keeping your place. */
   | { a: 'set_want'; want: string | null }
-  | { a: 'leave' }
+  | { a: 'leave'; /** Set by the room itself when it moves someone out who was away this many minutes. */ away?: number }
+  /** Rooms only, and only from the room itself: someone went away (since), or came back (null). */
+  | { a: 'room_away'; entryId: string; since: number | null }
   /** A co-leader leaves the queue for good (stops co-leading, out of the party or line). */
   | { a: 'colead_quit' }
   /** Leader: ping a player (an alert in their app, and a Discord DM if linked). */
@@ -63,7 +65,7 @@ export type Action =
   | { a: 'extend'; minutes: number }
   | { a: 'transfer_leader'; entryId: string }
   /** Rooms: rename or resize (size null = no limit). */
-  | { a: 'room_update'; name?: string; size?: number | null }
+  | { a: 'room_update'; name?: string; size?: number | null; awayMin?: number | null }
   | { a: 'ping_fill'; slotId: string; audience: FillAudience }
   | { a: 'cancel_ping' }
   | { a: 'accept_fill'; pingId: string }
@@ -112,7 +114,7 @@ export type InboxNote =
   | { k: 'nudge'; queueId: string; mapName: string; channel: number; leaderIgn: string; pos: number | null; called: string | null }
   | { k: 'channel'; queueId: string; mapName: string; channel: number }
   | { k: 'closed'; queueId: string; mapName: string; channel: number; room?: string }
-  | { k: 'removed'; queueId: string; mapName: string; channel: number; noShow?: boolean; room?: string }
+  | { k: 'removed'; queueId: string; mapName: string; channel: number; noShow?: boolean; room?: string; /** Moved out of a room after this many minutes away. */ away?: number }
   | { k: 'added'; queueId: string; mapName: string; channel: number; leaderIgn: string; colead?: boolean };
 
 export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number };

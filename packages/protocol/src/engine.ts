@@ -356,6 +356,13 @@ export function createQueue(
 }
 
 /** A room's size: 2 to 30 people, or null for no limit. */
+/** The actor the room uses for its own changes (marking people away). Never a real user id. */
+export const ROOM_SELF = '_room';
+/** People in a room who are here (not away): seats and size count only them. */
+export const hereInRoom = (s: QueueState) => insideRoom(s).filter((e) => !e.awayAt);
+/** Away limits a host can pick, in minutes (null: never). */
+export const AWAY_CHOICES: Array<number | null> = [10, 20, 60, null];
+
 export function roomSize(n: unknown): number | null {
   if (n === null || n === undefined) return null;
   const v = Math.round(Number(n));
@@ -472,7 +479,7 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (s.settings.room) {
         // A room: walk straight in, if there's space.
         const size = s.settings.room.size;
-        if (size && insideRoom(s).length >= size) return fail('room_full');
+        if (size && hereInRoom(s).length >= size) return fail('room_full');
         if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
         const e = blankEntry(`u:${actor.userId}`, actor.profile, now, lastOrder(s) + 1);
         e.state = 'party';
@@ -527,18 +534,21 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (s.settings.room) {
         delete s.entries[e.id];
         if (s.coLeads?.[actor.userId]) { const rest = { ...s.coLeads }; delete rest[actor.userId]; s.coLeads = rest; }
+        const why = act.away ? ` after ${act.away} min away` : '';
+        if (act.away) effects.push({ e: 'notify', userIds: [actor.userId], note: { k: 'removed', queueId: s.id, mapName: s.settings.mapName, channel: s.settings.channel, room: s.settings.room.name, away: act.away } });
         if (isOwner) {
-          // The host left: whoever has been inside longest takes over; an empty room closes.
-          const next = insideRoom(s).find((x) => x.userId);
+          // The host left: whoever has been inside longest and is here takes over (someone away
+          // only if nobody's here); an empty room closes.
+          const next = insideRoom(s).find((x) => x.userId && !x.awayAt) ?? insideRoom(s).find((x) => x.userId);
           if (next) {
             s.leaderId = next.userId!;
             s.leaderIgn = next.ign;
-            log(s, now, `${e.ign} left the room; ${next.ign} is the host now`);
+            log(s, now, `${e.ign} left the room${why}; ${next.ign} is the host now`);
           } else {
             s.status = 'closed';
-            log(s, now, `${e.ign} left and the room closed`);
+            log(s, now, `${e.ign} left${why} and the room closed`);
           }
-        } else log(s, now, `${e.ign} left the room`);
+        } else log(s, now, `${e.ign} left the room${why}`);
         break;
       }
       if (isOwner) return fail('leader_cannot_leave');
@@ -901,10 +911,27 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
       if (act.name !== undefined) { const n = clean(act.name, LIMITS.roomNameMax); if (!n) return fail('bad_input'); next.name = n; }
       if (act.size !== undefined) {
         next.size = roomSize(act.size);
-        if (next.size && next.size < insideRoom(s).length) return fail('room_too_small');
+        if (next.size && next.size < hereInRoom(s).length) return fail('room_too_small');
+      }
+      if (act.awayMin !== undefined) {
+        if (!AWAY_CHOICES.includes(act.awayMin)) return fail('bad_input');
+        next.awayMin = act.awayMin;
       }
       s.settings = { ...s.settings, room: next };
-      log(s, now, next.name !== r.name ? `${lIgn} renamed the room to “${next.name}”` : `${lIgn} set the room size to ${next.size ?? 'no limit'}`);
+      log(s, now,
+        next.name !== r.name ? `${lIgn} renamed the room to “${next.name}”`
+        : act.awayMin !== undefined ? `${lIgn} set away people to ${next.awayMin === null ? 'stay' : `leave after ${next.awayMin} min`}`
+        : `${lIgn} set the room size to ${next.size ?? 'no limit'}`);
+      break;
+    }
+
+    case 'room_away': {
+      // Only the room itself marks people away or back (from who has the overlay or site open
+      // and whose EXP is coming in).
+      if (actor.userId !== ROOM_SELF || !s.settings.room) return fail('not_leader');
+      const e = ent(act.entryId);
+      if (!e || e.state !== 'party') return fail('bad_entry');
+      if (act.since === null) delete e.awayAt; else e.awayAt = act.since;
       break;
     }
 

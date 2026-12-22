@@ -1,6 +1,6 @@
 import type { QueueSummary } from '@tq/protocol';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { lobby, me, setSubscribed, useLobbyFeed } from '../lib/store';
+import { leftRoom, lobby, me, roomCount, roomFull, roomHere, setLeftRoom, setSubscribed, useLobbyFeed } from '../lib/store';
 import { Button, Icon, IconButton, TextField } from '../ui/kit';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
 import { NewQueueDialog } from '../ui/shared';
@@ -22,7 +22,7 @@ export function Lobby() {
     return all
       .filter((x) => x.status !== 'closed')
       .filter((x) => filter !== 'rooms' || !!x.room)
-      .filter((x) => filter !== 'open-slot' || (x.room ? !x.room.size || x.party < x.room.size : x.party < x.slots))
+      .filter((x) => filter !== 'open-slot' || (x.room ? !roomFull(x) : x.party < x.slots))
       .filter((x) => filter !== 'subscribed' || m.subscriptions.includes(x.id))
       .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || x.leaderIgn.toLowerCase().includes(needle) || (x.room?.name.toLowerCase().includes(needle) ?? false) || `ch ${x.channel}` === needle || String(x.channel) === needle)
       .sort((a, b) => a.channel - b.channel || a.mapName.localeCompare(b.mapName));
@@ -33,6 +33,7 @@ export function Lobby() {
   return (
     <div class="page">
       <OverlayHero />
+      {!m.currentQueueId && <LeftRoomCard />}
       {m.currentQueueId && (
         <div class="your-queue">
           <div class="grow">
@@ -101,7 +102,7 @@ export function Lobby() {
 
 function QueueRow({ q, subscribed, mine }: { q: QueueSummary; subscribed: boolean; mine: boolean }) {
   if (q.room) {
-    const full = !!q.room.size && q.party >= q.room.size;
+    const full = roomFull(q);
     return (
       <div class="qrow qrow--room">
         <span class="qrow__ch qrow__ch--room">{q.channel ? `Ch ${q.channel}` : <MushroomHouse size={22} />}</span>
@@ -110,8 +111,8 @@ function QueueRow({ q, subscribed, mine }: { q: QueueSummary; subscribed: boolea
           <div class="qrow__meta ellipsis">{[q.mapName, `host ${q.leaderIgn}`].filter(Boolean).join(' · ')}</div>
         </a>
         <div class="qrow__slots">
-          {q.party}{q.room.size ? `/${q.room.size}` : ''} inside
-          {q.room.size && <div class="bar bar--room"><span style={{ width: `${(100 * q.party) / q.room.size}%` }} /></div>}
+          {roomCount(q)}
+          {q.room.size && <div class="bar bar--room"><span style={{ width: `${Math.min(100, (100 * roomHere(q)) / q.room.size)}%` }} /></div>}
         </div>
         <div class="qrow__wait">No line</div>
         {mine
@@ -163,6 +164,24 @@ function OverlayHero() {
           : 'Join queues and rooms, see your place and get called in a small window that stays on top of the game. Play in windowed or borderless mode.'}</div>
       </div>
       <Button you={!open} kind={open ? 'outlined' : 'contained'} onClick={() => void openOverlayWindow()}>{open ? 'Show overlay' : 'Open overlay'}</Button>
+    </div>
+  );
+}
+
+/** "You left X after 20 min away" and Rejoin, while that room is still open. */
+function LeftRoomCard() {
+  const l = leftRoom.value;
+  if (!l) return null;
+  const q = lobby.value.get(l.id);
+  const open = q?.status === 'open';
+  return (
+    <div class="your-queue your-queue--left">
+      <div class="grow">
+        <div style={{ fontWeight: 500 }}>You left the room “{l.name}” after {l.away === 60 ? '1 hour' : `${l.away} min`} away</div>
+        <div class="small muted">{open ? `Still open · ${roomCount(q!)}` : 'That room has closed.'}</div>
+      </div>
+      {open && <Button disabled={roomFull(q!)} onClick={() => { setLeftRoom(null); if (overlaySupported()) void openOverlayWindow(); go(`/q/${l.id}?join=1`); }}>{roomFull(q!) ? 'Full' : 'Rejoin'}</Button>}
+      <IconButton icon="close" label="Dismiss" onClick={() => setLeftRoom(null)} />
     </div>
   );
 }

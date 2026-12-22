@@ -1,7 +1,7 @@
 // App state as signals. Components read only the signals they need, so a delta for one
 // queue entry re-renders that entry's row and nothing else.
 
-import { batch, computed, signal } from '@preact/signals';
+import { batch, computed, effect, signal } from '@preact/signals';
 import {
   type Action,
   type Entry,
@@ -145,6 +145,24 @@ export const errText = (e: unknown) =>
 // ---------- lobby ----------
 
 export const lobby = signal<Map<string, QueueSummary>>(new Map());
+/** People in a room who are here (away people don't take a seat). */
+export const roomHere = (x: QueueSummary) => Math.max(0, x.party - (x.away ?? 0));
+/** "4/6 here · 1 away" for a room's lobby row. */
+export const roomCount = (x: QueueSummary) => `${roomHere(x)}${x.room?.size ? `/${x.room.size}` : ''} here${x.away ? ` · ${x.away} away` : ''}`;
+export const roomFull = (x: QueueSummary) => !!x.room?.size && roomHere(x) >= x.room.size;
+
+/** The room you were moved out of for being away: a note saying why, and Rejoin, for 12 hours. */
+export interface LeftRoom { id: string; name: string; away: number; at: number }
+const LEFT_KEY = 'tq.leftRoom';
+export const leftRoom = signal<LeftRoom | null>((() => {
+  try { const v = JSON.parse(localStorage.getItem(LEFT_KEY) ?? 'null') as LeftRoom | null; return v && Date.now() - v.at < 12 * 3_600_000 ? v : null; } catch { return null; }
+})());
+export function setLeftRoom(v: LeftRoom | null) {
+  leftRoom.value = v;
+  try { if (v) localStorage.setItem(LEFT_KEY, JSON.stringify(v)); else localStorage.removeItem(LEFT_KEY); } catch { /* private mode */ }
+}
+// Once you're in a queue or room again, the note has done its job.
+queueMicrotask(() => effect(() => { if (me.value?.currentQueueId && leftRoom.peek()) setLeftRoom(null); }));
 let lobbySock: Live<LobbyMsg> | null = null;
 let lobbyUsers = 0;
 
@@ -370,6 +388,10 @@ function startInbox() {
   inbox = new Live<InboxMsg>('/ws/inbox', (m) => {
     if (m.t !== 'note' || seen.has(m.id)) return;
     seen.add(m.id);
+    // "You left after being away" is replayed for hours (people come back late); act on it once.
+    if (m.note.k === 'removed' && m.note.away) {
+      try { if (localStorage.getItem('tq.leftSeen') === m.id) return; localStorage.setItem('tq.leftSeen', m.id); } catch { /* private mode */ }
+    }
     onNote({ id: m.id, at: m.at, note: m.note });
   });
 }
@@ -409,7 +431,8 @@ function onNote(a: Alert) {
       if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
       break;
     case 'removed':
-      if (n.room) { if (inOverlay) toast(`You were removed from the room “${n.room}”`); }
+      if (n.room && n.away) setLeftRoom({ id: n.queueId, name: n.room, away: n.away, at: Date.now() });
+      else if (n.room) { if (inOverlay) toast(`You were removed from the room “${n.room}”`); }
       else if (n.noShow) toast(`You missed your turn in Ch ${n.channel}, so you were taken out of the line. Rejoin any time.`);
       if (me.value?.currentQueueId === n.queueId) me.value = { ...me.value, currentQueueId: null };
       break;

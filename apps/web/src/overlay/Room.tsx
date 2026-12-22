@@ -2,9 +2,10 @@
 // and everyone inside sees everyone's EXP. Purple marks rooms; queues stay blue.
 
 import { useState } from 'preact/hooks';
-import { insideRoom, type MemberView, type QueueState } from '@tq/protocol';
-import { act, closeQueue, copyName, expRows, me, toast } from '../lib/store';
-import { ExpChips, ExpGauge, MyExp } from '../ui/exp';
+import { signal } from '@preact/signals';
+import { awayLimit, insideRoom, type MemberView, type QueueState, type RoomInfo } from '@tq/protocol';
+import { act, closeQueue, copyName, expRows, me, serverNow, toast } from '../lib/store';
+import { ExpChips, ExpGauge, MyExp, expStatus } from '../ui/exp';
 import { StatusDot } from '../ui/kit';
 import { MushroomHouse, roomWhere } from '../ui/brand';
 
@@ -14,26 +15,85 @@ const fmtFor = (since: number | null) => {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
 };
 
-/** The purple strip at the top of a room: name, map, who's inside. */
-function RoomStrip({ name, map, inside, size, host }: { name: string; map: string; inside: number; size: number | null; host?: boolean }) {
+// Folding, remembered: everyone here (tap the room strip) and the away people (start folded).
+const remembered = (k: string, dflt: boolean) => { try { const v = localStorage.getItem(k); return v === null ? dflt : v === '1'; } catch { return dflt; } };
+const foldHere = signal(remembered('tq.room.foldHere', false));
+const awayOpen = signal(remembered('tq.room.awayOpen', false));
+const flip = (sig: typeof foldHere, k: string) => { sig.value = !sig.value; try { localStorage.setItem(k, sig.value ? '1' : '0'); } catch { /* private mode */ } };
+
+const AWAY_LABEL: Array<[number | null, string]> = [[10, '10 min'], [20, '20 min'], [60, '1 hour'], [null, 'Never']];
+/** Right side of an away row: how long until they're moved out (or how long they've been gone). */
+function awayRight(room: RoomInfo, at: number) {
+  const lim = awayLimit(room);
+  const gone = Math.max(0, Math.floor((serverNow() - at) / 60_000));
+  if (lim === null) return `away ${gone}m`;
+  const left = Math.max(0, lim - gone);
+  return left < 1 ? 'leaving now' : `leaves in ${left} min`;
+}
+
+/** The purple strip at the top of a room: name, map, who's here. Tap to fold everyone to names. */
+function RoomStrip({ name, map, here, away, size, host }: { name: string; map: string; here: number; away: number; size: number | null; host?: boolean }) {
+  const open = !foldHere.value;
   return (
-    <div class="room-strip">
+    <button class="room-strip" type="button" aria-expanded={open} title={open ? 'Fold to names' : 'Show everyone'} onClick={() => flip(foldHere, 'tq.room.foldHere')}>
+      <span class="room-strip__chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
       <span class="room-tag"><MushroomHouse size={12} />Room</span>
-      <span class="room-strip__t"><b>{name}</b><span>{[map, `${inside}${size ? ` of ${size}` : ''} inside`, host ? '' : 'anyone can join'].filter(Boolean).join(' · ')}</span></span>
+      <span class="room-strip__t"><b>{name}</b><span>{[map, `${here}${size ? `/${size}` : ''} here${away ? ` · ${away} away` : ''}`, host ? '' : 'anyone can join'].filter(Boolean).join(' · ')}</span></span>
+    </button>
+  );
+}
+
+/** Names only (folded): a status dot each, green training, yellow idle, hollow not sharing, grey away. */
+function NameChips({ people }: { people: Array<{ eid: string; ign: string; you?: boolean; away?: boolean }> }) {
+  return (
+    <div class="nchips">
+      {people.map((p) => {
+        const k = p.away ? 'aw' : expStatus(expRows.value[p.eid])?.k ?? 'off';
+        return <span key={p.eid} class={`nchip${p.away ? ' nchip--aw' : ''}`}><i class={`nchip__d nchip__d--${k}`} />{p.ign}{p.you ? ' (you)' : ''}</span>;
+      })}
+    </div>
+  );
+}
+
+/** The "Away · N" heading (tap to fold) and what's under it. */
+function AwaySection({ room, n, children, chips }: { room: RoomInfo; n: number; children: preact.ComponentChildren; chips: preact.ComponentChildren }) {
+  if (!n) return null;
+  const lim = awayLimit(room);
+  const open = awayOpen.value;
+  return (
+    <>
+      <button class="away-sec" type="button" aria-expanded={open} onClick={() => flip(awayOpen, 'tq.room.awayOpen')}>
+        <span class="away-sec__chev" aria-hidden="true">{open ? '▾' : '▸'}</span>Away <span class="away-sec__n">· {n}</span>
+        <span class="away-sec__hint">{lim === null ? 'stay until they leave' : `out after ${lim === 60 ? '1 hour' : `${lim} min`}`}</span>
+      </button>
+      {open ? children : chips}
+    </>
+  );
+}
+
+/** Host: how long people can be away before they're moved out. */
+function AwaySetting({ room }: { room: RoomInfo }) {
+  const cur = awayLimit(room);
+  return (
+    <div class="room-ctl">
+      <span class="room-ctl__l" title="Away = no overlay or site open and no EXP coming in, for a few minutes">Away for</span>
+      <span class="xs__seg" role="group" aria-label="Move people out after they’re away for">
+        {AWAY_LABEL.map(([m, l]) => <button key={l} type="button" class={cur === m ? 'on' : ''} aria-pressed={cur === m} onClick={() => cur !== m && act({ a: 'room_update', awayMin: m })}>{l}</button>)}
+      </span>
     </div>
   );
 }
 
 /** One person inside: a number (★ for the host), their name and EXP. */
-function InsideRow({ n, eid, ign, host, you, since, on, menu }: { n: number; eid: string; ign: string; host?: boolean; you?: boolean; since: number | null; on?: import('@tq/protocol').OnStatus; menu?: preact.ComponentChildren }) {
+function InsideRow({ n, eid, ign, host, you, since, on, menu, right }: { n: number; eid: string; ign: string; host?: boolean; you?: boolean; since: number | null; on?: import('@tq/protocol').OnStatus; menu?: preact.ComponentChildren; right?: string }) {
   return (
-    <div class={`r${you ? ' r--me' : ''}`}>
-      <span class={`r__k r__k--n ${you ? 'k--pk' : host ? 'k--yl' : 'k--bl'}`} title={host ? 'Host' : undefined}><span aria-hidden="true">{host ? '★' : n}</span><span class="sr">{host ? 'Host' : `Number ${n}`}</span></span>
+    <div class={`r${you ? ' r--me' : ''}${right ? ' r--away' : ''}`}>
+      <span class={`r__k r__k--n ${you ? 'k--pk' : host ? 'k--yl' : right ? 'k--gy' : 'k--bl'}`} title={host ? 'Host' : undefined}><span aria-hidden="true">{host ? '★' : n}</span><span class="sr">{host ? 'Host' : `Number ${n}`}</span></span>
       <div class="r__main">
         <div class="r__name"><span class="r__ign">{ign}{you ? ' (you)' : ''}</span>{!you && !expRows.value[eid] && <StatusDot on={on} dot />}{host && !you && <span class="room-host">host</span>}<ExpChips eid={eid} /></div>
         <ExpGauge eid={eid} gz={you ? undefined : ign} />
       </div>
-      <span class="r__right">{fmtFor(since)}</span>
+      <span class="r__right">{right ?? fmtFor(since)}</span>
       {menu}
     </div>
   );
@@ -44,14 +104,20 @@ export function RoomMember({ v }: { v: MemberView }) {
   const room = v.settings.room!;
   const inside = v.board?.inside ?? [];
   const meIn = !!v.me;
-  const full = !!room.size && inside.length >= room.size;
+  const here = inside.filter((p) => !p.away);
+  const away = inside.filter((p) => p.away);
+  const full = !!room.size && here.length >= room.size;
   const back = () => { closeQueue(); if (me.value) me.value = { ...me.value, currentQueueId: null }; };
   return (
     <>
-      <RoomStrip name={room.name} map={roomWhere(v.settings)} inside={inside.length} size={room.size} />
+      <RoomStrip name={room.name} map={roomWhere(v.settings)} here={here.length} away={away.length} size={room.size} />
       {meIn && <MyExp eid={v.me!.id} />}
-      <div class="ov__sec"><span>Inside</span><span>{inside.length}</span></div>
-      {inside.map((p, i) => <InsideRow key={p.eid} n={i + 1} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} on={p.on} />)}
+      {foldHere.value
+        ? <NameChips people={here.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me }))} />
+        : here.map((p, i) => <InsideRow key={p.eid} n={i + 1} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} on={p.on} />)}
+      <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me, away: true }))} />}>
+        {away.map((p, i) => <InsideRow key={p.eid} n={here.length + i + 1} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} right={awayRight(room, p.away!)} />)}
+      </AwaySection>
       <div class="brow">
         {meIn ? (
           <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave room</button>
@@ -72,6 +138,8 @@ export function RoomMember({ v }: { v: MemberView }) {
 export function RoomHost({ s }: { s: QueueState }) {
   const room = s.settings.room!;
   const inside = insideRoom(s);
+  const here = inside.filter((e) => !e.awayAt);
+  const away = inside.filter((e) => e.awayAt);
   const uid = me.value?.userId;
   const mine = inside.find((e) => e.userId === uid);
   const [menu, setMenu] = useState<string | null>(null);
@@ -79,23 +147,35 @@ export function RoomHost({ s }: { s: QueueState }) {
   const link = `${location.origin}/q/${s.id}`;
   return (
     <>
-      <RoomStrip name={room.name} map={roomWhere(s.settings)} inside={inside.length} size={room.size} host />
+      <RoomStrip name={room.name} map={roomWhere(s.settings)} here={here.length} away={away.length} size={room.size} host />
       <div class="room-ctl">
         <span class="room-ctl__l">Size</span>
         <span class="psize" title="Most people inside">
-          <button class="psize__b" type="button" aria-label="Smaller room" disabled={!room.size || room.size <= Math.max(2, inside.length)} onClick={() => setSize((room.size ?? inside.length + 1) - 1)}>−</button>
+          <button class="psize__b" type="button" aria-label="Smaller room" disabled={!room.size || room.size <= Math.max(2, here.length)} onClick={() => setSize((room.size ?? here.length + 1) - 1)}>−</button>
           <b aria-label={room.size ? `${room.size} people` : 'No limit'}>{room.size ?? '∞'}</b>
           <button class="psize__b" type="button" aria-label="Bigger room" disabled={room.size === null} onClick={() => setSize(room.size! + 1 > 30 ? null : room.size! + 1)}>+</button>
         </span>
-        <button class="linkish" type="button" onClick={() => setSize(room.size ? null : Math.max(6, inside.length))}>{room.size ? 'No limit' : 'Set a limit'}</button>
+        <button class="linkish" type="button" onClick={() => setSize(room.size ? null : Math.max(6, here.length))}>{room.size ? 'No limit' : 'Set a limit'}</button>
         <span class="grow" />
         <button class="b b--mini" type="button" title="Copy a link that opens this room" onClick={() => void navigator.clipboard?.writeText(link).then(() => toast('Room link copied')).catch(() => undefined)}>Copy invite</button>
       </div>
+      <AwaySetting room={room} />
       {mine && <MyExp eid={mine.id} />}
-      <div class="ov__sec"><span>Inside</span><span>{inside.length}</span></div>
-      {inside.map((e, i) => (
+      {foldHere.value
+        ? <NameChips people={here.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid }))} />
+        : here.map((e, i) => row(e, i + 1))}
+      <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid, away: true }))} />}>
+        {away.map((e, i) => row(e, here.length + i + 1))}
+      </AwaySection>
+      <div class="brow">
+        <button class="b b--out" type="button" title={inside.length > 1 ? 'Whoever has been inside longest (and is here) becomes the host' : 'You’re the only one inside: the room closes'} onClick={() => act({ a: 'leave' })}>Leave room</button>
+      </div>
+    </>
+  );
+  function row(e: (typeof inside)[number], n: number) {
+    return (
         <div key={e.id}>
-          <InsideRow n={i + 1} eid={e.id} ign={e.ign} host={e.userId === s.leaderId} you={e.userId === uid} since={e.seatedAt}
+          <InsideRow n={n} eid={e.id} ign={e.ign} host={e.userId === s.leaderId} you={e.userId === uid} since={e.seatedAt} right={e.awayAt ? awayRight(room, e.awayAt) : undefined}
             menu={e.userId !== uid ? <button class="ib" type="button" aria-label={`More for ${e.ign}`} aria-expanded={menu === e.id} onClick={() => setMenu(menu === e.id ? null : e.id)}>⋯</button> : undefined} />
           {menu === e.id && (
             <div class="row-menu">
@@ -105,10 +185,6 @@ export function RoomHost({ s }: { s: QueueState }) {
             </div>
           )}
         </div>
-      ))}
-      <div class="brow">
-        <button class="b b--out" type="button" title={inside.length > 1 ? 'Whoever has been inside longest becomes the host' : 'You’re the only one inside: the room closes'} onClick={() => act({ a: 'leave' })}>Leave room</button>
-      </div>
-    </>
-  );
+    );
+  }
 }

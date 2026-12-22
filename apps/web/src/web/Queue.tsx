@@ -1,7 +1,7 @@
 import type { Entry, MemberView, QueueState } from '@tq/protocol';
 import { t } from '../lib/i18n';
 import { earningExp, ExpLine, LevelUpBanners, LvBadge, PartyRate, useLevelUps } from '../ui/exp';
-import { calledEntries, entryOfUser, insideRoom, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
+import { awayLimit, calledEntries, entryOfUser, insideRoom, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
 import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, partyNames, setWatchParty, shown, toast } from '../lib/store';
@@ -547,11 +547,16 @@ function WebRoom() {
   const st = v.state.settings;
   const room = st.room!;
   const host = v.role === 'leader';
-  const inside: { eid: string; ign: string; host: boolean; me: boolean; since: number | null; userId?: string | null }[] = host
-    ? insideRoom(v.state).map((e) => ({ eid: e.id, ign: e.ign, host: e.userId === v.state.leaderId, me: e.userId === uid, since: e.seatedAt, userId: e.userId }))
-    : (v.state.board?.inside ?? []).map((p) => ({ eid: p.eid, ign: p.ign, host: !!p.host, me: !!p.me, since: p.since }));
+  const all: { eid: string; ign: string; host: boolean; me: boolean; since: number | null; userId?: string | null; away?: number }[] = host
+    ? insideRoom(v.state).map((e) => ({ eid: e.id, ign: e.ign, host: e.userId === v.state.leaderId, me: e.userId === uid, since: e.seatedAt, userId: e.userId, away: e.awayAt }))
+    : (v.state.board?.inside ?? []).map((p) => ({ eid: p.eid, ign: p.ign, host: !!p.host, me: !!p.me, since: p.since, away: p.away }));
+  // Here first, then away people (they don't take a seat and leave after the room's limit).
+  const inside = [...all.filter((p) => !p.away), ...all.filter((p) => p.away)];
+  const nAway = all.filter((p) => p.away).length;
+  const nHere = all.length - nAway;
+  const lim = awayLimit(room);
   const meIn = host ? inside.some((p) => p.me) : !!v.state.me;
-  const full = !!room.size && inside.length >= room.size;
+  const full = !!room.size && nHere >= room.size;
   const closed = v.state.status === 'closed';
   const now = serverNow();
   return (
@@ -563,14 +568,14 @@ function WebRoom() {
       <div class="page stack">
         <section class="card room-card" aria-label="Inside the room">
           <div class="card__head">
-            <h2><MushroomHouse size={18} /> Inside</h2>
-            <span class="small muted"><PartyRate eids={inside.map((p) => p.eid)} />{inside.length}{room.size ? ` of ${room.size}` : ''} inside{closed ? ' · closed' : ' · anyone can join'}</span>
+            <h2><MushroomHouse size={18} /> In the room</h2>
+            <span class="small muted"><PartyRate eids={inside.map((p) => p.eid)} />{nHere}{room.size ? ` of ${room.size}` : ''} here{nAway ? ` · ${nAway} away` : ''}{closed ? ' · closed' : ' · anyone can join'}</span>
           </div>
           {st.note && <p class="small muted" style={{ padding: '0 16px 8px' }}>{st.note}</p>}
           {inside.map((p) => (
-            <div class={`party-row${p.me ? ' party-row--me' : ''}`} key={p.eid}>
-              <span class="grow ellipsis"><LvBadge eid={p.eid} /><b style={{ fontWeight: 500 }}>{p.ign}{p.me ? ' (you)' : ''}</b>{p.host && <span class="muted"> · host</span>}</span>
-              <span class="muted mono">{p.since ? duration(now - p.since) : ''}</span>
+            <div class={`party-row${p.me ? ' party-row--me' : ''}`} key={p.eid} style={p.away ? { opacity: 0.7 } : undefined}>
+              <span class="grow ellipsis"><LvBadge eid={p.eid} /><b style={{ fontWeight: 500 }}>{p.ign}{p.me ? ' (you)' : ''}</b>{p.host && <span class="muted"> · host</span>}{p.away && <span class="muted"> · away</span>}</span>
+              <span class="muted mono">{p.away ? (lim === null ? `away ${duration(now - p.away)}` : `leaves in ${Math.max(0, lim - Math.floor((now - p.away) / 60_000))} min`) : p.since ? duration(now - p.since) : ''}</span>
               {host && !p.me && p.userId && <Button kind="text" onClick={() => act({ a: 'transfer_leader', entryId: p.eid })}>Make host</Button>}
               {host && !p.me && <Button kind="text" onClick={() => act({ a: 'remove', entryId: p.eid })}>Remove</Button>}
               <div class="party-row__xp"><ExpLine eid={p.eid} /></div>
@@ -581,9 +586,17 @@ function WebRoom() {
           {meIn && !closed && <Button kind="outlined" onClick={() => act({ a: 'leave' })}>Leave room</Button>}
           {!meIn && !closed && <Button disabled={full} onClick={() => act({ a: 'join' })}>{full ? 'Room is full' : 'Join room'}</Button>}
           {host && !closed && <Button kind="outlined" onClick={() => void navigator.clipboard?.writeText(location.href).then(() => toast('Room link copied'))}>Copy invite link</Button>}
-          {host && !closed && room.size !== null && <Button kind="text" disabled={room.size <= Math.max(2, inside.length)} onClick={() => act({ a: 'room_update', size: room.size! - 1 })}>Size −</Button>}
+          {host && !closed && room.size !== null && <Button kind="text" disabled={room.size <= Math.max(2, nHere)} onClick={() => act({ a: 'room_update', size: room.size! - 1 })}>Size −</Button>}
           {host && !closed && room.size !== null && <Button kind="text" disabled={room.size >= 30} onClick={() => act({ a: 'room_update', size: room.size! + 1 })}>Size +</Button>}
-          {host && !closed && <Button kind="text" onClick={() => act({ a: 'room_update', size: room.size === null ? Math.max(6, inside.length) : null })}>{room.size === null ? 'Set a size limit' : 'No size limit'}</Button>}
+          {host && !closed && <Button kind="text" onClick={() => act({ a: 'room_update', size: room.size === null ? Math.max(6, nHere) : null })}>{room.size === null ? 'Set a size limit' : 'No size limit'}</Button>}
+          {host && !closed && (
+            <label class="small muted row" style={{ gap: '6px' }} title="Away = no overlay or site open and no EXP coming in, for a few minutes">
+              Away people leave after
+              <select value={String(lim)} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; act({ a: 'room_update', awayMin: x === 'null' ? null : Number(x) }); }}>
+                <option value="10">10 min</option><option value="20">20 min</option><option value="60">1 hour</option><option value="null">Never</option>
+              </select>
+            </label>
+          )}
           {closed && <Button kind="outlined" onClick={() => { if (me.value) me.value = { ...me.value, currentQueueId: null }; go('/'); }}>This room closed · Back</Button>}
         </div>
       </div>
