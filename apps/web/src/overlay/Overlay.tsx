@@ -1,5 +1,6 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
+import { meterMode, meterRows, meterSeg, personColour, setSeg, useToday } from './Meter';
 import type { Action, Entry, MemberView, QueueState } from '@tq/protocol';
 import { lang, setLang, t } from '../lib/i18n';
 import { calledEntries, insideRoom, LIMITS, memberView, spotType, spotTypes, entryOfUser, freeSlots, isCoLeader, LEAD_WANT, nextToCall, ON_WAY_MS, partyEntries, seatedEntries, slotHolder, sortedSlots, waitingLine, wantsSlot } from '@tq/protocol';
@@ -276,6 +277,7 @@ function roomAway(v: typeof shown.value): Set<string> | null {
 export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: () => void }) {
   const rows = expRows.value;
   const v = shown.value;
+  useToday(v?.state.id ?? '', !!v?.state.settings.room && meterSeg.value === 'today' && meterMode.value !== 'ttl');
   const names = partyNames();
   // Everyone in the party (or the room), sharing EXP or not; for a leader, not the waiting line.
   const ids = [...names.keys()].filter((id) => v?.role !== 'leader' || v.state.entries[id]?.state === 'party');
@@ -292,8 +294,24 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
   const shownIds = here.slice(0, MAX);
   const more = here.length - shownIds.length;
   const training = ids.filter((id) => expStatus(rows[id])?.k === 'tr').length;
+  // In a room the collapsed rows rank like the meter, with the segment one tap away.
+  const meter = ra ? meterRows(here.slice(0, MAX).map((id) => ({ eid: id, ign: names.get(id)!.ign, host: names.get(id)!.host, you: id === mineId }))) : null;
+  const segName = { '15m': '15m', ses: 'Session', today: 'Today' }[meterSeg.value];
   return (
     <div class="mg" aria-label="Your group's EXP">
+      {meter ? <>
+        <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span>
+          {meterMode.value !== 'ttl' && <button class="linkish mg__seg" type="button" title="Switch the time range" onClick={() => setSeg(meterSeg.value === '15m' ? 'ses' : meterSeg.value === 'ses' ? 'today' : '15m')}>{`${segName} ▾`}</button>}</div>
+        {meter.map((x) => (
+          <div key={x.eid} class={`mg__r mg__r--bar mt-mini${x.you ? ' mt-mini--me' : ''}`} title={`${x.ign}: ${x.rate}${x.v !== '—' ? ` · ${x.v}` : ''}`}>
+            <span class="mg__fill" style={{ width: `${Math.round(x.fill * 100)}%`, background: personColour(x.ign, x.you), borderRightColor: 'rgba(0,0,0,.18)', opacity: 0.42 }} aria-hidden="true" />
+            <span class="mg__star" aria-label={x.host ? 'Host' : undefined}>{x.host ? '★' : ''}</span>
+            <span class="mg__nm">{x.ign}{x.you ? ' (you)' : ''}</span>
+            <span class="mg__c">{x.sharing ? x.chat : '—'}</span>
+            <span class="mg__p">{x.pc || ''}</span>
+          </div>
+        ))}
+      </> : <>
       <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c" title="EXP/hr over about the last 3 minutes (recent kills count most)">EXP/hr</span><span class="mg__p">EXP</span></div>
       {shownIds.map((id) => {
         const r = rows[id];
@@ -314,6 +332,7 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
           </div>
         );
       })}
+      </>}
       {more > 0 && <button class="linkish mg__more" type="button" onClick={onOpen}>{`+${more} more · show all`}</button>}
       {away.length > 0 && (
         <div class="mg__away" title="Away: not training, overlay closed">

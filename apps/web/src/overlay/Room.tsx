@@ -6,6 +6,7 @@ import { signal } from '@preact/signals';
 import { awayLimit, insideRoom, type MemberView, type QueueState, type RoomInfo } from '@tq/protocol';
 import { act, closeQueue, copyName, expRows, me, serverNow, toast } from '../lib/store';
 import { ExpChips, ExpGauge, MyExp, expStatus } from '../ui/exp';
+import { Meter } from './Meter';
 import { StatusDot } from '../ui/kit';
 import { MushroomHouse, roomWhere } from '../ui/brand';
 
@@ -123,7 +124,7 @@ export function RoomMember({ v }: { v: MemberView }) {
       <HereFold n={here.length} />
       {foldHere.value
         ? <NameChips people={here.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me }))} />
-        : here.map((p) => <InsideRow key={p.eid} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} on={p.on} />)}
+        : <Meter qid={v.id} place={room.name} people={here.map((p) => ({ eid: p.eid, ign: p.ign, host: p.host, you: p.me }))} away={away.map((p) => p.ign)} />}
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me, away: true }))} />}>
         {away.map((p) => <InsideRow key={p.eid} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} right={awayRight(room, p.away!)} />)}
       </AwaySection>
@@ -173,7 +174,9 @@ export function RoomHost({ s }: { s: QueueState }) {
       <HereFold n={here.length} />
       {foldHere.value
         ? <NameChips people={here.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid }))} />
-        : here.map((e) => row(e))}
+        : <Meter qid={s.id} place={room.name} people={here.map((e) => ({ eid: e.id, ign: e.ign, host: e.userId === s.leaderId, you: e.userId === uid }))} away={away.map((e) => e.ign)}
+            menu={(eid) => { const e = s.entries[eid]; return e && e.userId !== uid ? <button class="ib mt-more" type="button" aria-label={`More for ${e.ign}`} aria-expanded={menu === eid} onClick={() => setMenu(menu === eid ? null : eid)}>⋯</button> : null; }}
+            under={(eid) => menuFor(s.entries[eid])} />}
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid, away: true }))} />}>
         {away.map((e) => row(e))}
       </AwaySection>
@@ -182,6 +185,16 @@ export function RoomHost({ s }: { s: QueueState }) {
       </div>
     </>
   );
+  function menuFor(e: (typeof inside)[number] | undefined) {
+    if (!e || menu !== e.id) return null;
+    return (
+      <div class="row-menu">
+        <button class="b b--out" type="button" onClick={() => copyName(e.ign, 'w')}>Copy /w</button>
+        {e.userId && <button class="b b--out" type="button" onClick={() => { setMenu(null); act({ a: 'transfer_leader', entryId: e.id }); }}>Make host</button>}
+        <button class="b b--err" type="button" onClick={() => { setMenu(null); act({ a: 'remove', entryId: e.id }); }}>Remove from room</button>
+      </div>
+    );
+  }
   function row(e: (typeof inside)[number]) {
     return (
         <div key={e.id}>

@@ -54,7 +54,7 @@ await row.getByRole('button', { name: 'Join' }).click();
 await A.locator('.room-strip').waitFor({ timeout: 8000 });
 await A.waitForTimeout(800);
 check(/2\/3 here/.test(await A.locator('.room-strip').innerText()), 'Join walks straight in, no line', await A.locator('.room-strip').innerText());
-check(await A.locator('.r', { hasText: 'Mayahost' }).locator('.room-star').count() === 1 && !(await A.locator('.r__k--n').count()), 'the member sees who hosts (a star), and rooms show no numbers');
+check(await A.locator('.mt-row', { hasText: 'Mayahost' }).locator('.mt-host').count() === 1 && !(await A.locator('.r__k--n').count()), 'the member sees who hosts (a star), and rooms show no spot numbers');
 check(await A.getByRole('button', { name: 'Leave room' }).isVisible(), 'and has Leave room');
 await shot(A, 'room-member');
 

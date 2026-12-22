@@ -1,6 +1,7 @@
 // EXP on party rows, "Share my EXP", your session, and the summary when you finish.
 // Every number here is the server's checked value.
 
+import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
@@ -22,7 +23,7 @@ export function fmtMin(m: number): string {
   if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim();
   return `${Math.max(1, m)}m`;
 }
-const pctText = (p: number) => `${(p / 100).toFixed(2)}%`;
+export const pctText = (p: number) => `${(p / 100).toFixed(2)}%`;
 
 /** Their shared EXP is going up: they're at the map, training (so not still "on the way"). */
 export function earningExp(eid: string): boolean {
@@ -393,6 +394,35 @@ function ResetRecap() {
   );
 }
 
+interface PastSession { startedAt: number; endedAt: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; deaths: number; place: string }
+/** Your finished sessions (kept 30 days), newest first; fetched when opened. */
+function PastSessions() {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<PastSession[] | null>(null);
+  useEffect(() => { if (open && !list) api<{ sessions: PastSession[] }>('/api/exp/sessions').then((r) => setList(r.sessions), () => setList([])); }, [open]);
+  const day = (t: number) => {
+    const d = new Date(t), now = new Date();
+    const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return `Today ${time}`;
+    return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} ${time}`;
+  };
+  return (
+    <div class="xp-past">
+      <button class="linkish" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide past sessions' : 'Past sessions'}</button>
+      {open && (list === null ? <span class="small muted">Loading…</span> : !list.length ? <span class="small muted">No finished sessions yet. They’re kept for 30 days.</span> : (
+        <div class="xp-past__list">
+          {list.slice(0, 12).map((x) => (
+            <div class="xp-past__li" key={x.endedAt}>
+              <b>{day(x.startedAt)}</b><span class="xp-past__pl">{x.place}</span>
+              <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(x.act / 60_000)))} · +${fmtExp(x.g)}${x.act >= 60_000 ? ` · ${fmtExp(Math.round((x.g / x.act) * 3_600_000))}/hr` : ''}`}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Session({ r }: { r: ExpView }) {
   const m = r.me;
   const [span, setSpan] = useState<15 | 60>(60);
@@ -411,6 +441,7 @@ function Session({ r }: { r: ExpView }) {
         <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
         <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
       </div>
+      <PastSessions />
       <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button><FixLevel lv={r.lv} /></div>
       <ExpReport />
     </div>
@@ -426,7 +457,7 @@ let hatchN = 0;
  * the dashed line your average; a hatched gap is paused or away; ✕ died, ★ levelled. Tap or hover
  * a bar to see that minute. Stretches to its box's width.
  */
-export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: NonNullable<ExpView['me']>; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
+export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: { bars: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']>; avg?: number | null }; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
   const [tip, setTip] = useState<number | null>(null);
   const [pid] = useState(() => `xb${++hatchN}`);
   const all = m.bars;

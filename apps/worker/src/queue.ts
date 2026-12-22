@@ -27,6 +27,7 @@ import {
   newTrack,
   trackRead,
   EXP_PAUSE_MS,
+  type ExpSummary,
   EXP_HOLD_MAX_MS,
   expHold,
   roomPresence,
@@ -411,7 +412,7 @@ export class QueueObject extends DurableObject<Env> {
     const rows: Record<string, ReturnType<typeof expView>> = {};
     for (const id of ids) {
       const t = this.exp.get(id);
-      rows[id] = t ? expView(t, now, this.state?.entries[id]?.userId === viewer) : null;
+      rows[id] = t ? expView(t, now, this.state?.entries[id]?.userId === viewer, !!this.state?.settings.room) : null;
     }
     return rows;
   }
@@ -510,10 +511,26 @@ export class QueueObject extends DurableObject<Env> {
   }
 
   /** Someone left the party or stopped sharing: their summary, then the row goes. */
+  /** Keep a finished session (a minute or more) for "past sessions" and "Today"; 30 days. */
+  private expKeep(id: string, sum: ExpSummary | null) {
+    const uid = this.state?.entries[id]?.userId;
+    if (!sum || !uid || !this.state) return;
+    const st = this.state.settings;
+    const place = st.mapName || st.room?.name || '';
+    const now = Date.now();
+    this.ctx.waitUntil(this.env.DB.batch([
+      this.env.DB.prepare('INSERT INTO exp_sessions (user_id, started_at, ended_at, act_ms, g, gained_pct, lv_from, lv_to, deaths, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(uid, sum.since ?? now - sum.ms, now, sum.act ?? sum.ms, sum.g ?? 0, sum.gainedPct, sum.fromLv, sum.toLv, sum.deaths ?? 0, place),
+      this.env.DB.prepare('DELETE FROM exp_sessions WHERE user_id = ? AND ended_at < ?').bind(uid, now - 30 * 86_400_000),
+    ]).then(() => undefined, logErr('exp session save')));
+  }
+
   private expEnd(id: string, finished: boolean, userId?: string | null) {
     const t = this.exp.get(id);
     if (!t) return;
-    const sum = finished ? expSummary(t, Date.now()) : null;
+    const all = expSummary(t, Date.now());
+    this.expKeep(id, all);
+    const sum = finished ? all : null;
     this.exp.delete(id);
     this.expSave(id);
     this.expSaved.delete(id);
@@ -529,6 +546,7 @@ export class QueueObject extends DurableObject<Env> {
   private expRestart(id: string, userId: string, now: number) {
     const t = this.exp.get(id);
     const sum = t ? expSummary(t, now) : null;
+    this.expKeep(id, sum);
     this.exp.set(id, expFreshTrack(t, now));
     this.expSave(id);
     // The fresh numbers go out before the recap, so the card never shows the old session under it.

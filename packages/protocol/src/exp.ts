@@ -164,6 +164,9 @@ export interface ExpTrack {
   minSeen?: boolean;
   /** Deaths and level-ups in the last hour, for marks on the graph. */
   marks?: Array<{ at: number; k: 'd' | 'l' }>;
+  /** Deaths this session, and the EXP % they cost. */
+  deaths?: number;
+  lostPct?: number;
   /** Why nothing is shown yet (for the player's own "What the overlay sees"). */
   why?: string;
   /** The most EXP reached (as a running total); only going past it counts as EXP earned. */
@@ -331,6 +334,8 @@ function apply1(t: ExpTrack, r: Reading & { at: number }, s: { k: Step; d: numbe
   if (s.k === 'death') {
     t.death = { at: now, lostPct: Math.round((-s.d / TABLE[prev.lv]) * 10000) / 100 };
     mark(t, now, 'd');
+    t.deaths = (t.deaths ?? 0) + 1;
+    t.lostPct = Math.round(((t.lostPct ?? 0) + t.death.lostPct) * 100) / 100;
     t.spark.push(null);
     t.cur = r;
     t.top = total(r); // EXP lost: earning it back counts again
@@ -356,6 +361,7 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
   t.g = 0;
   t.sparkAt = r.at;
   t.mins = []; t.minAt = r.at; t.minG = 0; t.minSeen = true; t.marks = [];
+  t.deaths = 0; t.lostPct = 0;
 }
 
 function push(t: ExpTrack, now: number, gained: number) {
@@ -411,6 +417,32 @@ export function lastGainAt(t: ExpTrack): number {
   return t.first?.at ?? 0;
 }
 
+/** A session's numbers for the party meter. */
+export interface SessionStats {
+  /** EXP earned this session, and EXP/hr over the time actually sharing (null early on). */
+  g: number; avg: number | null; gainedPct: number; since: number;
+  /** The last 15 minutes: EXP earned and EXP/hr (null until a minute has passed). */
+  g15: number; r15: number | null;
+  /** Deaths this session and the EXP % they cost; deaths in the last 15 minutes. */
+  d: number; dl: number; d15: number;
+}
+
+/** The meter's numbers for a session (shared with the party). */
+export function sessionStats(t: ExpTrack, now: number): SessionStats | null {
+  if (!t.first) return null;
+  const { bars, barEnd, marks } = barsView(t, now);
+  const last = bars.slice(-15);
+  const vals = last.filter((b): b is number => b !== null);
+  const partial = now - barEnd < MIN_MS && t.minSeen ? t.minG ?? 0 : 0;
+  const g15 = Math.round(vals.reduce((a, b) => a + b / 60, 0) + partial);
+  const act = t.act ?? 0;
+  return {
+    g: Math.round(t.g), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null, gainedPct: gainedPct(t), since: t.first.at,
+    g15, r15: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
+    d: t.deaths ?? 0, dl: t.lostPct ?? 0, d15: marks.filter(([i, k]) => k === 'd' && i >= bars.length - 15).length,
+  };
+}
+
 /** What the party sees on a row. */
 export interface ExpView {
   lv: number;
@@ -435,6 +467,10 @@ export interface ExpView {
   st: 'live' | 'paused' | 'lost';
   up?: number;
   died?: { at: number; lostPct: number };
+  /** This session, for the party meter (everyone sees it). */
+  ses?: SessionStats;
+  /** In a room: their per-minute bars, for their card. */
+  graph?: { bars: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']> };
   /** The owner's own extras. */
   me?: { /** EXP earned this session (deaths not taken off). */ g: number; gainedPct: number; since: number; best: number | null;
     /** EXP/hr in each finished minute, oldest first (up to an hour); null: paused or away. */ bars: Array<number | null>;
@@ -442,7 +478,7 @@ export interface ExpView {
     /** Deaths (d) and level-ups (l): [bar index, kind]. */ marks: Array<[number, 'd' | 'l']>; /** EXP/hr over the whole session (null in the first 2 minutes). */ avg?: number | null };
 }
 
-export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | null {
+export function expView(t: ExpTrack, now: number, owner: boolean, room = false): ExpView | null {
   const c = t.cur;
   if (!c) return null;
   // Paused: everything as it was when they paused.
@@ -467,6 +503,9 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
   }
   if (v.st !== 'live' && !t.held) v.awayAt = v.st === 'paused' ? t.lastMsg : lastGainAt(t);
   if (t.levelUpAt && now - t.levelUpAt < 10 * 60_000) v.up = t.levelUpAt;
+  const ses = sessionStats(t, now);
+  if (ses) v.ses = ses;
+  if (room && !owner) v.graph = barsView(t, now);
   if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
   if (owner) {
     const ms = (c.at ?? now) - (t.first?.at ?? now);
@@ -485,7 +524,7 @@ function gainedPct(t: ExpTrack): number {
 }
 
 /** The "Nice session" card when someone finishes. */
-export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null }
+export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null; /** Time actually sharing, and deaths. */ act?: number; deaths?: number; since?: number }
 /** The finished minutes up to `now` as EXP/hr, without changing the track. */
 export function barsView(t: ExpTrack, now: number): { bars: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']> } {
   const out = [...(t.mins ?? [])];
@@ -506,7 +545,7 @@ export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
   if (!t.cur || !t.first) return null;
   const ms = (t.cur.at ?? now) - t.first.at;
   if (ms < 60_000) return null;
-  return { fromLv: t.first.lv, toLv: t.cur.lv, g: Math.round(t.g), gainedPct: gainedPct(t), ms, avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000), best: t.best ? Math.round(t.best) : null };
+  return { fromLv: t.first.lv, toLv: t.cur.lv, g: Math.round(t.g), gainedPct: gainedPct(t), ms, avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000), best: t.best ? Math.round(t.best) : null, act: Math.round(t.act ?? ms), deaths: t.deaths ?? 0, since: t.first.at };
 }
 
 /** Rooms: overlay open but no EXP this long counts as away. */

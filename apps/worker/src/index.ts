@@ -268,6 +268,28 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return json({ ok: true, subscribed: on });
   }
 
+  // Your own finished EXP sessions, newest first (kept 30 days).
+  if (path === '/api/exp/sessions' && req.method === 'GET') {
+    const r = await env.DB.prepare('SELECT started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place FROM exp_sessions WHERE user_id = ? ORDER BY ended_at DESC LIMIT 50').bind(me.id).all();
+    return json({ sessions: r.results ?? [] });
+  }
+
+  // A room's "Today" on the meter: each member's finished sessions since `since` (their local
+  // midnight, sent by the client), keyed by entry id. Only for people in that queue or room.
+  const today = path.match(/^\/api\/queues\/([a-z0-9]{6,16})\/today$/);
+  if (today && req.method === 'GET') {
+    const queueId = today[1];
+    const since = Number(url.searchParams.get('since')) || Date.now() - 86_400_000;
+    const inIt = await env.DB.prepare('SELECT 1 FROM queue_members WHERE queue_id = ? AND user_id = ?').bind(queueId, me.id).first();
+    if (!inIt) return errorJson(403, 'not_in_queue');
+    const r = await env.DB.prepare(
+      'SELECT s.user_id AS uid, SUM(s.g) AS g, SUM(s.act_ms) AS act, SUM(s.deaths) AS d, COUNT(*) AS n FROM exp_sessions s JOIN queue_members m ON m.user_id = s.user_id AND m.queue_id = ? WHERE s.ended_at >= ? GROUP BY s.user_id',
+    ).bind(queueId, Math.max(since, Date.now() - 2 * 86_400_000)).all<{ uid: string; g: number; act: number; d: number; n: number }>();
+    const out: Record<string, { g: number; act: number; d: number; n: number }> = {};
+    for (const x of r.results ?? []) out[`u:${x.uid}`] = { g: x.g, act: x.act, d: x.d, n: x.n };
+    return json({ today: out });
+  }
+
   // ----- admin -----
   if (path.startsWith('/api/admin/')) {
     if (me.role !== 'admin') return errorJson(403, 'admin_only');

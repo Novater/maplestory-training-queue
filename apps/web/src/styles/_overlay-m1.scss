@@ -555,3 +555,47 @@ $room-lo: #6b42a6;
 .xbars__tm { color: #ffb3ad; } .xbars__tl { color: #ffd76a; }
 .xs__key .k-up, .xs__key .k-mid, .xs__key .k-low { display: inline-block; width: 7px; height: 7px; margin: 0 2px 0 4px; vertical-align: 0; }
 .xs__key .k-up { background: #e6b400; } .xs__key .k-mid { background: #b6bfcb; } .xs__key .k-low { background: #d9534c; }
+
+// The party EXP meter (rooms): ranked bars like a WoW damage meter.
+.mt { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px; }
+.mt-bar { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; white-space: nowrap; }
+.mt-tabs { display: inline-flex; border: 1px solid #7d8ea6; border-radius: 3px; overflow: hidden; }
+.mt-tabs button { padding: 0 6px; border: 0; border-left: 1px solid #c9d2de; background: #fff; color: #2b3a52; font: 700 9.5px/16px Inter, sans-serif; cursor: pointer; }
+.mt-tabs button:first-child { border-left: 0; }
+.mt-tabs button.on { background: $bl; color: #fff; }
+.mt-mode { height: 18px; padding: 0 2px; border: 1px solid #7d8ea6; border-radius: 3px; background: linear-gradient(#fff, #dfe6ee); color: #2b3a52; font: 700 9.5px Inter, sans-serif; cursor: pointer; }
+.mt-copy { margin-left: auto; height: 18px; padding: 0 6px; border: 1px solid #6d8c2a; border-radius: 3px; background: linear-gradient(#f3fbd9, #cfe58b); color: #34470a; font: 700 9.5px Inter, sans-serif; cursor: pointer; }
+.mt-row { position: relative; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 4px 0 6px; box-sizing: border-box; border-radius: 2px; background: $cell; border: 1px solid $cell-line; overflow: hidden; white-space: nowrap; font-size: 11px; }
+.mt-row > :not(.mt-fill) { position: relative; }
+.mt-fill { position: absolute; left: 0; top: 0; bottom: 0; opacity: 0.42; border-right: 2px solid rgba(0, 0, 0, 0.18); pointer-events: none; transition: width 0.4s; }
+.mt-row--me { border-color: #d2508c; box-shadow: inset 0 0 0 1px #f2b3cf; }
+.mt-row--off { opacity: 0.7; }
+.mt-rk { width: 12px; flex: none; text-align: right; font-weight: 800; font-size: 10.5px; color: $ink2; }
+.mt-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; border: 0; background: none; color: $ink; font: 600 11px Inter, sans-serif; text-align: left; cursor: pointer; }
+.mt-nm:hover { text-decoration: underline; }
+.mt-host { margin-right: 3px; color: #d49a00; }
+.mt-v { width: 46px; flex: none; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mt-r { width: 54px; flex: none; text-align: right; color: #4a4036; font-variant-numeric: tabular-nums; }
+.mt-pc { width: 28px; flex: none; text-align: right; color: $ink2; font-size: 10px; }
+.mt-more { flex: none; width: 18px; height: 18px; }
+.mt-foot { display: flex; justify-content: space-between; gap: 8px; padding: 1px 2px 0; font-size: 9.5px; color: $ink2; }
+.mt-foot span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-pop { display: flex; flex-direction: column; gap: 6px; margin: 0 0 4px; padding: 8px; background: #fff; border: 1px solid #8193ab; border-radius: 4px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); font-size: 11px; }
+.mt-pop .brow { margin: 0; }
+.mt-pop__opts { display: flex; gap: 10px; }
+.mt-opt { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; cursor: pointer; }
+.mt-chat { padding: 6px 8px; border-radius: 3px; background: #1c1f26; color: #f2f2f2; font: 500 11px/1.45 'Courier New', monospace; word-break: break-word; user-select: all; }
+.mt-card { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 4px 18px; padding: 6px; background: #f4f1ea; border: 1px solid #c9c2b4; border-radius: 3px; }
+.mt-card__top { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 11px; }
+.mt-card__top .lvb { color: #fff; }
+.mt-card__ttl { margin-left: auto; color: $ink2; font-size: 10.5px; }
+.mt-card__foot { display: flex; gap: 10px; font-size: 10.5px; color: $ink2; }
+.mt-card .xbars { margin-top: 12px; }
+
+.xp-past { display: flex; flex-direction: column; gap: 4px; }
+.xp-past__list { display: flex; flex-direction: column; border: 1px solid #d4cec2; border-radius: 3px; background: #fff; }
+.xp-past__li { display: flex; align-items: baseline; gap: 6px; padding: 3px 6px; border-top: 1px solid #ece7de; font-size: 10.5px; white-space: nowrap; }
+.xp-past__li:first-child { border-top: 0; }
+.xp-past__pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: $ink2; }
+.xp-past__r { margin-left: auto; color: $ink2; font-variant-numeric: tabular-nums; }
+.mg__seg { margin-left: auto; font-size: 10px; }

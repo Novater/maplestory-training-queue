@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
+import { sessionStats, roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
 
 const R = (lv: string | string[], exp: string | string[] | null, pct: string | string[]): RawRead => ({
   lv: Array.isArray(lv) ? lv : [lv],
@@ -369,6 +369,22 @@ describe('the steady rate and "now"', () => {
     expect(m.bars[16]).toBeGreaterThan(200_000);
     expect(m.marks).toContainEqual([18, 'd']);
     expect(m.bars[19]).toBe(0);
+  });
+  it('the meter: session, last 15 minutes and deaths', () => {
+    const t = run(20 * 60);
+    let exp = t.cur!.exp;
+    const lost = exp - Math.floor(T * 0.05);
+    trackRead(t, read(lost), 20 * 60_000 + 2000);
+    trackRead(t, read(lost), 20 * 60_000 + 4000);
+    const st = sessionStats(t, 21 * 60_000)!;
+    expect(Math.abs(st.r15! - 270_000)).toBeLessThan(25_000);
+    expect(Math.abs(st.g15 - 15 * 4500)).toBeLessThan(6000);
+    expect(st.d).toBe(1);
+    expect(st.d15).toBe(1);
+    expect(st.dl).toBeCloseTo(5, 0);
+    expect(expView(t, 21 * 60_000, false, true)!.graph!.bars.length).toBe(21);
+    expect(expView(t, 21 * 60_000, false)!.graph).toBeUndefined();
+    expect(expView(t, 21 * 60_000, false)!.ses!.g).toBe(st.g);
   });
   it('the graph: gone over an hour shows an empty hour', () => {
     const t = run(10 * 60);
