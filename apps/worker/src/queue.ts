@@ -52,6 +52,7 @@ interface Attachment extends Viewer {
 }
 
 const CLOSED_KEEP_MS = 7 * 86_400_000;
+const HEARTBEAT_MS = 30 * 60_000;
 
 export class QueueObject extends DurableObject<Env> {
   private state: QueueState | null = null;
@@ -73,6 +74,8 @@ export class QueueObject extends DurableObject<Env> {
   private fillSent: { pingId: string; posts: Sent[] } | null = null;
   private board: Sent | null = null;
   private boardPending = false;
+  /** When the queue last told the lobby it is still here (see heartbeat). */
+  private lastBeat = 0;
   private closedAt: number | null = null;
   // ---- EXP sharing (kept per party entry; saved every so often, never in the queue state) ----
   private exp = new Map<string, ExpTrack>();
@@ -203,6 +206,7 @@ export class QueueObject extends DurableObject<Env> {
       const att: Attachment = { ...viewer, watchParty: false, isSubscriber, sentV: 0, role: 'member', overlay: req.headers.get('x-client') === 'overlay' };
       const prev = this.presence();
       this.ctx.acceptWebSocket(pair[1]);
+      await this.armHeartbeat();
       this.sendSnap(pair[1], att, Date.now());
       this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
       // The leader just connected: check who has the app open.
@@ -587,6 +591,26 @@ export class QueueObject extends DurableObject<Env> {
     }));
   }
 
+  /**
+   * The lobby drops queues it hasn't heard about for 2 hours (so abandoned ones disappear). A queue
+   * where people are just training changes nothing, so while it's open and anyone has it open, it
+   * checks in every 30 minutes to stay listed.
+   */
+  private async armHeartbeat() {
+    if (this.state?.status === 'closed') return;
+    const at = Date.now() + HEARTBEAT_MS;
+    const cur = await this.ctx.storage.getAlarm();
+    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+  }
+  private async heartbeat() {
+    const s = this.state;
+    if (!s || s.status === 'closed' || !this.ctx.getWebSockets().length) return;
+    const now = Date.now();
+    await this.env.DB.prepare('UPDATE queues SET updated_at = ? WHERE id = ?').bind(now, s.id).run().catch(() => undefined);
+    await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby')).fetch('https://lobby/put', { method: 'POST', body: JSON.stringify({ ...summary(s), updatedAt: now }) }).catch(() => undefined);
+    await this.armHeartbeat();
+  }
+
   /** Keep the queue's live board in the Discord channel up to date (at most every few seconds). */
   private async scheduleBoard() {
     if (!botReady(this.env) || this.boardPending) return;
@@ -690,6 +714,8 @@ export class QueueObject extends DurableObject<Env> {
       await this.scheduleBoard();
       await this.scheduleTimeUp();
     }
+    this.lastBeat = Date.now();
+    await this.armHeartbeat();
     if (s.settings.room) stmts.push(db.prepare('UPDATE queues SET room = ? WHERE id = ?').bind(JSON.stringify(s.settings.room), s.id));
     await db.batch(stmts);
     // Lobby: only when the card would look different.
@@ -742,6 +768,10 @@ export class QueueObject extends DurableObject<Env> {
     if (botReady(this.env) && this.state?.status !== 'closed') {
       await this.sendTimeUps().catch(() => undefined);
       await this.scheduleTimeUp().catch(() => undefined);
+    }
+    if (this.state && this.state.status !== 'closed') {
+      if (Date.now() - this.lastBeat >= HEARTBEAT_MS - 60_000) { this.lastBeat = Date.now(); await this.heartbeat().catch(() => undefined); }
+      else await this.armHeartbeat();
     }
     if (this.state?.status === 'closed') {
       // The board refresh may have used this alarm: wait out the full seven days.
