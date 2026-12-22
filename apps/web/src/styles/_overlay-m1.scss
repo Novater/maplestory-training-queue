@@ -467,3 +467,13 @@ $room-lo: #6b42a6;
 .mg__r .mg__t { background: #fff8dc; border: 1px solid #e9c766; border-radius: 2px; color: #6b4e00; line-height: 15px; }
 .mg__r .mg__t--faint { background: transparent; border-color: transparent; color: $gy; }
 .mg__more { align-self: flex-start; font-size: 10.5px; padding: 0 2px; }
+
+// ---------- level-up on the collapsed bar: a slim gold band in the flow ----------
+.lvup-mini { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 6px; border-radius: 3px; background: linear-gradient(#fff6c7, #ffd96a); border: 1px solid #e0a91d; color: #5a3d00; font: 500 11px/1.3 Inter, sans-serif; white-space: nowrap; overflow: hidden; animation: lvmini-in 0.35s ease-out, lvmini-glow 1.2s ease-in-out 2; }
+.lvup-mini b { font-weight: 800; color: #3a2600; }
+.lvup-mini .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lvup-mini__star { color: #e08a00; font-size: 14px; text-shadow: 0 0 6px #fff3a0; }
+.lvup-mini .lvup__x { position: static; color: #7a5a00; background: none; border: 0; font-size: 14px; cursor: pointer; }
+@keyframes lvmini-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes lvmini-glow { 50% { box-shadow: 0 0 10px 2px rgba(255, 205, 60, 0.8); } }
+@media (prefers-reduced-motion: reduce) { .lvup-mini { animation: none; } }

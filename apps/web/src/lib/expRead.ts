@@ -128,7 +128,7 @@ export function glyphs(bits: Float32Array, cols: number, rows: number): Array<{ 
 }
 const asText = (g: Glyph) => g.map((l) => l.map((v) => (v > 0.5 ? '#' : '.')).join(''));
 
-interface Guess { ch: string; d: number }
+interface Guess { ch: string; d: number; /** The font entry it matched: "5", "5~1" (built-in), "5~s0" (shared), "5~l…" (taught here). */ key?: string }
 /** Compare one character with the font, best first. Distance = differing pixels. */
 /** A template as 0..1 values; softened like a stretched window blurs the game's pixels. */
 const softCache = new Map<string[], number[][]>();
@@ -165,11 +165,13 @@ export function match(g: Glyph, font: Record<string, string[]>): Guess[] {
           }
         best = Math.min(best, diff);
       }
-    res.push({ ch: ch.split('~')[0], d: best });
+    res.push({ ch: ch.split('~')[0], d: best, key: ch });
   }
   // Keep each character's best variant only.
   const seen = new Set<string>();
-  return res.sort((a, b) => a.d - b.d).filter((g) => (seen.has(g.ch) ? false : (seen.add(g.ch), true)));
+  // On a tie, a shape the player taught (a correction) wins over a shared or built-in one.
+  const mine = (g: Guess) => (g.key?.includes('~l') ? 0 : 1);
+  return res.sort((a, b) => a.d - b.d || mine(a) - mine(b)).filter((g) => (seen.has(g.ch) ? false : (seen.add(g.ch), true)));
 }
 
 /**
@@ -477,7 +479,14 @@ export function addSharedGlyphs(g: Record<string, string[][]>) {
   const out: Record<string, string[]> = {};
   for (const [d, list] of Object.entries(g)) {
     if (!/^\d$/.test(d) || !Array.isArray(list)) continue;
-    list.forEach((sh, i) => { if (Array.isArray(sh) && !bad.includes(sh.join('/'))) out[`${d}~s${i}`] = sh; });
+    list.forEach((sh, i) => {
+      if (!Array.isArray(sh) || bad.includes(sh.join('/'))) return;
+      // A shared shape that is really another digit's built-in shape (a 3 someone taught as 5)
+      // would misread that digit for everyone: skip it.
+      const near = match(sh.map((l) => [...l].map((c) => (c === '#' ? 1 : 0))), LEVEL_GLYPHS)[0];
+      if (near && near.ch !== d && near.d <= 3) return;
+      out[`${d}~s${i}`] = sh;
+    });
   }
   shared = out;
 }
@@ -517,8 +526,8 @@ export function teachLevel(lv: number): boolean {
 }
 /**
  * The player says the level we read is wrong. Relearn each digit shape from their answer: a shape
- * we learned before that disagrees is replaced. A built-in shape is kept (those came from real
- * screenshots), so only the server is corrected then.
+ * we learned before that disagrees is replaced, and one that matched a built-in shape for another
+ * digit is learned on top of it for this player.
  */
 export function correctLevel(lv: number) {
   const digits = String(lv);
@@ -527,12 +536,20 @@ export function correctLevel(lv: number) {
   lastLevel.forEach((g, i) => {
     const m = match(g, font)[0];
     if (m && m.d <= 8 && m.ch[0] === digits[i]) return; // already right
-    if (m && m.d <= 8 && !m.ch.includes('~')) return; // a built-in shape: leave it
-    if (m && m.d <= 8 && m.ch.includes('~s')) {
+    if (m && m.d <= 8 && !/~[sl]/.test(m.key ?? '')) {
+      // A built-in shape for another digit (often 5 for a 3: the built-in font has no 3, 4, 6, 8
+      // or 9 yet). Learn this player's exact shape: an exact match beats the built-in one, so the
+      // correction sticks. Built-in shapes stay as they are for everyone else; the shape is only
+      // shared when the built-in font doesn't have that digit at all.
+      learned![`${digits[i]}~l${Date.now().toString(36)}${i}`] = asText(g);
+      if (!(digits[i] in LEVEL_GLYPHS)) share(digits[i], asText(g));
+      return;
+    }
+    if (m && m.d <= 8 && m.key?.includes('~s')) {
       // A shared shape that's wrong for this player: stop using it here.
-      try { const bad: string[] = JSON.parse(localStorage.getItem(BAD_KEY) ?? '[]'); bad.push(shared[m.ch].join('/')); localStorage.setItem(BAD_KEY, JSON.stringify(bad.slice(-20))); } catch { /* private mode */ }
-      delete shared[m.ch];
-    } else if (m && m.d <= 8) delete learned![m.ch];
+      try { const bad: string[] = JSON.parse(localStorage.getItem(BAD_KEY) ?? '[]'); bad.push(shared[m.key!].join('/')); localStorage.setItem(BAD_KEY, JSON.stringify(bad.slice(-20))); } catch { /* private mode */ }
+      delete shared[m.key!];
+    } else if (m && m.d <= 8) delete learned![m.key!];
     learned![`${digits[i]}~l${Date.now().toString(36)}${i}`] = asText(g);
     share(digits[i], asText(g));
   });

@@ -476,3 +476,20 @@ export function callNextAndCopy(slotId?: string) {
   act({ a: 'call_next', ...(slotId ? { slotId } : {}) });
   if (next) copyName(next.ign);
 }
+
+/** Who's in the party (by entry id), with names: queue spots, leaders and people inside a room. */
+export function partyNames(): Map<string, { ign: string; host: boolean }> {
+  const v = shown.value;
+  const out = new Map<string, { ign: string; host: boolean }>();
+  if (!v) return out;
+  if (v.role === 'leader') {
+    for (const e of Object.values(v.state.entries)) out.set(e.id, { ign: e.ign, host: !!e.userId && e.userId === v.state.leaderId });
+  } else {
+    const b = v.state.board;
+    for (const p of b?.inside ?? []) out.set(p.eid, { ign: p.ign, host: !!p.host });
+    for (const sl of b?.slots ?? []) if (sl.who) out.set(sl.who.eid, { ign: sl.who.ign, host: !!sl.who.leader });
+    for (const l of b?.leaders ?? []) if (l.eid) out.set(l.eid, { ign: l.ign, host: l.role === 'leader' });
+  }
+  return out;
+}
+

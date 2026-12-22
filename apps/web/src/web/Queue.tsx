@@ -4,7 +4,7 @@ import { earningExp, ExpLine, LevelUpBanners, LvBadge, PartyRate, useLevelUps } 
 import { calledEntries, entryOfUser, insideRoom, isCoLeader, LEAD_WANT, ON_WAY_MS, seatedEntries, sortedSlots, slotHolder, waitingLine, wantsSlot } from '@tq/protocol';
 import { memo } from 'preact/compat';
 import { useEffect, useState } from 'preact/hooks';
-import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, setWatchParty, shown, toast } from '../lib/store';
+import { act, appUsers, callNextAndCopy, copyName, closeQueue, me, offlineCount, openQueue, overlayUsers, queueConn, queueGone, serverNow, setSubscribed, partyNames, setWatchParty, shown, toast } from '../lib/store';
 import { MushroomHouse, roomWhere } from '../ui/brand';
 import { Button, CopyName, Countdown, WhisperInvite, Icon, IconButton, OverlayDot, leftLabel, TextField, clockTime, duration, plannedLabel, useTick } from '../ui/kit';
 import { AddPlayerDialog, CoverDialog, TrainingPick, allLeaders, EditQueueDialog, PingDialog, RemoveDialog, SeatDialog, TakeSpot } from '../ui/shared';
@@ -38,11 +38,7 @@ export function QueuePage({ id }: { id: string }) {
 function WebLevelUps() {
   const v = shown.value;
   const mine = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
-  useLevelUps((eid) => {
-    if (!v) return undefined;
-    if (v.role === 'leader') return v.state.entries[eid]?.ign;
-    return v.state.board?.slots.find((x) => x.who?.eid === eid)?.who?.ign ?? v.state.board?.leaders.find((l) => l.eid === eid)?.ign;
-  }, mine);
+  useLevelUps((eid) => partyNames().get(eid)?.ign, mine);
   return <LevelUpBanners web />;
 }
 

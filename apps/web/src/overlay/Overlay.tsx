@@ -12,6 +12,7 @@ import { openOverlayWindow, openPlainWindow } from '../lib/overlayWindow';
 import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
+  partyNames,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
@@ -198,6 +199,7 @@ export function Overlay() {
       {!mini && !isTauri && !inPip && !inPlainWin && !phone && m && hostWin.value === window && settings.onTop !== false && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body">
+        {m && m.profile && <ExpToasts mini={mini} />}
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
       </div>
       {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
@@ -256,22 +258,6 @@ export function MiniBody({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** Who's in the party (by entry id), for names on the collapsed bar. */
-function partyNames(): Map<string, { ign: string; host: boolean }> {
-  const v = shown.value;
-  const out = new Map<string, { ign: string; host: boolean }>();
-  if (!v) return out;
-  if (v.role === 'leader') {
-    for (const e of Object.values(v.state.entries)) out.set(e.id, { ign: e.ign, host: !!e.userId && e.userId === v.state.leaderId });
-  } else {
-    const b = v.state.board;
-    for (const p of b?.inside ?? []) out.set(p.eid, { ign: p.ign, host: !!p.host });
-    for (const sl of b?.slots ?? []) if (sl.who) out.set(sl.who.eid, { ign: sl.who.ign, host: !!sl.who.leader });
-    for (const l of b?.leaders ?? []) if (l.eid) out.set(l.eid, { ign: l.ign, host: l.role === 'leader' });
-  }
-  return out;
-}
-
 /**
  * The collapsed bar with the whole group: one short line per person sharing EXP (you first, then
  * the fastest), with their status, EXP/hr and time to the next level. On your own, it's your
@@ -328,7 +314,6 @@ function Body({ m, expanded, setDlg, quiet, setQuiet }: { m: MeInfo | null | und
   const otherAlerts = alerts.value.filter((a) => a.note.k === 'nudge' ? Date.now() - a.at < 10 * 60_000 : a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() && a.note.queueId !== queueId.value /* the queue view shows its own */ : a.note.k === 'called' && a.note.queueId !== queueId.value && Date.now() - a.note.calledAt < (a.note.graceSec + 60) * 1000 /* not after the call is long over */);
   return (
     <>
-      <ExpToasts />
       <ExpSummaryCard ign={m.profile.ign} />
       {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
       {!m.currentQueueId || !v ? (
@@ -361,16 +346,15 @@ function CloseBtn({ room }: { room: boolean }) {
     : <button class="b b--mini b--close" type="button" title={`Close this ${what} for everyone`} onClick={() => setArmed(true)}>{room ? 'Close room' : 'Close queue'}</button>;
 }
 
-/** "★ Mochiko reached Lv 52!" for everyone in the party. */
-function ExpToasts() {
+/**
+ * "★ Mochiko reached Lv 52!" for everyone in the party. Mounted whether the overlay is open or
+ * collapsed (collapsed gets a slim band), and it knows names in rooms as well as queues.
+ */
+function ExpToasts({ mini }: { mini: boolean }) {
   const v = shown.value;
   const mine = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
-  useLevelUps((eid) => {
-    if (!v) return undefined;
-    if (v.role === 'leader') return v.state.entries[eid]?.ign;
-    return v.state.board?.slots.find((x) => x.who?.eid === eid)?.who?.ign ?? v.state.board?.leaders.find((l) => l.eid === eid)?.ign;
-  }, mine);
-  return <LevelUpBanners />;
+  useLevelUps((eid) => partyNames().get(eid)?.ign, mine);
+  return <LevelUpBanners mini={mini} />;
 }
 
 /** First-time setup right in the overlay: just the in-game name and an optional guild. */

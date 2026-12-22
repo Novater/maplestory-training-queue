@@ -73,6 +73,14 @@ export function resolveRead(raw: RawRead, near?: Reading | null, why?: { text: s
   const pcts = take(raw?.pct).map(parsePct).filter((n): n is number => n !== null);
   const fail = (w: string) => { if (why) why.text = w; return null; };
   if (!pcts.length) return fail('no EXP % was read');
+  // First, a reading that simply carries on from the last one (same level or the next), using
+  // any of the number's candidates: a misread level digit (a 3 read as 5) plus a misread
+  // alternative number that happens to fit that wrong level mustn't move the player's level.
+  if (near && exps.length) {
+    for (const e of exps)
+      for (const lv of [near.lv, near.lv + 1])
+        if (lv <= 99 && e < TABLE[lv] && pcts.some((p) => agrees(e, lv, p)) && carriesOn(near, { lv, exp: e })) return { lv, exp: e, exact: true };
+  }
   for (const p of pcts) {
     for (const e of exps) {
       for (const lv of lvs) if (e < TABLE[lv] && agrees(e, lv, p)) return { lv, exp: e, exact: true };

@@ -289,6 +289,10 @@ describe('the steady rate and "now"', () => {
     expect(v.rate!).toBeGreaterThan(270_000 * 0.7);
     expect(v.quiet).toBeUndefined();
   });
+  it('a 3 misread as 5 (with a misread number that fits 75) doesn’t move a Lv 73 player', () => {
+    const raw = { lv: ['75'], exp: ['4,608', '4,606', '4,808', '4.608', '4,806', '4.606'], pct: ['0.19', '0.18'] };
+    expect(resolveRead(raw, { lv: 73, exp: 3000, exact: true })).toEqual({ lv: 73, exp: 4608, exact: true });
+  });
   it('training: no idle, with a time to level', () => {
     const v = expView(run(25 * 60), 25 * 60_000, true)!;
     expect(v.idle).toBeUndefined();

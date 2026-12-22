@@ -162,7 +162,7 @@ export function useLevelUps(nameOf: (eid: string) => string | undefined, mine?: 
 
 /** The level-up moment. The website shows 🎉 banners; the overlay shows a glowing band with the new
  *  level, light rays and a golden maple leaf (an original drawing), and a GZ button for a teammate. */
-export function LevelUpBanners({ web }: { web?: boolean }) {
+export function LevelUpBanners({ web, mini }: { web?: boolean; mini?: boolean }) {
   const list = levelUps.value;
   if (!list.length) return null;
   const close = (id: string) => { levelUps.value = levelUps.value.filter((y) => y.id !== id); };
@@ -179,6 +179,14 @@ export function LevelUpBanners({ web }: { web?: boolean }) {
     </div>
   );
   const x = list[0];
+  if (mini) return (
+    <div class={`lvup-mini${x.me ? '' : ' lvup-mini--mate'}`} role="status" key={x.id}>
+      <span class="lvup-mini__star" aria-hidden="true">★</span>
+      <span class="grow"><b>{`Level ${x.lv}!`}</b>{x.me ? ' Your level increased.' : ` ${x.name}’s level increased.`}</span>
+      {!x.me && <button class="b b--mini" type="button" title="Copies a congrats to paste in game chat" onClick={() => copyGz(x.name)}>gz</button>}
+      <button class="lvup__x" type="button" aria-label="Close" onClick={() => close(x.id)}>×</button>
+    </div>
+  );
   return (
     <div class={`lvup-fx${x.me ? '' : ' lvup-fx--mate'}`} role="status" key={x.id}>
       <div class="lvup-fx__rays" aria-hidden="true" />

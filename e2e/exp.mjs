@@ -160,13 +160,20 @@ await A.waitForTimeout(800);
 if (!(await A.locator('.xs__seg').count())) await A.locator('.xp-mine').click();
 
 // A level-up: 🎉 for everyone, with gz to copy a congrats.
+// TofuDew has the overlay collapsed when it happens: the celebration still shows (a slim band).
+await A.getByRole('button', { name: 'Collapse overlay' }).click();
 await A.evaluate(() => { window.__freeze = true; window.__exp = 2295216 - 300; });
 await A.waitForTimeout(4500);
 await A.evaluate(() => { window.__lv = 73; window.__exp = 2900; });
 await L.locator('.lvup', { hasText: 'TofuDew reached Lv 73!' }).waitFor({ timeout: 20000 }).catch(() => {});
 check(await L.locator('.lvup', { hasText: 'TofuDew reached Lv 73!' }).isVisible(), 'when TofuDew levels, the leader gets a 🎉 banner', (await L.locator('body').innerText()).slice(0, 200));
 check(await L.locator('.lvup').getByRole('button', { name: 'gz' }).isVisible(), 'with a gz button to copy a congrats for game chat');
-check(await A.locator('.lvup', { hasText: 'You reached Lv 73!' }).isVisible(), 'and TofuDew sees “You reached Lv 73!”');
+await A.locator('.lvup-mini', { hasText: 'Level 73!' }).waitFor({ timeout: 8000 }).catch(() => {});
+check(await A.locator('.lvup-mini', { hasText: 'Level 73!' }).isVisible(), 'and TofuDew, collapsed, gets the level-up band too', await A.locator('.ov').innerText());
+await A.screenshot({ path: '/tmp/shots/x7-levelup-mini.png' });
+await A.getByRole('button', { name: 'Expand overlay' }).click();
+await A.waitForTimeout(600);
+if (!(await A.locator('.xs__seg').count())) await A.locator('.xp-mine').click();
 await L.screenshot({ path: '/tmp/shots/x7-levelup.png' });
 await A.evaluate(() => { window.__freeze = false; });
 
