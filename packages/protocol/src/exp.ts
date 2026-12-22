@@ -164,6 +164,34 @@ export interface ExpTrack {
   act?: number;
   /** The steady EXP/hr when EXP last went up: the "last pace" shown while someone is idle. */
   pace?: number;
+  /** Paused by the player (a town run, a break) since then: nothing counts until they resume. */
+  held?: number;
+}
+
+/** Paused this long, the session is over: resuming starts a new one (with the recap). */
+export const EXP_HOLD_MAX_MS = 2 * 3_600_000;
+/** A new session that starts from where the last one is (Reset): it shows at once, with nothing earned. */
+export function expFreshTrack(old: ExpTrack | undefined, now: number): ExpTrack {
+  const t = newTrack(now);
+  if (old?.cur) start(t, { ...old.cur, at: now });
+  return t;
+}
+/** The player paused: the clock and averages stop where they are. */
+export function expHold(t: ExpTrack, now: number) { if (!t.held) t.held = now; }
+/**
+ * The player resumed: everything moves forward by the time paused, as if the pause never happened,
+ * so the average, the steady rate and "idle" carry on from where they were.
+ */
+export function expResume(t: ExpTrack, now: number) {
+  if (!t.held) return;
+  const d = Math.max(0, now - t.held);
+  delete t.held;
+  for (const p of t.hist) p.at += d;
+  if (t.first) t.first.at += d;
+  if (t.cur) t.cur.at += d;
+  if (t.pending) t.pending.at += d;
+  t.sparkAt += d;
+  t.lastMsg = now;
 }
 
 /** "Peak" is the best rate over any 5 minutes. */
@@ -367,16 +395,20 @@ export interface ExpView {
   lastEta?: number;
   /** While paused or lost: when they stopped (server time), for "Away 12m". */
   awayAt?: number;
+  /** Paused by the player since then (server time): "Paused 4m". */
+  held?: number;
   st: 'live' | 'paused' | 'lost';
   up?: number;
   died?: { at: number; lostPct: number };
   /** The owner's own extras. */
-  me?: { gainedPct: number; since: number; best: number | null; spark: Array<number | null>; /** EXP/hr over the whole session (null in the first 2 minutes). */ avg?: number | null };
+  me?: { /** EXP earned this session (deaths not taken off). */ g: number; gainedPct: number; since: number; best: number | null; spark: Array<number | null>; /** EXP/hr over the whole session (null in the first 2 minutes). */ avg?: number | null };
 }
 
 export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | null {
   const c = t.cur;
   if (!c) return null;
+  // Paused: everything as it was when they paused.
+  if (t.held) now = t.held;
   const rate = expRate(t, now);
   const left = TABLE[c.lv] - c.exp;
   const v: ExpView = {
@@ -384,8 +416,9 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
     pct: shownPct(c.exp, c.lv),
     rate: rate === null ? null : Math.round(rate),
     eta: rate && rate > 0 ? Math.ceil((left / rate) * 60) : null,
-    st: t.lost ? 'lost' : now - t.lastMsg > EXP_PAUSE_MS ? 'paused' : 'live',
+    st: t.held ? 'paused' : t.lost ? 'lost' : now - t.lastMsg > EXP_PAUSE_MS ? 'paused' : 'live',
   };
+  if (t.held) { v.held = t.held; v.awayAt = t.held; v.eta = null; }
   const rn = windowRate(t, now, EXP_NOW_MS);
   if (rn !== null) v.now = Math.round(rn);
   const still = now - lastGainAt(t);
@@ -394,13 +427,13 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
     v.idle = Math.floor(still / 60_000);
     if (t.pace) v.lastEta = Math.ceil((left / t.pace) * 60);
   }
-  if (v.st !== 'live') v.awayAt = v.st === 'paused' ? t.lastMsg : lastGainAt(t);
+  if (v.st !== 'live' && !t.held) v.awayAt = v.st === 'paused' ? t.lastMsg : lastGainAt(t);
   if (t.levelUpAt && now - t.levelUpAt < 10 * 60_000) v.up = t.levelUpAt;
   if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
   if (owner) {
     const ms = (c.at ?? now) - (t.first?.at ?? now);
     const act = t.act ?? ms;
-    v.me = { gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-240), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null };
+    v.me = { g: Math.round(t.g), gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-240), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null };
   }
   return v;
 }
@@ -414,10 +447,10 @@ function gainedPct(t: ExpTrack): number {
 }
 
 /** The "Nice session" card when someone finishes. */
-export interface ExpSummary { fromLv: number; toLv: number; gainedPct: number; ms: number; avg: number | null; best: number | null }
+export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null }
 export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
   if (!t.cur || !t.first) return null;
   const ms = (t.cur.at ?? now) - t.first.at;
   if (ms < 60_000) return null;
-  return { fromLv: t.first.lv, toLv: t.cur.lv, gainedPct: gainedPct(t), ms, avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000), best: t.best ? Math.round(t.best) : null };
+  return { fromLv: t.first.lv, toLv: t.cur.lv, g: Math.round(t.g), gainedPct: gainedPct(t), ms, avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000), best: t.best ? Math.round(t.best) : null };
 }

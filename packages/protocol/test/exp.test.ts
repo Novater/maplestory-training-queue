@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
+import { expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
 
 const R = (lv: string | string[], exp: string | string[] | null, pct: string | string[]): RawRead => ({
   lv: Array.isArray(lv) ? lv : [lv],
@@ -313,6 +313,38 @@ describe('the steady rate and "now"', () => {
     const v = expView(t, 20 * 60_000 + 5 * 60_000, true)!;
     expect(v.st).toBe('paused');
     expect(v.awayAt).toBe(20 * 60_000);
+  });
+  it('pause: frozen while paused, and the session carries on as if it never happened', () => {
+    const t = run(20 * 60);
+    const before = expView(t, 20 * 60_000, true)!;
+    expHold(t, 20 * 60_000);
+    const held = expView(t, 50 * 60_000, true)!; // a 30-minute town run
+    expect(held.held).toBe(20 * 60_000);
+    expect(held.st).toBe('paused');
+    expect(held.me!.avg).toBe(before.me!.avg);
+    expect(held.me!.g).toBe(before.me!.g);
+    expect(held.idle).toBeUndefined();
+    expResume(t, 50 * 60_000);
+    // Training again: readings carry on from the same EXP, 30 minutes later.
+    let exp = t.cur!.exp;
+    for (let s = 50 * 60 + 2; s <= 55 * 60; s += 2) { if (s % 8 < 4) exp += 300; trackRead(t, read(exp), s * 1000); }
+    const after = expView(t, 55 * 60_000, true)!;
+    expect(after.held).toBeUndefined();
+    expect(Math.abs(after.me!.avg! - 270_000) / 270_000).toBeLessThan(0.08); // the pause didn't drag it down
+    expect(Math.abs(after.rate! - 270_000) / 270_000).toBeLessThan(0.1);
+    expect(after.me!.g).toBeGreaterThan(before.me!.g);
+    expect(expSummary(t, 55 * 60_000)!.ms).toBeLessThan(26 * 60_000); // paused time isn't session time
+  });
+  it('reset: a new session that shows at once, at the same level, with nothing earned', () => {
+    const t = expFreshTrack(run(10 * 60), 10 * 60_000);
+    const v = expView(t, 10 * 60_000 + 2000, true)!;
+    expect(v.lv).toBe(72);
+    expect(v.me!.g).toBe(0);
+    expect(v.rate).toBeNull();
+  });
+  it('session EXP is the EXP earned', () => {
+    const v = expView(run(10 * 60), 10 * 60_000, true)!;
+    expect(v.me!.g).toBe(150 * 300); // 300 EXP on half of the 2-second readings over 10 minutes
   });
   it('keeps a graph point every 15 s', () => {
     const t = run(20 * 60);

@@ -144,6 +144,27 @@ check(/Lv 72/.test(ft) && /k\/hr/.test(ft), 'a friend on a phone (not in the que
 await frow.scrollIntoViewIfNeeded().catch(() => {});
 await F.screenshot({ path: '/tmp/shots/x6-phone.png' });
 await fctx.close();
+// This session's total, Pause and Reset.
+check(/This session/i.test(await A.locator('.xm__sess').innerText().catch(() => '')) && /\+[\d.]+[kM]? EXP/.test(await A.locator('.xm__sess').innerText()), 'your card shows the EXP earned this session', await A.locator('.xm__sess').innerText().catch(() => ''));
+await A.locator('.xm__ctl').getByRole('button', { name: /Pause/ }).click();
+await A.locator('.xp-paused').waitFor({ timeout: 6000 }).catch(() => {});
+check(/Paused/.test(await A.locator('.xp-paused').innerText().catch(() => '')) && /paused/.test(await A.locator('.xm__rate').innerText()), 'Pause stops your card and says so', await A.locator('.xp-mine').innerText().catch(() => ''));
+await row.locator('.xst--pa').waitFor({ timeout: 6000 }).catch(() => {});
+check(await row.locator('.xst--pa').isVisible().catch(() => false), 'the leader sees a Paused chip on your row', await row.innerText());
+await A.screenshot({ path: '/tmp/shots/x3b-paused.png' });
+await A.locator('.xm__ctl').getByRole('button', { name: /Resume/ }).click();
+await row.locator('.xst--pa').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+check(!(await row.locator('.xst--pa').count()) && !(await A.locator('.xp-paused').count()), 'Resume carries on', await row.innerText());
+await A.locator('.xm__ctl').getByRole('button', { name: /Reset/ }).click();
+check(await A.getByRole('alertdialog', { name: 'Start a new session?' }).isVisible(), 'Reset asks first');
+await A.getByRole('button', { name: 'Start new' }).click();
+await A.locator('.xp-recap').waitFor({ timeout: 8000 }).catch(() => {});
+check(/Last session: \+[\d.]+[kM]? EXP/.test(await A.locator('.xp-recap').innerText().catch(() => '')), 'then a one-line recap of the old session', await A.locator('body').innerText().then((t) => t.slice(0, 400)));
+await A.locator('.xp-mine').waitFor({ timeout: 10000 }).catch(() => {});
+check(/just started/.test(await A.locator('.xm__sess').innerText().catch(() => '')), 'and the card starts over at once', await A.locator('.xm__sess').innerText().catch(() => ''));
+await A.screenshot({ path: '/tmp/shots/x3c-reset.png' });
+await A.locator('.xp-recap').getByRole('button', { name: 'Close' }).click();
+await L.waitForTimeout(65_000); // the new session measures its rate after a minute
 // Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
 await A.evaluate(() => { window.__freeze = true; });
 const before = await row.locator('.xp__rate').innerText();
@@ -158,6 +179,15 @@ check(await A.locator('.r', { hasText: 'Leaddo' }).locator('.ovdot--dot').count(
 await A.getByRole('button', { name: 'Collapse overlay' }).click();
 await A.waitForTimeout(800);
 check(/\/hr|measuring|paused/.test(await A.locator('.mini-xp').innerText().catch(() => '')), 'the collapsed bar keeps your EXP/hr', await A.locator('.ov').innerText());
+check(await A.locator('.mini-xp').getByRole('button', { name: 'Pause' }).isVisible().catch(() => false), 'and a Pause button');
+// The leader, collapsed, sees each person's EXP bar filling their row (option B).
+await L.getByRole('button', { name: 'Collapse overlay' }).click();
+await L.locator('.mg__r--bar', { hasText: 'TofuDew' }).waitFor({ timeout: 6000 }).catch(() => {});
+const lr = L.locator('.mg__r--bar', { hasText: 'TofuDew' });
+check(await lr.locator('.mg__fill').count() === 1 && /\d+\.\d%/.test(await lr.innerText()), 'collapsed, everyone’s EXP bar fills their row, with the %', await L.locator('.ov').innerText());
+check(/Lv 73 in/.test(await lr.getAttribute('title') ?? ''), 'and the time to level is in the tooltip', await lr.getAttribute('title'));
+await L.screenshot({ path: '/tmp/shots/x4-collapsed-group.png' });
+await L.getByRole('button', { name: 'Expand overlay' }).click();
 await A.getByRole('button', { name: 'Expand overlay' }).click();
 await A.waitForTimeout(800);
 if (!(await A.locator('.xs__seg').count())) await A.locator('.xp-mine').click();

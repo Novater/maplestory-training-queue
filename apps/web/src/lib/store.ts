@@ -229,7 +229,8 @@ export const queueGone = signal(false);
 /** Checked EXP per party entry, straight from the server. */
 export const expRows = signal<Record<string, ExpView>>({});
 /** Your session summary, when you leave the party while sharing EXP. */
-export const expDone = signal<ExpSummary | null>(null);
+/** The session that just ended. reset: ended by Reset (a one-line recap on your card), not by leaving. */
+export const expDone = signal<(ExpSummary & { reset?: true }) | null>(null);
 /** From the server: why your EXP readings aren't shown yet. */
 export const expNote = signal('');
 let sync: QueueSync | null = null;
@@ -279,7 +280,7 @@ export function openQueue(id: string) {
         expRows.value = next;
         return;
       }
-      if (msg.t === 'exp_done') { expDone.value = msg.sum; return; }
+      if (msg.t === 'exp_done') { expDone.value = msg.reset ? { ...msg.sum, reset: true } : msg.sum; return; }
       if (msg.t === 'exp_note') { expNote.value = msg.why; return; }
       const r = s.receive(msg);
       if (r.resync) { live.send({ t: 'sync' }); return; }

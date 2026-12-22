@@ -294,21 +294,23 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
   const training = ids.filter((id) => expStatus(rows[id])?.k === 'tr').length;
   return (
     <div class="mg" aria-label="Your group's EXP">
-      <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c">EXP/hr</span><span class="mg__t">Next Lv in</span></div>
-      {shownIds.map((id, i) => {
+      <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c">EXP/hr</span><span class="mg__p">EXP</span></div>
+      {shownIds.map((id) => {
         const r = rows[id];
         const st = expStatus(r);
         const t = r ? ttlText(r) : { txt: '—', faint: true, title: 'Not sharing EXP' };
         const who = names.get(id)!;
         const you = id === mineId;
+        const pct = r ? r.pct / 100 : 0;
+        // The EXP bar fills the row; time to level is in the tooltip.
         return (
-          <div key={id} class="mg__r" title={`${who.ign}: ${st?.label ?? 'not sharing EXP'}`}>
-            {/* Rooms: no numbers, just a star for the host. Queues keep their numbers. */}
-            {ra ? <span class="mg__star" aria-label={who.host ? 'Host' : undefined}>{who.host ? '★' : ''}</span> : <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : i + 1}</span>}
+          <div key={id} class={`mg__r mg__r--bar${st?.k === 'pa' ? ' mg__r--pa' : ''}`} title={`${who.ign}: ${st?.label ?? 'not sharing EXP'}${r ? ` · Lv ${r.lv}${t.txt !== '—' ? ` · Lv ${r.lv + 1} in ${t.txt}` : ''}` : ''}`}>
+            {r && <span class="mg__fill" style={{ width: `${Math.min(100, pct)}%` }} aria-hidden="true" />}
+            {ra ? <span class="mg__star" aria-label={who.host ? 'Host' : undefined}>{who.host ? '★' : ''}</span> : <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : ids.indexOf(id) + 1}</span>}
             <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} aria-label={st?.label ?? 'Not sharing EXP'} role="img" />
             <span class="mg__nm">{who.ign}{you ? ' (you)' : ''}</span>
-            <span class="mg__c">{!r ? '—' : r.st !== 'live' ? '—' : r.idle ? 'idle' : r.rate === null ? '…' : fmtExp(r.rate)}</span>
-            <span class={`mg__t${t.faint ? ' mg__t--faint' : ''}`} title={t.title}>{t.txt}</span>
+            <span class="mg__c">{!r ? '—' : r.held ? 'paused' : r.st !== 'live' ? '—' : r.idle ? 'idle' : r.rate === null ? '…' : fmtExp(r.rate)}</span>
+            <span class="mg__p">{r ? `${pct.toFixed(1)}%` : '—'}</span>
           </div>
         );
       })}

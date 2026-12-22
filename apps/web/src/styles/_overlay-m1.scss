@@ -515,3 +515,29 @@ $room-lo: #6b42a6;
 
 .room-star { margin-right: 4px; color: #d49a00; font-size: 11px; }
 .mg__star { width: 10px; flex: none; color: #d49a00; font-size: 10px; text-align: center; }
+
+// Pause / Reset / session total
+.xm__top { align-items: center; }
+.xm__ctl { margin-left: auto; display: inline-flex; gap: 3px; }
+.xctl { display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 5px; border: 1px solid #7d8ea6; border-radius: 3px; background: linear-gradient(#fff, #dfe6ee); color: #2b3a52; font: 700 9.5px/1 Inter, sans-serif; white-space: nowrap; cursor: pointer; }
+.xctl:hover { border-color: #4f6b92; }
+.xctl--on { background: linear-gradient(#fff3c4, #f2d77a); border-color: #c49a1c; color: #5a4300; }
+.xm__sess { display: flex; align-items: baseline; gap: 6px; padding: 3px 6px; background: #fff; border: 1px solid #c9d2de; border-radius: 2px; white-space: nowrap; }
+.xm__sk { font: 700 8.5px Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: $ink2; }
+.xm__sess b { font: 800 13px/16px Inter, sans-serif; color: $ink; }
+.xm__ss { margin-left: auto; font-size: 10.5px; color: $ink2; font-variant-numeric: tabular-nums; }
+.xp-mine--held { opacity: 0.65; }
+.xp-paused { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 7px; border-radius: 3px; background: #fff6d6; border: 1px solid #e3c463; color: #5a4300; font-size: 11px; line-height: 1.35; }
+.xp-confirm { display: flex; flex-direction: column; gap: 5px; margin: 0 0 4px; padding: 7px; border-radius: 3px; background: #fff; border: 1px solid #c98b87; font-size: 11px; line-height: 1.4; }
+.xp-confirm .brow { margin: 0; }
+.xp-recap { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 3px 4px 3px 8px; border-radius: 3px; background: #eef3fa; border: 1px solid #a9bfdc; color: #1f3f6b; font-size: 11px; }
+.xst--pa { background: #e8eefb; color: #2b4a86; border: 1px solid #b5c6e8; } .xst--pa i { background: $bl; }
+.mg__dot--pa { background: $bl; }
+.nchip__d--pa { background: $bl; }
+.mini-xp__top .xctl { height: 16px; padding: 0 4px; font-size: 8.5px; }
+// Collapsed group, option B: the EXP bar fills each row.
+.mg__r--bar { position: relative; padding: 2px 4px; border-radius: 2px; background: $cell; border: 1px solid $cell-line; overflow: hidden; }
+.mg__fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(255, 212, 0, 0.16), rgba(255, 212, 0, 0.45)); border-right: 2px solid #e6a800; pointer-events: none; }
+.mg__r--bar > :not(.mg__fill) { position: relative; }
+.mg__r--pa .mg__fill, .mg__r--aw .mg__fill { filter: grayscale(1); opacity: 0.6; }
+.mg__p { width: 42px; text-align: right; flex: none; font-size: 10px; font-weight: 600; color: $ink2; font-variant-numeric: tabular-nums; }

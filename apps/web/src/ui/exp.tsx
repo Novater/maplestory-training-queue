@@ -7,7 +7,7 @@ import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, serverNow, toast } from '../lib/store';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
-import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPeek, expPeekOn, expShare, reshareExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -31,9 +31,13 @@ export function earningExp(eid: string): boolean {
 }
 
 /** Training / Idle 4m / Away 12m, worked out from their EXP (null when they don't share it). */
-export type ExpStatus = { k: 'tr' | 'id' | 'aw'; label: string };
+export type ExpStatus = { k: 'tr' | 'id' | 'aw' | 'pa'; label: string };
 export function expStatus(r: ExpView | undefined): ExpStatus | null {
   if (!r) return null;
+  if (r.held) {
+    const m = Math.floor((serverNow() - r.held) / 60_000);
+    return { k: 'pa', label: m >= 1 ? `Paused ${m}m` : 'Paused' };
+  }
   if (r.st !== 'live') {
     const m = r.awayAt ? Math.floor((serverNow() - r.awayAt) / 60_000) : 0;
     return { k: 'aw', label: m >= 1 ? `Away ${m}m` : 'Away' };
@@ -116,7 +120,7 @@ export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
         </span>
         <span class="xg__right">
           <span class="xp__rate">
-            {r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.rate === null ? 'measuring…' : r.idle ? '0/hr now' : <>{fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling"> ▼</span>}</>}
+            {r.held ? (r.me?.avg ? `paused · avg ${fmtExp(r.me.avg)}/hr` : 'paused') : r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.rate === null ? 'measuring…' : r.idle ? '0/hr now' : <>{fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling"> ▼</span>}</>}
           </span>
           <TtlChip r={r} />
         </span>
@@ -289,6 +293,9 @@ export function MyExp({ eid }: { eid: string }) {
   const [fixing, setFixing] = useState(false);
   const [found, setFound] = useState(false);
   const wasOn = useRef(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  // Paused on the server (e.g. before a reload): stay paused here too until they resume.
+  useEffect(() => { if (r?.held && !expPaused.value) expPaused.value = true; }, [!!r?.held]);
   // The first checked reading back from the server: "Found your EXP bar" for a few seconds.
   useEffect(() => {
     if (r && (st === 'finding' || st === 'on')) {
@@ -333,16 +340,56 @@ export function MyExp({ eid }: { eid: string }) {
       {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`} <button class="linkish" type="button" onClick={() => setFixing(true)}>{`Not Lv ${r.lv}?`}</button></div>}
       {st === 'lost' && <ExpReport />}
       {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
-      <div class="xp-mine" onClick={() => setOpen(!open)}>
-        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b>{pctText(r.pct)}</b><span class="xm__rate">{r.rate === null ? 'measuring…' : fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span></span>
+      {expDone.value?.reset && <ResetRecap />}
+      {r.held && <div class="xp-paused" role="status"><span class="grow"><b>{(() => { const m = Math.floor((serverNow() - r.held!) / 60_000); return m >= 1 ? `Paused ${fmtMin(m)}.` : 'Paused.'; })()}</b> The clock and your averages are stopped; nothing is read from your game.</span></div>}
+      {confirmReset && (
+        <div class="xp-confirm" role="alertdialog" aria-label="Start a new session?">
+          <b>Start a new session?</b>
+          <span>{`Your total (${r.me ? `+${fmtExp(r.me.g)}` : 'so far'}), graph, average and peak go back to zero. The party keeps seeing your level and bar.`}</span>
+          <span class="brow"><button class="b b--err" type="button" onClick={() => { setConfirmReset(false); resetExp(); }}>Start new</button><button class="b b--out" type="button" onClick={() => setConfirmReset(false)}>Cancel</button></span>
+        </div>
+      )}
+      <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>
+        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b>{pctText(r.pct)}</b><span class="xm__rate">{r.held ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span>
+          <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
+            {r.held
+              ? <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>
+              : <button class="xctl" type="button" title="Pause for a town run or a break: your average isn’t dragged down" onClick={pauseExp}>❚❚ Pause</button>}
+            <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Start a new session" onClick={() => setConfirmReset(!confirmReset)}>↺ Reset</button>
+          </span></span>
         {r.me && <ExpGraph pts={r.me.spark} h={40} avg={r.me.avg} nowDot />}
         <StatTiles r={r} />
-        {r.quiet ? <span class="xm__sub"><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
+        {r.me && <SessionLine r={r} />}
+        {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span>{r.quiet >= 5 && <button class="linkish" type="button" onClick={pauseExp}>Pause?</button>}</span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
-        <span class="xm__foot">{r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide session ▴' : 'Your session ▾'}</button></span>
+        <span class="xm__foot">{r.held ? <span>{`Lv ${r.lv + 1} in — (paused)`}</span> : r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide session ▴' : 'Your session ▾'}</button></span>
       </div>
       {open && <Session r={r} />}
     </>
+  );
+}
+
+/** Minutes of this session (paused time left out). */
+const sessionMin = (r: ExpView) => (r.me ? Math.max(0, Math.round(((r.held ?? serverNow()) - r.me.since) / 60_000)) : 0);
+
+/** "This session +1.24M EXP · +18.6% · 52m". */
+function SessionLine({ r }: { r: ExpView }) {
+  const m = r.me!;
+  return (
+    <span class="xm__sess" title="EXP earned since you started sharing (or since Reset); deaths aren’t taken off">
+      <span class="xm__sk">This session</span><b>{`+${fmtExp(m.g)} EXP`}</b><span class="xm__ss">{sessionMin(r) < 1 ? 'just started' : `+${m.gainedPct.toFixed(1)}% · ${fmtMin(sessionMin(r))}`}</span>
+    </span>
+  );
+}
+
+/** After Reset: the old session in one line, until closed. */
+function ResetRecap() {
+  const s = expDone.value!;
+  return (
+    <div class="xp-recap" role="status">
+      <span class="grow">{'Last session: '}<b>{`+${fmtExp(s.g ?? 0)} EXP`}</b>{` · +${s.gainedPct.toFixed(1)}% · ${fmtMin(Math.round(s.ms / 60_000))}${s.avg ? ` · avg ${fmtExp(s.avg)}/hr` : ''}`}</span>
+      <button class="ib" type="button" aria-label="Close" onClick={() => { expDone.value = null; }}>×</button>
+    </div>
   );
 }
 
@@ -426,8 +473,11 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
     <div class="mini-xp" title="Your EXP, read from your game">
       <div class="mini-xp__top">
         <span class="lvb">{`Lv ${r.lv}`}</span>
-        <b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
-        {r.quiet ? <span class="xp__quiet mini-xp__q">{`no EXP for ${r.quiet}m`}</span> : null}
+        <b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
+        {r.quiet ? <span class="xp__quiet">{`no EXP ${r.quiet}m`}</span> : m ? <span class="mini-xp__s">{`+${fmtExp(m.g)} this session`}</span> : null}
+        {r.me && (r.held
+          ? <button class="xctl xctl--on mini-xp__q" type="button" title="Resume" aria-label="Resume" onClick={resumeExp}>▶</button>
+          : <button class="xctl mini-xp__q" type="button" title="Pause for a town run or a break" aria-label="Pause" onClick={pauseExp}>❚❚</button>)}
       </div>
       <div class="mini-xp__row">
         {m && m.spark.length >= 2 && <div class="mini-xp__g"><ExpGraph pts={m.spark} h={30} avg={m.avg} marks nowDot /></div>}
@@ -440,13 +490,13 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
 /** "Nice session" when you finish while sharing. */
 export function ExpSummaryCard({ ign }: { ign?: string | null }) {
   const s = expDone.value;
-  if (!s) return null;
+  if (!s || s.reset) return null;
   return (
     <div class="xp-card xp-summary" role="status">
       <b>{ign ? `Nice session, ${ign}` : 'Nice session'}</b>
       <div class="xp-stats">
         <div><b>{s.fromLv === s.toLv ? `Lv ${s.toLv}` : `Lv ${s.fromLv} → ${s.toLv}`}</b><span>level</span></div>
-        <div><b>+{s.gainedPct.toFixed(1)}%</b><span>EXP gained</span></div>
+        <div><b>{s.g ? `+${fmtExp(s.g)}` : `+${s.gainedPct.toFixed(1)}%`}</b><span>{s.g ? `EXP gained · +${s.gainedPct.toFixed(1)}%` : 'EXP gained'}</span></div>
         <div><b>{fmtMin(Math.round(s.ms / 60_000))}</b><span>in the party</span></div>
         <div><b>{s.avg ? fmtRate(s.avg) : '…'}</b><span>average</span></div>
       </div>

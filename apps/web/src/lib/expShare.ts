@@ -39,7 +39,15 @@ let skip = 0;
 /** While looking for the bar: which band of the picture to read next (see bands()). */
 let band = 0;
 
-const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true }) => queueConn.value?.send({ t: 'exp', ...m });
+const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true }) => queueConn.value?.send({ t: 'exp', ...m });
+
+/** Paused by the player: the game window stays shared, but nothing is read or sent. */
+export const expPaused = signal(false);
+/** Pause for a town run or a break: the session waits, and the average isn't dragged down. */
+export function pauseExp() { expPaused.value = true; send({ hold: true }); }
+export function resumeExp() { expPaused.value = false; lastSent = ''; send({ resume: true }); readOnce(); }
+/** A new session from now (the old one comes back as a one-line recap). */
+export function resetExp() { expPaused.value = false; lastSent = ''; send({ reset: true }); readOnce(); }
 
 export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
 
@@ -90,6 +98,7 @@ export async function reshareExp() {
 /** Stop sharing (the party row says "not sharing"). */
 export function stopExpShare() {
   stopReading();
+  expPaused.value = false;
   send({ off: true });
   expShare.value = 'off';
 }
@@ -97,6 +106,7 @@ export function stopExpShare() {
 /** Left the party: stop quietly (the server already ended the session). */
 export function endExpShare() {
   stopReading();
+  expPaused.value = false;
   expShare.value = 'off';
 }
 
@@ -130,7 +140,7 @@ function readOnce() {
 
 async function readTick() {
   const v = video;
-  if (!v) return;
+  if (!v || expPaused.value) return;
   // Not finding the bar: look every 6 seconds instead of 2, to stay light on the computer.
   if (misses > 5 && ++skip % 3) return;
   if (!v.videoWidth) { expDiag.value = { size: 'no picture yet', why: 'the browser hasn’t sent a picture of the window yet', read: null, sent: sentCount, reads: readCount }; return; }

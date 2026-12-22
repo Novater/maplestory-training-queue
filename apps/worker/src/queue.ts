@@ -27,6 +27,10 @@ import {
   newTrack,
   trackRead,
   EXP_PAUSE_MS,
+  EXP_HOLD_MAX_MS,
+  expHold,
+  expFreshTrack,
+  expResume,
   guildSeatCounts,
   projectFor,
   summary,
@@ -416,6 +420,18 @@ export class QueueObject extends DurableObject<Env> {
     const e = entryOfUser(s, att.userId);
     if (!e || e.state !== 'party' || s.status === 'closed') return;
     if (msg.off) { this.expEnd(e.id, false); return; }
+    // Pause, resume, new session (the player's own buttons).
+    if (msg.hold || msg.resume || msg.reset) {
+      const t0 = this.exp.get(e.id);
+      if (!t0) return;
+      if (msg.reset || (msg.resume && t0.held && now - t0.held > EXP_HOLD_MAX_MS)) this.expRestart(e.id, att.userId, now);
+      else if (msg.hold) expHold(t0, now);
+      else expResume(t0, now);
+      this.expMark(e.id);
+      this.expSave(e.id);
+      this.expArmSweep();
+      return;
+    }
     // The player corrected their level: start the session over from this reading (once per 10 s).
     if (msg.fix && msg.r?.lv.length === 1 && /^\d{1,3}$/.test(msg.r.lv[0])) {
       if (now - (this.expFixAt.get(e.id) ?? 0) < 10_000) return;
@@ -428,6 +444,11 @@ export class QueueObject extends DurableObject<Env> {
     this.expLast.set(ws, now);
     let t = this.exp.get(e.id);
     if (!t) { t = newTrack(now); this.exp.set(e.id, t); }
+    // Readings while paused (the overlay was reloaded, or shared again): that's a resume.
+    if (t.held && msg.r) {
+      if (now - t.held > EXP_HOLD_MAX_MS) { this.expRestart(e.id, att.userId, now); t = this.exp.get(e.id)!; }
+      else expResume(t, now);
+    }
     const was = t.cur ? { lv: t.cur.lv, d: t.death?.at } : null;
     let changed: boolean;
     if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
@@ -500,6 +521,23 @@ export class QueueObject extends DurableObject<Env> {
       for (const ws of this.ctx.getWebSockets()) {
         const att = ws.deserializeAttachment() as Attachment | null;
         if (att?.userId === userId) this.send(ws, { t: 'exp_done', sum });
+      }
+  }
+
+  /** Reset (or back from a very long pause): the recap goes to the player, and a new session starts. */
+  private expRestart(id: string, userId: string, now: number) {
+    const t = this.exp.get(id);
+    const sum = t ? expSummary(t, now) : null;
+    this.exp.set(id, expFreshTrack(t, now));
+    this.expSave(id);
+    // The fresh numbers go out before the recap, so the card never shows the old session under it.
+    this.expMark(id);
+    if (this.expTimer) { clearTimeout(this.expTimer); this.expTimer = null; }
+    this.expFlush();
+    if (sum)
+      for (const ws of this.ctx.getWebSockets()) {
+        const att = ws.deserializeAttachment() as Attachment | null;
+        if (att?.userId === userId) this.send(ws, { t: 'exp_done', sum, reset: true });
       }
   }
 

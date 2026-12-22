@@ -81,7 +81,7 @@ export type ClientMsg =
   | { t: 'sync' }
   | { t: 'watch_party'; on: boolean }
   /** EXP sharing: raw text read off the game (r), the game window was lost, or sharing turned off. */
-  | { t: 'exp'; r?: RawRead; lost?: true; off?: true; /** The player says the level is wrong: start over from this reading. */ fix?: true }
+  | { t: 'exp'; r?: RawRead; lost?: true; off?: true; /** The player says the level is wrong: start over from this reading. */ fix?: true; /** Pause, resume, or start a new session. */ hold?: true; resume?: true; reset?: true }
   | { t: 'ping' };
 
 /** Queue object → client. */
@@ -95,7 +95,7 @@ export type ServerMsg =
   /** Checked EXP for party rows, by entry id (null: not sharing). `full` replaces everything. */
   | { t: 'exp'; rows: Record<string, ExpView | null>; full?: true }
   /** Your session summary, when you leave the party. */
-  | { t: 'exp_done'; sum: ExpSummary }
+  | { t: 'exp_done'; sum: ExpSummary; /** Ended by Reset (or a long pause), not by leaving: shown as a one-line recap. */ reset?: true }
   /** To the player sharing: why their readings aren't shown yet ('' once they are). */
   | { t: 'exp_note'; why: string }
   | { t: 'gone' };
