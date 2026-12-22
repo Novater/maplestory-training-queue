@@ -113,9 +113,15 @@ check(/2\s*Bobcat/.test(await rows.nth(1).innerText()), 'the slower one 2nd', aw
 const w0 = await rows.nth(0).locator('.mt-fill').evaluate((e) => e.style.width);
 const w1 = parseInt(await rows.nth(1).locator('.mt-fill').evaluate((e) => e.style.width));
 check(w0 === '100%' && w1 > 45 && w1 < 85, 'bars are against the top person (about 2/3 for 180k vs 270k)', `${w0} ${w1}%`);
-check(/k\/hr/.test(await rows.nth(0).innerText()) && /%/.test(await rows.nth(0).innerText()), 'each row has EXP, EXP/hr and share', await rows.nth(0).innerText());
+check(/\+[\d.]+k[\s\S]*k\/hr/.test(await rows.nth(0).innerText()) && !/%/.test(await rows.nth(0).innerText()), 'each row has EXP and EXP/hr (no share %)', await rows.nth(0).innerText());
 check(/Mayahost \(you\)/.test(await txt()) && /not sharing/.test(await rows.last().innerText()), 'people not sharing go last', await txt());
 await H.screenshot({ path: '/tmp/shots/m1-meter.png' });
+// It refreshes by itself: no clicks, the EXP column keeps moving (watched on the host and a member).
+const v0 = await rows.nth(0).locator('.mt-v').innerText();
+const bv0 = await B.locator('.mt-row').first().locator('.mt-v').innerText();
+await H.waitForTimeout(8000);
+check((await rows.nth(0).locator('.mt-v').innerText()) !== v0, 'the meter updates by itself (host)', `${v0} → ${await rows.nth(0).locator('.mt-v').innerText()}`);
+check((await B.locator('.mt-row').first().locator('.mt-v').innerText()) !== bv0, 'the meter updates by itself (member)', `${bv0} → ${await B.locator('.mt-row').first().locator('.mt-v').innerText()}`);
 
 // Segments and modes
 await H.locator('.mt-tabs').getByRole('button', { name: '15m' }).click();
@@ -124,7 +130,7 @@ await H.locator('.mt-tabs').getByRole('button', { name: 'Today' }).click();
 check(await until(async () => /Alicat/.test(await rows.nth(0).innerText())), 'Today still ranks (finished sessions plus this one)', await txt());
 await H.locator('.mt-tabs').getByRole('button', { name: 'Session' }).click();
 await H.locator('.mt-mode').selectOption('ttl');
-check(/Soonest first/.test(await H.locator('.mt-foot').innerText()) && /Lv 72/.test(await txt()), 'Time to level mode', await txt());
+check(/Soonest first/.test(await H.locator('.mt-foot').innerText()) && /Lv 72/.test(await txt()) && /\d+%/.test(await txt()), 'Time to level mode (with % into the level)', await txt());
 check(!(await H.locator('.mt-tabs').count()), 'Time to level needs no segment');
 await H.locator('.mt-mode').selectOption('deaths');
 check(/0 ✕/.test(await txt()), 'Deaths mode', await txt());

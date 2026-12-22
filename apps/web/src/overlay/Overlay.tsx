@@ -308,7 +308,7 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
             <span class="mg__star" aria-label={x.host ? 'Host' : undefined}>{x.host ? '★' : ''}</span>
             <span class="mg__nm">{x.ign}{x.you ? ' (you)' : ''}</span>
             <span class="mg__c">{x.sharing ? x.chat : '—'}</span>
-            <span class="mg__p">{x.pc || ''}</span>
+            {meterMode.value === 'ttl' && <span class="mg__p">{x.pc}</span>}
           </div>
         ))}
       </> : <>

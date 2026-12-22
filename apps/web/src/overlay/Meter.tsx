@@ -67,13 +67,11 @@ export function meterRows(people: MeterPerson[], mode = meterMode.value, seg = m
     const n = segOf(r, p.eid, seg);
     return { p, r, n };
   });
-  const totalG = xs.reduce((a, x) => a + (x.n?.g ?? 0), 0);
-  const share = (g: number) => (totalG > 0 ? `${Math.round((g / totalG) * 100)}%` : '');
   let out: MeterRow[] = xs.map(({ p, r, n }) => {
     const base = { ...p, r, sharing: !!n, key: -1, fill: 0, v: '—', rate: r ? '' : 'not sharing', pc: '', chat: '' };
     if (!n || !r) return base;
-    if (mode === 'rate') return { ...base, key: n.rate ?? 0, v: `+${fmtExp(n.g)}`, rate: n.rate === null ? '…' : `${fmtExp(n.rate)}/hr`, pc: share(n.g), chat: n.rate === null ? '…' : fmtExp(n.rate) };
-    if (mode === 'gain') return { ...base, key: n.g, v: `+${fmtExp(n.g)}`, rate: seg === 'ses' && r.ses ? `+${r.ses.gainedPct.toFixed(1)}%` : n.rate === null ? '…' : `${fmtExp(n.rate)}/hr`, pc: share(n.g), chat: `+${fmtExp(n.g)}` };
+    if (mode === 'rate') return { ...base, key: n.rate ?? 0, v: `+${fmtExp(n.g)}`, rate: n.rate === null ? '…' : `${fmtExp(n.rate)}/hr`, chat: n.rate === null ? '…' : fmtExp(n.rate) };
+    if (mode === 'gain') return { ...base, key: n.g, v: `+${fmtExp(n.g)}`, rate: seg === 'ses' && r.ses ? `+${r.ses.gainedPct.toFixed(1)}%` : n.rate === null ? '…' : `${fmtExp(n.rate)}/hr`, chat: `+${fmtExp(n.g)}` };
     if (mode === 'ttl') return { ...base, key: r.eta === null ? -1 : 1e9 - r.eta, fill: r.pct / 10000, v: r.eta === null ? '—' : fmtMin(r.eta), rate: `Lv ${r.lv}`, pc: `${Math.floor(r.pct / 100)}%`, chat: r.eta === null ? '—' : fmtMin(r.eta) };
     return { ...base, key: n.d, v: `${n.d} ✕`, rate: seg === 'ses' && r.ses?.dl ? `−${r.ses.dl.toFixed(1)}%` : '', chat: `${n.d}✕` };
   });
@@ -189,7 +187,7 @@ export function Meter({ qid, place, people, menu, under, away }: { qid: string; 
               </button>
               <span class="mt-v">{x.v}</span>
               <span class="mt-r">{x.rate}</span>
-              <span class="mt-pc">{x.pc}</span>
+              {mode === 'ttl' && <span class="mt-pc">{x.pc}</span>}
               {menu?.(x.eid)}
             </div>
             {under?.(x.eid)}

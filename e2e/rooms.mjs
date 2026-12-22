@@ -70,6 +70,7 @@ check(await C.locator('.r--room', { hasText: 'Chill KPQ' }).getByRole('button', 
 
 // The host can't shrink below who's inside, can grow it, and C walks in.
 await H.waitForTimeout(500);
+if (await H.locator('.host-fold').getAttribute('aria-expanded') === 'false') await H.locator('.host-fold').click();
 check(await H.getByRole('button', { name: 'Smaller room' }).isDisabled(), 'the host can’t shrink the room below who’s inside');
 await H.getByRole('button', { name: 'Bigger room' }).click();
 await C.waitForTimeout(1200);

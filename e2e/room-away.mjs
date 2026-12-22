@@ -35,6 +35,8 @@ for (let i = 0; i < 4; i++) await H.getByRole('button', { name: 'Smaller room' }
 await H.getByRole('button', { name: 'Open room' }).click();
 await H.locator('.room-strip').waitFor({ timeout: 8000 });
 check(!(await H.getByText('Inside', { exact: true }).count()), 'no "Inside" heading over the people who are here');
+check(await H.locator('.host-fold').getAttribute('aria-expanded') === 'false' && !(await H.getByRole('group', { name: /away for/i }).count()) && /2 people · away 20 min/.test(await H.locator('.host-fold').innerText()), 'host settings start folded, with a summary', await H.locator('.host-fold').innerText());
+await H.locator('.host-fold').click();
 check(await H.getByRole('group', { name: /away for/i }).getByRole('button', { name: '20 min', pressed: true }).count() === 1, 'the host’s away setting starts at 20 min');
 
 const A = await ov(AC, 'Alicat');

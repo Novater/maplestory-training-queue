@@ -20,6 +20,8 @@ const fmtFor = (since: number | null) => {
 const remembered = (k: string, dflt: boolean) => { try { const v = localStorage.getItem(k); return v === null ? dflt : v === '1'; } catch { return dflt; } };
 const foldHere = signal(remembered('tq.room.foldHere', false));
 const awayOpen = signal(remembered('tq.room.awayOpen', false));
+/** Host: size, away limit and invite, folded out of the way of the EXP (remembered). */
+const hostOpen = signal(remembered('tq.room.hostOpen', false));
 const flip = (sig: typeof foldHere, k: string) => { sig.value = !sig.value; try { localStorage.setItem(k, sig.value ? '1' : '0'); } catch { /* private mode */ } };
 
 const AWAY_LABEL: Array<[number | null, string]> = [[10, '10 min'], [20, '20 min'], [60, '1 hour'], [null, 'Never']];
@@ -158,6 +160,11 @@ export function RoomHost({ s }: { s: QueueState }) {
   return (
     <>
       <RoomStrip name={room.name} map={roomWhere(s.settings)} here={here.length} away={away.length} size={room.size} host />
+      <button class="host-fold" type="button" aria-expanded={hostOpen.value} onClick={() => flip(hostOpen, 'tq.room.hostOpen')}>
+        <span class="away-sec__chev" aria-hidden="true">{hostOpen.value ? '▾' : '▸'}</span>⚙ Room settings
+        {!hostOpen.value && <span class="host-fold__sum">{`${room.size ? `${room.size} people` : 'No size limit'} · away ${(() => { const l = awayLimit(room); return l === null ? 'never' : l === 60 ? '1 h' : `${l} min`; })()}`}</span>}
+      </button>
+      {hostOpen.value && <>
       <div class="room-ctl">
         <span class="room-ctl__l">Size</span>
         <span class="psize" title="Most people inside">
@@ -170,6 +177,7 @@ export function RoomHost({ s }: { s: QueueState }) {
         <button class="b b--mini" type="button" title="Copy a link that opens this room" onClick={() => void navigator.clipboard?.writeText(link).then(() => toast('Room link copied')).catch(() => undefined)}>Copy invite</button>
       </div>
       <AwaySetting room={room} />
+      </>}
       {mine && <MyExp eid={mine.id} />}
       <HereFold n={here.length} />
       {foldHere.value

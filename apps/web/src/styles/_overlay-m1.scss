@@ -599,3 +599,7 @@ $room-lo: #6b42a6;
 .xp-past__pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: $ink2; }
 .xp-past__r { margin-left: auto; color: $ink2; font-variant-numeric: tabular-nums; }
 .mg__seg { margin-left: auto; font-size: 10px; }
+
+.host-fold { display: flex; align-items: center; gap: 5px; width: 100%; margin: 0 0 4px; padding: 1px 6px; border: 0; border-bottom: 1px solid #d6dbe3; background: none; color: $ink2; font: 600 10.5px/16px Inter, sans-serif; text-align: left; cursor: pointer; white-space: nowrap; }
+.host-fold:hover { color: $ink; }
+.host-fold__sum { margin-left: auto; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
