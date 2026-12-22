@@ -53,12 +53,14 @@ check(await sec.getAttribute('aria-expanded') === 'false' && await H.locator('.n
 await sec.click();
 check(/leaves in \d+ min/.test(await H.locator('.r--away', { hasText: 'Alicat' }).innerText()), 'opened, each away person says when they leave', await H.locator('.r--away').innerText().catch(() => ''));
 await shot(H, 'away-open');
-// Fold everyone with the strip.
-await H.locator('.room-strip').click();
-check(await H.locator('.nchips .nchip', { hasText: 'Mayahost' }).count() === 1 && !(await H.locator('.r', { hasText: 'Mayahost (you)' }).count()), 'tapping the strip folds the people here to names');
+// Fold the people here with the control right above them (under your own EXP).
+const order = await H.evaluate(() => { const els = [...document.querySelectorAll('.room-strip, .here-fold')]; return els.map((e) => e.className.split(' ')[0]); });
+check(order.join() === 'room-strip,here-fold' && !(await H.locator('.room-strip button, button.room-strip').count()), 'the fold control sits above the people, not on the room strip', order.join());
+await H.locator('.here-fold').click();
+check(await H.locator('.nchips .nchip', { hasText: 'Mayahost' }).count() === 1 && !(await H.locator('.r', { hasText: 'Mayahost (you)' }).count()), 'Fold to names folds the people here');
 await H.reload(); await H.locator('.room-strip').waitFor({ timeout: 8000 });
-check(await H.locator('.room-strip').getAttribute('aria-expanded') === 'false' && await H.locator('.away-sec').getAttribute('aria-expanded') === 'true', 'folding is remembered');
-await H.locator('.room-strip').click();
+check(await H.locator('.here-fold').getAttribute('aria-expanded') === 'false' && await H.locator('.away-sec').getAttribute('aria-expanded') === 'true', 'folding is remembered');
+await H.locator('.here-fold').click();
 
 // Away people don't take a seat: Bobcat can walk in to the 2-person room.
 const { o: B } = await ov(BC, 'Bobcat');

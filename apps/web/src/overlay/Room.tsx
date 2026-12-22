@@ -31,14 +31,23 @@ function awayRight(room: RoomInfo, at: number) {
   return left < 1 ? 'leaving now' : `leaves in ${left} min`;
 }
 
-/** The purple strip at the top of a room: name, map, who's here. Tap to fold everyone to names. */
+/** The purple strip at the top of a room: name, map, who's here. */
 function RoomStrip({ name, map, here, away, size, host }: { name: string; map: string; here: number; away: number; size: number | null; host?: boolean }) {
-  const open = !foldHere.value;
   return (
-    <button class="room-strip" type="button" aria-expanded={open} title={open ? 'Fold to names' : 'Show everyone'} onClick={() => flip(foldHere, 'tq.room.foldHere')}>
-      <span class="room-strip__chev" aria-hidden="true">{open ? '▾' : '▸'}</span>
+    <div class="room-strip">
       <span class="room-tag"><MushroomHouse size={12} />Room</span>
       <span class="room-strip__t"><b>{name}</b><span>{[map, `${here}${size ? `/${size}` : ''} here${away ? ` · ${away} away` : ''}`, host ? '' : 'anyone can join'].filter(Boolean).join(' · ')}</span></span>
+    </div>
+  );
+}
+
+/** Right above the people who are here: fold them to names, or show everyone. */
+function HereFold({ n }: { n: number }) {
+  const open = !foldHere.value;
+  return (
+    <button class="here-fold" type="button" aria-expanded={open} onClick={() => flip(foldHere, 'tq.room.foldHere')}>
+      <span class="away-sec__chev" aria-hidden="true">{open ? '▾' : '▸'}</span>{`${n} here`}
+      <span class="here-fold__r">{open ? 'Fold to names' : 'Show everyone'}</span>
     </button>
   );
 }
@@ -85,12 +94,11 @@ function AwaySetting({ room }: { room: RoomInfo }) {
 }
 
 /** One person inside: a number (★ for the host), their name and EXP. */
-function InsideRow({ n, eid, ign, host, you, since, on, menu, right }: { n: number; eid: string; ign: string; host?: boolean; you?: boolean; since: number | null; on?: import('@tq/protocol').OnStatus; menu?: preact.ComponentChildren; right?: string }) {
+function InsideRow({ eid, ign, host, you, since, on, menu, right }: { eid: string; ign: string; host?: boolean; you?: boolean; since: number | null; on?: import('@tq/protocol').OnStatus; menu?: preact.ComponentChildren; right?: string }) {
   return (
     <div class={`r${you ? ' r--me' : ''}${right ? ' r--away' : ''}`}>
-      <span class={`r__k r__k--n ${you ? 'k--pk' : host ? 'k--yl' : right ? 'k--gy' : 'k--bl'}`} title={host ? 'Host' : undefined}><span aria-hidden="true">{host ? '★' : n}</span><span class="sr">{host ? 'Host' : `Number ${n}`}</span></span>
       <div class="r__main">
-        <div class="r__name"><span class="r__ign">{ign}{you ? ' (you)' : ''}</span>{!you && !expRows.value[eid] && <StatusDot on={on} dot />}{host && !you && <span class="room-host">host</span>}<ExpChips eid={eid} /></div>
+        <div class="r__name">{host && <span class="room-star" title="Host" aria-label="Host">★</span>}<span class="r__ign">{ign}{you ? ' (you)' : ''}</span>{!you && !expRows.value[eid] && <StatusDot on={on} dot />}<ExpChips eid={eid} /></div>
         <ExpGauge eid={eid} gz={you ? undefined : ign} />
       </div>
       <span class="r__right">{right ?? fmtFor(since)}</span>
@@ -112,11 +120,12 @@ export function RoomMember({ v }: { v: MemberView }) {
     <>
       <RoomStrip name={room.name} map={roomWhere(v.settings)} here={here.length} away={away.length} size={room.size} />
       {meIn && <MyExp eid={v.me!.id} />}
+      <HereFold n={here.length} />
       {foldHere.value
         ? <NameChips people={here.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me }))} />
-        : here.map((p, i) => <InsideRow key={p.eid} n={i + 1} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} on={p.on} />)}
+        : here.map((p) => <InsideRow key={p.eid} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} on={p.on} />)}
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me, away: true }))} />}>
-        {away.map((p, i) => <InsideRow key={p.eid} n={here.length + i + 1} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} right={awayRight(room, p.away!)} />)}
+        {away.map((p) => <InsideRow key={p.eid} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} right={awayRight(room, p.away!)} />)}
       </AwaySection>
       <div class="brow">
         {meIn ? (
@@ -161,21 +170,22 @@ export function RoomHost({ s }: { s: QueueState }) {
       </div>
       <AwaySetting room={room} />
       {mine && <MyExp eid={mine.id} />}
+      <HereFold n={here.length} />
       {foldHere.value
         ? <NameChips people={here.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid }))} />
-        : here.map((e, i) => row(e, i + 1))}
+        : here.map((e) => row(e))}
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid, away: true }))} />}>
-        {away.map((e, i) => row(e, here.length + i + 1))}
+        {away.map((e) => row(e))}
       </AwaySection>
       <div class="brow">
         <button class="b b--out" type="button" title={inside.length > 1 ? 'Whoever has been inside longest (and is here) becomes the host' : 'You’re the only one inside: the room closes'} onClick={() => act({ a: 'leave' })}>Leave room</button>
       </div>
     </>
   );
-  function row(e: (typeof inside)[number], n: number) {
+  function row(e: (typeof inside)[number]) {
     return (
         <div key={e.id}>
-          <InsideRow n={n} eid={e.id} ign={e.ign} host={e.userId === s.leaderId} you={e.userId === uid} since={e.seatedAt} right={e.awayAt ? awayRight(room, e.awayAt) : undefined}
+          <InsideRow eid={e.id} ign={e.ign} host={e.userId === s.leaderId} you={e.userId === uid} since={e.seatedAt} right={e.awayAt ? awayRight(room, e.awayAt) : undefined}
             menu={e.userId !== uid ? <button class="ib" type="button" aria-label={`More for ${e.ign}`} aria-expanded={menu === e.id} onClick={() => setMenu(menu === e.id ? null : e.id)}>⋯</button> : undefined} />
           {menu === e.id && (
             <div class="row-menu">

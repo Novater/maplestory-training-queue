@@ -303,7 +303,8 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
         const you = id === mineId;
         return (
           <div key={id} class="mg__r" title={`${who.ign}: ${st?.label ?? 'not sharing EXP'}`}>
-            <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : i + 1}</span>
+            {/* Rooms: no numbers, just a star for the host. Queues keep their numbers. */}
+            {ra ? <span class="mg__star" aria-label={who.host ? 'Host' : undefined}>{who.host ? '★' : ''}</span> : <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : i + 1}</span>}
             <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} aria-label={st?.label ?? 'Not sharing EXP'} role="img" />
             <span class="mg__nm">{who.ign}{you ? ' (you)' : ''}</span>
             <span class="mg__c">{!r ? '—' : r.st !== 'live' ? '—' : r.idle ? 'idle' : r.rate === null ? '…' : fmtExp(r.rate)}</span>
