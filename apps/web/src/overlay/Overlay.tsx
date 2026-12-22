@@ -294,7 +294,7 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
   const training = ids.filter((id) => expStatus(rows[id])?.k === 'tr').length;
   return (
     <div class="mg" aria-label="Your group's EXP">
-      <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c">EXP/hr</span><span class="mg__p">EXP</span></div>
+      <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c" title="EXP/hr over about the last 3 minutes (recent kills count most)">EXP/hr</span><span class="mg__p">EXP</span></div>
       {shownIds.map((id) => {
         const r = rows[id];
         const st = expStatus(r);

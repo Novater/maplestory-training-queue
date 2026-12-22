@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
+import { roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
 
 const R = (lv: string | string[], exp: string | string[] | null, pct: string | string[]): RawRead => ({
   lv: Array.isArray(lv) ? lv : [lv],
@@ -349,5 +349,36 @@ describe('the steady rate and "now"', () => {
   it('keeps a graph point every 15 s', () => {
     const t = run(20 * 60);
     expect(expView(t, 20 * 60_000, true)!.me!.spark.length).toBeGreaterThanOrEqual(79);
+  });
+
+  describe('rooms: who is here', () => {
+    const M = 60_000;
+    it('closed everything: away (the room adds a short grace)', () => {
+      expect(roomPresence({ open: false, now: 10 * M, minute: M })).toEqual({ here: false });
+    });
+    it('overlay open and training: here', () => {
+      const t = run(10 * 60);
+      expect(roomPresence({ open: true, track: t, now: 10 * M, minute: M })).toEqual({ here: true });
+    });
+    it('overlay open but no EXP for an hour: away from the hour mark', () => {
+      const t = run(10 * 60);
+      const last = t.hist.findLast((p, i) => i > 0 && p.g > t.hist[i - 1].g)!.at;
+      expect(roomPresence({ open: true, track: t, now: last + 59 * M, minute: M }).here).toBe(true);
+      expect(roomPresence({ open: true, track: t, now: last + 75 * M, minute: M })).toEqual({ here: false, since: last + 60 * M });
+    });
+    it('open, not sharing EXP: here', () => {
+      expect(roomPresence({ open: true, now: 500 * M, minute: M })).toEqual({ here: true });
+    });
+    it('paused with the overlay open: here for 2 hours, then away', () => {
+      const t = run(10 * 60);
+      expHold(t, 10 * M);
+      expect(roomPresence({ open: true, track: t, now: 100 * M, minute: M })).toEqual({ here: true }); // past the idle hour, but paused
+      expect(roomPresence({ open: true, track: t, now: 131 * M, minute: M })).toEqual({ here: false, since: 130 * M });
+    });
+    it('paused and closed the app: the usual away', () => {
+      const t = run(10 * 60);
+      expHold(t, 10 * M);
+      expect(roomPresence({ open: false, track: t, now: 20 * M, minute: M })).toEqual({ here: false });
+    });
   });
 });

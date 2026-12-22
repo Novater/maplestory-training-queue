@@ -371,7 +371,7 @@ export function expRate(t: ExpTrack, now: number): number | null {
 }
 
 /** When EXP last went up (or the session started). */
-function lastGainAt(t: ExpTrack): number {
+export function lastGainAt(t: ExpTrack): number {
   for (let i = t.hist.length - 1; i > 0; i--) if (t.hist[i].g > t.hist[i - 1].g) return t.hist[i].at;
   return t.first?.at ?? 0;
 }
@@ -453,4 +453,29 @@ export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
   const ms = (t.cur.at ?? now) - t.first.at;
   if (ms < 60_000) return null;
   return { fromLv: t.first.lv, toLv: t.cur.lv, g: Math.round(t.g), gainedPct: gainedPct(t), ms, avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000), best: t.best ? Math.round(t.best) : null };
+}
+
+/** Rooms: overlay open but no EXP this long counts as away. */
+export const ROOM_IDLE_AWAY_MIN = 60;
+/** Rooms: paused this long counts as away (it's also when the session ends). */
+export const ROOM_PAUSE_AWAY_MIN = 120;
+/**
+ * Is someone in a room here? Away has two kinds: gone (overlay and site closed, no EXP), which
+ * the room confirms after a short grace, and idle or paused too long, which starts at a known
+ * time (`since`). `minute` is a minute in ms (shorter in tests).
+ */
+export function roomPresence(o: { open: boolean; track?: ExpTrack; now: number; minute: number }): { here: true } | { here: false; since?: number } {
+  const t = o.track;
+  if (t?.held) {
+    const end = t.held + ROOM_PAUSE_AWAY_MIN * o.minute;
+    if (o.now >= end) return { here: false, since: end };
+    return o.open ? { here: true } : { here: false };
+  }
+  const expLive = !!t && !t.lost && o.now - t.lastMsg <= EXP_PAUSE_MS;
+  if (!o.open && !expLive) return { here: false };
+  if (t?.first) {
+    const end = lastGainAt(t) + ROOM_IDLE_AWAY_MIN * o.minute;
+    if (o.now >= end) return { here: false, since: end };
+  }
+  return { here: true };
 }

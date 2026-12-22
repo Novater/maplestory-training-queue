@@ -84,7 +84,7 @@ export function ExpLine({ eid }: { eid?: string }) {
     <div class={`xp${off ? ' xp--off' : ''}`} title="EXP read from their game, checked by the server">
       <span class="xp__bar"><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /></span>
       <span class="xp__pct">{pctText(r.pct)}</span>
-      <span class="xp__rate">
+      <span class="xp__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">
         {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring… (about a minute)' : <>{fmtRate(r.rate)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
       </span>
       {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
@@ -97,7 +97,7 @@ export function ExpLine({ eid }: { eid?: string }) {
 export function NowPill({ r }: { r: ExpView }) {
   if (r.st !== 'live' || r.now === undefined || r.now === null || r.rate === null) return null;
   const cls = r.now >= r.rate * 1.1 ? ' now--up' : r.now <= r.rate * 0.7 ? ' now--dn' : '';
-  return <span class={`now${cls}`} title="EXP/hr over the last minute"><i aria-hidden="true" />{`now ${fmtExp(r.now)}`}</span>;
+  return <span class={`now${cls}`} title="EXP/hr over the last minute"><i aria-hidden="true" />{`last min ${fmtExp(r.now)}`}</span>;
 }
 const falling = (r: ExpView) => r.st === 'live' && r.rate !== null && r.now !== undefined && r.now !== null && r.now <= r.rate * 0.7;
 
@@ -119,7 +119,7 @@ export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
           {up && gz && <button class="b b--mini" type="button" title="Copies a congrats to paste in game chat" onClick={() => copyGz(gz)}>GZ</button>}
         </span>
         <span class="xg__right">
-          <span class="xp__rate">
+          <span class="xp__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">
             {r.held ? (r.me?.avg ? `paused · avg ${fmtExp(r.me.avg)}/hr` : 'paused') : r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.rate === null ? 'measuring…' : r.idle ? '0/hr now' : <>{fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling"> ▼</span>}</>}
           </span>
           <TtlChip r={r} />
@@ -350,7 +350,7 @@ export function MyExp({ eid }: { eid: string }) {
         </div>
       )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>
-        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b>{pctText(r.pct)}</b><span class="xm__rate">{r.held ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span>
+        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b>{pctText(r.pct)}</b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{r.held ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}</span>
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held
               ? <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>
@@ -405,7 +405,7 @@ function Session({ r }: { r: ExpView }) {
       </div>
       {m && <ExpGraph pts={pts} h={88} avg={m.avg} grid />}
       <div class="xp-stats xp-stats--3">
-        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>steady</span></div>
+        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>last 3 min</span></div>
         <div><b>{r.now == null ? '…' : fmtRate(r.now)}</b><span>last minute</span></div>
         <div><b>{m?.avg ? fmtRate(m.avg) : '…'}</b><span>average</span></div>
         <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 5 min</span></div>
@@ -457,9 +457,9 @@ function StatTiles({ r, small }: { r: ExpView; small?: boolean }) {
   const nowTxt = !live ? '—' : r.now == null ? '…' : fmtExp(r.now);
   return (
     <span class={`tiles${small ? ' tiles--sm' : ''}`}>
-      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last minute"><span class="tile__k"><i class="sw sw--now" />now</span><b>{nowTxt}</b></span>
-      <span class="tile" title="EXP/hr over the time you’ve been sharing this session"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? fmtExp(m.avg) : '…'}</b></span>
-      <span class="tile" title="Best 5 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? fmtExp(m.best) : '…'}</b></span>
+      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last minute"><span class="tile__k"><i class="sw sw--now" />last min</span><b>{nowTxt}</b></span>
+      <span class="tile" title="EXP/hr over this whole session (paused time left out)"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? fmtExp(m.avg) : '…'}</b></span>
+      <span class="tile" title="EXP/hr in your best 5 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? fmtExp(m.best) : '…'}</b></span>
     </span>
   );
 }
@@ -473,7 +473,7 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
     <div class="mini-xp" title="Your EXP, read from your game">
       <div class="mini-xp__top">
         <span class="lvb">{`Lv ${r.lv}`}</span>
-        <b>{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
+        <b title="EXP/hr over about the last 3 minutes (recent kills count most)">{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
         {r.quiet ? <span class="xp__quiet">{`no EXP ${r.quiet}m`}</span> : m ? <span class="mini-xp__s">{`+${fmtExp(m.g)} this session`}</span> : null}
         {r.me && (r.held
           ? <button class="xctl xctl--on mini-xp__q" type="button" title="Resume" aria-label="Resume" onClick={resumeExp}>▶</button>

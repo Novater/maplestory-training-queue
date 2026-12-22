@@ -85,7 +85,7 @@ function AwaySetting({ room }: { room: RoomInfo }) {
   const cur = awayLimit(room);
   return (
     <div class="room-ctl">
-      <span class="room-ctl__l" title="Away = no overlay or site open and no EXP coming in, for a few minutes">Away for</span>
+      <span class="room-ctl__l" title="Away = overlay and site closed for a few minutes, no EXP for an hour, or paused for 2 hours">Away for</span>
       <span class="xs__seg" role="group" aria-label="Move people out after they’re away for">
         {AWAY_LABEL.map(([m, l]) => <button key={l} type="button" class={cur === m ? 'on' : ''} aria-pressed={cur === m} onClick={() => cur !== m && act({ a: 'room_update', awayMin: m })}>{l}</button>)}
       </span>

@@ -590,7 +590,7 @@ function WebRoom() {
           {host && !closed && room.size !== null && <Button kind="text" disabled={room.size >= 30} onClick={() => act({ a: 'room_update', size: room.size! + 1 })}>Size +</Button>}
           {host && !closed && <Button kind="text" onClick={() => act({ a: 'room_update', size: room.size === null ? Math.max(6, nHere) : null })}>{room.size === null ? 'Set a size limit' : 'No size limit'}</Button>}
           {host && !closed && (
-            <label class="small muted row" style={{ gap: '6px' }} title="Away = no overlay or site open and no EXP coming in, for a few minutes">
+            <label class="small muted row" style={{ gap: '6px' }} title="Away = overlay and site closed for a few minutes, no EXP for an hour, or paused for 2 hours">
               Away people leave after
               <select value={String(lim)} onChange={(e) => { const x = (e.target as HTMLSelectElement).value; act({ a: 'room_update', awayMin: x === 'null' ? null : Number(x) }); }}>
                 <option value="10">10 min</option><option value="20">20 min</option><option value="60">1 hour</option><option value="null">Never</option>

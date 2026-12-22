@@ -29,6 +29,7 @@ import {
   EXP_PAUSE_MS,
   EXP_HOLD_MAX_MS,
   expHold,
+  roomPresence,
   expFreshTrack,
   expResume,
   guildSeatCounts,
@@ -812,10 +813,9 @@ export class QueueObject extends DurableObject<Env> {
   // ---------- rooms: away people ----------
 
   /** Has the overlay or the site open, or EXP still coming in. Idle with the overlay open is here. */
-  private isHere(userId: string, entryId: string, p: Presence, now: number) {
-    if (p.overlay.includes(userId) || p.app.includes(userId)) return true;
-    const t = this.exp.get(entryId);
-    return !!t && !t.lost && now - t.lastMsg <= EXP_PAUSE_MS;
+  /** Here, or away (gone; or idle 1 h / paused 2 h, from a known time). */
+  private presenceOf(userId: string, entryId: string, p: Presence, now: number) {
+    return roomPresence({ open: p.overlay.includes(userId) || p.app.includes(userId), track: this.exp.get(entryId), now, minute: this.minute() });
   }
   /**
    * Mark people away after a short grace, back as soon as they return, and move out anyone away
@@ -835,9 +835,16 @@ export class QueueObject extends DurableObject<Env> {
         if (!e.userId) continue;
         const cur = this.state?.entries[e.id];
         if (!cur || cur.state !== 'party' || this.state?.status === 'closed') continue;
-        if (this.isHere(e.userId, e.id, p, now)) {
+        const pr = this.presenceOf(e.userId, e.id, p, now);
+        if (pr.here) {
           this.goneSince.delete(e.id);
           if (cur.awayAt) await this.run(self, { a: 'room_away', entryId: e.id, since: null }, now, false);
+          continue;
+        }
+        // Idle or paused too long: away from when that happened, no grace needed.
+        if (!cur.awayAt && pr.since !== undefined) {
+          this.goneSince.delete(e.id);
+          await this.run(self, { a: 'room_away', entryId: e.id, since: pr.since }, now, false);
           continue;
         }
         if (!cur.awayAt) {
