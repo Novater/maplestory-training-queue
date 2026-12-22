@@ -34,6 +34,8 @@ let lastSent = '';
 let lastSentAt = 0;
 let misses = 0;
 let skip = 0;
+/** While looking for the bar: which band of the picture to read next (see bands()). */
+let band = 0;
 
 const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true }) => queueConn.value?.send({ t: 'exp', ...m });
 
@@ -67,7 +69,7 @@ export async function startExpShare(fresh = true) {
   video.srcObject = stream;
   await video.play().catch(() => undefined);
   canvas = document.createElement('canvas');
-  spot = null; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null; expBlank.value = false; sameFrames = 0;
+  spot = null; band = 0; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null; expBlank.value = false; sameFrames = 0;
   expShare.value = 'finding';
   // Starting to share is a new session: nothing carries over from the last one (a long idle
   // stretch before stopping would otherwise drag the average down). Share again keeps it.
@@ -105,6 +107,20 @@ function stopReading() {
   canvas = null;
 }
 
+/**
+ * The picture split into overlapping bands of rows, bottom first: the bottom 45% (where the game's
+ * bar is), then the rest from the top. Each overlaps the next by more than the bar is tall.
+ */
+function bands(H: number): Array<[number, number]> {
+  const size = Math.max(200, Math.round(H * 0.2));
+  const lap = Math.max(110, Math.round(H * 0.08));
+  const out: Array<[number, number]> = [];
+  const mid = Math.floor(H * 0.55);
+  for (let y = H; y > mid; y -= size - lap) out.push([Math.max(0, y - size), y]);
+  for (let y = 0; y < mid + lap; y += size - lap) out.push([y, Math.min(H, y + size)]);
+  return out;
+}
+
 function readOnce() {
   const v = video;
   const c = canvas;
@@ -114,10 +130,13 @@ function readOnce() {
   if (!v.videoWidth) { expDiag.value = { size: 'no picture yet', why: 'the browser hasn’t sent a picture of the window yet', read: null, sent: sentCount, reads: readCount }; return; }
   const W = v.videoWidth;
   const H = v.videoHeight;
-  // Only the bar's few rows once we know where it is; the bottom of the game while looking.
-  // (Every other try, the whole picture: a shared screen can have the game anywhere on it.)
-  const y0 = spot ? Math.max(0, spot.y0 - 8) : misses % 2 ? 0 : Math.floor(H * 0.55);
-  const y1 = spot ? Math.min(H, spot.y1 + 8) : H;
+  // Only the bar's few rows once we know where it is. While looking, one band of the picture per
+  // read (the bottom first, where the bar usually is, then the rest): reading a whole big window
+  // at once took long enough to make the overlay stutter every second.
+  const bs = spot ? null : bands(H);
+  const cur = bs ? bs[band % bs.length] : null;
+  const y0 = spot ? Math.max(0, spot.y0 - 8) : cur![0];
+  const y1 = spot ? Math.min(H, spot.y1 + 8) : cur![1];
   const h = y1 - y0;
   if (h <= 0) { spot = null; return; }
   if (c.width !== W || c.height !== h) { c.width = W; c.height = h; }
@@ -154,8 +173,10 @@ function readOnce() {
   }
   if (!r) {
     misses++;
-    if (spot && misses >= 2) spot = null; // look over the whole bottom again
-    if (misses === 5) { expShare.value = 'lost'; send({ lost: true }); }
+    if (bs) band++;
+    if (spot && misses >= 2) { spot = null; band = 0; } // look over the picture again, bottom first
+    // "Lost" once a whole pass over the picture found nothing (at least 5 reads).
+    if (misses === Math.max(5, bands(H).length)) { expShare.value = 'lost'; send({ lost: true }); }
     return;
   }
   misses = 0;
