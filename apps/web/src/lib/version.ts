@@ -20,10 +20,10 @@ export async function checkVersion(force = false) {
 }
 
 let watching = false;
-/** Check every 10 minutes, when the window comes back into view, and when a connection reopens. */
+/** Check every 2 minutes, when the window comes back into view, and when a connection reopens. */
 export function watchVersion() {
   if (watching) return;
   watching = true;
-  window.setInterval(() => void checkVersion(), 10 * 60_000);
+  window.setInterval(() => void checkVersion(), 2 * 60_000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkVersion(); });
 }
