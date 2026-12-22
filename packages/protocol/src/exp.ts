@@ -156,6 +156,14 @@ export interface ExpTrack {
   sparkAt: number;
   levelUpAt: number | null;
   death: { at: number; lostPct: number } | null;
+  /** EXP earned in each minute, oldest first (the last hour); null: no readings that minute (paused, away). */
+  mins?: Array<number | null>;
+  /** The minute being filled: when it started, EXP so far, and whether any reading came in. */
+  minAt?: number;
+  minG?: number;
+  minSeen?: boolean;
+  /** Deaths and level-ups in the last hour, for marks on the graph. */
+  marks?: Array<{ at: number; k: 'd' | 'l' }>;
   /** Why nothing is shown yet (for the player's own "What the overlay sees"). */
   why?: string;
   /** The most EXP reached (as a running total); only going past it counts as EXP earned. */
@@ -168,6 +176,27 @@ export interface ExpTrack {
   held?: number;
 }
 
+const MIN_MS = 60_000;
+/** Close any finished minutes up to `now`. */
+function rollMins(t: ExpTrack, now: number) {
+  if (t.minAt === undefined) { t.minAt = now; t.minG = 0; t.minSeen = false; t.mins = []; return; }
+  const mins = (t.mins ??= []);
+  if (now - t.minAt > 61 * MIN_MS) {
+    // Gone over an hour: the whole graph is a gap.
+    mins.length = 0;
+    for (let i = 0; i < 60; i++) mins.push(null);
+    t.minAt = now - ((now - t.minAt) % MIN_MS);
+    t.minG = 0; t.minSeen = false;
+  }
+  while (now - t.minAt >= MIN_MS) {
+    mins.push(t.minSeen ? t.minG ?? 0 : null);
+    if (mins.length > 60) mins.shift();
+    t.minG = 0; t.minSeen = false; t.minAt += MIN_MS;
+  }
+  if (t.marks) t.marks = t.marks.filter((m) => now - m.at < 61 * MIN_MS);
+}
+const mark = (t: ExpTrack, at: number, k: 'd' | 'l') => (t.marks ??= []).push({ at, k });
+
 /** Paused this long, the session is over: resuming starts a new one (with the recap). */
 export const EXP_HOLD_MAX_MS = 2 * 3_600_000;
 /** A new session that starts from where the last one is (Reset): it shows at once, with nothing earned. */
@@ -177,7 +206,7 @@ export function expFreshTrack(old: ExpTrack | undefined, now: number): ExpTrack 
   return t;
 }
 /** The player paused: the clock and averages stop where they are. */
-export function expHold(t: ExpTrack, now: number) { if (!t.held) t.held = now; }
+export function expHold(t: ExpTrack, now: number) { if (!t.held) { rollMins(t, now); t.held = now; } }
 /**
  * The player resumed: everything moves forward by the time paused, as if the pause never happened,
  * so the average, the steady rate and "idle" carry on from where they were.
@@ -192,6 +221,7 @@ export function expResume(t: ExpTrack, now: number) {
   if (t.pending) t.pending.at += d;
   t.sparkAt += d;
   t.lastMsg = now;
+  // The per-minute graph keeps real time: the paused minutes show as a gap.
 }
 
 /** "Peak" is the best rate over any 5 minutes. */
@@ -236,6 +266,8 @@ function step(a: Reading, b: Reading): { k: Step; d: number } {
 /** Feed one message from the overlay. Returns true when what the party sees changed. */
 export function trackRead(t: ExpTrack, raw: RawRead | null, now: number): boolean {
   t.lastMsg = now;
+  rollMins(t, now);
+  if (raw) t.minSeen = true;
   const wasLost = t.lost;
   t.lost = false;
   const why = { text: '' };
@@ -284,7 +316,7 @@ function apply1(t: ExpTrack, r: Reading & { at: number }, s: { k: Step; d: numbe
   if (s.k === 'jump') {
     // A confirmed jump forward: carry on from here, in the same session, but don't count the
     // jump as EXP earned just now (that's what sent EXP/hr sky-high after a misread level).
-    if (r.lv > prev.lv) t.levelUpAt = now;
+    if (r.lv > prev.lv) { t.levelUpAt = now; mark(t, now, 'l'); }
     t.cur = r;
     t.top = Math.max(t.top ?? 0, total(r));
     push(t, now, 0);
@@ -298,13 +330,14 @@ function apply1(t: ExpTrack, r: Reading & { at: number }, s: { k: Step; d: numbe
   }
   if (s.k === 'death') {
     t.death = { at: now, lostPct: Math.round((-s.d / TABLE[prev.lv]) * 10000) / 100 };
+    mark(t, now, 'd');
     t.spark.push(null);
     t.cur = r;
     t.top = total(r); // EXP lost: earning it back counts again
     push(t, now, 0);
     return true;
   }
-  if (s.k === 'levelup') t.levelUpAt = now;
+  if (s.k === 'levelup') { t.levelUpAt = now; mark(t, now, 'l'); }
   t.cur = r;
   // A reading that flickers (1.43% ↔ 1.44%) mustn't count each flick back up as EXP earned.
   const top = t.top ?? total(prev);
@@ -322,6 +355,7 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
   t.hist = [{ at: r.at, g: 0 }];
   t.g = 0;
   t.sparkAt = r.at;
+  t.mins = []; t.minAt = r.at; t.minG = 0; t.minSeen = true; t.marks = [];
 }
 
 function push(t: ExpTrack, now: number, gained: number) {
@@ -330,6 +364,7 @@ function push(t: ExpTrack, now: number, gained: number) {
   const prev = t.hist[t.hist.length - 1]?.at;
   if (prev !== undefined && now > prev) t.act = (t.act ?? 0) + Math.min(now - prev, EXP_PAUSE_MS);
   t.g += gained;
+  t.minG = (t.minG ?? 0) + gained;
   t.hist.push({ at: now, g: t.g });
   while (t.hist.length > 2 && t.hist[1].at < now - HIST_KEEP_MS) t.hist.shift();
   const r10 = windowRate(t, now, EXP_WINDOW_MS);
@@ -401,7 +436,10 @@ export interface ExpView {
   up?: number;
   died?: { at: number; lostPct: number };
   /** The owner's own extras. */
-  me?: { /** EXP earned this session (deaths not taken off). */ g: number; gainedPct: number; since: number; best: number | null; spark: Array<number | null>; /** EXP/hr over the whole session (null in the first 2 minutes). */ avg?: number | null };
+  me?: { /** EXP earned this session (deaths not taken off). */ g: number; gainedPct: number; since: number; best: number | null;
+    /** EXP/hr in each finished minute, oldest first (up to an hour); null: paused or away. */ bars: Array<number | null>;
+    /** When the last bar ended (server time). */ barEnd: number;
+    /** Deaths (d) and level-ups (l): [bar index, kind]. */ marks: Array<[number, 'd' | 'l']>; /** EXP/hr over the whole session (null in the first 2 minutes). */ avg?: number | null };
 }
 
 export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | null {
@@ -433,7 +471,7 @@ export function expView(t: ExpTrack, now: number, owner: boolean): ExpView | nul
   if (owner) {
     const ms = (c.at ?? now) - (t.first?.at ?? now);
     const act = t.act ?? ms;
-    v.me = { g: Math.round(t.g), gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, spark: t.spark.slice(-240), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null };
+    v.me = { g: Math.round(t.g), gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, ...barsView(t, now), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null };
   }
   return v;
 }
@@ -448,6 +486,22 @@ function gainedPct(t: ExpTrack): number {
 
 /** The "Nice session" card when someone finishes. */
 export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null }
+/** The finished minutes up to `now` as EXP/hr, without changing the track. */
+export function barsView(t: ExpTrack, now: number): { bars: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']> } {
+  const out = [...(t.mins ?? [])];
+  let at = t.minAt ?? now;
+  let seen = !!t.minSeen, g = t.minG ?? 0;
+  if (now - at > 61 * MIN_MS) { out.length = 0; for (let i = 0; i < 60; i++) out.push(null); at = now - ((now - at) % MIN_MS); seen = false; }
+  while (now - at >= MIN_MS) { out.push(seen ? g : null); g = 0; seen = false; at += MIN_MS; }
+  const bars = out.slice(-60).map((v) => (v === null ? null : Math.round(v * 60)));
+  const marks: Array<[number, 'd' | 'l']> = [];
+  for (const m of t.marks ?? []) {
+    const i = bars.length - Math.ceil((at - m.at) / MIN_MS);
+    if (m.at < at && i >= 0) marks.push([i, m.k]);
+  }
+  return { bars, barEnd: at, marks };
+}
+
 export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
   if (!t.cur || !t.first) return null;
   const ms = (t.cur.at ?? now) - t.first.at;

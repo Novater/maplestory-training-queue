@@ -346,9 +346,35 @@ describe('the steady rate and "now"', () => {
     const v = expView(run(10 * 60), 10 * 60_000, true)!;
     expect(v.me!.g).toBe(150 * 300); // 300 EXP on half of the 2-second readings over 10 minutes
   });
-  it('keeps a graph point every 15 s', () => {
+  it('the graph: one bar per minute of real EXP, as EXP/hr', () => {
     const t = run(20 * 60);
-    expect(expView(t, 20 * 60_000, true)!.me!.spark.length).toBeGreaterThanOrEqual(79);
+    const m = expView(t, 20 * 60_000, true)!.me!;
+    expect(m.bars.length).toBe(20);
+    // 300 EXP on half the 2-second readings = 4,500 EXP a minute = 270k/hr
+    for (const b of m.bars.slice(1)) expect(Math.abs(b! - 270_000)).toBeLessThanOrEqual(18_000);
+    expect(m.barEnd).toBe(20 * 60_000);
+  });
+  it('the graph: paused minutes are a gap, a death is marked', () => {
+    const t = run(10 * 60);
+    expHold(t, 10 * 60_000);
+    expResume(t, 15 * 60_000);
+    let exp = t.cur!.exp;
+    for (let s = 15 * 60 + 2; s <= 18 * 60; s += 2) { if (s % 8 < 4) exp += 300; trackRead(t, read(exp), s * 1000); }
+    const lost = exp - Math.floor(T * 0.05);
+    trackRead(t, read(lost), 18 * 60_000 + 2000); // died
+    trackRead(t, read(lost), 18 * 60_000 + 4000);
+    for (let s = 18 * 60 + 6; s <= 21 * 60; s += 2) trackRead(t, read(lost), s * 1000);
+    const m = expView(t, 21 * 60_000, true)!.me!;
+    expect(m.bars.slice(11, 15)).toEqual([null, null, null, null]); // paused 11:00 to 15:00
+    expect(m.bars[16]).toBeGreaterThan(200_000);
+    expect(m.marks).toContainEqual([18, 'd']);
+    expect(m.bars[19]).toBe(0);
+  });
+  it('the graph: gone over an hour shows an empty hour', () => {
+    const t = run(10 * 60);
+    const m = expView(t, 200 * 60_000, true)!.me!;
+    expect(m.bars.length).toBe(60);
+    expect(m.bars.every((b) => b === null)).toBe(true);
   });
 
   describe('rooms: who is here', () => {
@@ -362,7 +388,7 @@ describe('the steady rate and "now"', () => {
     });
     it('overlay open but no EXP for an hour: away from the hour mark', () => {
       const t = run(10 * 60);
-      const last = t.hist.findLast((p, i) => i > 0 && p.g > t.hist[i - 1].g)!.at;
+      let last = 0; for (let i = 1; i < t.hist.length; i++) if (t.hist[i].g > t.hist[i - 1].g) last = t.hist[i].at;
       expect(roomPresence({ open: true, track: t, now: last + 59 * M, minute: M }).here).toBe(true);
       expect(roomPresence({ open: true, track: t, now: last + 75 * M, minute: M })).toEqual({ here: false, since: last + 60 * M });
     });

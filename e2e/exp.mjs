@@ -144,6 +144,17 @@ check(/Lv 72/.test(ft) && /k\/hr/.test(ft), 'a friend on a phone (not in the que
 await frow.scrollIntoViewIfNeeded().catch(() => {});
 await F.screenshot({ path: '/tmp/shots/x6-phone.png' });
 await fctx.close();
+// The graph: one bar per minute, in three colours, with a tooltip for each minute.
+const bars = A.locator('.xp-mine .xbars rect.xbars__b');
+const t0 = Date.now(); while (Date.now() - t0 < 75_000 && (await bars.count()) < 2) await A.waitForTimeout(1000);
+check((await bars.count()) >= 2, 'your card’s graph draws a bar for each minute', String(await bars.count()));
+check((await A.locator('.xp-mine .xbars__b--up, .xp-mine .xbars__b--mid, .xp-mine .xbars__b--low').count()) === (await bars.count()), 'each bar is gold, grey or red against your average');
+const gb = await A.locator('.xp-mine .xbars').boundingBox();
+if (gb) await A.mouse.move(gb.x + gb.width - 4, gb.y + gb.height - 6);
+await A.locator('.xp-mine .xbars__tip').waitFor({ timeout: 3000 }).catch(() => {});
+check(/EXP that minute/.test(await A.locator('.xp-mine .xbars__tip').innerText().catch(() => '')), 'hovering a bar shows that minute', await A.locator('.xp-mine .xbars__tip').innerText().catch(() => 'no tip'));
+await A.screenshot({ path: '/tmp/shots/x3d-bars.png' });
+await A.mouse.move(5, 5);
 // This session's total, Pause and Reset.
 check(/This session/i.test(await A.locator('.xm__sess').innerText().catch(() => '')) && /\+[\d.]+[kM]? EXP/.test(await A.locator('.xm__sess').innerText()), 'your card shows the EXP earned this session', await A.locator('.xm__sess').innerText().catch(() => ''));
 await A.locator('.xm__ctl').getByRole('button', { name: /Pause/ }).click();
