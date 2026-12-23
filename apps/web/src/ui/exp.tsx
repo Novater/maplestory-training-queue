@@ -430,7 +430,7 @@ function Session({ r }: { r: ExpView }) {
     <div class="xp-card">
       <div class="xs__bar">
         <span class="xs__seg" role="group" aria-label="Graph range">{([15, 60] as const).map((n) => <button type="button" class={span === n ? 'on' : ''} aria-pressed={span === n} onClick={() => setSpan(n)}>{n === 15 ? '15m' : '1h'}</button>)}</span>
-        <span class="xs__key"><i class="k-up" />above avg <i class="k-mid" />below <i class="k-low" />under half <i class="k-avg" />avg</span>
+        <span class="xs__key"><i class="k-up" />better than avg <i class="k-mid" />worse <i class="k-low" />under half</span>
       </div>
       {m && <BarGraph m={m} h={88} span={span} labels />}
       <div class="xp-stats xp-stats--3">
@@ -448,41 +448,34 @@ function Session({ r }: { r: ExpView }) {
   );
 }
 
-/** Three colours: gold above your average, grey a bit below (normal wobble), red under half. */
-const barTone = (v: number, avg: number | null | undefined) => (!avg || v >= avg ? 'up' : v >= avg / 2 ? 'mid' : 'low');
+/** Gold for a better-than-average minute, grey worse, red under half. */
+const barTone = (v: number, avg: number) => (v >= avg ? 'up' : v >= avg / 2 ? 'mid' : 'low');
 let hatchN = 0;
 
 /**
- * EXP/hr per minute as bars (the last 15 minutes or hour). The dark line is the smoothed trend,
- * the dashed line your average; a hatched gap is paused or away; ✕ died, ★ levelled. Tap or hover
- * a bar to see that minute. Stretches to its box's width.
+ * EXP/hr per minute, drawn around your session average: good minutes grow up from the average
+ * line (gold), bad ones hang down (grey, red under half). The height is how far from average,
+ * scaled to your own normal swings, so a steady grind never looks flat. A hatched gap is paused
+ * or away; ✕ died, ★ levelled. Tap or hover a bar to see that minute.
  */
 export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: { bars: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']>; avg?: number | null }; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
   const [tip, setTip] = useState<number | null>(null);
   const [pid] = useState(() => `xb${++hatchN}`);
   const all = m.bars;
-  if (all.filter((b) => b !== null).length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
+  const avg = m.avg ?? null;
+  if (!avg || all.filter((b) => b !== null).length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
   const bars = all.slice(-span);
   const off = all.length - bars.length; // index of bars[0] in the full list
   const w = 300;
   const bw = w / span;
   const x0 = (span - bars.length) * bw; // fewer bars than the span: they sit on the right
-  const vals = bars.filter((b): b is number => b !== null).sort((a, b) => a - b);
-  // Height follows your typical minute, not your best, so one spike can't squash the rest.
-  const typical = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.85))] ?? 0;
-  const mx = Math.max(typical * 1.25, (m.avg ?? 0) * 1.35, 50_000);
-  const y = (v: number) => h - 1 - (Math.min(v, mx) / mx) * (h - 4);
-  // The trend: the minutes smoothed the way "last 3 min" is (recent ones count most).
-  const trend: Array<Array<[number, number]>> = [];
-  let e: number | null = null, seg: Array<[number, number]> = [];
-  bars.forEach((v, i) => {
-    if (v === null) { if (seg.length) trend.push(seg); seg = []; e = null; return; }
-    e = e === null ? v : e + (v - e) * (1 - Math.exp(-1 / 3));
-    seg.push([x0 + i * bw + bw / 2, y(e)]);
-  });
-  if (seg.length) trend.push(seg);
+  const mid = h / 2;
+  // Scale to this player's normal swings (90th percentile of the distance from average), so
+  // ±10% fills the height; anything further gets a cap.
+  const devs = bars.filter((b): b is number => b !== null).map((b) => Math.abs(b - avg)).sort((a, b) => a - b);
+  const sw = Math.max((devs[Math.floor(devs.length * 0.9)] ?? 0) * 1.15, avg * 0.04);
+  const dy = (v: number) => (Math.max(-1, Math.min(1, (v - avg) / sw)) * (mid - 3));
   const gap = bw > 6 ? 1.2 : 0.6;
-  const lines = labels ? [100_000, 200_000, 300_000, 500_000, 1_000_000, 2_000_000].filter((g) => g < mx).slice(-3) : [];
   const skew = serverNow() - Date.now();
   const at = (i: number) => new Date(m.barEnd - (bars.length - i) * 60_000 - skew);
   const markAt = new Map<number, 'd' | 'l'>();
@@ -495,25 +488,27 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
   const pct = (px: number) => `${(px / w) * 100}%`;
   const tv = tip === null ? undefined : bars[tip];
   return (
-    <div class="xgraph xbars" style={{ height: `${h}px` }} role="img" aria-label="EXP per hour, minute by minute"
+    <div class="xgraph xbars" style={{ height: `${h}px` }} role="img" aria-label="EXP per hour each minute, above or below your average"
       onPointerMove={tips ? pick : undefined} onPointerDown={tips ? (ev) => { ev.stopPropagation(); pick(ev); } : undefined} onPointerLeave={tips ? () => setTip(null) : undefined} onClick={tips ? (ev) => ev.stopPropagation() : undefined}>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
         <defs><pattern id={pid} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#eef1f5" /><line x1="0" y1="0" x2="0" y2="5" stroke="#c9d2de" stroke-width="2" /></pattern></defs>
-        {lines.map((g) => <line key={g} x1="0" x2={w} y1={y(g)} y2={y(g)} stroke="#e4dfd5" stroke-width="1" vector-effect="non-scaling-stroke" />)}
-        {bars.map((v, i) => v === null
-          ? <rect key={i} x={x0 + i * bw} y="0" width={bw} height={h} fill={`url(#${pid})`} />
-          : <rect key={i} x={x0 + i * bw + gap / 2} y={y(v)} width={Math.max(0.5, bw - gap)} height={h - y(v)} class={`xbars__b xbars__b--${barTone(v, m.avg)}${tip === i ? ' xbars__b--on' : ''}`} />)}
-        {bars.map((v, i) => v !== null && v > mx ? <polygon key={`c${i}`} points={`${x0 + i * bw + bw / 2 - 3},4 ${x0 + i * bw + bw / 2 + 3},4 ${x0 + i * bw + bw / 2},0`} fill="#a36a00" /> : null)}
-        {trend.map((sg, k) => sg.length > 1 ? <polyline key={`t${k}`} points={sg.map((p) => p.join(',')).join(' ')} class="xbars__trend" vector-effect="non-scaling-stroke" /> : null)}
-        {m.avg ? <line x1="0" x2={w} y1={y(m.avg)} y2={y(m.avg)} class="xgraph__avg" vector-effect="non-scaling-stroke" /> : null}
+        {bars.map((v, i) => {
+          if (v === null) return <rect key={i} x={x0 + i * bw} y="0" width={bw} height={h} fill={`url(#${pid})`} />;
+          const d = dy(v);
+          return <rect key={i} x={x0 + i * bw + gap / 2} y={d >= 0 ? mid - d : mid} width={Math.max(0.5, bw - gap)} height={Math.max(1, Math.abs(d))} class={`xbars__b xbars__b--${barTone(v, avg)}${tip === i ? ' xbars__b--on' : ''}`} />;
+        })}
+        {bars.map((v, i) => v !== null && Math.abs(v - avg) > sw
+          ? <polygon key={`c${i}`} points={v > avg ? `${x0 + i * bw + bw / 2 - 3},3 ${x0 + i * bw + bw / 2 + 3},3 ${x0 + i * bw + bw / 2},0` : `${x0 + i * bw + bw / 2 - 3},${h - 3} ${x0 + i * bw + bw / 2 + 3},${h - 3} ${x0 + i * bw + bw / 2},${h}`} fill={v > avg ? '#a36a00' : '#a52b25'} />
+          : null)}
+        <line x1="0" x2={w} y1={mid} y2={mid} class="xbars__avg" vector-effect="non-scaling-stroke" />
       </svg>
-      {lines.map((g) => <span key={g} class="xgraph__g" style={{ top: `${(y(g) / h) * 100}%` }}>{fmtExp(g)}</span>)}
+      {labels && <><span class="xbars__lab xbars__lab--avg" style={{ top: `${(mid / h) * 100}%` }}>{`avg ${fmtExp(avg)}`}</span><span class="xbars__lab xbars__lab--up">better</span><span class="xbars__lab xbars__lab--dn">worse</span></>}
       {marks && [...markAt].map(([i, k]) => <i key={`m${i}`} class={`xbars__m xbars__m--${k}`} style={{ left: pct(x0 + i * bw + bw / 2) }} title={k === 'd' ? 'Died' : 'Levelled up'}>{k === 'd' ? '✕' : '★'}</i>)}
       {tip !== null && tv !== undefined && (
         <span class="xbars__tip" style={{ left: pct(x0 + tip * bw + bw / 2), ...(x0 + tip * bw + bw / 2 > w / 2 ? { transform: 'translateX(calc(-100% - 6px))' } : { marginLeft: '6px' }) }}>
           {markAt.get(tip) === 'd' && <span class="xbars__tm">✕ Died · </span>}{markAt.get(tip) === 'l' && <span class="xbars__tl">★ Level up · </span>}
           {at(tip).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          {tv === null ? <><br />paused or away</> : <><br /><b>{fmtRate(tv)}</b>{tv > mx ? ' (off the top)' : ''}<br />{`+${fmtExp(Math.round(tv / 60))} EXP that minute`}</>}
+          {tv === null ? <><br />paused or away</> : <><br /><b>{fmtRate(tv)}</b>{` (${tv >= avg ? '+' : '−'}${Math.round((Math.abs(tv - avg) / avg) * 100)}%)`}<br />{`+${fmtExp(Math.round(tv / 60))} EXP that minute`}</>}
         </span>
       )}
     </div>

@@ -6,7 +6,7 @@ import { signal } from '@preact/signals';
 import { awayLimit, insideRoom, type MemberView, type QueueState, type RoomInfo } from '@tq/protocol';
 import { act, closeQueue, copyName, expRows, me, serverNow, toast } from '../lib/store';
 import { ExpChips, ExpGauge, MyExp, expStatus } from '../ui/exp';
-import { Meter } from './Meter';
+import { RoomPeople } from './Meter';
 import { StatusDot } from '../ui/kit';
 import { MushroomHouse, roomWhere } from '../ui/brand';
 
@@ -41,17 +41,6 @@ function RoomStrip({ name, map, here, away, size, host }: { name: string; map: s
       <span class="room-tag"><MushroomHouse size={12} />Room</span>
       <span class="room-strip__t"><b>{name}</b><span>{[map, `${here}${size ? `/${size}` : ''} here${away ? ` · ${away} away` : ''}`, host ? '' : 'anyone can join'].filter(Boolean).join(' · ')}</span></span>
     </div>
-  );
-}
-
-/** Right above the people who are here: fold them to names, or show everyone. */
-function HereFold({ n }: { n: number }) {
-  const open = !foldHere.value;
-  return (
-    <button class="here-fold" type="button" aria-expanded={open} onClick={() => flip(foldHere, 'tq.room.foldHere')}>
-      <span class="away-sec__chev" aria-hidden="true">{open ? '▾' : '▸'}</span>{`${n} here`}
-      <span class="here-fold__r">{open ? 'Fold to names' : 'Show everyone'}</span>
-    </button>
   );
 }
 
@@ -123,10 +112,8 @@ export function RoomMember({ v }: { v: MemberView }) {
     <>
       <RoomStrip name={room.name} map={roomWhere(v.settings)} here={here.length} away={away.length} size={room.size} />
       {meIn && <MyExp eid={v.me!.id} />}
-      <HereFold n={here.length} />
-      {foldHere.value
-        ? <NameChips people={here.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me }))} />
-        : <Meter qid={v.id} place={room.name} people={here.map((p) => ({ eid: p.eid, ign: p.ign, host: p.host, you: p.me }))} away={away.map((p) => p.ign)} />}
+      <RoomPeople place={room.name} people={here.map((p) => ({ eid: p.eid, ign: p.ign, host: p.host, you: p.me }))}
+        folded={foldHere.value} onFold={() => flip(foldHere, 'tq.room.foldHere')} chips={<NameChips people={here.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me }))} />} />
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me, away: true }))} />}>
         {away.map((p) => <InsideRow key={p.eid} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} right={awayRight(room, p.away!)} />)}
       </AwaySection>
@@ -179,12 +166,10 @@ export function RoomHost({ s }: { s: QueueState }) {
       <AwaySetting room={room} />
       </>}
       {mine && <MyExp eid={mine.id} />}
-      <HereFold n={here.length} />
-      {foldHere.value
-        ? <NameChips people={here.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid }))} />
-        : <Meter qid={s.id} place={room.name} people={here.map((e) => ({ eid: e.id, ign: e.ign, host: e.userId === s.leaderId, you: e.userId === uid }))} away={away.map((e) => e.ign)}
+      <RoomPeople place={room.name} people={here.map((e) => ({ eid: e.id, ign: e.ign, host: e.userId === s.leaderId, you: e.userId === uid }))}
+            folded={foldHere.value} onFold={() => flip(foldHere, 'tq.room.foldHere')} chips={<NameChips people={here.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid }))} />}
             menu={(eid) => { const e = s.entries[eid]; return e && e.userId !== uid ? <button class="ib mt-more" type="button" aria-label={`More for ${e.ign}`} aria-expanded={menu === eid} onClick={() => setMenu(menu === eid ? null : eid)}>⋯</button> : null; }}
-            under={(eid) => menuFor(s.entries[eid])} />}
+            under={(eid) => menuFor(s.entries[eid])} />
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid, away: true }))} />}>
         {away.map((e) => row(e))}
       </AwaySection>

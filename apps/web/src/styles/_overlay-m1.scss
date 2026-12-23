@@ -603,3 +603,35 @@ $room-lo: #6b42a6;
 .host-fold { display: flex; align-items: center; gap: 5px; width: 100%; margin: 0 0 4px; padding: 1px 6px; border: 0; border-bottom: 1px solid #d6dbe3; background: none; color: $ink2; font: 600 10.5px/16px Inter, sans-serif; text-align: left; cursor: pointer; white-space: nowrap; }
 .host-fold:hover { color: $ink; }
 .host-fold__sum { margin-left: auto; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+
+// Bars around the average (option B)
+.xbars { background: #fbfaf7; border: 1px solid #e2ddd3; border-radius: 2px; box-sizing: border-box; }
+.xbars__b--mid { fill: #8e9bb0; }
+.xbars__avg { stroke: $bl; stroke-width: 1.2; }
+.xbars__lab { position: absolute; font: 600 8px/9px Inter, sans-serif; pointer-events: none; }
+.xbars__lab--avg { right: 3px; transform: translateY(-100%); padding: 0 2px; color: $bl; background: rgba(251, 250, 247, 0.85); }
+.xbars__lab--up { left: 3px; top: 1px; color: #a36a00; }
+.xbars__lab--dn { left: 3px; bottom: 1px; color: #6b7c94; }
+.xs__key .k-mid { background: #8e9bb0; }
+
+// Rooms: everyone's own EXP bar, this session brighter
+.lr { display: flex; flex-direction: column; gap: 3px; padding: 4px 6px; border-radius: 2px; background: $cell; border: 1px solid $cell-line; }
+.lr--me { border-color: #d2508c; box-shadow: inset 0 0 0 1px #f2b3cf; }
+.lr--off { opacity: 0.7; }
+.lr__top { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; }
+.lr__nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; border: 0; background: none; color: $ink; font: 700 11.5px Inter, sans-serif; text-align: left; cursor: pointer; }
+.lr__nm:hover { text-decoration: underline; }
+.lr__lv { padding: 0 4px; border-radius: 3px; background: #3a332d; color: #fff; font: 700 10px/15px Inter, sans-serif; }
+.lr__rate { font-weight: 700; font-variant-numeric: tabular-nums; }
+.lr__bot { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lr__ttl { width: 88px; flex: none; text-align: right; color: #6b4e00; font: 600 10.5px Inter, sans-serif; }
+.lr__sub { font-size: 10px; color: $ink2; }
+.lr__sub b { color: $ink; }
+.lvbar { position: relative; flex: 1; height: 11px; border-radius: 2px; background: #2a2a2a; border: 1px solid #111; overflow: hidden; }
+.lvbar__old { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#d8c98a, #b89a2e); }
+.lvbar__new { position: absolute; top: 0; bottom: 0; background: linear-gradient(#fff6b0, #ffd400 45%, #f0b000); }
+.lvbar__tick { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.lvbar__pct { position: absolute; inset: 0; text-align: center; color: #fff; font: 700 8.5px/11px Inter, sans-serif; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.here-fold--in { width: auto; margin: 0; border: 0; padding: 0 4px 0 0; text-transform: uppercase; letter-spacing: 0.06em; font-size: 9.5px; }
+.mt .mt-mode { margin-left: auto; }
+.mg__fill--old { background: rgba(216, 201, 138, 0.55); border-right: 0; }

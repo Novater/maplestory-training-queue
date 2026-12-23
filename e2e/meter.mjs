@@ -106,40 +106,31 @@ check(await H.locator('.mt').isVisible(), 'the room’s people list is the meter
 check(!(await H.getByText('Inside', { exact: true }).count()), 'with no "Inside" heading');
 await H.waitForTimeout(75_000); // a minute for EXP/hr and the first bars
 
-const rows = H.locator('.mt-row');
+const rows = H.locator('.lr');
 const txt = async () => (await rows.allInnerTexts()).join(' | ');
-check(await until(async () => /^1\s*Alicat/.test((await rows.nth(0).innerText()).trim())), 'ranked by EXP/hr: the faster player is 1st', await txt());
-check(/2\s*Bobcat/.test(await rows.nth(1).innerText()), 'the slower one 2nd', await txt());
-const w0 = await rows.nth(0).locator('.mt-fill').evaluate((e) => e.style.width);
-const w1 = parseInt(await rows.nth(1).locator('.mt-fill').evaluate((e) => e.style.width));
-check(w0 === '100%' && w1 > 45 && w1 < 85, 'bars are against the top person (about 2/3 for 180k vs 270k)', `${w0} ${w1}%`);
-check(/\+[\d.]+k[\s\S]*k\/hr/.test(await rows.nth(0).innerText()) && !/%/.test(await rows.nth(0).innerText()), 'each row has EXP and EXP/hr (no share %)', await rows.nth(0).innerText());
-check(/Mayahost \(you\)/.test(await txt()) && /not sharing/.test(await rows.last().innerText()), 'people not sharing go last', await txt());
+check(/Mayahost \(you\)/.test(await rows.nth(0).innerText()), 'you first (sort: joined)', await txt());
+check(/Alicat/.test(await rows.nth(1).innerText()) && /Bobcat/.test(await rows.nth(2).innerText()), 'then who joined first', await txt());
+const ar = rows.filter({ hasText: 'Alicat' });
+check(await ar.locator('.lvbar').count() === 1 && /0\.\d\d%/.test(await ar.locator('.lvbar__pct').innerText()), 'each row has their own EXP bar with their %', await ar.innerText());
+const neu = parseFloat(await ar.locator('.lvbar__new').evaluate((e) => e.style.width));
+check(neu > 0, 'what they gained this session is the brighter part', String(neu));
+check(/Lv 72/.test(await ar.innerText()) && /k\/hr/.test(await ar.innerText()) && /Lv 73 in/.test(await ar.innerText()), 'with level, EXP/hr and time to level', await ar.innerText());
+check(/\+[\d.]+k this session · from 0\.\d%/.test(await ar.innerText()), 'and “+N this session · from X%”', await ar.innerText());
+check(/not sharing EXP/.test(await rows.nth(0).innerText()), 'not sharing says so', await rows.nth(0).innerText());
+check(!(await H.locator('.mt-tabs').count()) && !(await H.locator('.mt-row').count()), 'no meter modes or time ranges any more');
 await H.screenshot({ path: '/tmp/shots/m1-meter.png' });
-// It refreshes by itself: no clicks, the EXP column keeps moving (watched on the host and a member).
-const v0 = await rows.nth(0).locator('.mt-v').innerText();
-const bv0 = await B.locator('.mt-row').first().locator('.mt-v').innerText();
-await H.waitForTimeout(8000);
-check((await rows.nth(0).locator('.mt-v').innerText()) !== v0, 'the meter updates by itself (host)', `${v0} → ${await rows.nth(0).locator('.mt-v').innerText()}`);
-check((await B.locator('.mt-row').first().locator('.mt-v').innerText()) !== bv0, 'the meter updates by itself (member)', `${bv0} → ${await B.locator('.mt-row').first().locator('.mt-v').innerText()}`);
-
-// Segments and modes
-await H.locator('.mt-tabs').getByRole('button', { name: '15m' }).click();
-check(/15m/.test(await H.locator('.mt-foot').innerText()), 'the 15m segment', await H.locator('.mt-foot').innerText());
-await H.locator('.mt-tabs').getByRole('button', { name: 'Today' }).click();
-check(await until(async () => /Alicat/.test(await rows.nth(0).innerText())), 'Today still ranks (finished sessions plus this one)', await txt());
-await H.locator('.mt-tabs').getByRole('button', { name: 'Session' }).click();
-await H.locator('.mt-mode').selectOption('ttl');
-check(/Soonest first/.test(await H.locator('.mt-foot').innerText()) && /Lv 72/.test(await txt()) && /\d+%/.test(await txt()), 'Time to level mode (with % into the level)', await txt());
-check(!(await H.locator('.mt-tabs').count()), 'Time to level needs no segment');
-await H.locator('.mt-mode').selectOption('deaths');
-check(/0 ✕/.test(await txt()), 'Deaths mode', await txt());
+// It refreshes by itself: the bar keeps growing with no clicks.
+const p0 = await ar.locator('.lvbar__pct').innerText();
+await H.waitForTimeout(9000);
+check((await ar.locator('.lvbar__pct').innerText()) !== p0, 'rows update by themselves', `${p0} → ${await ar.locator('.lvbar__pct').innerText()}`);
+// Optional sort
 await H.locator('.mt-mode').selectOption('rate');
-
+check(/Alicat/.test(await rows.nth(0).innerText()) && /Bobcat/.test(await rows.nth(1).innerText()) && /Mayahost/.test(await rows.nth(2).innerText()), 'Sort: EXP/hr ranks the fastest first', await txt());
+await H.locator('.mt-mode').selectOption('joined');
 // Copy for chat
 await H.getByRole('button', { name: '⧉ Copy' }).click();
 const line = await H.locator('.mt-chat').innerText();
-check(/^\[Maya's House\] Bishop leech EXP\/hr: 1\. Alicat \d+k 2\. Bobcat \d+k$/.test(line), 'Copy for chat makes one ranked line', line);
+check(/^\[Maya's House\] Bishop leech EXP\/hr: 1\. Alicat \d+k 2\. Bobcat \d+k$/.test(line), 'Copy for chat makes one line ranked by EXP/hr, whatever the sort', line);
 check(line.length <= 100, 'short enough for one chat line', String(line.length));
 check(!(await H.getByRole('radio', { name: 'Just me' }).count()), '"Just me" isn’t offered when you aren’t sharing EXP');
 await H.screenshot({ path: '/tmp/shots/m2-copy.png' });
@@ -148,26 +139,27 @@ check(await until(async () => /Copied\. In game: Enter, Ctrl\+V, Enter/.test(awa
 check((await H.evaluate(() => navigator.clipboard.readText())) === line, 'and the line is on the clipboard');
 
 // A player's card
-await rows.nth(1).locator('.mt-nm').click();
+await ar.locator('.lr__nm').click();
 check(await until(async () => (await H.locator('.mt-card .xgraph').count()) === 1, 6000), 'tapping a name shows their card with their per-minute graph');
-check(/this session/.test(await H.locator('.mt-card').innerText()), 'and their session numbers', await H.locator('.mt-card').innerText());
+check(/this session/.test(await H.locator('.mt-card').innerText()) && /no deaths/.test(await H.locator('.mt-card').innerText()), 'and their session numbers and deaths', await H.locator('.mt-card').innerText());
 await H.screenshot({ path: '/tmp/shots/m3-card.png' });
-await rows.nth(1).locator('.mt-nm').click();
+await ar.locator('.lr__nm').click();
 
 // The host's menu is still there
-await rows.filter({ hasText: 'Bobcat' }).getByRole('button', { name: 'More for Bobcat' }).click();
+await H.getByRole('button', { name: 'More for Bobcat' }).click();
 check(await H.getByRole('button', { name: 'Make host' }).isVisible(), 'the host still has ⋯ for each person');
 await H.getByRole('button', { name: 'More for Bobcat' }).click();
 
-// Collapsed: ranked like the meter
+// Collapsed: each row fills to their level %, this session brighter
 await H.getByRole('button', { name: 'Collapse overlay' }).click();
 await H.locator('.mt-mini').first().waitFor({ timeout: 5000 }).catch(() => {});
-check(/Alicat/.test(await H.locator('.mt-mini').first().innerText()) && /Session ▾/.test(await H.locator('.mg__h').innerText()), 'collapsed rows rank like the meter, segment one tap away', await H.locator('.mg').innerText().catch(() => ''));
+const am = H.locator('.mt-mini', { hasText: 'Alicat' });
+check(await am.locator('.mg__fill').count() === 2 && /\d\.\d%/.test(await am.innerText()) && /Lv 73 in/.test(await am.getAttribute('title') ?? ''), 'collapsed rows fill to their level %, with time to level in the tooltip', (await am.innerText().catch(() => '')) + ' ' + (await am.getAttribute('title').catch(() => '')));
 await H.screenshot({ path: '/tmp/shots/m4-collapsed.png' });
 await H.getByRole('button', { name: 'Expand overlay' }).click();
 
 // Members see the meter too, and past sessions are kept
-check(await until(async () => /1\s*Alicat/.test(await B.locator('.mt-row').first().innerText())), 'members see the same meter', await B.locator('.mt').innerText().catch(() => ''));
+check(await until(async () => /Bobcat \(you\)/.test(await B.locator('.lr').first().innerText()) && (await B.locator('.lr .lvbar').count()) === 2), 'members see everyone’s bars too, themselves first', await B.locator('.mt').innerText().catch(() => ''));
 await A.getByRole('button', { name: '⧉ Copy' }).click();
 await A.getByRole('radio', { name: 'Just me' }).check();
 check(/^Alicat: \d+k\/hr · Lv 73 in .* · \+[\d.]+k this session$/.test(await A.locator('.mt-chat').innerText()), '"Just me" is a one-line brag about you', await A.locator('.mt-chat').innerText());
@@ -179,9 +171,5 @@ await A.getByRole('button', { name: 'Past sessions' }).click();
 check(await until(async () => (await A.locator('.xp-past__li').count()) === 1, 6000), 'a finished session shows in Past sessions', await A.locator('.xp-past').innerText().catch(() => ''));
 check(/Today[\s\S]*Bishop leech[\s\S]*\+[\d.]+k/.test(await A.locator('.xp-past__li').first().innerText()), 'with when, where and how much', await A.locator('.xp-past__li').first().innerText().catch(() => ''));
 await A.screenshot({ path: '/tmp/shots/m5-past.png' });
-await H.locator('.mt-tabs').getByRole('button', { name: 'Today' }).click();
-await H.waitForTimeout(1500);
-check(/Alicat/.test(await txt()), 'Today adds the finished session', await txt());
-
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

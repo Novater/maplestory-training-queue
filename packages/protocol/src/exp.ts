@@ -425,6 +425,8 @@ export interface SessionStats {
   g15: number; r15: number | null;
   /** Deaths this session and the EXP % they cost; deaths in the last 15 minutes. */
   d: number; dl: number; d15: number;
+  /** Where the session started: level and % into it (hundredths), for the brighter part of the bar. */
+  fromLv: number; fromPct: number;
 }
 
 /** The meter's numbers for a session (shared with the party). */
@@ -440,6 +442,7 @@ export function sessionStats(t: ExpTrack, now: number): SessionStats | null {
     g: Math.round(t.g), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null, gainedPct: gainedPct(t), since: t.first.at,
     g15, r15: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
     d: t.deaths ?? 0, dl: t.lostPct ?? 0, d15: marks.filter(([i, k]) => k === 'd' && i >= bars.length - 15).length,
+    fromLv: t.first.lv, fromPct: shownPct(t.first.exp, t.first.lv),
   };
 }
 

@@ -382,6 +382,8 @@ describe('the steady rate and "now"', () => {
     expect(st.d).toBe(1);
     expect(st.d15).toBe(1);
     expect(st.dl).toBeCloseTo(5, 0);
+    expect(st.fromLv).toBe(72);
+    expect(st.fromPct).toBe(Math.floor((t.first!.exp * 10000) / T));
     expect(expView(t, 21 * 60_000, false, true)!.graph!.bars.length).toBe(21);
     expect(expView(t, 21 * 60_000, false)!.graph).toBeUndefined();
     expect(expView(t, 21 * 60_000, false)!.ses!.g).toBe(st.g);
