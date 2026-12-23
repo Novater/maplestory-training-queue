@@ -10,7 +10,7 @@ import { awaitReport, expDone, expNote, expRows, me, rowOf, serverNow, shown, to
 import { LiveParse, MapSelect, ParseNum, mapName, useParseState } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
-import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp, setTrainAt, trainAt } from '../lib/expShare';
+import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp, expEnded, newSession, setTrainAt, trainAt } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
 import { copyText, playerLink, reportLink } from '../lib/copy';
 
@@ -320,6 +320,15 @@ export function MyExp({ eid }: { eid: string }) {
   // Each level the server confirms teaches the reader those level digits.
   useEffect(() => { if (r && st !== 'off') learnLevel(r.lv); }, [r?.lv, st]);
   if (!canShareScreen()) return null;
+  // After End: the window is still shared, ready for the next session.
+  if (expEnded.value && st !== 'off' && st !== 'denied' && st !== 'closed') return (
+    <div class="xp-card xp-ended">
+      <b>Session saved</b>
+      <p class="small">Your game window is still shared, so the next session starts right away.</p>
+      <span class="xm__at xm__at--ask"><span class="xm__atl">Map</span><MapSelect class="xm__atsel" label="Where are you training?" none="Not sure yet (pick it later)" value={trainAt.value} onChange={setTrainAt} /></span>
+      <span class="brow"><button class="b b--acc" type="button" onClick={newSession}>Start a new session</button><button class="b b--out" type="button" onClick={stopExpShare}>Stop sharing</button></span>
+    </div>
+  );
   if (st === 'off' || st === 'denied') {
     if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>{solo ? 'Track my EXP' : 'Share my EXP with the party'}</button>;
     return (
@@ -377,9 +386,7 @@ export function MyExp({ eid }: { eid: string }) {
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>
         <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{!r.held && expShare.value === 'on' && <Beat />}{r.held ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}{!r.held && <LiveParse rate={r.rate} map={whereNow()} lv={r.lv} />}</span>
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
-            {r.held
-              ? <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>
-              : <button class="xctl" type="button" title="Pause for a town run or a break: your average isn’t dragged down" onClick={pauseExp}>❚❚ Pause</button>}
+            {r.held && <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>}
             <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => { setConfirmEnd(false); setConfirmReset(!confirmReset); }}>↺</button>
             <button class={`xctl${confirmEnd ? ' xctl--on' : ''}`} type="button" title="End this session: save it and get its report" onClick={() => { setConfirmReset(false); setConfirmEnd(!confirmEnd); }}>■ End</button>
           </span></span>
@@ -389,7 +396,7 @@ export function MyExp({ eid }: { eid: string }) {
         {r.me && <SessionLine r={r} />}
         {r.me && <ParseLine r={r} />}
         <TrainingAt />
-        {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span>{r.quiet >= 5 && <button class="linkish" type="button" onClick={pauseExp}>Pause?</button>}</span> : null}
+        {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
         <span class="xm__foot">{r.held ? <span>{`Lv ${r.lv + 1} in — (paused)`}</span> : r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide session ▴' : 'Your session ▾'}</button></span>
       </div>
@@ -631,9 +638,7 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
         <span class="lvb">{`Lv ${r.lv}`}</span>
         <b title="EXP/hr over about the last 3 minutes (recent kills count most)">{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}</b>{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
         {r.quiet ? <span class="xp__quiet">{`no EXP ${r.quiet}m`}</span> : m ? <span class="mini-xp__s">{`+${fmtExp(m.g)} this session`}</span> : null}
-        {r.me && (r.held
-          ? <button class="xctl xctl--on mini-xp__q" type="button" title="Resume" aria-label="Resume" onClick={resumeExp}>▶</button>
-          : <button class="xctl mini-xp__q" type="button" title="Pause for a town run or a break" aria-label="Pause" onClick={pauseExp}>❚❚</button>)}
+        {r.me && r.held && <button class="xctl xctl--on mini-xp__q" type="button" title="Resume" aria-label="Resume" onClick={resumeExp}>▶</button>}
       </div>
       <div class="mini-xp__row">
         <StatTiles r={r} small />

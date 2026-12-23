@@ -78,7 +78,7 @@ await P.evaluate(({ FONT, LVF, png, STEP }) => {
   };
   img.onload = () => { draw(); setInterval(() => { if (!w.__freeze) w.__exp += STEP; draw(); }, 2000); setInterval(draw, 250); };
   img.src = `data:image/png;base64,${png}`;
-  navigator.mediaDevices.getDisplayMedia = async () => { const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
+  navigator.mediaDevices.getDisplayMedia = async () => { w.__picks = (w.__picks ?? 0) + 1; const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
 }, { FONT: font, LVF: lvFont, png, STEP: step });
 }
 const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 500)); } return false; };
@@ -140,9 +140,15 @@ await tab.locator('.rp__h1').waitFor({ timeout: 8000 });
 check(/Alicat’s session/.test(await tab.locator('.rp__h1').innerText()), 'showing this session');
 check(!(await A.locator('.xp-summary').count()), 'no overview card in the overlay first');
 check(!(await A.locator('.xp-mine').count()), 'and tracking stopped');
+check(await A.locator('.xp-ended').isVisible() && /still shared/.test(await A.locator('.xp-ended').innerText()), 'the game window stays shared after End', await A.locator('.ov').innerText().catch(() => ''));
 await tab.getByRole('button', { name: 'Copy link' }).click();
 check(await until(async () => /\/s\//.test(await tab.evaluate(() => navigator.clipboard.readText())), 3000), 'Copy link on the report copies it');
 await A.screenshot({ path: '/tmp/shots/solo-end.png' });
+const picks = await A.evaluate(() => window.__picks);
+await A.getByRole('button', { name: 'Start a new session' }).click();
+check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 15000), 'Start a new session tracks again at once', await A.locator('.ov').innerText().catch(() => ''));
+check((await A.evaluate(() => window.__picks)) === picks, 'without picking the window again');
+check(/just started/.test(await A.locator('.xm__sess').innerText().catch(() => 'just started')), 'as a new session');
 const link = { getAttribute: async () => tab.url() };
 // Anyone can open it, signed in or not.
 const R = await (await b.newContext({ viewport: { width: 1200, height: 900 } })).newPage();

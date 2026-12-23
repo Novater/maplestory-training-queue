@@ -156,17 +156,9 @@ await A.locator('.xp-mine .xbars__tip').waitFor({ timeout: 3000 }).catch(() => {
 check(/EXP in those 30 s/.test(await A.locator('.xp-mine .xbars__tip').innerText().catch(() => '')) && /\d:\d\d:\d\d/.test(await A.locator('.xp-mine .xbars__tip').innerText().catch(() => '')), 'hovering a bar shows those 30 seconds', await A.locator('.xp-mine .xbars__tip').innerText().catch(() => 'no tip'));
 await A.screenshot({ path: '/tmp/shots/x3d-bars.png' });
 await A.mouse.move(5, 5);
-// This session's total, Pause and Reset.
+// This session's total, and Reset.
 check(/This session/i.test(await A.locator('.xm__sess').innerText().catch(() => '')) && /\+[\d.]+[kM]? EXP/.test(await A.locator('.xm__sess').innerText()), 'your card shows the EXP earned this session', await A.locator('.xm__sess').innerText().catch(() => ''));
-await A.locator('.xm__ctl').getByRole('button', { name: /Pause/ }).click();
-await A.locator('.xp-paused').waitFor({ timeout: 6000 }).catch(() => {});
-check(/Paused/.test(await A.locator('.xp-paused').innerText().catch(() => '')) && /paused/.test(await A.locator('.xm__rate').innerText()), 'Pause stops your card and says so', await A.locator('.xp-mine').innerText().catch(() => ''));
-await row.locator('.xst--pa').waitFor({ timeout: 6000 }).catch(() => {});
-check(await row.locator('.xst--pa').isVisible().catch(() => false), 'the leader sees a Paused chip on your row', await row.innerText());
-await A.screenshot({ path: '/tmp/shots/x3b-paused.png' });
-await A.locator('.xm__ctl').getByRole('button', { name: /Resume/ }).click();
-await row.locator('.xst--pa').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
-check(!(await row.locator('.xst--pa').count()) && !(await A.locator('.xp-paused').count()), 'Resume carries on', await row.innerText());
+check(!(await A.locator('.xm__ctl').getByRole('button', { name: /Pause/ }).count()), 'there’s no Pause button (taken out)');
 await A.locator('.xm__ctl').getByRole('button', { name: /Reset/ }).click();
 check(await A.getByRole('alertdialog', { name: 'Start a new session?' }).isVisible(), 'Reset asks first');
 await A.getByRole('button', { name: 'Start new' }).click();
@@ -191,7 +183,7 @@ check(await A.locator('.r', { hasText: 'Leaddo' }).locator('.ovdot--dot').count(
 await A.getByRole('button', { name: 'Collapse overlay' }).click();
 await A.waitForTimeout(800);
 check(/\/hr|measuring|paused/.test(await A.locator('.mini-xp').innerText().catch(() => '')), 'the collapsed bar keeps your EXP/hr', await A.locator('.ov').innerText());
-check(await A.locator('.mini-xp').getByRole('button', { name: 'Pause' }).isVisible().catch(() => false), 'and a Pause button');
+check(!(await A.locator('.mini-xp').getByRole('button', { name: 'Pause' }).count()), 'and no Pause button');
 // The leader, collapsed, sees each person's EXP bar filling their row (option B).
 await L.getByRole('button', { name: 'Collapse overlay' }).click();
 await L.locator('.mg__r--bar', { hasText: 'TofuDew' }).waitFor({ timeout: 6000 }).catch(() => {});

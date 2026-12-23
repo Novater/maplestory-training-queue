@@ -76,7 +76,6 @@ const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true
 /** Paused by the player: the game window stays shared, but nothing is read or sent. */
 export const expPaused = signal(false);
 /** Pause for a town run or a break: the session waits, and the average isn't dragged down. */
-export function pauseExp() { expPaused.value = true; send({ hold: true }); }
 export function resumeExp() { expPaused.value = false; lastSent = ''; send({ resume: true }); readOnce(); }
 /** A new session from now (the old one comes back as a one-line recap). */
 export function resetExp() { expPaused.value = false; lastSent = ''; send({ reset: true }); readOnce(); }
@@ -139,14 +138,23 @@ export async function reshareExp() {
 
 /** Stop sharing (the party row says "not sharing"). */
 /** End session: the server saves it and sends the summary with its report link; reading stops. */
+/** Ended with End: the game window stays shared (nothing is read) so a new session starts in one click. */
+export const expEnded = signal(false);
 export function endExp() {
-  stopReading();
-  expPaused.value = false;
   send({ end: true });
-  expShare.value = 'off';
+  expPaused.value = true; // stops reading and sending
+  expEnded.value = true;
+}
+/** A new session on the window that's still shared. */
+export function newSession() {
+  expEnded.value = false;
+  expPaused.value = false;
+  lastSent = '';
+  readOnce();
 }
 
 export function stopExpShare() {
+  expEnded.value = false;
   stopReading();
   expPaused.value = false;
   send({ off: true });
@@ -155,6 +163,7 @@ export function stopExpShare() {
 
 /** Left the party: stop quietly (the server already ended the session). */
 export function endExpShare() {
+  expEnded.value = false;
   stopReading();
   expPaused.value = false;
   expShare.value = 'off';
