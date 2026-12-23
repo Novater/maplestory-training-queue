@@ -166,6 +166,11 @@ export interface ExpTrack {
   slMs?: number;
   /** Deaths and level-ups in the last hour, for marks on the graph. */
   marks?: Array<{ at: number; k: 'd' | 'l' }>;
+  /** The whole session for its report: EXP earned each minute since it began (null: no readings
+   *  that minute, e.g. paused), deaths and level-ups by minute, and where you were (room name, or ''). */
+  mn?: Array<number | null>;
+  sm?: Array<[number, 'd' | 'l']>;
+  pl?: Array<[number, string]>;
   /** Deaths this session, and the EXP % they cost. */
   deaths?: number;
   lostPct?: number;
@@ -204,7 +209,12 @@ function rollSlots(t: ExpTrack, now: number) {
   }
   if (t.marks) t.marks = t.marks.filter((m) => now - m.at < 61 * MIN_MS);
 }
-const mark = (t: ExpTrack, at: number, k: 'd' | 'l') => (t.marks ??= []).push({ at, k });
+const mark = (t: ExpTrack, at: number, k: 'd' | 'l') => {
+  (t.marks ??= []).push({ at, k });
+  if (t.first) (t.sm ??= []).push([Math.floor((at - t.first.at) / MIN_MS), k]);
+};
+/** Up to 24 hours of minutes per session. */
+const SESSION_MIN = 24 * 60;
 
 /** Paused this long, the session is over: resuming starts a new one (with the recap). */
 export const EXP_HOLD_MAX_MS = 2 * 3_600_000;
@@ -368,6 +378,25 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
   t.sparkAt = r.at;
   t.sl = []; t.slAt = r.at; t.slG = 0; t.slSeen = true; t.slMs = SLOT_MS; t.marks = [];
   t.deaths = 0; t.lostPct = 0;
+  t.mn = [0]; t.sm = []; t.pl = t.pl?.length ? [[0, t.pl[t.pl.length - 1][1]]] : [];
+}
+
+/** Where the session is from now on (a room's name, or '' on your own), for the report. */
+export function expPlace(t: ExpTrack, now: number, place: string) {
+  const pl = (t.pl ??= []);
+  if (pl[pl.length - 1]?.[1] === place) return;
+  const i = t.first ? Math.max(0, Math.floor((now - t.first.at) / MIN_MS)) : 0;
+  // Nothing said yet: until now it was on your own.
+  if (!pl.length && i > 0) pl.push([0, '']);
+  // A stop shorter than a minute is folded into the next one (and back to the same place, it's one stop).
+  if (pl.length && pl[pl.length - 1][0] === i) { pl.pop(); if (pl[pl.length - 1]?.[1] === place) return; pl.push([i, place]); }
+  else pl.push([i, place]);
+}
+
+/** A finished session as its report keeps it. */
+export interface ExpRecord { mn: Array<number | null>; sm: Array<[number, 'd' | 'l']>; pl: Array<[number, string]> }
+export function expRecord(t: ExpTrack): ExpRecord {
+  return { mn: t.mn ?? [], sm: t.sm ?? [], pl: t.pl ?? [] };
 }
 
 function push(t: ExpTrack, now: number, gained: number) {
@@ -377,6 +406,14 @@ function push(t: ExpTrack, now: number, gained: number) {
   if (prev !== undefined && now > prev) t.act = (t.act ?? 0) + Math.min(now - prev, EXP_PAUSE_MS);
   t.g += gained;
   t.slG = (t.slG ?? 0) + gained;
+  if (t.first) {
+    const i = Math.floor((now - t.first.at) / MIN_MS);
+    if (i >= 0 && i < SESSION_MIN) {
+      const mn = (t.mn ??= []);
+      while (mn.length <= i) mn.push(null);
+      mn[i] = (mn[i] ?? 0) + gained;
+    }
+  }
   t.hist.push({ at: now, g: t.g });
   while (t.hist.length > 2 && t.hist[1].at < now - HIST_KEEP_MS) t.hist.shift();
   const r10 = windowRate(t, now, EXP_WINDOW_MS);
@@ -482,7 +519,7 @@ export interface ExpView {
   graph?: GraphData;
   /** The owner's own extras. */
   me?: { /** EXP earned this session (deaths not taken off). */ g: number; gainedPct: number; since: number; best: number | null;
-    /** The per-minute and 15-second graph (see GraphData). */ bars: Array<number | null>; bars15: Array<number | null>; marks15: Array<[number, 'd' | 'l']>;
+    /** The per-minute and 15-second graph (see GraphData). */ bars: Array<number | null>; bars15: Array<number | null>; marks15: Array<[number, 'd' | 'l']>; /** EXP so far in the running slot. */ cur?: number | null;
     /** When the last bar ended (server time). */ barEnd: number;
     /** Deaths (d) and level-ups (l): [bar index, kind]. */ marks: Array<[number, 'd' | 'l']>; /** EXP/hr over the whole session (null in the first 2 minutes). */ avg?: number | null };
 }
@@ -533,7 +570,7 @@ function gainedPct(t: ExpTrack): number {
 }
 
 /** The "Nice session" card when someone finishes. */
-export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null; /** Time actually sharing, and deaths. */ act?: number; deaths?: number; since?: number }
+export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null; /** Time actually sharing, and deaths. */ act?: number; deaths?: number; since?: number; /** Its report's link id (party.quest/s/…), once saved. */ id?: string }
 /** The graph's data: finished 30-second slots (the last 15 minutes) and whole minutes (the last hour), as EXP/hr. */
 export interface GraphData {
   /** EXP/hr each minute, oldest first (up to 60); null: paused or away the whole minute. */ bars: Array<number | null>;

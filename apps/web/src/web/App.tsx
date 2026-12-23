@@ -13,6 +13,7 @@ import { updateReady } from '../lib/version';
 import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
 import { Guide, guideOpen, initGuide } from './Guide';
 import { GuidePage } from './GuidePage';
+import { ReportPage } from './Report';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 
 // On a phone, the lobby and home open the overlay's view (it's made for a small screen),
@@ -31,6 +32,9 @@ export function App() {
   useEffect(() => { if (m && path.value.startsWith('/join/')) { history.replaceState(null, '', '/'); path.value = '/'; } }, [m, path.value]);
   if (m === undefined) return <div class="empty">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</div>;
   if (path.value === '/guide' || path.value.startsWith('/guide/')) return <>{m && <TopBar />}<GuidePage /><Snack /></>;
+  // A session's report is open to anyone with the link.
+  const rep = path.value.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/)?.[1];
+  if (rep) return <><TopBar /><ReportPage id={rep} /><Snack /></>;
   const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
   const expired = new URLSearchParams(location.search).get('link') === 'expired';
   if (landing.value) return <><OpenOverlayLanding /><Snack /></>;

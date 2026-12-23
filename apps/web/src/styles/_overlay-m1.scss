@@ -211,7 +211,7 @@ body.pip .ov__foot { border-radius: 0; }
 .xp-card { background: #fff; border: 1px solid #b5c2d3; border-radius: 3px; }
 .xp-stats div { background: $cell; border-color: $cell-line; border-radius: 2px; }
 .xp-mine { background: $cell; border: 1px solid $cell-line; border-radius: 2px; padding: 0 6px; height: 26px; color: $ink; }
-.xp-mine .lvb { background: $pk; }
+.xp-mine .lvb { background: $pk; white-space: nowrap; flex: none; }
 .xp-found { background: #f6f9d8; border-color: #c9d36a; }
 .xp-spark { color: #6d7a1a; }
 
@@ -594,6 +594,11 @@ $room-lo: #6b42a6;
 .xp-past__li:first-child { border-top: 0; }
 .xp-past__pl { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: $ink2; }
 .xp-past__r { margin-left: auto; color: $ink2; font-variant-numeric: tabular-nums; }
+a.xp-past__li { color: inherit; text-decoration: none; }
+a.xp-past__li[href]:hover { background: #faf6ec; }
+.xp-past__go { color: $ink2; font-size: 10px; }
+.xp-summary__acts { flex-wrap: wrap; }
+.xp-summary__acts a.b { text-decoration: none; display: inline-flex; align-items: center; }
 .mg__seg { margin-left: auto; font-size: 10px; }
 
 .host-fold { display: flex; align-items: center; gap: 5px; width: 100%; margin: 0 0 4px; padding: 1px 6px; border: 0; border-bottom: 1px solid #d6dbe3; background: none; color: $ink2; font: 600 10.5px/16px Inter, sans-serif; text-align: left; cursor: pointer; white-space: nowrap; }

@@ -33,6 +33,8 @@ import {
   roomPresence,
   expFreshTrack,
   expResume,
+  expPlace,
+  expRecord,
   guildSeatCounts,
   projectFor,
   summary,
@@ -45,6 +47,7 @@ import type { Env, Viewer } from './env';
 import { randomId } from './env';
 import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, discordLinksAll, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
 import { logErr } from './log';
+import { saveSession } from './sessions';
 
 /** A Discord DM or post the bot may edit later. */
 interface Sent { ch: string; msg: string }
@@ -431,6 +434,8 @@ export class QueueObject extends DurableObject<Env> {
     const e = entryOfUser(s, att.userId);
     if (!e || e.state !== 'party' || s.status === 'closed') return;
     if (msg.off) { this.expEnd(e.id, false); return; }
+    // End session: saved, and the player gets the summary with its report link.
+    if (msg.end) { this.expEnd(e.id, true, att.userId); return; }
     // Pause, resume, new session (the player's own buttons).
     if (msg.hold || msg.resume || msg.reset) {
       const t0 = this.exp.get(e.id);
@@ -455,6 +460,7 @@ export class QueueObject extends DurableObject<Env> {
     this.expLast.set(ws, now);
     let t = this.exp.get(e.id);
     if (!t) { t = newTrack(now); this.exp.set(e.id, t); }
+    if (!t.pl?.length && t.first) this.expHere(t, now);
     // Readings while paused (the overlay was reloaded, or shared again): that's a resume.
     if (t.held && msg.r) {
       if (now - t.held > EXP_HOLD_MAX_MS) { this.expRestart(e.id, att.userId, now); t = this.exp.get(e.id)!; }
@@ -521,24 +527,23 @@ export class QueueObject extends DurableObject<Env> {
 
   /** Someone left the party or stopped sharing: their summary, then the row goes. */
   /** Keep a finished session (a minute or more) for "past sessions" and "Today"; 30 days. */
-  private expKeep(id: string, sum: ExpSummary | null) {
-    const uid = this.state?.entries[id]?.userId;
-    if (!sum || !uid || !this.state) return;
+  private expKeep(id: string, sum: ExpSummary | null, t?: ExpTrack) {
+    const e = this.state?.entries[id];
+    if (!sum || !e?.userId || !this.state) return;
     const st = this.state.settings;
-    const place = st.mapName || st.room?.name || '';
-    const now = Date.now();
-    this.ctx.waitUntil(this.env.DB.batch([
-      this.env.DB.prepare('INSERT INTO exp_sessions (user_id, started_at, ended_at, act_ms, g, gained_pct, lv_from, lv_to, deaths, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(uid, sum.since ?? now - sum.ms, now, sum.act ?? sum.ms, sum.g ?? 0, sum.gainedPct, sum.fromLv, sum.toLv, sum.deaths ?? 0, place),
-      this.env.DB.prepare('DELETE FROM exp_sessions WHERE user_id = ? AND ended_at < ?').bind(uid, now - 30 * 86_400_000),
-    ]).then(() => undefined, logErr('exp session save')));
+    sum.id = saveSession(this.env, (p) => this.ctx.waitUntil(p), { uid: e.userId, ign: e.ign ?? null, sum, rec: t ? expRecord(t) : { mn: [], sm: [], pl: [] }, place: st.room?.name || st.mapName || '' });
+  }
+  /** Where this room is, for the session's report. */
+  private expHere(t: ExpTrack, now: number) {
+    const st = this.state?.settings;
+    if (st) expPlace(t, now, st.room?.name || st.mapName || '');
   }
 
   private expEnd(id: string, finished: boolean, userId?: string | null) {
     const t = this.exp.get(id);
     if (!t) return;
     const all = expSummary(t, Date.now());
-    this.expKeep(id, all);
+    this.expKeep(id, all, t);
     const sum = finished ? all : null;
     this.exp.delete(id);
     this.expSave(id);
@@ -557,6 +562,7 @@ export class QueueObject extends DurableObject<Env> {
       const r = await this.env.INBOX.get(this.env.INBOX.idFromName(userId)).fetch('https://inbox/exp/take', { method: 'POST' });
       const { track } = (await r.json()) as { track: ExpTrack | null };
       if (!track || this.exp.has(id)) return;
+      this.expHere(track, Date.now());
       this.exp.set(id, track);
       this.expSave(id);
       this.expMark(id);
@@ -579,8 +585,10 @@ export class QueueObject extends DurableObject<Env> {
   private expRestart(id: string, userId: string, now: number) {
     const t = this.exp.get(id);
     const sum = t ? expSummary(t, now) : null;
-    this.expKeep(id, sum);
-    this.exp.set(id, expFreshTrack(t, now));
+    this.expKeep(id, sum, t);
+    const nt = expFreshTrack(t, now);
+    this.expHere(nt, now);
+    this.exp.set(id, nt);
     this.expSave(id);
     // The fresh numbers go out before the recap, so the card never shows the old session under it.
     this.expMark(id);

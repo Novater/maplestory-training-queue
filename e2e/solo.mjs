@@ -124,6 +124,33 @@ check(after >= inRoom, 'with the same session, still counting', `${inRoom}k → 
 check(await until(async () => !(await H.locator('.lr', { hasText: 'Alicat' }).count()), 10000), 'and the room no longer shows you');
 await A.screenshot({ path: '/tmp/shots/solo-home.png' });
 
+// 4. End session: saved with a report anyone can open from its link.
+await A.getByRole('button', { name: /End$/ }).click();
+check(await A.getByText('End this session?').isVisible(), 'End asks first');
+await A.getByRole('button', { name: 'End and see report' }).click();
+const sum = A.locator('.xp-summary');
+check(await until(async () => /Nice session, Alicat/.test(await sum.innerText()), 8000), 'the summary shows', await A.locator('.ov').innerText().catch(() => ''));
+const link = A.getByRole('link', { name: 'Open report' });
+check(await until(async () => /\/s\/[a-z0-9]{10}$/.test(await link.getAttribute('href')), 4000), 'with a link to its report', await link.getAttribute('href').catch(() => ''));
+check(!(await A.locator('.xp-mine').count()), 'and tracking stopped');
+await A.getByRole('button', { name: 'Copy link' }).click();
+check(await until(async () => /\/s\//.test(await A.evaluate(() => navigator.clipboard.readText())), 3000), 'Copy link copies it');
+await A.screenshot({ path: '/tmp/shots/solo-end.png' });
+// Anyone can open it, signed in or not.
+const R = await (await b.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
+await R.goto(await link.getAttribute('href'));
+await R.locator('.rp__h1').waitFor({ timeout: 8000 });
+const rt = await R.locator('.rp').innerText();
+check(/Alicat’s session/.test(rt), 'the report opens for someone signed out', rt.slice(0, 200));
+check(/Alicat’s session/.test(rt) && !/On your own[\s\S]*On your own/.test(rt), 'where the session was: a room visit under a minute folds into one stretch', rt);
+check(/EXP gained\s*\+[\d.]+k/.test(rt) && /Average/.test(rt), 'with the totals', rt);
+check(await R.locator('.rp__bar').count() >= 1, 'and the minute-by-minute graph', String(await R.locator('.rp__bar').count()));
+await R.screenshot({ path: '/tmp/shots/report.png', fullPage: true });
+await R.goto(BASE + '/s/nothinghere1');
+check(await until(async () => /Report not found/.test(await R.locator('body').innerText()), 6000), 'a wrong link says so');
+// Past sessions link to their reports.
+await A.getByRole('button', { name: 'Close' }).first().click().catch(() => {});
+
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

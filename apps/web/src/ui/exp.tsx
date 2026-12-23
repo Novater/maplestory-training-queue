@@ -9,8 +9,9 @@ import type { ExpView } from '@tq/protocol';
 import { expDone, expNote, expRows, rowOf, serverNow, toast } from '../lib/store';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
-import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
+import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
+import { copyText, reportLink } from '../lib/copy';
 const plusExp = (x: number) => `+${fmtExp(x)} EXP`;
 
 export function fmtExp(n: number): string {
@@ -301,6 +302,7 @@ export function MyExp({ eid }: { eid: string }) {
   const [found, setFound] = useState(false);
   const wasOn = useRef(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   // Paused on the server (e.g. before a reload): stay paused here too until they resume.
   useEffect(() => { if (r?.held && !expPaused.value) expPaused.value = true; }, [!!r?.held]);
   // The first checked reading back from the server: "Found your EXP bar" for a few seconds.
@@ -356,13 +358,21 @@ export function MyExp({ eid }: { eid: string }) {
           <span class="brow"><button class="b b--err" type="button" onClick={() => { setConfirmReset(false); resetExp(); }}>Start new</button><button class="b b--out" type="button" onClick={() => setConfirmReset(false)}>Cancel</button></span>
         </div>
       )}
+      {confirmEnd && (
+        <div class="xp-confirm" role="alertdialog" aria-label="End this session?">
+          <b>End this session?</b>
+          <span>{`It’s saved with a report you can open and share (${r.me ? `+${fmtExp(r.me.g)}` : 'so far'}${r.me && sessionMin(r) ? ` in ${fmtMin(sessionMin(r))}` : ''}). Tracking stops until you start again.`}</span>
+          <span class="brow"><button class="b b--acc" type="button" onClick={() => { setConfirmEnd(false); endExp(); }}>End and see report</button><button class="b b--out" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button></span>
+        </div>
+      )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>
         <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{!r.held && expShare.value === 'on' && <Beat />}{r.held ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}</span>
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held
               ? <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>
               : <button class="xctl" type="button" title="Pause for a town run or a break: your average isn’t dragged down" onClick={pauseExp}>❚❚ Pause</button>}
-            <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Start a new session" onClick={() => setConfirmReset(!confirmReset)}>↺ Reset</button>
+            <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => { setConfirmEnd(false); setConfirmReset(!confirmReset); }}>↺</button>
+            <button class={`xctl${confirmEnd ? ' xctl--on' : ''}`} type="button" title="End this session: save it and get its report" onClick={() => { setConfirmReset(false); setConfirmEnd(!confirmEnd); }}>■ End</button>
           </span></span>
         <Gains g={r.me?.g} fmt={fmtExp} />
         <StatTiles r={r} />
@@ -401,8 +411,8 @@ function ResetRecap() {
   );
 }
 
-interface PastSession { startedAt: number; endedAt: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; deaths: number; place: string }
-/** Your finished sessions (kept 30 days), newest first; fetched when opened. */
+interface PastSession { startedAt: number; endedAt: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; deaths: number; place: string; id?: string | null }
+/** Your finished sessions, newest first; each opens its report, newest first; fetched when opened. */
 function PastSessions() {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<PastSession[] | null>(null);
@@ -416,13 +426,13 @@ function PastSessions() {
   return (
     <div class="xp-past">
       <button class="linkish" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide past sessions' : 'Past sessions'}</button>
-      {open && (list === null ? <span class="small muted">Loading…</span> : !list.length ? <span class="small muted">No finished sessions yet. They’re kept for 30 days.</span> : (
+      {open && (list === null ? <span class="small muted">Loading…</span> : !list.length ? <span class="small muted">No finished sessions yet. They’re kept for a year, each with its own report.</span> : (
         <div class="xp-past__list">
           {list.slice(0, 12).map((x) => (
-            <div class="xp-past__li" key={x.endedAt}>
+            <a class="xp-past__li" key={x.endedAt} href={x.id ? reportLink(x.id) : undefined} target="_blank" rel="noopener">
               <b>{day(x.startedAt)}</b><span class="xp-past__pl">{x.place}</span>
-              <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(x.act / 60_000)))} · +${fmtExp(x.g)}${x.act >= 60_000 ? ` · ${fmtExp(Math.round((x.g / x.act) * 3_600_000))}/hr` : ''}`}</span>
-            </div>
+              <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(x.act / 60_000)))} · +${fmtExp(x.g)}${x.act >= 60_000 ? ` · ${fmtExp(Math.round((x.g / x.act) * 3_600_000))}/hr` : ''}`}</span>{x.id && <span class="xp-past__go" aria-hidden="true">↗</span>}
+            </a>
           ))}
         </div>
       ))}
@@ -592,10 +602,16 @@ export function ExpSummaryCard({ ign }: { ign?: string | null }) {
       <div class="xp-stats">
         <div><b>{s.fromLv === s.toLv ? `Lv ${s.toLv}` : `Lv ${s.fromLv} → ${s.toLv}`}</b><span>level</span></div>
         <div><b>{s.g ? `+${fmtExp(s.g)}` : `+${s.gainedPct.toFixed(1)}%`}</b><span>{s.g ? `EXP gained · +${s.gainedPct.toFixed(1)}%` : 'EXP gained'}</span></div>
-        <div><b>{fmtMin(Math.round(s.ms / 60_000))}</b><span>in the party</span></div>
+        <div><b>{fmtMin(Math.round(s.ms / 60_000))}</b><span>time</span></div>
         <div><b>{s.avg ? fmtRate(s.avg) : '…'}</b><span>average</span></div>
       </div>
-      <button class="b b--out" type="button" onClick={() => { expDone.value = null; }}>Close</button>
+      {s.id
+        ? <span class="brow xp-summary__acts">
+            <a class="b b--acc" href={reportLink(s.id)} target="_blank" rel="noopener">Open report</a>
+            <button class="b b--out" type="button" onClick={() => { void copyText(reportLink(s.id!)).then((ok) => toast(ok ? 'Report link copied: paste it anywhere' : 'Couldn’t copy the link')); }}>Copy link</button>
+            <button class="b b--out" type="button" onClick={() => { expDone.value = null; }}>Close</button>
+          </span>
+        : <button class="b b--out" type="button" onClick={() => { expDone.value = null; }}>Close</button>}
     </div>
   );
 }

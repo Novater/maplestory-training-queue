@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionStats, roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
+import { sessionStats, roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, expPlace, expRecord, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
 
 const R = (lv: string | string[], exp: string | string[] | null, pct: string | string[]): RawRead => ({
   lv: Array.isArray(lv) ? lv : [lv],
@@ -361,6 +361,22 @@ describe('the steady rate and "now"', () => {
     // 300 EXP on half the readings: about 1,500 EXP in 20 s
     expect(m.cur).toBeGreaterThan(900);
     expect(m.cur).toBeLessThan(2100);
+  });
+  it('the report: EXP for every minute of the whole session (paused time left out), and where you were', () => {
+    const t = run(10 * 60);
+    expPlace(t, 10 * 60_000, 'Wolf room');
+    expHold(t, 10 * 60_000);
+    expResume(t, 15 * 60_000);
+    let exp = t.cur!.exp;
+    for (let s = 15 * 60 + 2; s <= 90 * 60; s += 2) { if (s % 8 < 4) exp += 300; trackRead(t, read(exp), s * 1000); }
+    const r = expRecord(t);
+    expect(r.mn.length).toBe(86); // 90 minutes less the 5 paused: more than the graph's last hour
+    const total = r.mn.reduce<number>((a, b) => a + (b ?? 0), 0);
+    expect(Math.abs(total - t.g)).toBeLessThan(1);
+    expect(r.pl[0]).toEqual([0, '']); // on your own until the room
+    expect(r.pl.at(-1)![1]).toBe('Wolf room');
+    expPlace(t, 90 * 60_000, '');
+    expect(expRecord(t).pl.at(-1)![1]).toBe('');
   });
   it('the graph: 30-second bars for the last 15 minutes', () => {
     const t = run(20 * 60);

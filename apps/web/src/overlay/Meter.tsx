@@ -1,3 +1,4 @@
+import { copyText } from '../lib/copy';
 import { signal } from '@preact/signals';
 import { useRef, useState } from 'preact/hooks';
 import type { ExpView } from '@tq/protocol';
@@ -68,18 +69,6 @@ function rateText(r: ExpView) {
   if (r.st !== 'live') return 'away';
   if (r.idle) return `idle ${r.idle}m`;
   return r.rate === null ? 'measuring…' : fmtRate(r.rate);
-}
-
-async function copyText(text: string) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
-  try {
-    const t = document.createElement('textarea');
-    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
-    document.body.appendChild(t); t.select();
-    const ok = document.execCommand('copy');
-    t.remove();
-    return ok;
-  } catch { return false; }
 }
 
 /** One short line for game chat, ranked by EXP/hr whatever the sort (chat sends one line and cuts long ones). */

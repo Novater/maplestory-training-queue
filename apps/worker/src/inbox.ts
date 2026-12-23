@@ -2,7 +2,8 @@
 // channel changed, queue closed); it goes out over the one socket the player keeps open.
 
 import { DurableObject } from 'cloudflare:workers';
-import { type ClientMsg, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
+import { type ClientMsg, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expPlace, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
+import { saveSession } from './sessions';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
 import { logErr } from './log';
@@ -60,7 +61,7 @@ export class InboxObject extends DurableObject<Env> {
       if (userId) this.uid = userId;
       const mine = await this.loadTrack();
       // Back from the room, unless a newer session started here meanwhile.
-      if (track && (!mine || mine.lastMsg < track.lastMsg)) this.track = track;
+      if (track && (!mine || mine.lastMsg < track.lastMsg)) { expPlace(track, Date.now(), ''); this.track = track; }
       this.moved = 0;
       await this.saveTrack();
       this.flush();
@@ -109,7 +110,17 @@ export class InboxObject extends DurableObject<Env> {
     if (this.moved && now - this.moved < MOVED_MS) return;
     this.moved = 0;
     let t = await this.loadTrack();
-    if (msg.off) { if (t) { this.keep(expSummary(t, now)); this.track = null; await this.saveTrack(); this.flush(); } return; }
+    if (msg.off || msg.end) {
+      if (!t) return;
+      const sum = expSummary(t, now);
+      this.keep(sum, t);
+      this.track = null;
+      await this.saveTrack();
+      this.flush();
+      // End session: the summary with its report link.
+      if (msg.end && sum) this.sendAll({ t: 'exp_done', sum });
+      return;
+    }
     if (msg.hold || msg.resume || msg.reset) {
       if (!t) return;
       if (msg.reset || (msg.resume && t.held && now - t.held > EXP_HOLD_MAX_MS)) await this.restart(now, true);
@@ -180,21 +191,16 @@ export class InboxObject extends DurableObject<Env> {
   private async restart(now: number, recap: boolean) {
     const t = this.track;
     const sum = t ? expSummary(t, now) : null;
-    this.keep(sum);
+    this.keep(sum, t ?? undefined);
     this.track = expFreshTrack(t ?? undefined, now);
     await this.saveTrack();
     this.flush();
     if (sum && recap) this.sendAll({ t: 'exp_done', sum, reset: true });
   }
-  /** A finished session (a minute or more) goes into your history; 30 days. */
-  private keep(sum: ExpSummary | null) {
+  /** A finished session (a minute or more) goes into your history, with its report link. */
+  private keep(sum: ExpSummary | null, t?: ExpTrack) {
     if (!sum || !this.uid) return;
-    const now = Date.now();
-    this.ctx.waitUntil(this.env.DB.batch([
-      this.env.DB.prepare('INSERT INTO exp_sessions (user_id, started_at, ended_at, act_ms, g, gained_pct, lv_from, lv_to, deaths, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(this.uid, sum.since ?? now - sum.ms, now, sum.act ?? sum.ms, sum.g ?? 0, sum.gainedPct, sum.fromLv, sum.toLv, sum.deaths ?? 0, ''),
-      this.env.DB.prepare('DELETE FROM exp_sessions WHERE user_id = ? AND ended_at < ?').bind(this.uid, now - 30 * 86_400_000),
-    ]).then(() => undefined, logErr('solo session save')));
+    sum.id = saveSession(this.env, (p) => this.ctx.waitUntil(p), { uid: this.uid, sum, rec: t ? expRecord(t) : { mn: [], sm: [], pl: [] }, place: '' });
   }
 
   async webSocketClose(ws: WebSocket) {

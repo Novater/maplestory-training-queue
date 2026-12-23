@@ -247,3 +247,51 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
 .qrow__name .room-tag { display: none; }
 .bar { background: rgba(255, 255, 255, 0.08); }
 .bar > span, .bar--room span { background: $gold !important; }
+
+// ---------- session report (party.quest/s/…) ----------
+.rp__head { background: $surf; border: 1px solid $line; border-radius: 14px; padding: 16px 20px; margin-bottom: 18px; }
+.rp__crumb { font-size: 13px; color: $mut; margin-bottom: 8px; }
+.rp__crumb b { color: $txt2; font-weight: 500; }
+.rp__row { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
+.rp__titles { flex: 1 1 480px; min-width: 0; }
+.rp__h1 { font-family: $head; font-weight: 700; font-size: 34px; line-height: 1.1; }
+.rp__h1 em { font-style: normal; color: $gold; }
+.rp__meta { margin-top: 6px; font-size: 14px; color: $txt2; }
+.rp__acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.rp__parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 14px; }
+.rp__part { display: grid; gap: 3px; padding: 8px 10px; background: $surf2; border: 1px solid $line; border-radius: 10px; font-size: 14px; }
+.rp__pn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp__pt, .rp__pr { font-size: 13px; color: $mut; }
+.rp__pr { color: $txt2; font-variant-numeric: tabular-nums; }
+.rp__pb { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.rp__pb i { display: block; height: 100%; border-radius: 999px; background: $gold; }
+.rp__tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+@media (max-width: 900px) { .rp__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rp__k { background: $surf; border: 1px solid $line; border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.rp__k i { display: block; font-style: normal; font-size: 13px; color: $mut; }
+.rp__k b { display: block; font: 700 28px/1.15 $head; font-variant-numeric: tabular-nums; color: $txt; }
+.rp__k s { display: block; text-decoration: none; font-size: 13px; color: $mut; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp__box { background: $surf; border: 1px solid $line; border-radius: 14px; padding: 16px 16px 12px; margin-bottom: 18px; }
+.rp__h2 { font-family: $head; font-weight: 700; font-size: 18px; }
+.rp__sub { font-size: 13px; color: $mut; }
+.rp__chart { position: relative; margin: 14px 0 22px; }
+.rp__chart svg { display: block; width: 100%; height: 230px; }
+.rp__bar { transition: opacity 0.15s; }
+.rp__bar--up { fill: $gold; }
+.rp__bar--dn { fill: #6b7685; }
+.rp__bar--low { fill: #f28b82; }
+.rp__bar.on { opacity: 0.7; }
+.rp__avg { stroke: rgba(255, 255, 255, 0.55); stroke-width: 1.5; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.rp__cut { stroke: rgba(127, 182, 255, 0.6); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.rp__avgl { position: absolute; right: 0; transform: translateY(-120%); font-size: 12px; color: $txt2; background: rgba(23, 28, 35, 0.85); padding: 0 4px; border-radius: 4px; }
+.rp__marks { position: relative; height: 0; }
+.rp__mk { position: absolute; top: -238px; transform: translateX(-50%); font-size: 11px; line-height: 1; }
+.rp__mk--d { color: #f28b82; }
+.rp__mk--l { color: #7fd18b; }
+.rp__ticks { position: relative; height: 16px; margin-top: 4px; font-size: 12px; color: $mut; }
+.rp__ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.rp__ticks span:first-child { transform: none; }
+.rp__ticks span:last-child { transform: translateX(-100%); }
+.rp__tip { position: absolute; top: -6px; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; font-size: 12.5px; padding: 3px 8px; border-radius: 6px; background: #0b0e12; border: 1px solid $line2; color: $txt; }
+.rp__foot { color: #6b7480; font-size: 13px; }
+@media (max-width: 640px) { .rp__h1 { font-size: 26px; } .rp__ticks span:nth-child(2):not(:last-child), .rp__ticks span:nth-child(4):not(:last-child) { display: none; } }

@@ -8,6 +8,7 @@ import { botReady, botSettings, discord, post } from './discord';
 import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
+import { sessionReport } from './sessions';
 
 export { QueueObject } from './queue';
 export { LobbyObject } from './lobby';
@@ -133,6 +134,13 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       env.DB.prepare('SELECT digit, shape, user_id AS u FROM level_glyphs_wrong ORDER BY at DESC LIMIT 2000').all<{ digit: string; shape: string; u: string }>().catch(none),
     ]);
     return json({ glyphs: trustedGlyphs(rows.results ?? [], wrong.results ?? []) }, 200, { 'cache-control': 'public, max-age=600' });
+  }
+
+  // A session's report: public to anyone with the link (the id is random and unlisted).
+  const sm = path.match(/^\/api\/s\/([A-Za-z0-9_-]{6,20})$/);
+  if (sm && req.method === 'GET') {
+    const r = await sessionReport(env, sm[1]);
+    return r ? json(r, 200, { 'cache-control': 'public, max-age=300' }) : errorJson(404, 'not_found');
   }
 
   const me = await currentUser(env, req);
@@ -271,7 +279,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
 
   // Your own finished EXP sessions, newest first (kept 30 days).
   if (path === '/api/exp/sessions' && req.method === 'GET') {
-    const r = await env.DB.prepare('SELECT started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place FROM exp_sessions WHERE user_id = ? ORDER BY ended_at DESC LIMIT 50').bind(me.id).all();
+    const r = await env.DB.prepare('SELECT started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place, slug AS id FROM exp_sessions WHERE user_id = ? ORDER BY ended_at DESC LIMIT 50').bind(me.id).all();
     return json({ sessions: r.results ?? [] });
   }
 

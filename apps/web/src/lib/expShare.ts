@@ -48,7 +48,7 @@ function partyEntry() {
   return e?.state === 'party' ? e : null;
 }
 /** Readings go to the room you're in, or to your own inbox when you train on your own. */
-const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true }) =>
+const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true; end?: true }) =>
   partyEntry() ? queueConn.value?.send({ t: 'exp', ...m }) : inboxSend({ t: 'exp', ...m });
 
 /** Paused by the player: the game window stays shared, but nothing is read or sent. */
@@ -116,6 +116,14 @@ export async function reshareExp() {
 }
 
 /** Stop sharing (the party row says "not sharing"). */
+/** End session: the server saves it and sends the summary with its report link; reading stops. */
+export function endExp() {
+  stopReading();
+  expPaused.value = false;
+  send({ end: true });
+  expShare.value = 'off';
+}
+
 export function stopExpShare() {
   stopReading();
   expPaused.value = false;
