@@ -86,6 +86,15 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now(
 
 // 1. On your own: the overlay home has your EXP card; Start tracking reads the game.
 const A = await ov(await newCtx(), AC, 'Alicat');
+// Appearance: dark mode applies at once and is remembered.
+check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'the overlay starts in the light theme');
+await A.getByRole('button', { name: 'Settings' }).click();
+await A.getByRole('radio', { name: 'Dark' }).click();
+check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'Appearance → Dark switches at once');
+await A.keyboard.press('Escape'); await A.locator('.dlg-scrim').click({ position: { x: 5, y: 5 } }).catch(() => {});
+await A.reload(); await A.getByText(/Find a party/).waitFor();
+check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'and stays dark after a reload');
+check((await A.evaluate(() => getComputedStyle(document.querySelector('.ov__sec')).borderBottomColor)) !== 'rgba(0, 0, 0, 0)', 'with the dark styles applied');
 check(await A.getByText('Track your EXP').isVisible(), 'the overlay home offers to track your EXP, no room needed');
 await game(A, 150);
 await A.getByRole('button', { name: 'Start tracking' }).click();

@@ -1,0 +1,48 @@
+// Hand-tuned details of the dark theme ("Night", like the website), on top of the generated
+// _overlay-dark.scss. Keep this short: most colours come from the generator.
+$bg: #0f1318;
+$cell: #171c23;
+$sub: #1e242d;
+$line: #2a313b;
+$txt: #f4efe6;
+$mut: #9aa3ae;
+$gold: #ffd400;
+
+// The appearance switch (shown in both themes).
+.seg { display: inline-flex; border: 1px solid #7d8ea6; border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; border-left: 1px solid #7d8ea6; background: #fff; color: #2b3a52; font: 700 11px Inter, sans-serif; padding: 3px 9px; cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: #3d8fe0; color: #fff; }
+
+html[data-theme="dark"] {
+  .seg { border-color: $line; }
+  .seg button { background: $sub; color: $txt; border-left-color: $line; }
+  .seg button.on { background: $gold; color: #14181f; }
+}
+
+html[data-theme="dark"] {
+  // Section headers: quiet labels with a line under them, like the website's lists.
+  .ov__sec { background: none; border: 0; border-bottom: 1px solid $line; border-radius: 0; padding-left: 2px; color: $mut; }
+  .ov__sec > span:first-child, .ov__sec--leaders > span:first-child { color: $mut; text-shadow: none; }
+  .sec-ib { border-color: $line; background: $sub; color: $txt; }
+  .sec-ib.is-on, .sec-ib:hover { background: $gold; color: #14181f; }
+
+  // The main button (lime in the light theme) is gold, with dark text.
+  .b--acc, .b--dark, .banner .b--dark, .ov .b.b--dark { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
+  .b--acc:hover, .b--dark:hover { filter: brightness(1.06); }
+
+  // New room / queue: the choice cards.
+  .kind-pick__o { background: $sub; border-color: $line; color: $txt; }
+  .kind-pick__o.is-on { background: rgba(61, 143, 224, 0.14); border-color: #3d8fe0; }
+  .kind-pick__o--room.is-on { background: rgba(138, 92, 200, 0.18); border-color: #a77be0; box-shadow: 0 0 0 1px #a77be0; }
+  .radio-row, .room-ctl--dlg { color: $txt; }
+  .soon { background: rgba(138, 92, 200, 0.25); color: #d7c2f5; }
+  .room-tag { background: rgba(138, 92, 200, 0.2); color: #d7c2f5; border-color: rgba(167, 123, 224, 0.5); }
+
+  // Selects and text boxes in the dark.
+  select, .select, input[type="text"], input:not([type]), textarea { background-color: $sub; color: $txt; border-color: $line; }
+  option, optgroup { background: $cell; color: $txt; }
+}
+html[data-theme="dark"] .mdc-button--unelevated { background: linear-gradient(#ffe24d, $gold) !important; color: #14181f !important; border-color: #c9a600; }
+html[data-theme="dark"] .mdc-button--unelevated .mdc-button__label { color: #14181f; }
+html[data-theme="dark"] .mt-copy { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }

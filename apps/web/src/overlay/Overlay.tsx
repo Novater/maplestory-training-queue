@@ -8,7 +8,7 @@ import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { callAlarm, chime, grabFocus, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setOnTop, setToken, tauri } from '../lib/platform';
+import { callAlarm, chime, grabFocus, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setOnTop, setToken, tauri, applyTheme } from '../lib/platform';
 import { openOverlayWindow, openPlainWindow } from '../lib/overlayWindow';
 import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
@@ -1328,6 +1328,13 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
               <span><span style={{ display: 'block' }}>Keep on top of the game</span><span class="small muted">{settings.onTop === false ? 'Off: an ordinary window. Alt+Tab to it, and it goes behind the game.' : 'Turn off to make it an ordinary window you can Alt+Tab to.'}</span></span>
             </label>
           )}
+          <div class="row set-theme" style={{ gap: '8px' }}><span class="small">Appearance</span>
+            <span class="seg" role="radiogroup" aria-label="Appearance">
+              {([['light', 'Light'], ['dark', 'Dark'], ['system', 'Match my computer']] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={(settings.theme ?? 'light') === k} class={(settings.theme ?? 'light') === k ? 'on' : ''} onClick={() => { update({ theme: k }); applyTheme(k); }}>{l}</button>
+              ))}
+            </span>
+          </div>
           {me.value?.profile && <a class="b b--out set-mine" href={playerLink(me.value.profile.ign)} target="_blank" rel="noopener">My sessions and parses ↗</a>}
           <label class="row" data-notranslate style={{ gap: '8px' }}><span class="small">Language / Ngôn ngữ</span>
             <select class="select" style={{ width: 'auto', height: '24px' }} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value as 'en' | 'vi')}>
