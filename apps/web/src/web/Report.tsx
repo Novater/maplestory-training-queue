@@ -7,12 +7,13 @@ import { toast } from '../lib/store';
 import { copyText, reportLink } from '../lib/copy';
 import { fmtExp, fmtMin, fmtRate } from '../ui/exp';
 import { Button } from '../ui/kit';
-import { ParseNum } from '../ui/maps';
+import { MapSelect, NO_PARSE_WHY, ParseNum } from '../ui/maps';
 
 export interface Report {
   ign: string | null; startedAt: number; endedAt: number; act: number; g: number; gainedPct: number;
   fromLv: number; toLv: number; deaths: number; place: string; avg: number | null; best: number | null; rec: ExpRecord;
-  map: string | null; mapName: string | null; parse: { p: number | null; n: number; lv: number } | null;
+  map: string | null; mapName: string | null; mine?: boolean; why: 'map' | 'short' | 'few' | null;
+  parse: { p: number | null; n: number; lvP: number | null; lvN: number; lv: number } | null;
 }
 
 
@@ -51,7 +52,8 @@ const mm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m
 
 export function ReportPage({ id }: { id: string }) {
   const [r, setR] = useState<Report | null | undefined>(undefined);
-  useEffect(() => { api<Report>(`/api/s/${id}`).then(setR, () => setR(null)); }, [id]);
+  const load = () => api<Report>(`/api/s/${id}`).then(setR, () => setR(null));
+  useEffect(() => { void load(); }, [id]);
   useEffect(() => { if (r) document.title = `${r.ign ?? 'A'}’s session · party.quest`; }, [r]);
   if (r === undefined) return <div class="page page--site"><p class="muted">Loading the report…</p></div>;
   if (r === null) return (
@@ -60,10 +62,10 @@ export function ReportPage({ id }: { id: string }) {
       <p class="ph__lead">This link doesn’t match a saved session. It may have been mistyped, or it’s more than a year old.</p>
     </div>
   );
-  return <ReportBody r={r} id={id} />;
+  return <ReportBody r={r} id={id} reload={load} />;
 }
 
-function ReportBody({ r, id }: { r: Report; id: string }) {
+function ReportBody({ r, id, reload }: { r: Report; id: string; reload: () => void }) {
   const mn = useMemo(() => minutes(r), [r]);
   const best10 = useMemo(() => bestStretch(mn), [mn]);
   const parts = useMemo(() => stretches(r, r.rec.mn.length), [r]);
@@ -87,11 +89,18 @@ function ReportBody({ r, id }: { r: Report; id: string }) {
             <h1 class="rp__h1">{r.ign ? <>{r.ign}’s session{r.map && r.mapName ? <> at <a class="rp__map" href={`/m/${r.map}`}>{r.mapName}</a></> : parts.length === 1 && parts[0].name !== 'On your own' ? <> at <em>{parts[0].name}</em></> : null}</> : 'Session report'}</h1>
             <div class="rp__meta">{`${date}, ${time} · ${mm(mins)} · ${lv}${parts.length > 1 ? ` · ${where}` : ''}`}</div>
           </div>
-          {r.parse && (
-            <a class="rp__parse" href={`/m/${r.map}?lv=${r.parse.lv}`} title="How this session’s average ranks on this map">
-              {r.parse.p !== null ? <ParseNum p={r.parse.p} /> : <b class="pq pq--none">–</b>}
-              <span>{r.parse.p !== null ? 'parse on this map' : `parse after ${5} sessions here`}<br />{`Lv ${r.parse.lv}–${r.parse.lv + 4} · ${r.parse.n} other session${r.parse.n === 1 ? '' : 's'}`}</span>
-            </a>
+          {r.parse?.p != null ? (
+            <div class="rp__parse" title="How this session’s average ranks against every session on this map">
+              <a href={`/m/${r.map}`}><ParseNum p={r.parse.p} /></a>
+              <span><a href={`/m/${r.map}`}>parse on this map</a><br />{`${r.parse.n} other session${r.parse.n === 1 ? '' : 's'}`}{r.parse.lvP !== null && <>{' · '}<a href={`/m/${r.map}?lv=${r.parse.lv}`}>{`Lv ${r.parse.lv}–${r.parse.lv + 4}: `}<ParseNum p={r.parse.lvP} /></a></>}</span>
+            </div>
+          ) : r.why && (
+            <div class="rp__parse rp__parse--none">
+              <b class="pq pq--none">–</b>
+              <span>{`No parse: ${NO_PARSE_WHY[r.why]}.`}{r.why === 'few' && r.parse ? ` ${r.parse.n} so far.` : ''}
+                {r.why === 'map' && r.mine && <><br /><MapSelect class="rp__pick" label="Pick this session’s map" none="Pick the map now…" value="" onChange={(m) => { if (m) void api(`/api/s/${id}/map`, { method: 'POST', json: { map: m } }).then(() => { toast('Map added: this session counts now'); reload(); }, () => toast('Couldn’t set the map')); }} /></>}
+              </span>
+            </div>
           )}
           <div class="rp__acts">
             <Button icon="copy" onClick={copy}>Copy link</Button>
@@ -123,7 +132,7 @@ function ReportBody({ r, id }: { r: Report; id: string }) {
         <span class="rp__sub">Gold: above your average · grey: below · red: under half</span>
         <MinuteChart mn={mn} avg={r.avg} marks={r.rec.sm} cuts={parts.slice(1).map((p) => p.a)} />
       </div>
-      <p class="rp__foot">{r.map ? 'Tracked with the party.quest overlay. Parses compare the session’s average EXP/hr with everyone’s sessions on this map by players within the same 5 levels.' : 'Tracked with the party.quest overlay. Pick a map under “Training at” to get a parse next time.'}</p>
+      <p class="rp__foot">{r.map ? 'Tracked with the party.quest overlay. The parse compares this session’s average EXP/hr with every session of 10 minutes or more on this map (100 is the fastest); the level one, only with players within the same 5 levels.' : 'Tracked with the party.quest overlay. Pick a map under “Training at” on your overlay to get a parse.'}</p>
     </div>
   );
 }

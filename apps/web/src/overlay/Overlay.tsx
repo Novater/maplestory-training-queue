@@ -21,6 +21,7 @@ import { canShareScreen, expShare } from '../lib/expShare';
 import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { RoomHost, RoomMember, broughtNote } from './Room';
 import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
+import { playerLink } from '../lib/copy';
 import { updateReady } from '../lib/version';
 import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
@@ -1327,6 +1328,7 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
               <span><span style={{ display: 'block' }}>Keep on top of the game</span><span class="small muted">{settings.onTop === false ? 'Off: an ordinary window. Alt+Tab to it, and it goes behind the game.' : 'Turn off to make it an ordinary window you can Alt+Tab to.'}</span></span>
             </label>
           )}
+          {me.value?.profile && <a class="b b--out set-mine" href={playerLink(me.value.profile.ign)} target="_blank" rel="noopener">My sessions and parses ↗</a>}
           <label class="row" data-notranslate style={{ gap: '8px' }}><span class="small">Language / Ngôn ngữ</span>
             <select class="select" style={{ width: 'auto', height: '24px' }} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value as 'en' | 'vi')}>
               <option value="en">English</option><option value="vi">Tiếng Việt</option>

@@ -480,8 +480,11 @@ describe('session maps and parses', () => {
       if (s % 8 < 4) exp += 300;
       trackRead(t, rd(exp), s * 1000);
     }
-    expect(t.mp).toEqual([[0, ''], [10, 'drake-hunting-ground']]);
+    expect(t.mp).toEqual([[0, 'drake-hunting-ground']]); // picked late: counts for the whole session
+    expMap(t, 20 * 60_000, 'wolf-territory');
+    expect(t.mp).toEqual([[0, 'drake-hunting-ground'], [20, 'wolf-territory']]);
     expect(mainOf(t.mp!, 30)).toBe('drake-hunting-ground');
+    expect(mainOf([[0, 'a'], [5, 'b']], 30)).toBe('b');
     expect(mainOf([[0, 'a'], [20, 'b']], 30)).toBe('a');
   });
   it('parses: the fastest is 100, otherwise the share you beat; none with too few sessions', () => {

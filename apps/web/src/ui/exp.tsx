@@ -6,13 +6,16 @@ import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
-import { expDone, expNote, expRows, rowOf, serverNow, shown, toast } from '../lib/store';
-import { LiveParse, MapSelect, mapName } from './maps';
+import { expDone, expNote, expRows, me, rowOf, serverNow, shown, toast } from '../lib/store';
+import { LiveParse, MapSelect, ParseNum, mapName, useParseState } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp, setTrainAt, trainAt } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
-import { copyText, reportLink } from '../lib/copy';
+import { copyText, playerLink, reportLink } from '../lib/copy';
+
+/** Your own page on the website. */
+export const myPage = () => playerLink(me.value?.profile?.ign ?? '');
 const plusExp = (x: number) => `+${fmtExp(x)} EXP`;
 
 export function fmtExp(n: number): string {
@@ -323,7 +326,12 @@ export function MyExp({ eid }: { eid: string }) {
       <div class="xp-card xp-ask">
         <b>{solo ? 'Track your EXP' : 'Share your EXP with the party'}</b>
         <p class="small">{solo ? 'The overlay reads the EXP bar off your game: EXP/hr, a graph, and time to your next level. Only you see it until you join a room.' : 'The overlay reads the EXP number off your game and shows your EXP/hr to the party.'}</p>
+        <p class="small">Where are you training? Your parse and report use it.</p>
         {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
+        {/* In a room, the room's map wins; a host sets it with the banner above, not here. */}
+        {!(shown.value?.state.settings.room && (shown.value.state.settings.mapId || shown.value.role === 'leader')) && (
+          <span class="xm__at xm__at--ask"><span class="xm__atl">Map</span><MapSelect class="xm__atsel" label="Where are you training?" none="Not sure yet (pick it later)" value={trainAt.value} onChange={setTrainAt} /></span>
+        )}
         <button class="b b--acc" type="button" onClick={() => { void startExpShare(true); }}>{solo ? 'Start tracking' : 'Share my EXP'}</button>
         <p class="small muted">{solo ? '🔒 Nobody sees your screen; it’s read on your computer.' : '🔒 Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.'}</p>
         <p class="small muted">Next, your browser asks what to share: pick the game window.</p>
@@ -379,6 +387,7 @@ export function MyExp({ eid }: { eid: string }) {
         <StatTiles r={r} />
         {r.me && <BarGraph m={r.me} h={64} />}
         {r.me && <SessionLine r={r} />}
+        {r.me && <ParseLine r={r} />}
         <TrainingAt />
         {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span>{r.quiet >= 5 && <button class="linkish" type="button" onClick={pauseExp}>Pause?</button>}</span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
@@ -404,7 +413,26 @@ function TrainingAt() {
       <span class="xm__atl">Training at</span>
       {roomMap
         ? <span class="xm__atv" title="The room’s map: your parse and report use it">{mapName(roomMap)}</span>
-        : <MapSelect class="xm__atsel" label="Training at" none="Pick a map for your parse…" value={trainAt.value} onChange={setTrainAt} />}
+        : <MapSelect class={`xm__atsel${trainAt.value ? '' : ' xm__atsel--want'}`} label="Training at" none="Pick a map…" value={trainAt.value} onChange={setTrainAt} />}
+    </span>
+  );
+}
+
+/** Why there's no parse yet (and progress toward one), or the session's parse so far. */
+function ParseLine({ r }: { r: ExpView }) {
+  const st = shown.value?.state.settings;
+  const inRoomNoMap = !!st?.room && !st.mapId;
+  const act = Math.max(0, (r.held ?? serverNow()) - r.me!.since);
+  const ps = useParseState(whereNow(), r.lv, r.me!.avg, act);
+  if (!ps) return null;
+  const stop = (e: Event) => e.stopPropagation();
+  if (ps.k === 'map') return <span class="xm__why xm__why--need" onClick={stop}>⚠ <span><b>No parse:</b> {inRoomNoMap ? 'this room has no map. Pick yours, or ask the host.' : 'pick where you’re training. It counts this whole session.'}</span></span>;
+  if (ps.k === 'short') return <span class="xm__why" onClick={stop}><span class="xm__gauge"><i style={{ width: `${Math.round(ps.done * 100)}%` }} /></span><span>{'Parse after '}<b>10 min</b>{` of training · ${ps.left} min to go`}</span></span>;
+  if (ps.k === 'few') return <span class="xm__why" onClick={stop}><span class="xm__gauge"><i style={{ width: `${(ps.n / 5) * 100}%` }} /></span><span>{'Parse once '}<b>5 sessions</b>{' are saved on this map · '}<b>{ps.n}</b>{' so far'}</span></span>;
+  return (
+    <span class="xm__why xm__why--ok" onClick={stop} title="Your session’s average so far, against everyone’s sessions on this map">
+      <span>Session parse</span><ParseNum p={ps.p} />
+      {ps.lvP !== null && <span class="xm__lvp">{`Lv ${ps.lv}–${ps.lv + 4}: `}<ParseNum p={ps.lvP} /></span>}
     </span>
   );
 }
@@ -456,6 +484,7 @@ function PastSessions() {
               <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(x.act / 60_000)))} · +${fmtExp(x.g)}${x.act >= 60_000 ? ` · ${fmtExp(Math.round((x.g / x.act) * 3_600_000))}/hr` : ''}`}</span>{x.id && <span class="xp-past__go" aria-hidden="true">↗</span>}
             </a>
           ))}
+          <a class="xp-past__all" href={myPage()} target="_blank" rel="noopener">All my sessions and parses ↗</a>
         </div>
       ))}
     </div>

@@ -388,7 +388,11 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
 /** Where the session is from now on (a room's name, or '' on your own), for the report. */
 export function expPlace(t: ExpTrack, now: number, place: string) { stretchSet((t.pl ??= []), t, now, place); }
 /** Which map the session is on from now on (a map id, or ''). */
-export function expMap(t: ExpTrack, now: number, map: string) { stretchSet((t.mp ??= []), t, now, map); }
+export function expMap(t: ExpTrack, now: number, map: string) {
+  // The first map picked counts for the whole session so far (forgot to pick it at the start).
+  if (map && !(t.mp ?? []).some(([, v]) => v)) { t.mp = [[0, map]]; return; }
+  stretchSet((t.mp ??= []), t, now, map);
+}
 /** The map the player is on now, if said. */
 export const expMapNow = (t: ExpTrack | null | undefined) => t?.mp?.[t.mp.length - 1]?.[1] || '';
 
@@ -659,7 +663,7 @@ export function roomPresence(o: { open: boolean; track?: ExpTrack; now: number; 
 
 // ---------- Parses (like Warcraft Logs): how a session's EXP/hr ranks on its map ----------
 
-/** Sessions are compared with others on the same map by players in the same 5 levels (70–74). */
+/** Parses compare with every session on the map; "your level" parses with players in the same 5 levels (70–74). */
 export const lvBucket = (lv: number) => Math.floor(lv / 5) * 5;
 /** Shortest session that counts, and fewest sessions before a parse is shown. */
 export const PARSE_MIN_MS = 10 * MIN_MS;

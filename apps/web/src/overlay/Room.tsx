@@ -154,6 +154,12 @@ export function RoomHost({ s }: { s: QueueState }) {
   const link = `${location.origin}/q/${s.id}`;
   return (
     <>
+      {!s.settings.mapId && (
+        <div class="room-nomap" role="status">
+          <span>⚠ <b>Set the room’s map</b> so everyone here gets a parse.</span>
+          <MapSelect class="xm__atsel xm__atsel--want" label="Set the room’s map" none="Pick map…" value="" onChange={(mapId) => mapId && act({ a: 'room_update', mapId })} />
+        </div>
+      )}
       <button class="host-fold" type="button" aria-expanded={hostOpen.value} onClick={() => flip(hostOpen, 'tq.room.hostOpen')}>
         <span class="away-sec__chev" aria-hidden="true">{hostOpen.value ? '▾' : '▸'}</span>⚙ Room settings
         {!hostOpen.value && <span class="host-fold__sum">{`${room.size ? `${room.size} people` : 'No size limit'} · away ${(() => { const l = awayLimit(room); return l === null ? 'never' : l === 60 ? '1 h' : `${l} min`; })()}`}</span>}

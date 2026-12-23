@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { fmtExp, fmtMin } from '../ui/exp';
-import { ParseNum } from '../ui/maps';
+import { NO_PARSE_WHY, ParseNum } from '../ui/maps';
 import { go } from './router';
 
-interface S { id: string; at: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; avg: number | null; place: string; map: string | null; mapName: string | null; parse: number | null }
+interface S { id: string; at: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; avg: number | null; place: string; map: string | null; mapName: string | null; parse: number | null; why: 'map' | 'short' | 'few' | null }
 
 export function PlayerPage({ ign }: { ign: string }) {
   const [d, setD] = useState<{ ign: string; sessions: S[] } | null | undefined>(undefined);
@@ -29,7 +29,7 @@ export function PlayerPage({ ign }: { ign: string }) {
         <div class="rp__crumb">party.quest › Players</div>
         <div class="rp__row">
           <div class="rp__titles"><h1 class="rp__h1">{d.ign}</h1><div class="rp__meta">{`Lv ${lv} · ${s.length} saved session${s.length === 1 ? '' : 's'}`}</div></div>
-          {avgParse !== null && <div class="rp__parse"><ParseNum p={avgParse} /><span>average parse<br />{`${parsed.length} session${parsed.length === 1 ? '' : 's'} with a map`}</span></div>}
+          {avgParse !== null && <div class="rp__parse"><ParseNum p={avgParse} /><span>average parse<br />{`${parsed.length} of ${s.length} session${s.length === 1 ? '' : 's'} have one`}</span></div>}
         </div>
       </div>
       <div class="rp__tiles mp__tiles">
@@ -55,7 +55,7 @@ export function PlayerPage({ ign }: { ign: string }) {
             <tr key={x.id} onClick={() => go(`/s/${x.id}`)}>
               <td>{x.parse !== null ? <ParseNum p={x.parse} /> : <span class="muted">–</span>}</td>
               <td><a href={`/s/${x.id}`} onClick={(e) => e.stopPropagation()}>{new Date(x.at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</a></td>
-              <td>{x.mapName ?? (x.place || 'On your own')}</td>
+              <td>{x.mapName ?? (x.place || 'On your own')}{x.parse === null && x.why && <span class="pl__why">{` · no parse: ${NO_PARSE_WHY[x.why]}`}</span>}</td>
               <td class="n">{x.avg ? fmtExp(x.avg) : '—'}</td>
               <td class="n hide">{`+${fmtExp(x.g)}`}</td>
               <td class="n hide">{fmtMin(Math.max(1, Math.round(x.act / 60_000)))}</td>

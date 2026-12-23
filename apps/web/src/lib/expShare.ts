@@ -2,7 +2,7 @@
 // the overlay reads LV and EXP off it and sends the raw text when it changed. The picture
 // never leaves this computer. Everything shown to anyone comes back checked by the server.
 
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { entryOfUser, type RawRead } from '@tq/protocol';
 import type { BarSpot } from './expRead';
 import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, takeGlyphsToShare, takeWrongToReport } from './expReader';
@@ -53,8 +53,21 @@ export const trainAt = signal<string>((() => { try { return localStorage.getItem
 export function setTrainAt(id: string) {
   trainAt.value = id;
   lastSent = ''; // the next reading goes out at once, with the map
-  try { localStorage.setItem('tq.trainAt', id); } catch { /* private mode */ }
+  const ign = me.value?.profile?.ign;
+  try {
+    localStorage.setItem('tq.trainAt', id);
+    if (ign) localStorage.setItem(`tq.trainAt.${ign.toLowerCase()}`, id); // remembered for each character
+  } catch { /* private mode */ }
 }
+// Switching characters: use the map that character trained on last.
+effect(() => {
+  const ign = me.value?.profile?.ign;
+  if (!ign) return;
+  try {
+    const saved = localStorage.getItem(`tq.trainAt.${ign.toLowerCase()}`);
+    if (saved !== null && saved !== trainAt.peek()) { trainAt.value = saved; lastSent = ''; }
+  } catch { /* private mode */ }
+});
 const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true; end?: true }) => {
   const msg = { t: 'exp' as const, ...m, ...(m.r && trainAt.value ? { map: trainAt.value } : {}) };
   return partyEntry() ? queueConn.value?.send(msg) : inboxSend(msg);

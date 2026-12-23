@@ -96,6 +96,7 @@ check(/k\/hr/.test(await A.locator('.xm__rate').innerText()), 'and your EXP/hr',
 check(/^\+[\d.]+k EXP$/.test(g1), 'and the session total', g1);
 await A.getByLabel('Training at').selectOption('perilous-descent-iii');
 check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'you can say where you’re training');
+check(await until(async () => /Parse after 10 min of training · \d+ min to go/.test(await A.locator('.xm__why').innerText()), 6000), 'the card says why there’s no parse yet: under 10 minutes', await A.locator('.xp-mine').innerText().catch(() => ''));
 
 // 2. A room opens; joining it brings the session.
 const H = await ov(await newCtx(), HC, 'Mayahost');
@@ -149,7 +150,7 @@ await R.locator('.rp__h1').waitFor({ timeout: 8000 });
 const rt = await R.locator('.rp').innerText();
 check(/Alicat’s session/.test(rt), 'the report opens for someone signed out', rt.slice(0, 200));
 check(/Alicat’s session at (Perilous Descent III|Drake Hunting Ground)/.test(rt), 'the report names the map', rt.slice(0, 200));
-check(/Pick a map|Parses compare/.test(rt), 'and says how parses work', rt.slice(-300));
+check(/No parse: under 10 minutes/.test(rt) && /The parse compares/.test(rt), 'and says why there’s no parse, and how parses work', rt);
 check(/EXP gained\s*\+[\d.]+k/.test(rt) && /Average/.test(rt), 'with the totals', rt);
 check(await R.locator('.rp__bar').count() >= 1, 'and the minute-by-minute graph', String(await R.locator('.rp__bar').count()));
 await R.screenshot({ path: '/tmp/shots/report.png', fullPage: true });
@@ -165,6 +166,11 @@ await R.goto(BASE + '/p/Alicat');
 check(await until(async () => /Sessions[\s\S]*(Perilous Descent III|Drake Hunting Ground)/.test(await R.locator('.pl').innerText()), 6000), 'the player page lists the session', await R.locator('body').innerText().catch(() => ''));
 await R.goto(BASE + '/m/drake-hunting-ground');
 check(await until(async () => /Drake Hunting Ground/.test(await R.locator('.mp').innerText()) && /No sessions here yet/.test(await R.locator('.mp').innerText()), 6000), 'the map page opens (a session under 10 minutes doesn’t rank)', await R.locator('body').innerText().catch(() => ''));
+// Signed in, the top bar links to your own page.
+const W = await A.context().newPage();
+await W.goto(BASE + '/');
+check(await until(async () => (await W.getByRole('link', { name: 'My sessions' }).getAttribute('href')) === '/p/Alicat', 6000), 'the website’s top bar has My sessions', await W.locator('header').innerText().catch(() => ''));
+await W.close();
 await R.goto(BASE + '/s/nothinghere1');
 check(await until(async () => /Report not found/.test(await R.locator('body').innerText()), 6000), 'a wrong link says so');
 // Past sessions link to their reports.

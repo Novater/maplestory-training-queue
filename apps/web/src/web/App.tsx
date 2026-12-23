@@ -75,6 +75,7 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
         {m?.profile && <a href="/queues" class={path.value === '/queues' ? 'on' : ''}>Find a party</a>}
         {m?.admin && <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>Admin</a>}
         <a href="/m" class={path.value.startsWith('/m') ? 'on' : ''}>Maps</a>
+        {m?.profile && <a href={`/p/${encodeURIComponent(m.profile.ign)}`} class={path.value.toLowerCase() === `/p/${m.profile.ign.toLowerCase()}` ? 'on' : ''}>My sessions</a>}
         <a href="/guide">Guide</a>
         {accounts.value.length > 1 && <button type="button" class="nav__btn" onClick={switchCharacter}>Switch character</button>}
         <LangToggle class="nav__btn" />

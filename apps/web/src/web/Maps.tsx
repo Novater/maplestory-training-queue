@@ -34,9 +34,9 @@ export function MapsIndex() {
   );
 }
 
-interface Bucket { lv: number; n: number; players: number; median: number; p75: number; best: number; hist: { lo: number; hi: number; n: number[] } }
+interface Bucket { lv: number | null; n: number; players: number; median: number; p75: number; best: number; hist: { lo: number; hi: number; n: number[] } }
 interface Top { id: string; ign: string | null; avg: number; act: number; g: number; lv: number; at: number; parse: number | null }
-interface MapData { map: { id: string; name: string; street: string; region: string }; lv: number | null; sessions: number; buckets: Bucket[]; top: Top[] }
+interface MapData { map: { id: string; name: string; street: string; region: string }; lv: number | null; sessions: number; overall: Bucket | null; buckets: Bucket[]; top: Top[] }
 
 export function MapPage({ id }: { id: string }) {
   const lvq = new URLSearchParams(location.search).get('lv');
@@ -49,8 +49,9 @@ export function MapPage({ id }: { id: string }) {
   const m = mapById(id);
   useEffect(() => { document.title = `${m?.name ?? 'Map'} · party.quest`; }, [id]);
   if (!m || d === null) return <div class="page page--site"><h1 class="ph__h1">Map not found</h1><p class="ph__lead"><a href="/m">See all maps</a></p></div>;
-  const pickLv = (b: number) => { setLv(b); history.replaceState(null, '', `/m/${id}?lv=${b}`); };
-  const cur = d?.buckets.find((b) => b.lv === d.lv);
+  const pickLv = (b: number | null) => { setLv(b); history.replaceState(null, '', b === null ? `/m/${id}` : `/m/${id}?lv=${b}`); };
+  const cur = d ? (d.lv === null ? d.overall : d.buckets.find((b) => b.lv === d.lv)) : undefined;
+  const range = d?.lv == null ? 'all levels' : `Lv ${d.lv}–${d.lv + 4}`;
   return (
     <div class="page page--site mp">
       <div class="rp__crumb"><a href="/m">Maps</a> › {m.region} › {m.street}</div>
@@ -66,7 +67,7 @@ export function MapPage({ id }: { id: string }) {
         <div class="list"><div class="list__empty">No sessions here yet. Set “Training at” to this map on your overlay, and your next session of 10 minutes or more counts.</div></div>
       ) : tab === 'rank' ? (
         <>
-          <div class="mp__filt"><span class="muted small">Level</span>{d.buckets.map((b) => <button type="button" class={`chip${b.lv === d.lv ? ' on' : ''}`} onClick={() => pickLv(b.lv)}>{`${b.lv}–${b.lv + 4}`}<span class="chip__n">{b.n}</span></button>)}</div>
+          <LvChips d={d} pick={pickLv} />
           <table class="lb">
             <thead><tr><th class="lb__r">#</th><th>Parse</th><th>Name</th><th class="n">EXP/hr</th><th class="n hide">EXP</th><th class="n hide">Time</th><th class="n">Level</th><th class="n hide">Date</th></tr></thead>
             <tbody>
@@ -84,25 +85,36 @@ export function MapPage({ id }: { id: string }) {
               ))}
             </tbody>
           </table>
-          <p class="rp__foot">Each player’s best session for these levels. The parse is how it ranks against every session here (100 is the fastest).</p>
+          <p class="rp__foot">{d.lv === null ? 'Each player’s best session here. The parse is how it ranks against every session on this map (100 is the fastest). Pick a level range to compare only players near that level.' : `Each player’s best session at ${range}. The parse here compares only sessions by players at ${range}.`}</p>
         </>
       ) : (
         <>
+          <LvChips d={d} pick={pickLv} />
           <div class="rp__tiles mp__tiles">
-            <div class="rp__k"><i>Median</i><b>{cur ? fmtExp(cur.median) : '—'}</b><s>{`EXP/hr, Lv ${d.lv}–${(d.lv ?? 0) + 4}`}</s></div>
+            <div class="rp__k"><i>Median</i><b>{cur ? fmtExp(cur.median) : '—'}</b><s>{`EXP/hr, ${range}`}</s></div>
             <div class="rp__k"><i>Top 25%</i><b>{cur ? fmtExp(cur.p75) : '—'}</b><s>EXP/hr or faster</s></div>
             <div class="rp__k"><i>Fastest</i><b>{cur ? fmtExp(cur.best) : '—'}</b><s>EXP/hr</s></div>
             <div class="rp__k"><i>Sessions</i><b>{cur?.n ?? 0}</b><s>{`${cur?.players ?? 0} player${cur?.players === 1 ? '' : 's'}`}</s></div>
           </div>
-          {cur && <div class="rp__box"><h2 class="rp__h2">How fast people go here</h2><span class="rp__sub">{`Sessions by average EXP/hr, Lv ${cur.lv}–${cur.lv + 4}`}</span><Hist h={cur.hist} /></div>}
+          {cur && <div class="rp__box"><h2 class="rp__h2">How fast people go here</h2><span class="rp__sub">{`Sessions by average EXP/hr, ${range}`}</span><Hist h={cur.hist} /></div>}
           <div class="rp__box">
             <h2 class="rp__h2">By level</h2>
             <table class="lb lb--plain"><thead><tr><th>Levels</th><th class="n">Sessions</th><th class="n">Players</th><th class="n">Median EXP/hr</th><th class="n">Top 25%</th><th class="n">Fastest</th></tr></thead>
-              <tbody>{d.buckets.map((b) => <tr key={b.lv} class={b.lv === d.lv ? 'on' : ''} onClick={() => pickLv(b.lv)}><td>{`${b.lv}–${b.lv + 4}`}</td><td class="n">{b.n}</td><td class="n">{b.players}</td><td class="n">{fmtExp(b.median)}</td><td class="n">{fmtExp(b.p75)}</td><td class="n">{fmtExp(b.best)}</td></tr>)}</tbody>
+              <tbody>{d.buckets.map((b) => <tr key={b.lv} class={b.lv === d.lv ? 'on' : ''} onClick={() => pickLv(b.lv)}><td>{`${b.lv}–${(b.lv ?? 0) + 4}`}</td><td class="n">{b.n}</td><td class="n">{b.players}</td><td class="n">{fmtExp(b.median)}</td><td class="n">{fmtExp(b.p75)}</td><td class="n">{fmtExp(b.best)}</td></tr>)}</tbody>
             </table>
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function LvChips({ d, pick }: { d: MapData; pick: (b: number | null) => void }) {
+  return (
+    <div class="mp__filt">
+      <span class="muted small">Compare with</span>
+      <button type="button" class={`chip${d.lv === null ? ' on' : ''}`} onClick={() => pick(null)}>All levels<span class="chip__n">{d.sessions}</span></button>
+      {d.buckets.map((b) => <button type="button" key={b.lv} class={`chip${b.lv === d.lv ? ' on' : ''}`} onClick={() => pick(b.lv)}>{`Lv ${b.lv}–${(b.lv ?? 0) + 4}`}<span class="chip__n">{b.n}</span></button>)}
     </div>
   );
 }

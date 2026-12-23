@@ -9,7 +9,7 @@ import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, s
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
 import { ogImage, reportPage } from './og';
-import { mapBench, mapIndex, mapPage, playerPage, sessionReport } from './sessions';
+import { mapBench, mapIndex, mapPage, playerPage, sessionReport, setSessionMap } from './sessions';
 
 export { QueueObject } from './queue';
 export { LobbyObject } from './lobby';
@@ -145,8 +145,9 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   // A session's report: public to anyone with the link (the id is random and unlisted).
   const sm = path.match(/^\/api\/s\/([A-Za-z0-9_-]{6,20})$/);
   if (sm && req.method === 'GET') {
-    const r = await sessionReport(env, sm[1]);
-    return r ? json(r, 200, { 'cache-control': 'public, max-age=300' }) : errorJson(404, 'not_found');
+    const viewer = await currentUser(env, req).catch(() => null);
+    const r = await sessionReport(env, sm[1], viewer?.id);
+    return r ? json(r, 200, { 'cache-control': 'private, no-cache' }) : errorJson(404, 'not_found');
   }
 
   // Map pages, parse pools and player pages: public, like the reports.
@@ -166,6 +167,14 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
 
   const me = await currentUser(env, req);
   if (!me) return errorJson(401, 'signed_out');
+
+  // The owner names the map of a finished session.
+  const sx = path.match(/^\/api\/s\/([A-Za-z0-9_-]{6,20})\/map$/);
+  if (sx && req.method === 'POST') {
+    const b = await body<{ map?: string }>(req);
+    const err = await setSessionMap(env, sx[1], me.id, String(b?.map ?? ''));
+    return err ? errorJson(err === 'not_found' ? 404 : 400, err) : json({ ok: true });
+  }
 
   if (path === '/api/exp/glyphs' && req.method === 'POST') {
     // Level digit shapes this player's overlay learned (from a confirmed or typed level), and

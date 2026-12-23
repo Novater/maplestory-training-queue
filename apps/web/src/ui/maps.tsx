@@ -1,6 +1,6 @@
 // Training maps: the picker ("Training at", a room's map) and the parse chip (how a rate ranks on a map).
 
-import { MAPS, REGIONS, lvBucket, mapById, parseOf, parseTier } from '@tq/protocol';
+import { MAPS, PARSE_MIN_MS, PARSE_MIN_N, REGIONS, lvBucket, mapById, parseOf, parseTier } from '@tq/protocol';
 import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
@@ -29,7 +29,7 @@ export const mapName = (id: string | null | undefined) => mapById(id)?.name ?? '
 
 // ---------- parses ----------
 
-interface Bench { map: string; lv: number; pool: number[] }
+interface Bench { map: string; lv: number; pool: number[]; lvPool?: number[] }
 const benches = signal<Record<string, { at: number; b: Bench | null }>>({});
 const BENCH_MS = 5 * 60_000;
 
@@ -59,11 +59,26 @@ export function ParseNum({ p, title, class: cls }: { p: number; title?: string; 
   return <b class={`pq pq--${parseTier(p)}${cls ? ` ${cls}` : ''}`} title={title}>{p}</b>;
 }
 
-/** The live parse beside a rate: how it ranks among sessions on this map near this level. */
+/** The live parse beside a rate: how it ranks among everyone's sessions on this map. */
 export function LiveParse({ rate, map, lv }: { rate: number | null; map: string; lv: number | null | undefined }) {
   const b = useBench(map, lv);
   if (!b || rate === null || !lv) return null;
   const p = parseOf(rate, b.pool);
   if (p === null) return null;
-  return <ParseNum p={p} class="pq--live" title={`Live parse: this EXP/hr against ${b.pool.length} sessions on ${mapName(map)} by Lv ${b.lv}–${b.lv + 4} players`} />;
+  const near = b.lvPool ? parseOf(rate, b.lvPool) : null;
+  return <ParseNum p={p} class="pq--live" title={`Live parse: this EXP/hr against ${b.pool.length} sessions on ${mapName(map)}${near !== null ? `. Against Lv ${b.lv}–${b.lv + 4} only: ${near}` : ''}`} />;
 }
+
+/** Where a session's parse stands: why there isn't one yet, or the parse of its average so far. */
+export type ParseState =
+  | { k: 'map' } | { k: 'short'; left: number; done: number } | { k: 'few'; n: number } | { k: 'ok'; p: number; lvP: number | null; lv: number };
+export function useParseState(map: string, lv: number | null | undefined, avg: number | null | undefined, actMs: number): ParseState | null {
+  const b = useBench(map, lv);
+  if (!map) return { k: 'map' };
+  if (actMs < PARSE_MIN_MS) return { k: 'short', left: Math.max(1, Math.ceil((PARSE_MIN_MS - actMs) / 60_000)), done: actMs / PARSE_MIN_MS };
+  if (!b) return null;
+  if (b.pool.length < PARSE_MIN_N) return { k: 'few', n: b.pool.length };
+  const p = avg ? parseOf(avg, b.pool) : null;
+  return p === null ? null : { k: 'ok', p, lvP: b.lvPool && avg ? parseOf(avg, b.lvPool) : null, lv: b.lv };
+}
+export const NO_PARSE_WHY: Record<'map' | 'short' | 'few', string> = { map: 'no map was picked', short: 'under 10 minutes', few: 'fewer than 5 sessions on this map yet' };

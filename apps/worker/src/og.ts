@@ -3,7 +3,7 @@
 // Drawn here pixel by pixel (no browser in a Worker) with fonts baked by tools/og/make-font.py,
 // and encoded as a PNG. Report pages get the matching <meta> tags so the link unfurls.
 
-import { lvBucket, parseTier } from '@tq/protocol';
+import { parseTier } from '@tq/protocol';
 import type { Env } from './env';
 import { FONT_DATA, FONT_META } from './og-font';
 import { sessionReport } from './sessions';
@@ -202,7 +202,7 @@ export async function drawCard(r: Report, id: string) {
     const wnum = c.width('big', String(pp));
     c.text('big', String(pp), RX + RW - wnum, 196, col);
     c.text('t', 'parse', RX + RW - c.width('t', 'parse'), 238, C.txt2);
-    const sub = `Lv ${r.parse!.lv}–${r.parse!.lv + 4} on this map`;
+    const sub = `on this map · ${r.parse!.n + 1} sessions`;
     c.text('s', sub, RX + RW - c.width('s', sub), 272, C.mut);
   }
   // Minute bars, coloured like the report: gold above the average, grey below, red under half.
@@ -245,7 +245,7 @@ export async function reportPage(env: Env, req: Request, id: string): Promise<Re
   const origin = new URL(req.url).origin;
   const pr = r.parse?.p ?? null;
   const title = `${f.ign}’s session${f.where ? ` at ${f.where}` : ''}`;
-  const desc = [`+${fmtExp(r.g)} EXP in ${mm(f.mins)}`, r.avg ? `${fmtExp(r.avg)} EXP/hr` : '', pr !== null ? `parse ${pr} (Lv ${lvBucket(r.fromLv)}–${lvBucket(r.fromLv) + 4})` : '', f.lv].filter(Boolean).join(' · ');
+  const desc = [`+${fmtExp(r.g)} EXP in ${mm(f.mins)}`, r.avg ? `${fmtExp(r.avg)} EXP/hr` : '', pr !== null ? `parse ${pr} on this map` : '', f.lv].filter(Boolean).join(' · ');
   const img = `${origin}/og/s/${id}.png`;
   const tags = [
     ['og:site_name', 'party.quest'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],

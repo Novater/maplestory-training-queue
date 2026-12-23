@@ -1,4 +1,4 @@
-import { copyText } from '../lib/copy';
+import { copyText, playerLink } from '../lib/copy';
 import { signal } from '@preact/signals';
 import { useRef, useState } from 'preact/hooks';
 import type { ExpView } from '@tq/protocol';
@@ -145,7 +145,7 @@ function Row({ x, open, onOpen, menu, passed, burst }: { x: RoomRow; open: boole
       <span class="lr__top">
         <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} role="img" aria-label={st?.label ?? 'Not sharing EXP'} />
         {x.host && <span class="mt-host" aria-label="Host">★</span>}
-        <button class="lr__nm" type="button" aria-expanded={open} title={`${x.ign}: tap for their card`} onClick={onOpen}>{x.ign}{x.you ? ' (you)' : ''}</button>
+        <button class="lr__nm" type="button" aria-expanded={open} title={`${x.ign}: tap for their card`} onClick={onOpen}>{x.ign}{x.you ? ' (you)' : ''}</button><a class="lr__pg" href={playerLink(x.ign)} target="_blank" rel="noopener" title={`${x.ign}’s sessions and parses`} aria-label={`${x.ign}’s page`} onClick={(e) => e.stopPropagation()}>↗</a>
         {tag}
         {r && <span class="lr__lv">{`Lv ${r.lv}`}</span>}
         {r && <span class="lr__rate">{r.held || r.st !== 'live' || r.idle || r.rate === null ? rateText(r) : <Roll v={r.rate} fmt={fmtRate} tint />}</span>}

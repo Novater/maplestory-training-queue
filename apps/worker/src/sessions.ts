@@ -31,60 +31,82 @@ export function saveSession(env: Env, wait: (p: Promise<unknown>) => void, o: { 
 
 /** Sessions that count for parses: on a map, 10 minutes or more, with an average. */
 const COUNTS = `map_id IS NOT NULL AND act_ms >= ${PARSE_MIN_MS} AND avg IS NOT NULL AND slug IS NOT NULL`;
-const bucketSql = 'lv_from >= ? AND lv_from < ?';
 
-/** Everyone's average EXP/hr on a map for players in the same 5 levels (the parse pool). */
-async function pool(env: Env, map: string, lv: number, but?: string): Promise<number[]> {
-  const b = lvBucket(lv);
-  const r = await env.DB.prepare(`SELECT avg FROM exp_sessions WHERE ${COUNTS} AND map_id = ? AND ${bucketSql} AND slug != ? ORDER BY ended_at DESC LIMIT 5000`)
-    .bind(map, b, b + 5, but ?? '').all<{ avg: number }>();
+/** Everyone's average EXP/hr on a map (the parse pool); with `lv`, only players in the same 5 levels. */
+async function pool(env: Env, map: string, lv: number | null, but?: string): Promise<number[]> {
+  const b = lv === null ? null : lvBucket(lv);
+  const r = await env.DB.prepare(`SELECT avg FROM exp_sessions WHERE ${COUNTS} AND map_id = ?${b === null ? '' : ' AND lv_from >= ? AND lv_from < ?'} AND slug != ? ORDER BY ended_at DESC LIMIT 5000`)
+    .bind(...(b === null ? [map, but ?? ''] : [map, b, b + 5, but ?? ''])).all<{ avg: number }>();
   return (r.results ?? []).map((x) => x.avg);
 }
 
-/** The parse pool for the overlay's live parse. */
+/** The parse pools for the overlay's live parse: everyone on the map, and players near this level. */
 export async function mapBench(env: Env, map: string, lv: number) {
   if (!mapById(map)) return null;
-  const p = await pool(env, map, lv);
-  return { map, lv: lvBucket(lv), pool: p.sort((a, b) => a - b) };
+  const [all, near] = await Promise.all([pool(env, map, null), pool(env, map, lv)]);
+  return { map, lv: lvBucket(lv), pool: all.sort((a, b) => a - b), lvPool: near.sort((a, b) => a - b) };
 }
 
-/** A session's report, for anyone with the link. */
-export async function sessionReport(env: Env, slug: string) {
-  const r = await env.DB.prepare('SELECT ign, started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place, avg, best, rec, map_id AS map FROM exp_sessions WHERE slug = ?')
-    .bind(slug).first<{ ign: string | null; startedAt: number; endedAt: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; deaths: number; place: string; avg: number | null; best: number | null; rec: string | null; map: string | null }>();
+/** Why a session has no parse: no map, too short, or too few sessions on its map yet. */
+export type NoParse = 'map' | 'short' | 'few';
+
+/** A session's parses: against everyone on its map, and against players near its level. */
+async function parsesOf(env: Env, s: { map: string | null; avg: number | null; act: number; fromLv: number }, slug: string) {
+  if (!s.map || !mapById(s.map)) return { why: 'map' as NoParse, parse: null };
+  if (!s.avg || s.act < PARSE_MIN_MS) return { why: 'short' as NoParse, parse: null };
+  const [all, near] = await Promise.all([pool(env, s.map, null, slug), pool(env, s.map, s.fromLv, slug)]);
+  const p = parseOf(s.avg, all);
+  return { why: p === null ? ('few' as NoParse) : null, parse: { p, n: all.length, lvP: parseOf(s.avg, near), lvN: near.length, lv: lvBucket(s.fromLv) } };
+}
+
+/** A session's report, for anyone with the link. `mine`: the viewer saved it (and may set its map). */
+export async function sessionReport(env: Env, slug: string, viewer?: string | null) {
+  const r = await env.DB.prepare('SELECT user_id AS uid, ign, started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place, avg, best, rec, map_id AS map FROM exp_sessions WHERE slug = ?')
+    .bind(slug).first<{ uid: string; ign: string | null; startedAt: number; endedAt: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; deaths: number; place: string; avg: number | null; best: number | null; rec: string | null; map: string | null }>();
   if (!r) return null;
-  let parse: { p: number | null; n: number; lv: number } | null = null;
-  if (r.map && r.avg && r.act >= PARSE_MIN_MS) {
-    const p = await pool(env, r.map, r.fromLv, slug);
-    parse = { p: parseOf(r.avg, p), n: p.length, lv: lvBucket(r.fromLv) };
-  }
-  return { ...r, mapName: mapById(r.map)?.name ?? null, parse, rec: r.rec ? (JSON.parse(r.rec) as ExpRecord) : { mn: [], sm: [], pl: [] } };
+  const { uid, ...rest } = r;
+  const pr = await parsesOf(env, r, slug);
+  return { ...rest, mine: !!viewer && viewer === uid, mapName: mapById(r.map)?.name ?? null, parse: pr.parse, why: pr.why, rec: r.rec ? (JSON.parse(r.rec) as ExpRecord) : { mn: [], sm: [], pl: [] } };
+}
+
+/** The owner names the map of a finished session (forgot to pick it). */
+export async function setSessionMap(env: Env, slug: string, uid: string, map: string) {
+  if (!mapById(map)) return 'bad_map';
+  const r = await env.DB.prepare('SELECT rec FROM exp_sessions WHERE slug = ? AND user_id = ?').bind(slug, uid).first<{ rec: string | null }>();
+  if (!r) return 'not_found';
+  const rec = r.rec ? (JSON.parse(r.rec) as ExpRecord) : { mn: [], sm: [], pl: [] };
+  rec.mp = [[0, map]];
+  await env.DB.prepare('UPDATE exp_sessions SET map_id = ?, rec = ? WHERE slug = ? AND user_id = ?').bind(map, JSON.stringify(rec), slug, uid).run();
+  return null;
 }
 
 interface Row { slug: string; ign: string | null; avg: number; act: number; g: number; lv: number; at: number; uid: string }
 
-/** A map's page: rankings (each player's best session in the level range) and statistics. */
+/**
+ * A map's page: rankings (each player's best session) and statistics. All levels unless `lv` picks
+ * a 5-level range; parses are against the same set.
+ */
 export async function mapPage(env: Env, map: string, lv: number | null) {
   const m = mapById(map);
   if (!m) return null;
   const all = await env.DB.prepare(`SELECT slug, ign, avg, act_ms AS act, g, lv_from AS lv, ended_at AS at, user_id AS uid FROM exp_sessions WHERE ${COUNTS} AND map_id = ? ORDER BY avg DESC LIMIT 5000`)
     .bind(map).all<Row>();
   const rows = all.results ?? [];
-  const byB = new Map<number, Row[]>();
-  for (const r of rows) { const b = lvBucket(r.lv); byB.set(b, [...(byB.get(b) ?? []), r]); }
   const q = (xs: number[], f: number) => xs[Math.min(xs.length - 1, Math.floor(f * xs.length))];
-  const buckets = [...byB.entries()].sort((a, b) => a[0] - b[0]).map(([b, xs]) => {
+  const stat = (b: number | null, xs: Row[]) => {
     const v = xs.map((x) => x.avg).sort((a, c) => a - c);
     return { lv: b, n: v.length, players: new Set(xs.map((x) => x.uid)).size, median: q(v, 0.5), p75: q(v, 0.75), best: v[v.length - 1], hist: hist(v) };
-  });
-  // The level range shown: the one asked for, else the one with the most sessions.
-  const pick = lv !== null ? lvBucket(lv) : [...buckets].sort((a, b) => b.n - a.n)[0]?.lv ?? null;
-  const inB = pick === null ? [] : byB.get(pick) ?? [];
-  const pool = inB.map((x) => x.avg);
+  };
+  const byB = new Map<number, Row[]>();
+  for (const r of rows) { const b = lvBucket(r.lv); byB.set(b, [...(byB.get(b) ?? []), r]); }
+  const buckets = [...byB.entries()].sort((a, b) => a[0] - b[0]).map(([b, xs]) => stat(b, xs));
+  const pick = lv === null ? null : lvBucket(lv);
+  const inSet = pick === null ? rows : byB.get(pick) ?? [];
+  const pool = inSet.map((x) => x.avg);
   const seen = new Set<string>();
-  const top = inB.filter((r) => (seen.has(r.uid) ? false : (seen.add(r.uid), true))).slice(0, 100)
+  const top = inSet.filter((r) => (seen.has(r.uid) ? false : (seen.add(r.uid), true))).slice(0, 100)
     .map((r) => ({ id: r.slug, ign: r.ign, avg: r.avg, act: r.act, g: r.g, lv: r.lv, at: r.at, parse: parseOf(r.avg, without(pool, r.avg)) }));
-  return { map: m, lv: pick, sessions: rows.length, buckets, top };
+  return { map: m, lv: pick, sessions: rows.length, overall: rows.length ? stat(null, rows) : null, buckets, top };
 }
 
 /** The pool without one session (itself). */
@@ -109,17 +131,20 @@ export async function playerPage(env: Env, ign: string) {
   const list = r.results ?? [];
   if (!list.length) return null;
   const name = (await env.DB.prepare('SELECT ign FROM exp_sessions WHERE ign = ? COLLATE NOCASE ORDER BY ended_at DESC LIMIT 1').bind(ign).first<{ ign: string }>())?.ign ?? ign;
-  // One pool per map and level range.
+  // One pool per map (everyone's sessions there).
   const pools = new Map<string, number[]>();
   const sessions = [];
   for (const s of list) {
     let parse: number | null = null;
-    if (s.map && s.avg && s.act >= PARSE_MIN_MS) {
-      const k = `${s.map}|${lvBucket(s.fromLv)}`;
-      if (!pools.has(k)) pools.set(k, await pool(env, s.map, s.fromLv));
-      parse = parseOf(s.avg, without(pools.get(k)!, s.avg));
+    let why: NoParse | null = null;
+    if (!s.map || !mapById(s.map)) why = 'map';
+    else if (!s.avg || s.act < PARSE_MIN_MS) why = 'short';
+    else {
+      if (!pools.has(s.map)) pools.set(s.map, await pool(env, s.map, null));
+      parse = parseOf(s.avg, without(pools.get(s.map)!, s.avg));
+      if (parse === null) why = 'few';
     }
-    sessions.push({ ...s, mapName: mapById(s.map)?.name ?? null, parse });
+    sessions.push({ ...s, mapName: mapById(s.map)?.name ?? null, parse, why });
   }
   return { ign: name, sessions };
 }

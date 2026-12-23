@@ -13,3 +13,6 @@ export async function copyText(text: string) {
 
 /** A saved session's report page. */
 export const reportLink = (id: string) => `${location.origin}/s/${id}`;
+
+/** A player's page (sessions and parses). */
+export const playerLink = (ign: string) => `${location.origin}/p/${encodeURIComponent(ign)}`;
