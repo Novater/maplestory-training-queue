@@ -1,6 +1,7 @@
 // EXP on party rows, "Share my EXP", your session, and the summary when you finish.
 // Every number here is the server's checked value.
 
+import { SLOT_MS } from '@tq/protocol';
 import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
@@ -461,11 +462,11 @@ let hatchN = 0;
 export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: { bars: Array<number | null>; bars15?: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']>; marks15?: Array<[number, 'd' | 'l']>; avg?: number | null }; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
   const [tip, setTip] = useState<number | null>(null);
   const [pid] = useState(() => `xb${++hatchN}`);
-  // 15 minutes: a bar every 15 seconds (60 bars); an hour: a bar a minute.
+  // 15 minutes: a bar every 30 seconds (30 bars); an hour: a bar a minute.
   const fine = span === 15 && !!m.bars15;
   const all = fine ? m.bars15! : m.bars;
-  const step = fine ? 15_000 : 60_000;
-  const count = fine ? 60 : span;
+  const step = fine ? SLOT_MS : 60_000;
+  const count = fine ? Math.round((15 * 60_000) / SLOT_MS) : span;
   const allMarks = fine ? m.marks15 ?? [] : m.marks;
   const avg = m.avg ?? null;
   if (!avg || all.filter((b) => b !== null).length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
@@ -513,7 +514,7 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
         <span class="xbars__tip" style={{ left: pct(x0 + tip * bw + bw / 2), ...(x0 + tip * bw + bw / 2 > w / 2 ? { transform: 'translateX(calc(-100% - 6px))' } : { marginLeft: '6px' }) }}>
           {markAt.get(tip) === 'd' && <span class="xbars__tm">✕ Died · </span>}{markAt.get(tip) === 'l' && <span class="xbars__tl">★ Level up · </span>}
           {at(tip).toLocaleTimeString([], fine ? { hour: 'numeric', minute: '2-digit', second: '2-digit' } : { hour: 'numeric', minute: '2-digit' })}
-          {tv === null ? <><br />paused or away</> : <><br /><b>{fmtRate(tv)}</b>{` (${tv >= avg ? '+' : '−'}${Math.round((Math.abs(tv - avg) / avg) * 100)}%)`}<br />{fine ? `+${fmtExp(Math.round(tv / 240))} EXP in those 15 s` : `+${fmtExp(Math.round(tv / 60))} EXP that minute`}</>}
+          {tv === null ? <><br />paused or away</> : <><br /><b>{fmtRate(tv)}</b>{` (${tv >= avg ? '+' : '−'}${Math.round((Math.abs(tv - avg) / avg) * 100)}%)`}<br />{fine ? `+${fmtExp(Math.round((tv * SLOT_MS) / 3_600_000))} EXP in those ${SLOT_MS / 1000} s` : `+${fmtExp(Math.round(tv / 60))} EXP that minute`}</>}
         </span>
       )}
     </div>

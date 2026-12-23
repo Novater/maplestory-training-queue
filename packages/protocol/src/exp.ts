@@ -156,12 +156,14 @@ export interface ExpTrack {
   sparkAt: number;
   levelUpAt: number | null;
   death: { at: number; lostPct: number } | null;
-  /** EXP earned in each 15 seconds, oldest first (the last hour); null: no readings then (paused, away). */
+  /** EXP earned in each 30 seconds, oldest first (the last hour); null: no readings then (paused, away). */
   sl?: Array<number | null>;
-  /** The 15 seconds being filled: when they started, EXP so far, and whether any reading came in. */
+  /** The 30 seconds being filled: when they started, EXP so far, and whether any reading came in. */
   slAt?: number;
   slG?: number;
   slSeen?: boolean;
+  /** The slot length these slots were kept at (a change of step starts the graph over). */
+  slMs?: number;
   /** Deaths and level-ups in the last hour, for marks on the graph. */
   marks?: Array<{ at: number; k: 'd' | 'l' }>;
   /** Deaths this session, and the EXP % they cost. */
@@ -180,12 +182,13 @@ export interface ExpTrack {
 }
 
 const MIN_MS = 60_000;
-/** The graph's finest step: 15 seconds (4 to a minute, 240 to the hour kept). */
-export const SLOT_MS = 15_000;
-const SLOTS = 240;
-/** Close any finished 15-second slots up to `now`. */
+/** The graph's finest step: 30 seconds (2 to a minute, 120 to the hour kept). */
+export const SLOT_MS = 30_000;
+const SLOTS = 120;
+const PER_MIN = MIN_MS / SLOT_MS;
+/** Close any finished 30-second slots up to `now`. */
 function rollSlots(t: ExpTrack, now: number) {
-  if (t.slAt === undefined) { t.slAt = now; t.slG = 0; t.slSeen = false; t.sl = []; return; }
+  if (t.slAt === undefined || t.slMs !== SLOT_MS) { t.slAt = now; t.slG = 0; t.slSeen = false; t.sl = []; t.slMs = SLOT_MS; return; }
   const sl = (t.sl ??= []);
   if (now - t.slAt > 61 * MIN_MS) {
     // Gone over an hour: the whole graph is a gap.
@@ -363,7 +366,7 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
   t.hist = [{ at: r.at, g: 0 }];
   t.g = 0;
   t.sparkAt = r.at;
-  t.sl = []; t.slAt = r.at; t.slG = 0; t.slSeen = true; t.marks = [];
+  t.sl = []; t.slAt = r.at; t.slG = 0; t.slSeen = true; t.slMs = SLOT_MS; t.marks = [];
   t.deaths = 0; t.lostPct = 0;
 }
 
@@ -531,15 +534,16 @@ function gainedPct(t: ExpTrack): number {
 
 /** The "Nice session" card when someone finishes. */
 export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null; /** Time actually sharing, and deaths. */ act?: number; deaths?: number; since?: number }
-/** The graph's data: finished 15-second slots (the last 15 minutes) and whole minutes (the last hour), as EXP/hr. */
+/** The graph's data: finished 30-second slots (the last 15 minutes) and whole minutes (the last hour), as EXP/hr. */
 export interface GraphData {
   /** EXP/hr each minute, oldest first (up to 60); null: paused or away the whole minute. */ bars: Array<number | null>;
-  /** EXP/hr each 15 seconds, oldest first (up to 60 = 15 minutes). */ bars15: Array<number | null>;
+  /** EXP/hr each slot (SLOT_MS), oldest first, covering the last 15 minutes. */ bars15: Array<number | null>;
   /** When the last slot ended (server time); minutes end there too. */ barEnd: number;
   /** Deaths (d) and level-ups (l): [index into bars, kind], and the same for bars15. */ marks: Array<[number, 'd' | 'l']>; marks15: Array<[number, 'd' | 'l']>;
 }
 /** The finished slots up to `now`, without changing the track. */
 export function barsView(t: ExpTrack, now: number): GraphData {
+  if (t.slMs !== SLOT_MS) return { bars: [], bars15: [], barEnd: now, marks: [], marks15: [] };
   const out = [...(t.sl ?? [])];
   let at = t.slAt ?? now;
   let seen = !!t.slSeen, g = t.slG ?? 0;
@@ -547,11 +551,11 @@ export function barsView(t: ExpTrack, now: number): GraphData {
   while (now - at >= SLOT_MS) { out.push(seen ? g : null); g = 0; seen = false; at += SLOT_MS; }
   const slots = out.slice(-SLOTS);
   const perHr = 3_600_000 / SLOT_MS;
-  const bars15 = slots.slice(-60).map((v) => (v === null ? null : Math.round(v * perHr)));
+  const bars15 = slots.slice(-15 * PER_MIN).map((v) => (v === null ? null : Math.round(v * perHr)));
   // Whole minutes, counted back from the last slot: EXP/hr over the slots that had readings.
   const bars: Array<number | null> = [];
-  for (let end = slots.length; end > 0 && bars.length < 60; end -= 4) {
-    const q = slots.slice(Math.max(0, end - 4), end).filter((v): v is number => v !== null);
+  for (let end = slots.length; end > 0 && bars.length < 60; end -= PER_MIN) {
+    const q = slots.slice(Math.max(0, end - PER_MIN), end).filter((v): v is number => v !== null);
     bars.unshift(q.length ? Math.round((q.reduce((a, b) => a + b, 0) / q.length) * perHr) : null);
   }
   const marks: Array<[number, 'd' | 'l']> = [], marks15: Array<[number, 'd' | 'l']> = [];
