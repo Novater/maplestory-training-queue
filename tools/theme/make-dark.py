@@ -176,11 +176,13 @@ def convert(css):
             j = last[(media, sel, family(p))]
             if not COLOR.search(decls[j][3]) or decls[j][2] == p: continue
         if last.get((media, sel, p), i) != i and family(p) == p: continue
-        if role == 'bg' and vivid_gradient(v): continue  # gold gauges and the like stay as they are
-        if role == 'text' and (media, sel) in keep: continue
+        # Colours that stay (gold gauges, green/red, text on bright buttons) are written too, unchanged,
+        # so they still win over the dark rules written for less specific selectors.
+        if (role == 'bg' and vivid_gradient(v)) or (role == 'text' and (media, sel) in keep):
+            rules.setdefault((media, sel), []).append(f'{p}: {v};'); continue
         role = role or ('text' if re.search(r'ink|txt|text|fg', p) else 'bg')
         nv = COLOR.sub(lambda m: swap(m.group(0), role), v)
-        if nv != v: rules.setdefault((media, sel), []).append(f'{p}: {nv};')
+        rules.setdefault((media, sel), []).append(f'{p}: {nv};')
     out, bym = [], {}
     for (media, sel), ds in rules.items(): bym.setdefault(media, []).append((sel, ds))
     for media, items in bym.items():
