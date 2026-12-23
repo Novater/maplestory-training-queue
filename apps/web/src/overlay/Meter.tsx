@@ -29,8 +29,11 @@ export interface RoomRow extends RoomPerson { r?: ExpView; sharing: boolean; now
 function barOf(r: ExpView) {
   const now = r.pct / 100;
   const s = r.ses;
-  const levelled = !!s && s.fromLv < r.lv;
-  const start = !s ? now : levelled ? 0 : Math.min(now, s.fromPct / 100);
+  // A server that doesn't say where the session started (an older version still running the
+  // room) mustn't blank the bar: then the whole bar shows as before this session.
+  const known = !!s && Number.isFinite(s.fromPct) && Number.isFinite(s.fromLv);
+  const levelled = known && s!.fromLv < r.lv;
+  const start = !known ? now : levelled ? 0 : Math.min(now, s!.fromPct / 100);
   return { now, start, levelled };
 }
 
@@ -144,7 +147,7 @@ function Row({ x, open, onOpen, menu }: { x: RoomRow; open: boolean; onOpen: () 
       </span>
       {r ? <>
         <span class="lr__bot"><LevelBar start={x.start} now={x.now} label={pctText(r.pct)} /><span class="lr__ttl">{r.held ? '' : r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : ''}</span></span>
-        {r.ses && <span class="lr__sub"><b>{`+${fmtExp(r.ses.g)}`}</b>{' this session'}{x.levelled ? ` · ★ Lv ${r.ses.fromLv} → ${r.lv}` : r.ses.fromPct < r.pct ? ` · from ${(r.ses.fromPct / 100).toFixed(1)}%` : ''}</span>}
+        {r.ses && <span class="lr__sub"><b>{`+${fmtExp(r.ses.g)}`}</b>{' this session'}{x.levelled ? ` · ★ Lv ${r.ses.fromLv} → ${r.lv}` : Number.isFinite(r.ses.fromPct) && r.ses.fromPct < r.pct ? ` · from ${(r.ses.fromPct / 100).toFixed(1)}%` : ''}</span>}
       </> : <span class="lr__sub">not sharing EXP</span>}
     </div>
   );
