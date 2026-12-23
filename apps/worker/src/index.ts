@@ -8,6 +8,7 @@ import { botReady, botSettings, discord, post } from './discord';
 import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
+import { ogImage, reportPage } from './og';
 import { mapBench, mapIndex, mapPage, playerPage, sessionReport } from './sessions';
 
 export { QueueObject } from './queue';
@@ -60,6 +61,11 @@ export default {
         },
       });
     }
+    // Report links: the page with its link-preview tags, and the picture Discord shows.
+    const og = path.match(/^\/og\/s\/([A-Za-z0-9_-]{6,20})\.png$/);
+    if (og && req.method === 'GET') return ogImage(env, req, og[1], (p) => ctx.waitUntil(p)).catch((e) => { console.error(e); return new Response('error', { status: 500 }); });
+    const rp = path.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/);
+    if (rp && req.method === 'GET' && env.ASSETS) return reportPage(env, req, rp[1]).catch((e) => { console.error(e); return env.ASSETS!.fetch(req); });
     if (path === '/discord/interactions' && req.method === 'POST') return interactions(env, req, ctx).catch((e) => { console.error(e); return new Response('error', { status: 500 }); });
     return withCors(req, await route(req, env, url, path));
   },

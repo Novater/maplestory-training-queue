@@ -153,6 +153,13 @@ check(/Pick a map|Parses compare/.test(rt), 'and says how parses work', rt.slice
 check(/EXP gained\s*\+[\d.]+k/.test(rt) && /Average/.test(rt), 'with the totals', rt);
 check(await R.locator('.rp__bar').count() >= 1, 'and the minute-by-minute graph', String(await R.locator('.rp__bar').count()));
 await R.screenshot({ path: '/tmp/shots/report.png', fullPage: true });
+// The link unfurls: the page has preview tags, and the picture is a PNG.
+const href = await link.getAttribute('href');
+const html = await (await fetch(href)).text();
+check(/property="og:image" content="[^"]+\/og\/s\/[a-z0-9]{10}\.png"/.test(html) && /og:title" content="Alicat’s session/.test(html), 'the report link has preview tags for Discord', html.slice(0, 300));
+const img = await fetch(href.replace('/s/', '/og/s/') + '.png');
+const sig = new Uint8Array(await img.arrayBuffer()).slice(0, 4);
+check(img.status === 200 && img.headers.get('content-type') === 'image/png' && sig[1] === 80 && sig[2] === 78 && sig[3] === 71, 'and its picture is a PNG', `${img.status} ${img.headers.get('content-type')}`);
 // The player's page lists it; the map page explains short sessions don't count.
 await R.goto(BASE + '/p/Alicat');
 check(await until(async () => /Sessions[\s\S]*(Perilous Descent III|Drake Hunting Ground)/.test(await R.locator('.pl').innerText()), 6000), 'the player page lists the session', await R.locator('body').innerText().catch(() => ''));

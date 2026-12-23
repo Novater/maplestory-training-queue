@@ -51,7 +51,7 @@ export async function mapBench(env: Env, map: string, lv: number) {
 /** A session's report, for anyone with the link. */
 export async function sessionReport(env: Env, slug: string) {
   const r = await env.DB.prepare('SELECT ign, started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place, avg, best, rec, map_id AS map FROM exp_sessions WHERE slug = ?')
-    .bind(slug).first<Record<string, unknown> & { rec: string | null; map: string | null; avg: number | null; act: number; fromLv: number }>();
+    .bind(slug).first<{ ign: string | null; startedAt: number; endedAt: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; deaths: number; place: string; avg: number | null; best: number | null; rec: string | null; map: string | null }>();
   if (!r) return null;
   let parse: { p: number | null; n: number; lv: number } | null = null;
   if (r.map && r.avg && r.act >= PARSE_MIN_MS) {
