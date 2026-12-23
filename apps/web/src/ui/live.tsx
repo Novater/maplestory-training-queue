@@ -71,10 +71,13 @@ export function useSlide<T extends HTMLElement>() {
     const kids = [...b.querySelectorAll<HTMLElement>(':scope > [data-k]')];
     const was = tops.current;
     const now = new Map<string, number>();
-    for (const e of kids) now.set(e.dataset.k!, e.offsetTop);
+    // Places inside the list (so the list itself moving, when something above it grows, isn't a swap).
+    const y0 = b.getBoundingClientRect().top;
+    const at = (e: HTMLElement) => e.getBoundingClientRect().top - y0 - (parseFloat(e.style.transform.replace(/[^\d.-]/g, '')) || 0);
+    for (const e of kids) now.set(e.dataset.k!, at(e));
     if (!still()) for (const e of kids) {
       const before = was.get(e.dataset.k!);
-      const dy = before === undefined ? 0 : before - e.offsetTop;
+      const dy = before === undefined ? 0 : before - now.get(e.dataset.k!)!;
       if (!dy) continue;
       e.style.transition = 'none';
       e.style.transform = `translateY(${dy}px)`;

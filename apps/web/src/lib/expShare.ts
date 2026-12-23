@@ -2,12 +2,12 @@
 // the overlay reads LV and EXP off it and sends the raw text when it changed. The picture
 // never leaves this computer. Everything shown to anyone comes back checked by the server.
 
-import { effect, signal } from '@preact/signals';
+import { signal } from '@preact/signals';
 import { entryOfUser, type RawRead } from '@tq/protocol';
 import type { BarSpot } from './expRead';
 import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, takeGlyphsToShare, takeWrongToReport } from './expReader';
 import { api } from './api';
-import { expNote, expRows, me, queueConn, serverNow, shown } from './store';
+import { expNote, expRows, inboxSend, me, queueConn, serverNow, shown, soloExp } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
 export const expShare = signal<ShareState>('off');
@@ -41,7 +41,15 @@ let skip = 0;
 /** While looking for the bar: which band of the picture to read next (see bands()). */
 let band = 0;
 
-const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true }) => queueConn.value?.send({ t: 'exp', ...m });
+/** Your entry if you're in a party (a room, or a queue's spot): then that's where your session lives. */
+function partyEntry() {
+  const v = shown.value, uid = me.value?.userId;
+  const e = v && uid ? (v.role === 'leader' ? entryOfUser(v.state, uid) : v.state.me) : null;
+  return e?.state === 'party' ? e : null;
+}
+/** Readings go to the room you're in, or to your own inbox when you train on your own. */
+const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true }) =>
+  partyEntry() ? queueConn.value?.send({ t: 'exp', ...m }) : inboxSend({ t: 'exp', ...m });
 
 /** Paused by the player: the game window stays shared, but nothing is read or sent. */
 export const expPaused = signal(false);
@@ -53,9 +61,8 @@ export function resetExp() { expPaused.value = false; lastSent = ''; send({ rese
 
 /** Your session on the server is live, or stopped less than half an hour ago. */
 function recentSession() {
-  const v = shown.value, uid = me.value?.userId;
-  const e = v && uid ? (v.role === 'leader' ? entryOfUser(v.state, uid) : v.state.me) : null;
-  const r = e ? expRows.value[e.id] : undefined;
+  const e = partyEntry();
+  const r = e ? expRows.value[e.id] : soloExp.value ?? undefined;
   if (!r?.me) return false;
   if (r.st === 'live' || r.held) return true;
   return !!r.awayAt && serverNow() - r.awayAt < 30 * 60_000;
@@ -255,14 +262,8 @@ export function fixLevel(lv: number) {
 /** Use this level until the server has a reading (it can't be read from the game yet). */
 export function setLevelHint(lv: number) { levelHint = lv; sentWithHint = false; lastSent = ''; }
 
-// Sharing ends by itself when you leave the party (the server sends your summary).
-effect(() => {
-  const v = shown.value;
-  const uid = me.value?.userId;
-  if (expShare.peek() === 'off' || !v || !uid) return;
-  const e = v.role === 'leader' ? entryOfUser(v.state, uid) : v.state.me;
-  if (!e || e.state !== 'party') endExpShare();
-});
+// Leaving a room doesn't stop sharing: your session carries on, on your own (your inbox keeps it).
+// Leaving a queue's spot ends that session; the next reading starts a new one on your own.
 
 /** "Save this picture": the exact strip the reader got, full size, as a file on this computer. */
 export async function saveExpPicture() {

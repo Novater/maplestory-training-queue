@@ -4,8 +4,26 @@
 import { useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { awayLimit, insideRoom, type MemberView, type QueueState, type RoomInfo } from '@tq/protocol';
-import { act, closeQueue, copyName, expRows, me, serverNow, toast } from '../lib/store';
-import { ExpChips, ExpGauge, MyExp, expStatus } from '../ui/exp';
+import { act, closeQueue, copyName, expRows, me, serverNow, soloExp, toast } from '../lib/store';
+import { ExpChips, ExpGauge, MyExp, expStatus, fmtExp, fmtMin } from '../ui/exp';
+import { expShare } from '../lib/expShare';
+
+/** Join, bringing the session you trained on your own (the room takes it from your inbox). */
+function joinWithSession() {
+  const said = broughtNote();
+  act({ a: 'join' });
+  said();
+}
+/** Before joining a room: what to say once in ("You brought your session: 42 min, +188k EXP."). */
+export function broughtNote() {
+  const s = soloExp.value?.me;
+  return () => { if (s && s.g > 0) toast(`You brought your session: ${fmtMin(Math.max(1, Math.round((serverNow() - s.since) / 60_000)))}, +${fmtExp(s.g)} EXP.`); };
+}
+/** Leave; if you're sharing, your session carries on, on your own. */
+function leaveRoom() {
+  act({ a: 'leave' });
+  if (expShare.value !== 'off') toast('You left the room. Your session keeps going.');
+}
 import { RoomPeople } from './Meter';
 import { StatusDot } from '../ui/kit';
 import { MushroomHouse, roomWhere } from '../ui/brand';
@@ -119,10 +137,10 @@ export function RoomMember({ v }: { v: MemberView }) {
       </AwaySection>
       <div class="brow">
         {meIn ? (
-          <button class="b b--out" type="button" onClick={() => act({ a: 'leave' })}>Leave room</button>
+          <button class="b b--out" type="button" onClick={leaveRoom}>Leave room</button>
         ) : v.status === 'open' ? (
           <>
-            <button class="b b--room" type="button" disabled={full} title={full ? 'The room is full' : undefined} onClick={() => act({ a: 'join' })}>{full ? 'Room is full' : 'Join room'}</button>
+            <button class="b b--room" type="button" disabled={full} title={full ? 'The room is full' : undefined} onClick={joinWithSession}>{full ? 'Room is full' : soloExp.value?.me?.g ? 'Join with my session' : 'Join room'}</button>
             <button class="b b--out" type="button" onClick={back}>Back</button>
           </>
         ) : (
@@ -174,7 +192,7 @@ export function RoomHost({ s }: { s: QueueState }) {
         {away.map((e) => row(e))}
       </AwaySection>
       <div class="brow">
-        <button class="b b--out" type="button" title={inside.length > 1 ? 'Whoever has been inside longest (and is here) becomes the host' : 'You’re the only one inside: the room closes'} onClick={() => act({ a: 'leave' })}>Leave room</button>
+        <button class="b b--out" type="button" title={inside.length > 1 ? 'Whoever has been inside longest (and is here) becomes the host' : 'You’re the only one inside: the room closes'} onClick={leaveRoom}>Leave room</button>
       </div>
     </>
   );

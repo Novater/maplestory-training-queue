@@ -117,7 +117,11 @@ export type InboxNote =
   | { k: 'removed'; queueId: string; mapName: string; channel: number; noShow?: boolean; room?: string; /** Moved out of a room after this many minutes away. */ away?: number }
   | { k: 'added'; queueId: string; mapName: string; channel: number; leaderIgn: string; colead?: boolean };
 
-export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number };
+export type InboxMsg = { t: 'note'; id: string; at: number; note: InboxNote } | { t: 'pong'; now?: number }
+  /** Your own EXP while you're not in a room (key 'solo'; null: no session). */
+  | { t: 'exp'; rows: Record<string, ExpView | null>; full?: true }
+  | { t: 'exp_done'; sum: ExpSummary; reset?: true }
+  | { t: 'exp_note'; why: string };
 
 export type ErrorCode =
   | 'room_full'

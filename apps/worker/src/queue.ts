@@ -383,10 +383,19 @@ export class QueueObject extends DurableObject<Env> {
     this.save(base, next);
     this.state = next;
     // EXP sessions that just ended: the summary goes out before the overlay hears they left.
+    // In a room your session is yours, not the room's: leaving hands it back, and it carries on.
     for (const id of [...this.exp.keys()]) {
       const e = next.entries[id];
-      if (!e || e.state !== 'party' || next.status === 'closed') this.expEnd(id, true, base.entries[id]?.userId);
+      const uid = base.entries[id]?.userId;
+      if (!e || e.state !== 'party' || next.status === 'closed') {
+        if (next.settings.room && uid) this.expGiveBack(id, uid);
+        else this.expEnd(id, true, uid);
+      }
     }
+    // Walked into a room: bring the session you were training on your own.
+    if (next.settings.room && next.status !== 'closed')
+      for (const e of Object.values(next.entries))
+        if (e.userId && e.state === 'party' && base.entries[e.id]?.state !== 'party' && !this.exp.has(e.id)) await this.expTakeFrom(e.id, e.userId);
     this.broadcast(base, next, now, this.subscribers, prevPresence);
     if (ws && seq !== undefined) this.send(ws, { t: 'ack', seq });
     await this.runEffects(effects);
@@ -540,6 +549,30 @@ export class QueueObject extends DurableObject<Env> {
         const att = ws.deserializeAttachment() as Attachment | null;
         if (att?.userId === userId) this.send(ws, { t: 'exp_done', sum });
       }
+  }
+
+  /** Your session from your own inbox (trained alone until now), into this room. */
+  private async expTakeFrom(id: string, userId: string) {
+    try {
+      const r = await this.env.INBOX.get(this.env.INBOX.idFromName(userId)).fetch('https://inbox/exp/take', { method: 'POST' });
+      const { track } = (await r.json()) as { track: ExpTrack | null };
+      if (!track || this.exp.has(id)) return;
+      this.exp.set(id, track);
+      this.expSave(id);
+      this.expMark(id);
+      this.expArmSweep();
+    } catch (e) { logErr('exp take')(e); }
+  }
+  /** Left the room: the session goes back to the player's inbox and carries on there. */
+  private expGiveBack(id: string, userId: string) {
+    const t = this.exp.get(id);
+    if (!t) return;
+    this.exp.delete(id);
+    this.expSave(id);
+    this.expSaved.delete(id);
+    this.expMark(id);
+    this.ctx.waitUntil(this.env.INBOX.get(this.env.INBOX.idFromName(userId)).fetch('https://inbox/exp/give', { method: 'POST', body: JSON.stringify({ track: t, userId }) })
+      .then(() => undefined, logErr('exp give')));
   }
 
   /** Reset (or back from a very long pause): the recap goes to the player, and a new session starts. */

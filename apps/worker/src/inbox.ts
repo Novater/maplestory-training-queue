@@ -2,7 +2,7 @@
 // channel changed, queue closed); it goes out over the one socket the player keeps open.
 
 import { DurableObject } from 'cloudflare:workers';
-import type { InboxMsg, InboxNote } from '@tq/protocol';
+import { type ClientMsg, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
 import { logErr } from './log';
@@ -16,8 +16,22 @@ const KEEP = 20;
 
 interface Stored { id: string; at: number; note: InboxNote }
 
+/** How long a session handed to a room may stay away before readings start a new one here. */
+const MOVED_MS = 20_000;
+
 export class InboxObject extends DurableObject<Env> {
   private notes: Stored[] | null = null;
+  // Your EXP session while you're not in a room: the same track a room keeps, just for you.
+  // Joining a room takes it (/exp/take); leaving gives it back (/exp/give).
+  private track: ExpTrack | null | undefined;
+  private uid: string | null = null;
+  private moved = 0;
+  private lastRead = 0;
+  private fixAt = 0;
+  private why = '';
+  private flushT: ReturnType<typeof setTimeout> | null = null;
+  private sweepT: ReturnType<typeof setTimeout> | null = null;
+  private savedAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -32,6 +46,27 @@ export class InboxObject extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === '/exp/take' && req.method === 'POST') {
+      // A room takes your session: it travels with you, and readings go to the room now.
+      const t = await this.loadTrack();
+      this.track = null;
+      this.moved = Date.now();
+      await this.saveTrack();
+      this.sendAll({ t: 'exp', rows: { solo: null }, full: true });
+      return Response.json({ track: t });
+    }
+    if (url.pathname === '/exp/give' && req.method === 'POST') {
+      const { track, userId } = (await req.json()) as { track: ExpTrack | null; userId?: string };
+      if (userId) this.uid = userId;
+      const mine = await this.loadTrack();
+      // Back from the room, unless a newer session started here meanwhile.
+      if (track && (!mine || mine.lastMsg < track.lastMsg)) this.track = track;
+      this.moved = 0;
+      await this.saveTrack();
+      this.flush();
+      this.armSweep();
+      return new Response('ok');
+    }
     if (url.pathname === '/note' && req.method === 'POST') {
       const note = (await req.json()) as InboxNote;
       const item: Stored = { id: randomId(10), at: Date.now(), note };
@@ -50,12 +85,116 @@ export class InboxObject extends DurableObject<Env> {
       const first = this.ctx.getWebSockets().length === 0;
       this.ctx.acceptWebSocket(pair[1]);
       pair[1].serializeAttachment({ uid });
+      if (uid) this.uid = uid;
+      const t = await this.loadTrack();
+      if (t) pair[1].send(JSON.stringify({ t: 'exp', rows: { solo: expView(t, Date.now(), true) }, full: true } satisfies InboxMsg));
       if (first && uid) this.ctx.waitUntil(this.announce(uid, true));
       const now = Date.now();
       for (const n of await this.list()) if (now - n.at < replayFor(n.note)) pair[1].send(JSON.stringify({ t: 'note', ...n } satisfies InboxMsg));
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     return new Response('not found', { status: 404 });
+  }
+
+  // ---------- your own EXP (the same rules a room uses; see QueueObject.onExp) ----------
+
+  async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
+    if (typeof data !== 'string') return;
+    let msg: ClientMsg;
+    try { msg = JSON.parse(data) as ClientMsg; } catch { return; }
+    if (msg.t !== 'exp') return;
+    const now = Date.now();
+    if (!this.uid) this.uid = (ws.deserializeAttachment() as { uid?: string } | null)?.uid ?? null;
+    // In a room: its own track is the one that counts. (If it never comes back, start over here.)
+    if (this.moved && now - this.moved < MOVED_MS) return;
+    this.moved = 0;
+    let t = await this.loadTrack();
+    if (msg.off) { if (t) { this.keep(expSummary(t, now)); this.track = null; await this.saveTrack(); this.flush(); } return; }
+    if (msg.hold || msg.resume || msg.reset) {
+      if (!t) return;
+      if (msg.reset || (msg.resume && t.held && now - t.held > EXP_HOLD_MAX_MS)) await this.restart(now, true);
+      else if (msg.hold) expHold(t, now);
+      else expResume(t, now);
+      await this.saveTrack();
+      this.flush();
+      this.armSweep();
+      return;
+    }
+    if (msg.fix && msg.r?.lv.length === 1 && /^\d{1,3}$/.test(msg.r.lv[0])) {
+      if (now - this.fixAt < 10_000) return;
+      this.fixAt = now;
+      this.track = t = newTrack(now);
+      this.lastRead = 0;
+    }
+    if (now - this.lastRead < 800) return;
+    this.lastRead = now;
+    if (!t) this.track = t = newTrack(now);
+    if (t.held && msg.r) {
+      if (now - t.held > EXP_HOLD_MAX_MS) { await this.restart(now, true); t = this.track!; }
+      else expResume(t, now);
+    }
+    const was = t.cur ? { lv: t.cur.lv, d: t.death?.at } : null;
+    let changed: boolean;
+    if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
+    else changed = trackRead(t, msg.r ?? null, now);
+    if (changed) this.mark();
+    const why = t.cur && !t.why?.startsWith('the EXP number') ? '' : t.why ?? '';
+    if (why !== this.why) { this.why = why; this.sendAll({ t: 'exp_note', why }); }
+    const big = !was || was.lv !== t.cur?.lv || was.d !== t.death?.at;
+    if (big || now - this.savedAt > 30_000) await this.saveTrack();
+    this.armSweep();
+  }
+
+  private async loadTrack(): Promise<ExpTrack | null> {
+    if (this.track === undefined) this.track = (await this.ctx.storage.get<ExpTrack>('exp')) ?? null;
+    return this.track;
+  }
+  private async saveTrack() {
+    if (this.track) await this.ctx.storage.put('exp', this.track);
+    else await this.ctx.storage.delete('exp');
+    this.savedAt = Date.now();
+  }
+  private sendAll(m: InboxMsg) {
+    const s = JSON.stringify(m);
+    for (const ws of this.ctx.getWebSockets()) try { ws.send(s); } catch { /* closing */ }
+  }
+  /** Your card, at most once a second. */
+  private mark() { if (!this.flushT) this.flushT = setTimeout(() => this.flush(), 1000); }
+  private flush() {
+    if (this.flushT) { clearTimeout(this.flushT); this.flushT = null; }
+    const t = this.track;
+    this.sendAll({ t: 'exp', rows: { solo: t ? expView(t, Date.now(), true) : null }, full: true });
+  }
+  /** While you're sharing, the rate moves with time: refresh every 2 s (and go "paused" when readings stop). */
+  private armSweep() {
+    if (this.sweepT) return;
+    this.sweepT = setTimeout(() => {
+      this.sweepT = null;
+      const t = this.track;
+      if (!t?.cur || this.moved) return;
+      this.flush();
+      if (Date.now() - t.lastMsg <= EXP_PAUSE_MS) this.armSweep();
+    }, 2_000);
+  }
+  /** Reset, or back from a very long pause: the old session is kept, and a new one starts. */
+  private async restart(now: number, recap: boolean) {
+    const t = this.track;
+    const sum = t ? expSummary(t, now) : null;
+    this.keep(sum);
+    this.track = expFreshTrack(t ?? undefined, now);
+    await this.saveTrack();
+    this.flush();
+    if (sum && recap) this.sendAll({ t: 'exp_done', sum, reset: true });
+  }
+  /** A finished session (a minute or more) goes into your history; 30 days. */
+  private keep(sum: ExpSummary | null) {
+    if (!sum || !this.uid) return;
+    const now = Date.now();
+    this.ctx.waitUntil(this.env.DB.batch([
+      this.env.DB.prepare('INSERT INTO exp_sessions (user_id, started_at, ended_at, act_ms, g, gained_pct, lv_from, lv_to, deaths, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(this.uid, sum.since ?? now - sum.ms, now, sum.act ?? sum.ms, sum.g ?? 0, sum.gainedPct, sum.fromLv, sum.toLv, sum.deaths ?? 0, ''),
+      this.env.DB.prepare('DELETE FROM exp_sessions WHERE user_id = ? AND ended_at < ?').bind(this.uid, now - 30 * 86_400_000),
+    ]).then(() => undefined, logErr('solo session save')));
   }
 
   async webSocketClose(ws: WebSocket) {

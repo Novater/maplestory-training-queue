@@ -14,12 +14,12 @@ import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
   partyNames,
-  leftRoom, roomCount, roomFull, setLeftRoom, QUEUES_SOON, queuesOn,
+  leftRoom, roomCount, roomFull, setLeftRoom, QUEUES_SOON, queuesOn, soloExp,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { expShare } from '../lib/expShare';
+import { canShareScreen, expShare } from '../lib/expShare';
 import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
-import { RoomHost, RoomMember } from './Room';
+import { RoomHost, RoomMember, broughtNote } from './Room';
 import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
 import { updateReady } from '../lib/version';
 import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
@@ -221,7 +221,7 @@ export function MiniBody({ onOpen }: { onOpen: () => void }) {
   const mineId = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
   useTick(true, 15_000);
   const now = serverNow();
-  if (!v) return <button class="mini" type="button" onClick={onOpen}><span class="grow">Not in a queue</span><span class="muted small">Open</span></button>;
+  if (!v) return <>{soloExp.value ? null : <button class="mini" type="button" onClick={onOpen}><span class="grow">Not in a room</span><span class="muted small">Open</span></button>}<MiniExpLine eid="solo" /></>;
   const group = <MiniGroup mineId={mineId ?? null} onOpen={onOpen} />;
   if (v.state.settings.room) {
     const ids = v.role === 'leader' ? insideRoom(v.state).map((e) => e.id) : (v.state.board?.inside ?? []).map((p) => p.eid);
@@ -594,6 +594,7 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
   return (
     <>
       <LeftRoomCard />
+      {canShareScreen() && <><div class="ov__sec"><span>Your EXP</span></div><MyExp eid="solo" /></>}
       <div class="ov__sec"><span>Find a party</span><span class="ov__sec-r">{open.length} open<button class={`sec-ib${searching ? ' is-on' : ''}`} type="button" aria-label={searching ? 'Close search' : 'Search'} aria-expanded={searching} title="Search map, channel, room or leader" onClick={() => (searching ? closeSearch() : setSearching(true))}><Icon name={searching ? 'close' : 'search'} small /></button></span></div>
       {searching ? (
         <div class="sbox">
@@ -618,7 +619,7 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
                 <div class="r__name"><span class="room-tag"><MushroomHouse size={11} />Room</span>{x.room.name}</div>
                 <div class="r__meta">{[roomWhere(x), roomCount(x), `host ${x.leaderIgn}`].filter(Boolean).join(' · ')}</div>
               </div>
-              <button class="b b--room" type="button" disabled={full} onClick={() => { openQueue(x.id); joinWhenReady(x.id, null); }}>{full ? 'Full' : 'Join'}</button>
+              <button class="b b--room" type="button" disabled={full} onClick={() => { openQueue(x.id); joinWhenReady(x.id, null); }}>{full ? 'Full' : soloExp.value?.me?.g ? 'Join with my session' : 'Join'}</button>
             </div>
           );
         }
@@ -664,13 +665,14 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
 /** The socket opens asynchronously; send the join once the snapshot is in. */
 function joinWhenReady(id: string, want: string | null) {
   let n = 0;
+  const said = broughtNote();
   const t = window.setInterval(() => {
     n += 1;
     const v = shown.value;
     if (queueId.value !== id || n > 40) return window.clearInterval(t);
     if (v && v.role === 'member') {
       window.clearInterval(t);
-      if (!v.state.me) act({ a: 'join', want });
+      if (!v.state.me) { act({ a: 'join', want }); if (v.state.settings.room) said(); }
     }
   }, 50);
 }

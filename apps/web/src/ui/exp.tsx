@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
-import { expDone, expNote, expRows, serverNow, toast } from '../lib/store';
+import { expDone, expNote, expRows, rowOf, serverNow, toast } from '../lib/store';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
@@ -284,10 +284,13 @@ function LevelAsk() {
 
 /** "Not now" for this stay in the party (asked again next time you're seated). */
 const notNow = new Set<string>();
+/** "Found your EXP bar" shows once each time you start sharing, not again when your card moves into a room. */
+let foundShown = false;
 
 /** Your own EXP: the share button, the one-time explanation, and your session. */
 export function MyExp({ eid }: { eid: string }) {
-  const r = expRows.value[eid];
+  const r = rowOf(eid) as ExpView;
+  const solo = eid === 'solo';
   const st = expShare.value;
   // Sharing is on by default: in a party, the share card shows straight away (one tap), unless
   // the player turned it off in Settings or said "Not now" this time.
@@ -304,22 +307,22 @@ export function MyExp({ eid }: { eid: string }) {
   useEffect(() => {
     if (r && (st === 'finding' || st === 'on')) {
       if (st === 'finding') expShare.value = 'on';
-      if (!wasOn.current) { wasOn.current = true; setFound(true); setTimeout(() => setFound(false), 5000); }
+      if (!wasOn.current) { wasOn.current = true; if (!foundShown) { foundShown = true; setFound(true); setTimeout(() => setFound(false), 5000); } }
     }
-    if (st === 'off') wasOn.current = false;
+    if (st === 'off') { wasOn.current = false; foundShown = false; }
   }, [!!r, st]);
   // Each level the server confirms teaches the reader those level digits.
   useEffect(() => { if (r && st !== 'off') learnLevel(r.lv); }, [r?.lv, st]);
   if (!canShareScreen()) return null;
   if (st === 'off' || st === 'denied') {
-    if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>Share my EXP with the party</button>;
+    if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>{solo ? 'Track my EXP' : 'Share my EXP with the party'}</button>;
     return (
       <div class="xp-card xp-ask">
-        <b>Share your EXP with the party</b>
-        <p class="small">The overlay reads the EXP number off your game and shows your EXP/hr to the party.</p>
+        <b>{solo ? 'Track your EXP' : 'Share your EXP with the party'}</b>
+        <p class="small">{solo ? 'The overlay reads the EXP bar off your game: EXP/hr, a graph, and time to your next level. Only you see it until you join a room.' : 'The overlay reads the EXP number off your game and shows your EXP/hr to the party.'}</p>
         {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
-        <button class="b b--acc" type="button" onClick={() => { void startExpShare(true); }}>Share my EXP</button>
-        <p class="small muted">🔒 Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.</p>
+        <button class="b b--acc" type="button" onClick={() => { void startExpShare(true); }}>{solo ? 'Start tracking' : 'Share my EXP'}</button>
+        <p class="small muted">{solo ? '🔒 Nobody sees your screen; it’s read on your computer.' : '🔒 Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.'}</p>
         <p class="small muted">Next, your browser asks what to share: pick the game window.</p>
         {st !== 'denied' && <button class="linkish" type="button" onClick={() => { notNow.add(eid); setAsk(false); }}>Not now</button>}
       </div>
@@ -341,7 +344,7 @@ export function MyExp({ eid }: { eid: string }) {
   );
   return (
     <>
-      {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. Sharing with the party.`} <button class="linkish" type="button" onClick={() => setFixing(true)}>{`Not Lv ${r.lv}?`}</button></div>}
+      {found && <div class="xp-found">{`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. ${solo ? 'Tracking your EXP.' : 'Sharing with the party.'}`} <button class="linkish" type="button" onClick={() => setFixing(true)}>{`Not Lv ${r.lv}?`}</button></div>}
       {st === 'lost' && <ExpReport />}
       {st === 'lost' && <p class="small muted xp-share"><button class="linkish" type="button" style={{ float: 'right' }} title="Pick the game window again" onClick={() => { void reshareExp(); }}>Share again</button>{expBlank.value ? 'The game’s picture is black or frozen: full-screen mode can’t be shared. Switch the game to windowed (or borderless window) mode.' : 'Looking for your EXP bar… (game minimized or covered?)'}</p>}
       {expDone.value?.reset && <ResetRecap />}
@@ -558,7 +561,7 @@ function StatTiles({ r, small }: { r: ExpView; small?: boolean }) {
 
 /** The collapsed bar's second line: graph, EXP/hr now, average and best. */
 export function MiniExpLine({ eid }: { eid?: string | null }) {
-  const r = eid ? expRows.value[eid] : undefined;
+  const r = rowOf(eid);
   if (!r) return null;
   const m = r.me;
   return (

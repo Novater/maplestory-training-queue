@@ -4,6 +4,7 @@
 import { batch, computed, effect, signal } from '@preact/signals';
 import {
   type Action,
+  type ClientMsg,
   type Entry,
   ERROR_TEXT,
   freeSlots,
@@ -386,10 +387,19 @@ export interface Alert { id: string; at: number; note: InboxNote }
 export const alerts = signal<Alert[]>([]);
 let inbox: Live<InboxMsg> | null = null;
 const seen = new Set<string>();
+/** Your own EXP while you're not in a room (your inbox keeps the session). */
+export const soloExp = signal<ExpView | null>(null);
+/** Readings and buttons for the session your inbox keeps. */
+export const inboxSend = (m: ClientMsg) => inbox?.send(m);
+/** A row by entry id; 'solo' is your own session outside a room. */
+export const rowOf = (eid: string | null | undefined): ExpView | undefined => (eid === 'solo' ? soloExp.value ?? undefined : eid ? expRows.value[eid] : undefined);
 
 function startInbox() {
   if (inbox) return;
   inbox = new Live<InboxMsg>('/ws/inbox', (m) => {
+    if (m.t === 'exp') { soloExp.value = m.rows.solo ?? null; return; }
+    if (m.t === 'exp_done') { expDone.value = m.reset ? { ...m.sum, reset: true } : m.sum; return; }
+    if (m.t === 'exp_note') { expNote.value = m.why; return; }
     if (m.t !== 'note' || seen.has(m.id)) return;
     seen.add(m.id);
     // "You left after being away" is replayed for hours (people come back late); act on it once.
