@@ -295,3 +295,46 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
 .rp__tip { position: absolute; top: -6px; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; font-size: 12.5px; padding: 3px 8px; border-radius: 6px; background: #0b0e12; border: 1px solid $line2; color: $txt; }
 .rp__foot { color: #6b7480; font-size: 13px; }
 @media (max-width: 640px) { .rp__h1 { font-size: 26px; } .rp__ticks span:nth-child(2):not(:last-child), .rp__ticks span:nth-child(4):not(:last-child) { display: none; } }
+
+// ---------- parses (Warcraft Logs colours), maps and players ----------
+.pq { font-weight: 800; font-variant-numeric: tabular-nums; }
+.pq--gold { color: #e5cc80; } .pq--pink { color: #e268a8; } .pq--orange { color: #ff8000; } .pq--purple { color: #a335ee; }
+.pq--blue { color: #0070dd; } .pq--green { color: #1eff00; } .pq--grey, .pq--none { color: #9d9d9d; }
+.rp__parse { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: $surf2; border: 1px solid $line; border-radius: 12px; font-size: 13px; color: $mut; text-decoration: none; }
+.rp__parse:hover { border-color: $line2; color: $mut; }
+.rp__parse .pq { font: 700 34px/1 $head; }
+.rp__map { color: $gold; text-decoration: none; }
+.rp__map:hover { color: #ffe9a8; text-decoration: underline; }
+.rp__crumb a { color: $txt2; text-decoration: none; }
+.rp__crumb a:hover { color: $txt; text-decoration: underline; }
+.mp__head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; margin: 4px 0 14px; }
+.mp__meta { color: $mut; font-size: 15px; }
+.mp__tabs { display: flex; gap: 4px; border-bottom: 1px solid $line; margin-bottom: 16px; }
+.mp__tabs button { height: 42px; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; background: none; color: $mut; font: 600 15px Inter, sans-serif; cursor: pointer; }
+.mp__tabs button.on { color: $txt; border-bottom-color: $gold; }
+.mp__filt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
+.chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid $line2; background: transparent; color: $txt2; font: 500 13.5px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip.on { background: rgba(255, 212, 0, 0.1); border-color: rgba(255, 212, 0, 0.35); color: $gold; }
+.chip__n { font-size: 12px; color: $mut; }
+.mp__pick { height: 40px; min-width: 320px; max-width: 100%; border-radius: 10px; background: $surf; border: 1px solid $line2; color: $txt; padding: 0 10px; font: 14px Inter, sans-serif; }
+.mp__tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .mp__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.lb { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; background: $surf; border: 1px solid $line; border-radius: 12px; overflow: hidden; }
+.lb--plain { background: none; border: 0; margin-top: 8px; }
+.lb th { text-align: left; font-weight: 500; color: $mut; padding: 9px 10px; border-bottom: 1px solid $line; font-size: 13px; }
+.lb td { padding: 9px 10px; border-bottom: 1px solid $line; }
+.lb tbody tr { cursor: pointer; }
+.lb tbody tr:hover, .lb tr.on td { background: rgba(255, 255, 255, 0.03); }
+.lb tbody tr:last-child td { border-bottom: 0; }
+.lb .n { text-align: right; white-space: nowrap; }
+.lb__r { width: 36px; color: $mut; }
+.lb__name { font-weight: 700; text-decoration: none; }
+.lb a:not(.lb__name) { color: $txt; text-decoration: none; }
+.lb a:hover { text-decoration: underline; }
+.lb .pq { font-size: 16px; }
+@media (max-width: 640px) { .lb .hide { display: none; } }
+.mp__hist { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 160px; margin: 14px 0 26px; }
+.mp__hb { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.mp__hb i { display: block; width: 100%; background: #8a96a6; border-radius: 3px 3px 0 0; min-height: 2px; }
+.mp__hb:hover i { background: $gold; }
+.mp__hx { position: absolute; left: 0; right: 0; bottom: -20px; display: flex; justify-content: space-between; font-size: 12px; color: $mut; }

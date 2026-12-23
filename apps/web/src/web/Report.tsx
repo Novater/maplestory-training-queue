@@ -7,10 +7,12 @@ import { toast } from '../lib/store';
 import { copyText, reportLink } from '../lib/copy';
 import { fmtExp, fmtMin, fmtRate } from '../ui/exp';
 import { Button } from '../ui/kit';
+import { ParseNum } from '../ui/maps';
 
 export interface Report {
   ign: string | null; startedAt: number; endedAt: number; act: number; g: number; gainedPct: number;
   fromLv: number; toLv: number; deaths: number; place: string; avg: number | null; best: number | null; rec: ExpRecord;
+  map: string | null; mapName: string | null; parse: { p: number | null; n: number; lv: number } | null;
 }
 
 
@@ -79,12 +81,18 @@ function ReportBody({ r, id }: { r: Report; id: string }) {
   return (
     <div class="page page--site rp">
       <div class="rp__head">
-        <div class="rp__crumb">party.quest › <b>{r.ign ?? 'Player'}</b> › Sessions</div>
+        <div class="rp__crumb">party.quest › {r.ign ? <a href={`/p/${encodeURIComponent(r.ign)}`}>{r.ign}</a> : <b>Player</b>} › Sessions{r.map && r.mapName ? <> › <a href={`/m/${r.map}`}>{r.mapName}</a></> : null}</div>
         <div class="rp__row">
           <div class="rp__titles">
-            <h1 class="rp__h1">{r.ign ? <>{r.ign}’s session{parts.length === 1 && parts[0].name !== 'On your own' ? <> at <em>{parts[0].name}</em></> : null}</> : 'Session report'}</h1>
+            <h1 class="rp__h1">{r.ign ? <>{r.ign}’s session{r.map && r.mapName ? <> at <a class="rp__map" href={`/m/${r.map}`}>{r.mapName}</a></> : parts.length === 1 && parts[0].name !== 'On your own' ? <> at <em>{parts[0].name}</em></> : null}</> : 'Session report'}</h1>
             <div class="rp__meta">{`${date}, ${time} · ${mm(mins)} · ${lv}${parts.length > 1 ? ` · ${where}` : ''}`}</div>
           </div>
+          {r.parse && (
+            <a class="rp__parse" href={`/m/${r.map}?lv=${r.parse.lv}`} title="How this session’s average ranks on this map">
+              {r.parse.p !== null ? <ParseNum p={r.parse.p} /> : <b class="pq pq--none">–</b>}
+              <span>{r.parse.p !== null ? 'parse on this map' : `parse after ${5} sessions here`}<br />{`Lv ${r.parse.lv}–${r.parse.lv + 4} · ${r.parse.n} other session${r.parse.n === 1 ? '' : 's'}`}</span>
+            </a>
+          )}
           <div class="rp__acts">
             <Button icon="copy" onClick={copy}>Copy link</Button>
             <Button kind="outlined" onClick={chat}>Copy for chat</Button>
@@ -115,7 +123,7 @@ function ReportBody({ r, id }: { r: Report; id: string }) {
         <span class="rp__sub">Gold: above your average · grey: below · red: under half</span>
         <MinuteChart mn={mn} avg={r.avg} marks={r.rec.sm} cuts={parts.slice(1).map((p) => p.a)} />
       </div>
-      <p class="rp__foot">Tracked with the party.quest overlay. Map rankings and parses are coming soon.</p>
+      <p class="rp__foot">{r.map ? 'Tracked with the party.quest overlay. Parses compare the session’s average EXP/hr with everyone’s sessions on this map by players within the same 5 levels.' : 'Tracked with the party.quest overlay. Pick a map under “Training at” to get a parse next time.'}</p>
     </div>
   );
 }

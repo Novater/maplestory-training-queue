@@ -1,0 +1,119 @@
+// Maps: which maps people train on (/m), and each map's rankings and statistics (/m/<id>), like
+// Warcraft Logs' pages for a boss. Open to everyone.
+
+import { MAPS, mapById, parseTier } from '@tq/protocol';
+import { useEffect, useState } from 'preact/hooks';
+import { api } from '../lib/api';
+import { fmtExp, fmtMin } from '../ui/exp';
+import { MapSelect, ParseNum } from '../ui/maps';
+import { go } from './router';
+
+interface Played { map: string; name: string; street: string; n: number; players: number; best: number; last: number }
+
+export function MapsIndex() {
+  const [list, setList] = useState<Played[] | null>(null);
+  useEffect(() => { document.title = 'Maps · party.quest'; api<{ maps: Played[] }>('/api/maps/played').then((r) => setList(r.maps), () => setList([])); }, []);
+  return (
+    <div class="page page--site mp">
+      <div class="ph"><div><h1 class="ph__h1">Maps</h1><p class="ph__lead">Where people train, and how fast. Pick a map to see its rankings.</p></div></div>
+      <div class="ph__tools"><MapSelect class="mp__pick" label="Go to a map" none={`Any of the ${MAPS.length} maps…`} value="" onChange={(id) => id && go(`/m/${id}`)} /></div>
+      <div class="list">
+        <div class="list__head"><b>Trained on</b><span class="grow" /><span class="muted small">Sessions of 10 minutes or more</span></div>
+        {list === null ? <div class="list__empty">Loading…</div>
+          : !list.length ? <div class="list__empty">No sessions yet. Track your EXP with “Training at” set, and your map shows up here.</div>
+          : list.map((m) => (
+            <a class="prow" href={`/m/${m.map}`} key={m.map}>
+              <span class="prow__name">{m.name}</span><span class="prow__host">{m.street}</span><span class="grow" />
+              <span class="prow__n">{`${m.n} session${m.n === 1 ? '' : 's'} · ${m.players} player${m.players === 1 ? '' : 's'}`}</span>
+              <span class="prow__n">{`best ${fmtExp(m.best)}/hr`}</span>
+              <span class="prow__go">Rankings →</span>
+            </a>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+interface Bucket { lv: number; n: number; players: number; median: number; p75: number; best: number; hist: { lo: number; hi: number; n: number[] } }
+interface Top { id: string; ign: string | null; avg: number; act: number; g: number; lv: number; at: number; parse: number | null }
+interface MapData { map: { id: string; name: string; street: string; region: string }; lv: number | null; sessions: number; buckets: Bucket[]; top: Top[] }
+
+export function MapPage({ id }: { id: string }) {
+  const lvq = new URLSearchParams(location.search).get('lv');
+  const [lv, setLv] = useState<number | null>(lvq && /^\d+$/.test(lvq) ? Number(lvq) : null);
+  const [tab, setTab] = useState<'rank' | 'stats'>('rank');
+  const [d, setD] = useState<MapData | null | undefined>(undefined);
+  useEffect(() => {
+    api<MapData>(`/api/maps/${id}/page${lv !== null ? `?lv=${lv}` : ''}`).then(setD, () => setD(null));
+  }, [id, lv]);
+  const m = mapById(id);
+  useEffect(() => { document.title = `${m?.name ?? 'Map'} · party.quest`; }, [id]);
+  if (!m || d === null) return <div class="page page--site"><h1 class="ph__h1">Map not found</h1><p class="ph__lead"><a href="/m">See all maps</a></p></div>;
+  const pickLv = (b: number) => { setLv(b); history.replaceState(null, '', `/m/${id}?lv=${b}`); };
+  const cur = d?.buckets.find((b) => b.lv === d.lv);
+  return (
+    <div class="page page--site mp">
+      <div class="rp__crumb"><a href="/m">Maps</a> › {m.region} › {m.street}</div>
+      <div class="mp__head">
+        <h1 class="ph__h1">{m.name}</h1>
+        <span class="mp__meta">{d ? `${d.sessions} session${d.sessions === 1 ? '' : 's'}` : ''}</span>
+      </div>
+      <nav class="mp__tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'rank'} class={tab === 'rank' ? 'on' : ''} onClick={() => setTab('rank')}>Rankings</button>
+        <button type="button" role="tab" aria-selected={tab === 'stats'} class={tab === 'stats' ? 'on' : ''} onClick={() => setTab('stats')}>Statistics</button>
+      </nav>
+      {d === undefined ? <p class="muted">Loading…</p> : !d.buckets.length ? (
+        <div class="list"><div class="list__empty">No sessions here yet. Set “Training at” to this map on your overlay, and your next session of 10 minutes or more counts.</div></div>
+      ) : tab === 'rank' ? (
+        <>
+          <div class="mp__filt"><span class="muted small">Level</span>{d.buckets.map((b) => <button type="button" class={`chip${b.lv === d.lv ? ' on' : ''}`} onClick={() => pickLv(b.lv)}>{`${b.lv}–${b.lv + 4}`}<span class="chip__n">{b.n}</span></button>)}</div>
+          <table class="lb">
+            <thead><tr><th class="lb__r">#</th><th>Parse</th><th>Name</th><th class="n">EXP/hr</th><th class="n hide">EXP</th><th class="n hide">Time</th><th class="n">Level</th><th class="n hide">Date</th></tr></thead>
+            <tbody>
+              {d.top.map((t, i) => (
+                <tr key={t.id} onClick={() => go(`/s/${t.id}`)}>
+                  <td class="lb__r">{i + 1}</td>
+                  <td>{t.parse !== null ? <ParseNum p={t.parse} /> : <span class="muted">–</span>}</td>
+                  <td>{t.ign ? <a href={`/p/${encodeURIComponent(t.ign)}`} class={`lb__name pq--${t.parse !== null ? parseTier(t.parse) : 'grey'}`} onClick={(e) => e.stopPropagation()}>{t.ign}</a> : '—'}</td>
+                  <td class="n"><a href={`/s/${t.id}`} onClick={(e) => e.stopPropagation()}>{fmtExp(t.avg)}</a></td>
+                  <td class="n hide">{`+${fmtExp(t.g)}`}</td>
+                  <td class="n hide">{fmtMin(Math.round(t.act / 60_000))}</td>
+                  <td class="n">{t.lv}</td>
+                  <td class="n hide">{new Date(t.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="rp__foot">Each player’s best session for these levels. The parse is how it ranks against every session here (100 is the fastest).</p>
+        </>
+      ) : (
+        <>
+          <div class="rp__tiles mp__tiles">
+            <div class="rp__k"><i>Median</i><b>{cur ? fmtExp(cur.median) : '—'}</b><s>{`EXP/hr, Lv ${d.lv}–${(d.lv ?? 0) + 4}`}</s></div>
+            <div class="rp__k"><i>Top 25%</i><b>{cur ? fmtExp(cur.p75) : '—'}</b><s>EXP/hr or faster</s></div>
+            <div class="rp__k"><i>Fastest</i><b>{cur ? fmtExp(cur.best) : '—'}</b><s>EXP/hr</s></div>
+            <div class="rp__k"><i>Sessions</i><b>{cur?.n ?? 0}</b><s>{`${cur?.players ?? 0} player${cur?.players === 1 ? '' : 's'}`}</s></div>
+          </div>
+          {cur && <div class="rp__box"><h2 class="rp__h2">How fast people go here</h2><span class="rp__sub">{`Sessions by average EXP/hr, Lv ${cur.lv}–${cur.lv + 4}`}</span><Hist h={cur.hist} /></div>}
+          <div class="rp__box">
+            <h2 class="rp__h2">By level</h2>
+            <table class="lb lb--plain"><thead><tr><th>Levels</th><th class="n">Sessions</th><th class="n">Players</th><th class="n">Median EXP/hr</th><th class="n">Top 25%</th><th class="n">Fastest</th></tr></thead>
+              <tbody>{d.buckets.map((b) => <tr key={b.lv} class={b.lv === d.lv ? 'on' : ''} onClick={() => pickLv(b.lv)}><td>{`${b.lv}–${b.lv + 4}`}</td><td class="n">{b.n}</td><td class="n">{b.players}</td><td class="n">{fmtExp(b.median)}</td><td class="n">{fmtExp(b.p75)}</td><td class="n">{fmtExp(b.best)}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Hist({ h }: { h: Bucket['hist'] }) {
+  const top = Math.max(1, ...h.n);
+  const w = (h.hi - h.lo) / 10;
+  return (
+    <div class="mp__hist">
+      {h.n.map((k, i) => <div class="mp__hb" key={i} title={`${fmtExp(h.lo + i * w)}–${fmtExp(h.lo + (i + 1) * w)}/hr: ${k} session${k === 1 ? '' : 's'}`}><i style={{ height: `${(k / top) * 100}%` }} /></div>)}
+      <div class="mp__hx"><span>{`${fmtExp(h.lo)}/hr`}</span><span>{`${fmtExp(h.hi)}/hr`}</span></div>
+    </div>
+  );
+}

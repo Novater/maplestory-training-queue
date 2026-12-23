@@ -6,10 +6,11 @@ import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
-import { expDone, expNote, expRows, rowOf, serverNow, toast } from '../lib/store';
+import { expDone, expNote, expRows, rowOf, serverNow, shown, toast } from '../lib/store';
+import { LiveParse, MapSelect, mapName } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
-import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp } from '../lib/expShare';
+import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp, setTrainAt, trainAt } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
 import { copyText, reportLink } from '../lib/copy';
 const plusExp = (x: number) => `+${fmtExp(x)} EXP`;
@@ -366,7 +367,7 @@ export function MyExp({ eid }: { eid: string }) {
         </div>
       )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>
-        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{!r.held && expShare.value === 'on' && <Beat />}{r.held ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}</span>
+        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{!r.held && expShare.value === 'on' && <Beat />}{r.held ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}{!r.held && <LiveParse rate={r.rate} map={whereNow()} lv={r.lv} />}</span>
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held
               ? <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>
@@ -378,12 +379,33 @@ export function MyExp({ eid }: { eid: string }) {
         <StatTiles r={r} />
         {r.me && <BarGraph m={r.me} h={64} />}
         {r.me && <SessionLine r={r} />}
+        <TrainingAt />
         {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span>{r.quiet >= 5 && <button class="linkish" type="button" onClick={pauseExp}>Pause?</button>}</span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
         <span class="xm__foot">{r.held ? <span>{`Lv ${r.lv + 1} in — (paused)`}</span> : r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide session ▴' : 'Your session ▾'}</button></span>
       </div>
       {open && <Session r={r} />}
     </>
+  );
+}
+
+/** The map this session is on: the room's, or your own "Training at". */
+function whereNow(): string {
+  const st = shown.value?.state.settings;
+  return (st?.room && st.mapId) || trainAt.value;
+}
+
+/** "Training at": sets the map for your parse and report. In a room with a map, the room's. */
+function TrainingAt() {
+  const st = shown.value?.state.settings;
+  const roomMap = st?.room && st.mapId ? st.mapId : '';
+  return (
+    <span class="xm__at" onClick={(e) => e.stopPropagation()}>
+      <span class="xm__atl">Training at</span>
+      {roomMap
+        ? <span class="xm__atv" title="The room’s map: your parse and report use it">{mapName(roomMap)}</span>
+        : <MapSelect class="xm__atsel" label="Training at" none="Pick a map for your parse…" value={trainAt.value} onChange={setTrainAt} />}
+    </span>
   );
 }
 

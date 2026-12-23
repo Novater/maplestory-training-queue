@@ -29,7 +29,7 @@ const H = await ov(HC, 'Mayahost');
 check(/party.quest/.test(await H.title()), 'the overlay window is called party.quest', await H.title());
 await H.getByRole('button', { name: 'New room' }).click();
 check(await H.getByRole('radio', { name: /Room/ }).getAttribute('aria-checked') === 'true', 'New room opens the dialog on Room');
-check(!(await H.locator('.dlg').getByLabel('Map').count()) && !(await H.locator('.dlg').getByLabel('Channel').count()), 'a room doesn’t ask for a map or channel');
+check(!(await H.locator('.dlg').getByLabel('Channel').count()) && (await H.locator('.dlg').getByLabel('Map', { exact: true }).inputValue()) === '', 'a room asks for no channel, and its map is optional');
 await H.getByLabel('Room name').fill('Chill KPQ');
 await H.getByRole('button', { name: 'Smaller room' }).click();
 await H.getByRole('button', { name: 'Smaller room' }).click();

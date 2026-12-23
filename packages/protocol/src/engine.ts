@@ -5,6 +5,7 @@ declare function structuredClone<T>(value: T): T;
 // the leader's client runs the same code to show its own action before the server confirms.
 
 import type { Action, ErrorCode, InboxNote } from './messages';
+import { mapById } from './maps';
 import { IGN_RE, LIMITS } from './messages';
 import type {
   Entry,
@@ -917,9 +918,15 @@ export function apply(prev: QueueState, actor: Actor, act: Action, ctx: EngineCt
         if (!AWAY_CHOICES.includes(act.awayMin)) return fail('bad_input');
         next.awayMin = act.awayMin;
       }
+      if (act.mapId !== undefined) {
+        const m = act.mapId ? mapById(act.mapId) : null;
+        if (act.mapId && !m) return fail('bad_input');
+        s.settings = { ...s.settings, mapId: m?.id ?? '', mapName: m?.name ?? '' };
+      }
       s.settings = { ...s.settings, room: next };
       log(s, now,
-        next.name !== r.name ? `${lIgn} renamed the room to “${next.name}”`
+        act.mapId !== undefined ? (s.settings.mapName ? `${lIgn} set the map to ${s.settings.mapName}` : `${lIgn} cleared the map`)
+        : next.name !== r.name ? `${lIgn} renamed the room to “${next.name}”`
         : act.awayMin !== undefined ? `${lIgn} set away people to ${next.awayMin === null ? 'stay' : `leave after ${next.awayMin} min`}`
         : `${lIgn} set the room size to ${next.size ?? 'no limit'}`);
       break;

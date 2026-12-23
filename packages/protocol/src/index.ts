@@ -6,3 +6,4 @@ export * from './views';
 export * from './invite';
 export * from './sync';
 export * from './exp';
+export * from './maps';

@@ -14,6 +14,8 @@ import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
 import { Guide, guideOpen, initGuide } from './Guide';
 import { GuidePage } from './GuidePage';
 import { ReportPage } from './Report';
+import { MapPage, MapsIndex } from './Maps';
+import { PlayerPage } from './Player';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 
 // On a phone, the lobby and home open the overlay's view (it's made for a small screen),
@@ -35,6 +37,12 @@ export function App() {
   // A session's report is open to anyone with the link.
   const rep = path.value.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/)?.[1];
   if (rep) return <><TopBar /><ReportPage id={rep} /><Snack /></>;
+  // Maps and players: open to everyone too.
+  if (path.value === '/m') return <><TopBar /><MapsIndex /><Snack /></>;
+  const mp = path.value.match(/^\/m\/([a-z0-9-]{2,80})$/)?.[1];
+  if (mp) return <><TopBar /><MapPage id={mp} /><Snack /></>;
+  const pl = path.value.match(/^\/p\/([^/]{2,40})$/)?.[1];
+  if (pl) return <><TopBar /><PlayerPage ign={decodeURIComponent(pl)} /><Snack /></>;
   const joinTok = path.value.match(/^\/join\/([a-z0-9]{10,40})$/)?.[1];
   const expired = new URLSearchParams(location.search).get('link') === 'expired';
   if (landing.value) return <><OpenOverlayLanding /><Snack /></>;
@@ -66,6 +74,7 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
       <nav class="nav__links">
         {m?.profile && <a href="/queues" class={path.value === '/queues' ? 'on' : ''}>Find a party</a>}
         {m?.admin && <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>Admin</a>}
+        <a href="/m" class={path.value.startsWith('/m') ? 'on' : ''}>Maps</a>
         <a href="/guide">Guide</a>
         {accounts.value.length > 1 && <button type="button" class="nav__btn" onClick={switchCharacter}>Switch character</button>}
         <LangToggle class="nav__btn" />

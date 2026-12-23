@@ -65,7 +65,7 @@ export type Action =
   | { a: 'extend'; minutes: number }
   | { a: 'transfer_leader'; entryId: string }
   /** Rooms: rename or resize (size null = no limit). */
-  | { a: 'room_update'; name?: string; size?: number | null; awayMin?: number | null }
+  | { a: 'room_update'; name?: string; size?: number | null; awayMin?: number | null; /** The room's map (a map id from MAPS, or '' for none). */ mapId?: string }
   | { a: 'ping_fill'; slotId: string; audience: FillAudience }
   | { a: 'cancel_ping' }
   | { a: 'accept_fill'; pingId: string }
@@ -81,7 +81,7 @@ export type ClientMsg =
   | { t: 'sync' }
   | { t: 'watch_party'; on: boolean }
   /** EXP sharing: raw text read off the game (r), the game window was lost, or sharing turned off. */
-  | { t: 'exp'; r?: RawRead; lost?: true; off?: true; /** The player says the level is wrong: start over from this reading. */ fix?: true; /** Pause, resume, or start a new session. */ hold?: true; resume?: true; reset?: true; /** End session: save it, send its report link, and stop. */ end?: true }
+  | { t: 'exp'; r?: RawRead; lost?: true; off?: true; /** The player says the level is wrong: start over from this reading. */ fix?: true; /** Pause, resume, or start a new session. */ hold?: true; resume?: true; reset?: true; /** End session: save it, send its report link, and stop. */ end?: true; /** Where the player says they're training (a map id from MAPS), when the room hasn't set one. */ map?: string }
   | { t: 'ping' };
 
 /** Queue object → client. */

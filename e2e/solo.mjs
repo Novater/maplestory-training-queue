@@ -94,6 +94,8 @@ await A.waitForTimeout(70_000); // a minute for EXP/hr and a session total
 const g1 = await A.locator('.xm__sess b').innerText();
 check(/k\/hr/.test(await A.locator('.xm__rate').innerText()), 'and your EXP/hr', await A.locator('.xm__rate').innerText());
 check(/^\+[\d.]+k EXP$/.test(g1), 'and the session total', g1);
+await A.getByLabel('Training at').selectOption('perilous-descent-iii');
+check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'you can say where you’re training');
 
 // 2. A room opens; joining it brings the session.
 const H = await ov(await newCtx(), HC, 'Mayahost');
@@ -110,6 +112,10 @@ const ar = H.locator('.lr', { hasText: 'Alicat' });
 check(await until(async () => /Lv 72/.test(await ar.innerText()) && /this session/.test(await ar.innerText()), 15000), 'the room sees your EXP at once', await ar.innerText().catch(() => ''));
 const kOf = (t) => parseFloat((t.match(/\+([\d.]+)k/) ?? [])[1] ?? '0');
 check(kOf(await ar.innerText()) >= kOf(g1), 'with the session you trained before joining (not a new one)', `${g1} → ${await ar.innerText()}`);
+// The host sets the room's map: it shows on your card instead of your own pick.
+await H.getByRole('button', { name: /Room settings/ }).click();
+await H.getByLabel('Room map').selectOption('drake-hunting-ground');
+check(await until(async () => /Training at\s*Drake Hunting Ground/.test(await A.locator('.xm__at').innerText()), 8000), 'the room’s map shows on your card', await A.locator('.xm__at').innerText().catch(() => ''));
 await A.screenshot({ path: '/tmp/shots/solo-room.png' });
 
 // 3. Leaving: the session carries on, on your own.
@@ -142,10 +148,16 @@ await R.goto(await link.getAttribute('href'));
 await R.locator('.rp__h1').waitFor({ timeout: 8000 });
 const rt = await R.locator('.rp').innerText();
 check(/Alicat’s session/.test(rt), 'the report opens for someone signed out', rt.slice(0, 200));
-check(/Alicat’s session/.test(rt) && !/On your own[\s\S]*On your own/.test(rt), 'where the session was: a room visit under a minute folds into one stretch', rt);
+check(/Alicat’s session at (Perilous Descent III|Drake Hunting Ground)/.test(rt), 'the report names the map', rt.slice(0, 200));
+check(/Pick a map|Parses compare/.test(rt), 'and says how parses work', rt.slice(-300));
 check(/EXP gained\s*\+[\d.]+k/.test(rt) && /Average/.test(rt), 'with the totals', rt);
 check(await R.locator('.rp__bar').count() >= 1, 'and the minute-by-minute graph', String(await R.locator('.rp__bar').count()));
 await R.screenshot({ path: '/tmp/shots/report.png', fullPage: true });
+// The player's page lists it; the map page explains short sessions don't count.
+await R.goto(BASE + '/p/Alicat');
+check(await until(async () => /Sessions[\s\S]*(Perilous Descent III|Drake Hunting Ground)/.test(await R.locator('.pl').innerText()), 6000), 'the player page lists the session', await R.locator('body').innerText().catch(() => ''));
+await R.goto(BASE + '/m/drake-hunting-ground');
+check(await until(async () => /Drake Hunting Ground/.test(await R.locator('.mp').innerText()) && /No sessions here yet/.test(await R.locator('.mp').innerText()), 6000), 'the map page opens (a session under 10 minutes doesn’t rank)', await R.locator('body').innerText().catch(() => ''));
 await R.goto(BASE + '/s/nothinghere1');
 check(await until(async () => /Report not found/.test(await R.locator('body').innerText()), 6000), 'a wrong link says so');
 // Past sessions link to their reports.

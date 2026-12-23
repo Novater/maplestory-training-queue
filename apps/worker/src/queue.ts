@@ -34,6 +34,8 @@ import {
   expFreshTrack,
   expResume,
   expPlace,
+  expMap,
+  mapById,
   expRecord,
   guildSeatCounts,
   projectFor,
@@ -461,6 +463,8 @@ export class QueueObject extends DurableObject<Env> {
     let t = this.exp.get(e.id);
     if (!t) { t = newTrack(now); this.exp.set(e.id, t); }
     if (!t.pl?.length && t.first) this.expHere(t, now);
+    // The map: the room's, or where the player says they are.
+    if (t.first) expMap(t, now, mapById(s.settings.mapId)?.id ?? mapById(msg.map)?.id ?? '');
     // Readings while paused (the overlay was reloaded, or shared again): that's a resume.
     if (t.held && msg.r) {
       if (now - t.held > EXP_HOLD_MAX_MS) { this.expRestart(e.id, att.userId, now); t = this.exp.get(e.id)!; }
@@ -536,7 +540,9 @@ export class QueueObject extends DurableObject<Env> {
   /** Where this room is, for the session's report. */
   private expHere(t: ExpTrack, now: number) {
     const st = this.state?.settings;
-    if (st) expPlace(t, now, st.room?.name || st.mapName || '');
+    if (!st) return;
+    expPlace(t, now, st.room?.name || st.mapName || '');
+    if (mapById(st.mapId)) expMap(t, now, st.mapId);
   }
 
   private expEnd(id: string, finished: boolean, userId?: string | null) {

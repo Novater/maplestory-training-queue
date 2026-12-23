@@ -7,6 +7,8 @@ import { api } from '../lib/api';
 import { MushroomHouse } from './brand';
 import { QUEUES_SOON, act, createQueue, errText, maps, me, queuesOn, shown, toast } from '../lib/store';
 import { Button, Dialog, Select, TextField } from './kit';
+import { MapSelect } from './maps';
+import { trainAt } from '../lib/expShare';
 
 /** Channels 1–40, for the channel dropdowns. */
 const CHANNELS = Array.from({ length: LIMITS.channelMax }, (_, i) => ({ value: String(i + 1), label: `Ch ${i + 1}` }));
@@ -22,6 +24,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby, startRoom }
   const [kind, setKind] = useState<'queue' | 'room'>(startRoom || !queuesOn.value ? 'room' : 'queue');
   const [roomName, setRoomName] = useState('');
   const [size, setSize] = useState<number | null>(6);
+  const [roomMap, setRoomMap] = useState(trainAt.value);
   const ch = Number(channel);
   const chOk = Number.isInteger(ch) && ch >= 1 && ch <= LIMITS.channelMax;
   const map = maps.value.find((m) => m.id === mapId);
@@ -32,7 +35,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby, startRoom }
     if (kind === 'queue' && (!chOk || !mapId)) return;
     setBusy(true);
     const id = isRoom
-      ? await createQueue(null, null, note, true, true, false, false, { name: roomName.trim() || defaultName, size })
+      ? await createQueue(roomMap || null, null, note, true, true, false, false, { name: roomName.trim() || defaultName, size })
       : await createQueue(mapId, ch, note, mine === 'spot', mine !== 'out', autoNew, named);
     setBusy(false);
     if (id) onCreated(id);
@@ -53,6 +56,13 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby, startRoom }
         <button type="button" role="radio" aria-checked={isRoom} class={`kind-pick__o kind-pick__o--room${isRoom ? ' is-on' : ''}`} onClick={() => setKind('room')}><b><MushroomHouse size={14} /> Room</b><span>No line. Anyone can walk in and train together.</span></button>
       </div>
       {isRoom && <TextField label="Room name" value={roomName} onInput={setRoomName} maxLength={LIMITS.roomNameMax} help={`Leave empty for “${defaultName}”`} grabsFocus={overlay} />}
+      {isRoom && (
+        <div class="field">
+          <label class="select-label" for="room-map">Map (optional)</label>
+          <MapSelect id="room-map" value={roomMap} onChange={setRoomMap} none="No map" />
+          <p class="small muted">Everyone’s parse and report use the room’s map.</p>
+        </div>
+      )}
       {!isRoom && <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />}
       {map && !isRoom && <p class="small muted">{`${map.slots.length} party spots. You can add or remove spots after opening.`}</p>}
       {map && !isRoom && map.slots.some((s) => !/^spot\s*#?\d+$/i.test(s.tag.trim())) && <label class="radio-row"><input type="checkbox" checked={named} onChange={() => setNamed(!named)} /><span><span style={{ display: 'block' }}>Name the spots</span><span class="small muted">{`${map.slots.map((s) => s.tag).join(' · ')}. Players can then queue for a kind of spot.`}</span></span></label>}

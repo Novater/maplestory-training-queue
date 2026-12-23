@@ -2,13 +2,13 @@
 // WebSocket to its queue object, the lobby or the player's inbox.
 
 import { releaseIgn } from './ign';
-import { IGN_RE, LIMITS, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
+import { IGN_RE, LIMITS, mapById, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
 import { COMMANDS, interactions, pinMessage } from './bot';
 import { botReady, botSettings, discord, post } from './discord';
 import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
-import { sessionReport } from './sessions';
+import { mapBench, mapIndex, mapPage, playerPage, sessionReport } from './sessions';
 
 export { QueueObject } from './queue';
 export { LobbyObject } from './lobby';
@@ -143,6 +143,21 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return r ? json(r, 200, { 'cache-control': 'public, max-age=300' }) : errorJson(404, 'not_found');
   }
 
+  // Map pages, parse pools and player pages: public, like the reports.
+  if (path === '/api/maps/played' && req.method === 'GET') return json(await mapIndex(env), 200, { 'cache-control': 'public, max-age=120' });
+  const mb = path.match(/^\/api\/maps\/([a-z0-9-]{2,80})\/(bench|page)$/);
+  if (mb && req.method === 'GET') {
+    const lvq = url.searchParams.get('lv');
+    const lv = lvq && /^\d{1,3}$/.test(lvq) ? Number(lvq) : null;
+    const r = mb[2] === 'bench' ? (lv === null ? null : await mapBench(env, mb[1], lv)) : await mapPage(env, mb[1], lv);
+    return r ? json(r, 200, { 'cache-control': 'public, max-age=120' }) : errorJson(404, 'not_found');
+  }
+  const pp = path.match(/^\/api\/players\/([^/]{2,20})$/);
+  if (pp && req.method === 'GET') {
+    const r = await playerPage(env, decodeURIComponent(pp[1]));
+    return r ? json(r, 200, { 'cache-control': 'public, max-age=60' }) : errorJson(404, 'not_found');
+  }
+
   const me = await currentUser(env, req);
   if (!me) return errorJson(401, 'signed_out');
 
@@ -245,7 +260,9 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     // Rooms don't need a map or channel (channel 0 = none); queues always do.
     const channel = room && !b?.channel ? 0 : Math.floor(Number(b?.channel));
     if (!(room && channel === 0) && !(channel >= 1 && channel <= LIMITS.channelMax)) return errorJson(400, 'bad_channel');
-    const preset = room && !b?.mapId ? { id: '', name: '', slots: [] } : (await mapList(env)).find((m) => m.id === b?.mapId);
+    // A room's map is one of the game's training maps (or none); a queue's is one of the presets.
+    const gm = room ? mapById(b?.mapId) : undefined;
+    const preset = room ? { id: gm?.id ?? '', name: gm?.name ?? '', slots: [] } : (await mapList(env)).find((m) => m.id === b?.mapId);
     if (!preset) return errorJson(400, 'bad_map');
     // Spots are unnamed (Spot 1, Spot 2…) unless the leader asks for the map's spot names.
     const map = b?.namedSpots ? preset : { ...preset, slots: preset.slots.map((_, i) => ({ tag: `Spot ${i + 1}` })) };

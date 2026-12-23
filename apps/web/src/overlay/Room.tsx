@@ -27,6 +27,7 @@ function leaveRoom() {
 import { RoomPeople } from './Meter';
 import { StatusDot } from '../ui/kit';
 import { MushroomHouse, roomWhere } from '../ui/brand';
+import { MapSelect } from '../ui/maps';
 
 const fmtFor = (since: number | null) => {
   if (!since) return '';
@@ -170,6 +171,10 @@ export function RoomHost({ s }: { s: QueueState }) {
         {!hostOpen.value && <span class="host-fold__sum">{`${room.size ? `${room.size} people` : 'No size limit'} · away ${(() => { const l = awayLimit(room); return l === null ? 'never' : l === 60 ? '1 h' : `${l} min`; })()}`}</span>}
       </button>
       {hostOpen.value && <>
+      <div class="room-ctl">
+        <span class="room-ctl__l">Map</span>
+        <MapSelect class="xm__atsel room-ctl__map" label="Room map" none="No map" value={s.settings.mapId} onChange={(mapId) => act({ a: 'room_update', mapId })} />
+      </div>
       <div class="room-ctl">
         <span class="room-ctl__l">Size</span>
         <span class="psize" title="Most people inside">

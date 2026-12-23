@@ -48,8 +48,17 @@ function partyEntry() {
   return e?.state === 'party' ? e : null;
 }
 /** Readings go to the room you're in, or to your own inbox when you train on your own. */
-const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true; end?: true }) =>
-  partyEntry() ? queueConn.value?.send({ t: 'exp', ...m }) : inboxSend({ t: 'exp', ...m });
+/** Where you say you're training ("Training at"), for your parse and report; a room's own map wins. */
+export const trainAt = signal<string>((() => { try { return localStorage.getItem('tq.trainAt') ?? ''; } catch { return ''; } })());
+export function setTrainAt(id: string) {
+  trainAt.value = id;
+  lastSent = ''; // the next reading goes out at once, with the map
+  try { localStorage.setItem('tq.trainAt', id); } catch { /* private mode */ }
+}
+const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true; end?: true }) => {
+  const msg = { t: 'exp' as const, ...m, ...(m.r && trainAt.value ? { map: trainAt.value } : {}) };
+  return partyEntry() ? queueConn.value?.send(msg) : inboxSend(msg);
+};
 
 /** Paused by the player: the game window stays shared, but nothing is read or sent. */
 export const expPaused = signal(false);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionStats, roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, expPlace, expRecord, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
+import { sessionStats, roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, expPlace, expMap, expRecord, mainOf, parseOf, parseTier, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
 
 const R = (lv: string | string[], exp: string | string[] | null, pct: string | string[]): RawRead => ({
   lv: Array.isArray(lv) ? lv : [lv],
@@ -466,5 +466,30 @@ describe('the steady rate and "now"', () => {
       expHold(t, 10 * M);
       expect(roomPresence({ open: false, track: t, now: 20 * M, minute: M })).toEqual({ here: false });
     });
+  });
+});
+
+describe('session maps and parses', () => {
+  it('records the map by minute and finds the main one', () => {
+    const t = newTrack(0);
+    const T = 2295216;
+    const rd = (exp: number) => ({ lv: ['72'], exp: [String(exp)], pct: [`${Math.floor((exp * 10000) / T / 100)}.${String(Math.floor((exp * 10000) / T) % 100).padStart(2, '0')}%`] });
+    let exp = 100_000;
+    for (let s = 0; s <= 30 * 60; s += 2) {
+      if (s === 10 * 60) expMap(t, s * 1000, 'drake-hunting-ground');
+      if (s % 8 < 4) exp += 300;
+      trackRead(t, rd(exp), s * 1000);
+    }
+    expect(t.mp).toEqual([[0, ''], [10, 'drake-hunting-ground']]);
+    expect(mainOf(t.mp!, 30)).toBe('drake-hunting-ground');
+    expect(mainOf([[0, 'a'], [20, 'b']], 30)).toBe('a');
+  });
+  it('parses: the fastest is 100, otherwise the share you beat; none with too few sessions', () => {
+    const pool = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
+    expect(parseOf(1000, pool)).toBe(100);
+    expect(parseOf(950, pool)).toBe(90);
+    expect(parseOf(50, pool)).toBe(0);
+    expect(parseOf(500, [1, 2, 3])).toBeNull();
+    expect([100, 99, 96, 80, 60, 30, 10].map(parseTier)).toEqual(['gold', 'pink', 'orange', 'purple', 'blue', 'green', 'grey']);
   });
 });

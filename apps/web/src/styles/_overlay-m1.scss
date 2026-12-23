@@ -678,3 +678,14 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
   .beat--on, .xpop, .tile--peak, .peakpill, .lr--hot .lvbar__new, .lr--burst::after { animation: none !important; }
   .xbars__b, .roll { transition: none !important; }
 }
+
+// ---------- Training at, and parses (Warcraft Logs colours) ----------
+.xm__at { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; min-width: 0; }
+.xm__atl { color: $ink2; font-weight: 600; flex: none; }
+.xm__atv { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xm__atsel { flex: 1; min-width: 0; height: 22px; font: 600 11px Inter, system-ui, sans-serif; border: 1px solid #d4cec2; border-radius: 3px; background: #fff; color: inherit; padding: 0 2px; }
+.pq { font-weight: 800; font-variant-numeric: tabular-nums; }
+.pq--gold { color: #b8953a; } .pq--pink { color: #d0428f; } .pq--orange { color: #e06a00; } .pq--purple { color: #8a2bd1; }
+.pq--blue { color: #0062c4; } .pq--green { color: #1d9b0c; } .pq--grey { color: #7d7d7d; }
+.pq--live { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.06); font-size: 11px; line-height: 15px; }
+.xm__win { white-space: nowrap; }

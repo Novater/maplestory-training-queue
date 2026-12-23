@@ -2,7 +2,7 @@
 // channel changed, queue closed); it goes out over the one socket the player keeps open.
 
 import { DurableObject } from 'cloudflare:workers';
-import { type ClientMsg, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expPlace, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
+import { type ClientMsg, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expMap, expPlace, mapById, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
 import { saveSession } from './sessions';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
@@ -148,6 +148,7 @@ export class InboxObject extends DurableObject<Env> {
     let changed: boolean;
     if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
     else changed = trackRead(t, msg.r ?? null, now);
+    if (t.first) expMap(t, now, mapById(msg.map)?.id ?? '');
     if (changed) this.mark();
     const why = t.cur && !t.why?.startsWith('the EXP number') ? '' : t.why ?? '';
     if (why !== this.why) { this.why = why; this.sendAll({ t: 'exp_note', why }); }

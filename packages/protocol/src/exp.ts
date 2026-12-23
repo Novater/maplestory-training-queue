@@ -171,6 +171,8 @@ export interface ExpTrack {
   mn?: Array<number | null>;
   sm?: Array<[number, 'd' | 'l']>;
   pl?: Array<[number, string]>;
+  /** Which map (an id from MAPS, or '' if not said), by minute, like pl. */
+  mp?: Array<[number, string]>;
   /** Deaths this session, and the EXP % they cost. */
   deaths?: number;
   lostPct?: number;
@@ -378,25 +380,41 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
   t.sparkAt = r.at;
   t.sl = []; t.slAt = r.at; t.slG = 0; t.slSeen = true; t.slMs = SLOT_MS; t.marks = [];
   t.deaths = 0; t.lostPct = 0;
-  t.mn = [0]; t.sm = []; t.pl = t.pl?.length ? [[0, t.pl[t.pl.length - 1][1]]] : [];
+  t.mn = [0]; t.sm = [];
+  t.pl = t.pl?.length ? [[0, t.pl[t.pl.length - 1][1]]] : [];
+  t.mp = t.mp?.length ? [[0, t.mp[t.mp.length - 1][1]]] : [];
 }
 
 /** Where the session is from now on (a room's name, or '' on your own), for the report. */
-export function expPlace(t: ExpTrack, now: number, place: string) {
-  const pl = (t.pl ??= []);
-  if (pl[pl.length - 1]?.[1] === place) return;
+export function expPlace(t: ExpTrack, now: number, place: string) { stretchSet((t.pl ??= []), t, now, place); }
+/** Which map the session is on from now on (a map id, or ''). */
+export function expMap(t: ExpTrack, now: number, map: string) { stretchSet((t.mp ??= []), t, now, map); }
+/** The map the player is on now, if said. */
+export const expMapNow = (t: ExpTrack | null | undefined) => t?.mp?.[t.mp.length - 1]?.[1] || '';
+
+function stretchSet(pl: Array<[number, string]>, t: ExpTrack, now: number, v: string) {
+  if (pl[pl.length - 1]?.[1] === v) return;
   const i = t.first ? Math.max(0, Math.floor((now - t.first.at) / MIN_MS)) : 0;
-  // Nothing said yet: until now it was on your own.
+  // Nothing said yet: until now it was '' (on your own; no map).
   if (!pl.length && i > 0) pl.push([0, '']);
-  // A stop shorter than a minute is folded into the next one (and back to the same place, it's one stop).
-  if (pl.length && pl[pl.length - 1][0] === i) { pl.pop(); if (pl[pl.length - 1]?.[1] === place) return; pl.push([i, place]); }
-  else pl.push([i, place]);
+  // A stretch shorter than a minute is folded into the next one (and back to the same value, it's one stretch).
+  if (pl.length && pl[pl.length - 1][0] === i) { pl.pop(); if (pl[pl.length - 1]?.[1] === v) return; }
+  pl.push([i, v]);
+}
+
+/** The value with the most minutes (the session's main map), or ''. */
+export function mainOf(pl: Array<[number, string]>, n: number): string {
+  const tally = new Map<string, number>();
+  pl.forEach(([a, v], i) => { if (v) tally.set(v, (tally.get(v) ?? 0) + Math.max(0, (i + 1 < pl.length ? pl[i + 1][0] : n) - a)); });
+  let best = '', most = 0;
+  for (const [v, k] of tally) if (k > most) { best = v; most = k; }
+  return best;
 }
 
 /** A finished session as its report keeps it. */
-export interface ExpRecord { mn: Array<number | null>; sm: Array<[number, 'd' | 'l']>; pl: Array<[number, string]> }
+export interface ExpRecord { mn: Array<number | null>; sm: Array<[number, 'd' | 'l']>; pl: Array<[number, string]>; mp?: Array<[number, string]> }
 export function expRecord(t: ExpTrack): ExpRecord {
-  return { mn: t.mn ?? [], sm: t.sm ?? [], pl: t.pl ?? [] };
+  return { mn: t.mn ?? [], sm: t.sm ?? [], pl: t.pl ?? [], mp: t.mp ?? [] };
 }
 
 function push(t: ExpTrack, now: number, gained: number) {
@@ -637,4 +655,25 @@ export function roomPresence(o: { open: boolean; track?: ExpTrack; now: number; 
     if (o.now >= end) return { here: false, since: end };
   }
   return { here: true };
+}
+
+// ---------- Parses (like Warcraft Logs): how a session's EXP/hr ranks on its map ----------
+
+/** Sessions are compared with others on the same map by players in the same 5 levels (70–74). */
+export const lvBucket = (lv: number) => Math.floor(lv / 5) * 5;
+/** Shortest session that counts, and fewest sessions before a parse is shown. */
+export const PARSE_MIN_MS = 10 * MIN_MS;
+export const PARSE_MIN_N = 5;
+/**
+ * The parse: the share of sessions this rate beats, 0–99, and 100 for the fastest (or faster).
+ * `pool` is the others' average EXP/hr, any order. Null until there are enough sessions.
+ */
+export function parseOf(rate: number, pool: number[]): number | null {
+  if (pool.length < PARSE_MIN_N) return null;
+  if (rate >= Math.max(...pool)) return 100;
+  return Math.min(99, Math.floor((pool.filter((x) => x < rate).length / pool.length) * 100));
+}
+/** Colour names for a parse, as on Warcraft Logs. */
+export function parseTier(p: number): 'gold' | 'pink' | 'orange' | 'purple' | 'blue' | 'green' | 'grey' {
+  return p >= 100 ? 'gold' : p >= 99 ? 'pink' : p >= 95 ? 'orange' : p >= 75 ? 'purple' : p >= 50 ? 'blue' : p >= 25 ? 'green' : 'grey';
 }
