@@ -125,7 +125,7 @@ function PlayerCard({ row }: { row: RoomRow }) {
   return (
     <div class="mt-card">
       <span class="mt-card__top"><span class="lvb" style={{ background: personColour(row.ign, row.you) }}>{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span>{rateText(r)}</span>{r.eta ? <span class="mt-card__ttl">{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</span>
-      {g ? <BarGraph m={{ ...g, avg: r.ses?.avg ?? null }} h={44} /> : null}
+      {g ? <BarGraph m={{ ...g, avg: r.ses?.avg ?? null }} h={56} /> : null}
       {r.ses && <span class="mt-card__foot"><span>{`+${fmtExp(r.ses.g)} this session`}</span>{r.ses.avg ? <span>{`avg ${fmtExp(r.ses.avg)}/hr`}</span> : null}<span>{r.ses.d ? `${r.ses.d} ✕ (−${r.ses.dl.toFixed(1)}%)` : 'no deaths'}</span></span>}
     </div>
   );

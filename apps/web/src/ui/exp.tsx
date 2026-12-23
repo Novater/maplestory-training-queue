@@ -358,7 +358,7 @@ export function MyExp({ eid }: { eid: string }) {
               : <button class="xctl" type="button" title="Pause for a town run or a break: your average isn’t dragged down" onClick={pauseExp}>❚❚ Pause</button>}
             <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Start a new session" onClick={() => setConfirmReset(!confirmReset)}>↺ Reset</button>
           </span></span>
-        {r.me && <BarGraph m={r.me} h={40} />}
+        {r.me && <BarGraph m={r.me} h={64} />}
         <StatTiles r={r} />
         {r.me && <SessionLine r={r} />}
         {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span>{r.quiet >= 5 && <button class="linkish" type="button" onClick={pauseExp}>Pause?</button>}</span> : null}
@@ -458,28 +458,33 @@ let hatchN = 0;
  * scaled to your own normal swings, so a steady grind never looks flat. A hatched gap is paused
  * or away; ✕ died, ★ levelled. Tap or hover a bar to see that minute.
  */
-export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: { bars: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']>; avg?: number | null }; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
+export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: { bars: Array<number | null>; bars15?: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']>; marks15?: Array<[number, 'd' | 'l']>; avg?: number | null }; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
   const [tip, setTip] = useState<number | null>(null);
   const [pid] = useState(() => `xb${++hatchN}`);
-  const all = m.bars;
+  // 15 minutes: a bar every 15 seconds (60 bars); an hour: a bar a minute.
+  const fine = span === 15 && !!m.bars15;
+  const all = fine ? m.bars15! : m.bars;
+  const step = fine ? 15_000 : 60_000;
+  const count = fine ? 60 : span;
+  const allMarks = fine ? m.marks15 ?? [] : m.marks;
   const avg = m.avg ?? null;
   if (!avg || all.filter((b) => b !== null).length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
-  const bars = all.slice(-span);
+  const bars = all.slice(-count);
   const off = all.length - bars.length; // index of bars[0] in the full list
   const w = 300;
-  const bw = w / span;
-  const x0 = (span - bars.length) * bw; // fewer bars than the span: they sit on the right
+  const bw = w / count;
+  const x0 = (count - bars.length) * bw; // fewer bars than the span: they sit on the right
   const mid = h / 2;
   // Scale to this player's normal swings (90th percentile of the distance from average), so
   // ±10% fills the height; anything further gets a cap.
   const devs = bars.filter((b): b is number => b !== null).map((b) => Math.abs(b - avg)).sort((a, b) => a - b);
   const sw = Math.max((devs[Math.floor(devs.length * 0.9)] ?? 0) * 1.15, avg * 0.04);
   const dy = (v: number) => (Math.max(-1, Math.min(1, (v - avg) / sw)) * (mid - 3));
-  const gap = bw > 6 ? 1.2 : 0.6;
+  const gap = bw > 6 ? 1.2 : bw > 3 ? 0.8 : 0.5;
   const skew = serverNow() - Date.now();
-  const at = (i: number) => new Date(m.barEnd - (bars.length - i) * 60_000 - skew);
+  const at = (i: number) => new Date(m.barEnd - (bars.length - i) * step - skew);
   const markAt = new Map<number, 'd' | 'l'>();
-  for (const [i, k] of m.marks) if (i >= off) markAt.set(i - off, markAt.get(i - off) === 'd' ? 'd' : k);
+  for (const [i, k] of allMarks) if (i >= off) markAt.set(i - off, markAt.get(i - off) === 'd' ? 'd' : k);
   const pick = (ev: PointerEvent) => {
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
     const i = Math.floor((((ev.clientX - r.left) / r.width) * w - x0) / bw);
@@ -507,8 +512,8 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
       {tip !== null && tv !== undefined && (
         <span class="xbars__tip" style={{ left: pct(x0 + tip * bw + bw / 2), ...(x0 + tip * bw + bw / 2 > w / 2 ? { transform: 'translateX(calc(-100% - 6px))' } : { marginLeft: '6px' }) }}>
           {markAt.get(tip) === 'd' && <span class="xbars__tm">✕ Died · </span>}{markAt.get(tip) === 'l' && <span class="xbars__tl">★ Level up · </span>}
-          {at(tip).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-          {tv === null ? <><br />paused or away</> : <><br /><b>{fmtRate(tv)}</b>{` (${tv >= avg ? '+' : '−'}${Math.round((Math.abs(tv - avg) / avg) * 100)}%)`}<br />{`+${fmtExp(Math.round(tv / 60))} EXP that minute`}</>}
+          {at(tip).toLocaleTimeString([], fine ? { hour: 'numeric', minute: '2-digit', second: '2-digit' } : { hour: 'numeric', minute: '2-digit' })}
+          {tv === null ? <><br />paused or away</> : <><br /><b>{fmtRate(tv)}</b>{` (${tv >= avg ? '+' : '−'}${Math.round((Math.abs(tv - avg) / avg) * 100)}%)`}<br />{fine ? `+${fmtExp(Math.round(tv / 240))} EXP in those 15 s` : `+${fmtExp(Math.round(tv / 60))} EXP that minute`}</>}
         </span>
       )}
     </div>
@@ -545,7 +550,7 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
           : <button class="xctl mini-xp__q" type="button" title="Pause for a town run or a break" aria-label="Pause" onClick={pauseExp}>❚❚</button>)}
       </div>
       <div class="mini-xp__row">
-        {m && m.bars.filter((b) => b !== null).length >= 2 && <div class="mini-xp__g"><BarGraph m={m} h={24} marks={false} tips={false} /></div>}
+        {m && (m.bars15 ?? m.bars).filter((b) => b !== null).length >= 2 && <div class="mini-xp__g"><BarGraph m={m} h={32} marks={false} tips={false} /></div>}
         <StatTiles r={r} small />
       </div>
     </div>

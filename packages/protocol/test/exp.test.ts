@@ -354,6 +354,15 @@ describe('the steady rate and "now"', () => {
     for (const b of m.bars.slice(1)) expect(Math.abs(b! - 270_000)).toBeLessThanOrEqual(18_000);
     expect(m.barEnd).toBe(20 * 60_000);
   });
+  it('the graph: 15-second bars for the last 15 minutes', () => {
+    const t = run(20 * 60);
+    const m = expView(t, 20 * 60_000, true)!.me!;
+    expect(m.bars15.length).toBe(60);
+    const mean = m.bars15.reduce((a, b) => a! + b!, 0)! / 60;
+    expect(Math.abs(mean - 270_000)).toBeLessThan(15_000);
+    // 4 slots make each minute
+    expect(Math.abs((m.bars15.slice(-4).reduce((a, b) => a! + b!, 0)! / 4) - m.bars.at(-1)!)).toBeLessThan(2);
+  });
   it('the graph: paused minutes are a gap, a death is marked', () => {
     const t = run(10 * 60);
     expHold(t, 10 * 60_000);
@@ -368,6 +377,7 @@ describe('the steady rate and "now"', () => {
     expect(m.bars.slice(11, 15)).toEqual([null, null, null, null]); // paused 11:00 to 15:00
     expect(m.bars[16]).toBeGreaterThan(200_000);
     expect(m.marks).toContainEqual([18, 'd']);
+    expect(m.marks15.some(([i, k]) => k === 'd' && i === m.bars15.length - 12)).toBe(true); // died 2:58 before the end
     expect(m.bars[19]).toBe(0);
   });
   it('the meter: session, last 15 minutes and deaths', () => {
