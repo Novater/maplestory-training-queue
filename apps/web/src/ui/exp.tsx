@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
-import { expDone, expNote, expRows, me, rowOf, serverNow, shown, toast } from '../lib/store';
+import { awaitReport, expDone, expNote, expRows, me, rowOf, serverNow, shown, toast } from '../lib/store';
 import { LiveParse, MapSelect, ParseNum, mapName, useParseState } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
@@ -371,7 +371,7 @@ export function MyExp({ eid }: { eid: string }) {
         <div class="xp-confirm" role="alertdialog" aria-label="End this session?">
           <b>End this session?</b>
           <span>{`It’s saved with a report you can open and share (${r.me ? `+${fmtExp(r.me.g)}` : 'so far'}${r.me && sessionMin(r) ? ` in ${fmtMin(sessionMin(r))}` : ''}). Tracking stops until you start again.`}</span>
-          <span class="brow"><button class="b b--acc" type="button" onClick={() => { setConfirmEnd(false); endExp(); }}>End and see report</button><button class="b b--out" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button></span>
+          <span class="brow"><button class="b b--acc" type="button" onClick={() => { setConfirmEnd(false); awaitReport(window.open('', '_blank')); endExp(); }}>End and open report</button><button class="b b--out" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button></span>
         </div>
       )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>

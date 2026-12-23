@@ -235,6 +235,28 @@ export const expRows = signal<Record<string, ExpView>>({});
 /** Your session summary, when you leave the party while sharing EXP. */
 /** The session that just ended. reset: ended by Reset (a one-line recap on your card), not by leaving. */
 export const expDone = signal<(ExpSummary & { reset?: true }) | null>(null);
+
+/** The tab opened by End (during the click, so it isn't blocked), waiting for the report's link. */
+let reportTab: { w: Window; at: number } | null = null;
+export function awaitReport(w: Window | null) {
+  if (!w) return;
+  try { w.document.title = 'Saving your session…'; w.document.body.style.cssText = 'background:#0f1318;color:#9aa3ae;font:15px Inter,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'Saving your session…'; } catch { /* another origin */ }
+  reportTab = { w, at: Date.now() };
+  // No summary (a session under a minute isn't saved): close it again.
+  setTimeout(() => { if (reportTab?.w === w) { reportTab = null; try { w.close(); } catch { /* gone */ } toast('Sessions under a minute aren’t saved.'); } }, 10_000);
+}
+/** A finished session: straight to its report if End opened a tab for it, otherwise the summary card. */
+function gotSummary(sum: ExpSummary, reset?: true) {
+  const t = reportTab;
+  if (!reset && t && sum.id && !t.w.closed) {
+    reportTab = null;
+    t.w.location.href = `${location.origin}/s/${sum.id}`;
+    expDone.value = null;
+    toast('Session saved: your report is open in a new tab');
+    return;
+  }
+  expDone.value = reset ? { ...sum, reset: true } : sum;
+}
 /** From the server: why your EXP readings aren't shown yet. */
 export const expNote = signal('');
 let sync: QueueSync | null = null;
@@ -284,7 +306,7 @@ export function openQueue(id: string) {
         expRows.value = next;
         return;
       }
-      if (msg.t === 'exp_done') { expDone.value = msg.reset ? { ...msg.sum, reset: true } : msg.sum; return; }
+      if (msg.t === 'exp_done') { gotSummary(msg.sum, msg.reset); return; }
       if (msg.t === 'exp_note') { expNote.value = msg.why; return; }
       const r = s.receive(msg);
       if (r.resync) { live.send({ t: 'sync' }); return; }
@@ -398,7 +420,7 @@ function startInbox() {
   if (inbox) return;
   inbox = new Live<InboxMsg>('/ws/inbox', (m) => {
     if (m.t === 'exp') { soloExp.value = m.rows.solo ?? null; return; }
-    if (m.t === 'exp_done') { expDone.value = m.reset ? { ...m.sum, reset: true } : m.sum; return; }
+    if (m.t === 'exp_done') { gotSummary(m.sum, m.reset); return; }
     if (m.t === 'exp_note') { expNote.value = m.why; return; }
     if (m.t !== 'note' || seen.has(m.id)) return;
     seen.add(m.id);
