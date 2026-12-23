@@ -37,9 +37,9 @@ await H.getByRole('button', { name: 'Smaller room' }).click(); // 6 → 3
 check(/Password/.test(await H.locator('.dlg').innerText()), 'the password option is shown as coming later');
 await shot(H, 'room-new');
 await H.getByRole('button', { name: 'Open room' }).click();
-await H.locator('.room-strip').waitFor({ timeout: 8000 });
-const strip = await H.locator('.room-strip').innerText();
-check(/Chill KPQ/.test(strip) && /1\/3 here/.test(strip), 'the host is inside a 3-person room', strip);
+await H.locator('.here-fold').waitFor({ timeout: 8000 });
+const strip = `${await H.locator('.ov__title').innerText()} ${await H.locator('.here-fold').innerText()}`;
+check(/Chill KPQ/i.test(strip) && /1\/3 here/i.test(strip), 'the host is inside a 3-person room', strip);
 check(!(await H.getByText('Waiting line', { exact: true }).count()), 'a room has no waiting line');
 
 const A = await ov(AC, 'Alicat');
@@ -51,18 +51,18 @@ await A.getByRole('tab', { name: /Rooms/ }).click();
 check(await A.locator('.r--room').count() === 1 && !(await A.locator('.r:not(.r--room)').filter({ has: A.getByRole('button', { name: 'Join' }) }).count()), 'the Rooms tab shows only rooms');
 await shot(A, 'room-lobby');
 await row.getByRole('button', { name: 'Join' }).click();
-await A.locator('.room-strip').waitFor({ timeout: 8000 });
+await A.locator('.here-fold').waitFor({ timeout: 8000 });
 await A.waitForTimeout(800);
-check(/2\/3 here/.test(await A.locator('.room-strip').innerText()), 'Join walks straight in, no line', await A.locator('.room-strip').innerText());
+check(/2\/3 here/i.test(await A.locator('.here-fold').innerText()), 'Join walks straight in, no line', await A.locator('.here-fold').innerText());
 check(await A.locator('.lr', { hasText: 'Mayahost' }).locator('.mt-host').count() === 1 && !(await A.locator('.r__k--n').count()), 'the member sees who hosts (a star), and rooms show no spot numbers');
 check(await A.getByRole('button', { name: 'Leave room' }).isVisible(), 'and has Leave room');
 await shot(A, 'room-member');
 
 const B = await ov(BC, 'Bobcat');
 await B.locator('.r--room', { hasText: 'Chill KPQ' }).getByRole('button', { name: 'Join' }).click();
-await B.locator('.room-strip').waitFor({ timeout: 8000 });
+await B.locator('.here-fold').waitFor({ timeout: 8000 });
 await B.waitForTimeout(800);
-check(/3\/3 here/.test(await B.locator('.room-strip').innerText()), 'a third person fills it');
+check(/3\/3 here/i.test(await B.locator('.here-fold').innerText()), 'a third person fills it');
 
 const C = await ov(CC, 'Cocat');
 await C.waitForTimeout(800);
@@ -75,9 +75,9 @@ check(await H.getByRole('button', { name: 'Smaller room' }).isDisabled(), 'the h
 await H.getByRole('button', { name: 'Bigger room' }).click();
 await C.waitForTimeout(1200);
 await C.locator('.r--room', { hasText: 'Chill KPQ' }).getByRole('button', { name: 'Join' }).click();
-await C.locator('.room-strip').waitFor({ timeout: 8000 });
+await C.locator('.here-fold').waitFor({ timeout: 8000 });
 await C.waitForTimeout(800);
-check(/4\/4 here/.test(await C.locator('.room-strip').innerText()), 'after the host grows it, the fourth walks in', await C.locator('.room-strip').innerText());
+check(/4\/4 here/i.test(await C.locator('.here-fold').innerText()), 'after the host grows it, the fourth walks in', await C.locator('.here-fold').innerText());
 await shot(H, 'room-host');
 
 // Remove, then the host leaves: the longest inside (Alicat) becomes host.

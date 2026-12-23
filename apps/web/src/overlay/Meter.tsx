@@ -163,7 +163,7 @@ function Row({ x, open, onOpen, menu, passed, burst }: { x: RoomRow; open: boole
  * The room's people (who's here), each with their own EXP bar. The header folds them to names,
  * sorts (optional) and copies a line for game chat. `menu`/`under` add the host's ⋯ for someone.
  */
-export function RoomPeople({ place, people, folded, onFold, chips, menu, under }: { place: string; people: RoomPerson[]; folded: boolean; onFold: () => void; chips: preact.ComponentChildren; menu?: (eid: string) => preact.ComponentChildren; under?: (eid: string) => preact.ComponentChildren }) {
+export function RoomPeople({ place, size, people, folded, onFold, chips, menu, under }: { place: string; size?: number | null; people: RoomPerson[]; folded: boolean; onFold: () => void; chips: preact.ComponentChildren; menu?: (eid: string) => preact.ComponentChildren; under?: (eid: string) => preact.ComponentChildren }) {
   const rows = roomRows(people);
   const [open, setOpen] = useState<string | null>(null);
   const box = useSlide<HTMLDivElement>();
@@ -186,7 +186,7 @@ export function RoomPeople({ place, people, folded, onFold, chips, menu, under }
     <div class="mt" ref={box}>
       <div class="mt-bar">
         <button class="here-fold here-fold--in" type="button" aria-expanded={!folded} title={folded ? 'Show everyone' : 'Fold to names'} onClick={onFold}>
-          <span class="away-sec__chev" aria-hidden="true">{folded ? '▸' : '▾'}</span>{`${people.length} here`}
+          <span class="away-sec__chev" aria-hidden="true">{folded ? '▸' : '▾'}</span>{`${people.length}${size ? `/${size}` : ''} here`}
         </button>
         <select class="mt-mode" aria-label="Sort" value={roomSort.value} onChange={(e) => setSort((e.target as HTMLSelectElement).value as RoomSort)}>
           {SORTS.map(([k, l]) => <option key={k} value={k}>{`Sort: ${l}`}</option>)}

@@ -33,7 +33,7 @@ await H.getByRole('button', { name: 'New room' }).click();
 await H.getByLabel('Room name').fill('Bishop leech');
 for (let i = 0; i < 4; i++) await H.getByRole('button', { name: 'Smaller room' }).click(); // 6 → 2
 await H.getByRole('button', { name: 'Open room' }).click();
-await H.locator('.room-strip').waitFor({ timeout: 8000 });
+await H.locator('.here-fold').waitFor({ timeout: 8000 });
 check(!(await H.getByText('Inside', { exact: true }).count()), 'no "Inside" heading over the people who are here');
 check(await H.locator('.host-fold').getAttribute('aria-expanded') === 'false' && !(await H.getByRole('group', { name: /away for/i }).count()) && /2 people · away 20 min/.test(await H.locator('.host-fold').innerText()), 'host settings start folded, with a summary', await H.locator('.host-fold').innerText());
 await H.locator('.host-fold').click();
@@ -41,14 +41,14 @@ check(await H.getByRole('group', { name: /away for/i }).getByRole('button', { na
 
 const A = await ov(AC, 'Alicat');
 await A.o.locator('.r--room', { hasText: 'Bishop leech' }).getByRole('button', { name: 'Join' }).click();
-await A.o.locator('.room-strip').waitFor({ timeout: 8000 });
+await A.o.locator('.here-fold').waitFor({ timeout: 8000 });
 await H.waitForTimeout(800);
-check(/2\/2 here/.test(await H.locator('.room-strip').innerText()), 'two here fills a 2-person room', await H.locator('.room-strip').innerText());
+check(/2\/2 here/i.test(await H.locator('.here-fold').innerText()), 'two here fills a 2-person room', await H.locator('.here-fold').innerText());
 
 // Alicat closes everything: after the grace she's away, folded under Away, and her seat frees up.
 await A.o.close();
-check(await until(async () => /1 away/.test(await H.locator('.room-strip').innerText())), 'gone a few minutes: marked away', await H.locator('.room-strip').innerText());
-check(/1\/2 here · 1 away/.test(await H.locator('.room-strip').innerText()), 'the strip counts here and away', await H.locator('.room-strip').innerText());
+check(await until(async () => /Away\s*· 1/i.test(await H.locator('.away-sec').innerText().catch(() => ''))), 'gone a few minutes: marked away', await H.locator('.away-sec').innerText().catch(() => ''));
+check(/1\/2 here/i.test(await H.locator('.here-fold').innerText()), 'the here line counts the one still here', await H.locator('.here-fold').innerText());
 const sec = H.locator('.away-sec');
 check(/Away\s*· 1/i.test(await sec.innerText()) && /out after 20 min/.test(await sec.innerText()), 'an Away section says when people are moved out', await sec.innerText());
 check(await sec.getAttribute('aria-expanded') === 'false' && await H.locator('.nchip--aw', { hasText: 'Alicat' }).count() === 1, 'Away starts folded, as name chips');
@@ -56,11 +56,10 @@ await sec.click();
 check(/leaves in \d+ min/.test(await H.locator('.r--away', { hasText: 'Alicat' }).innerText()), 'opened, each away person says when they leave', await H.locator('.r--away').innerText().catch(() => ''));
 await shot(H, 'away-open');
 // Fold the people here with the control right above them (under your own EXP).
-const order = await H.evaluate(() => { const els = [...document.querySelectorAll('.room-strip, .here-fold')]; return els.map((e) => e.className.split(' ')[0]); });
-check(order.join() === 'room-strip,here-fold' && !(await H.locator('.room-strip button, button.room-strip').count()), 'the fold control sits above the people, not on the room strip', order.join());
+check(!(await H.locator('.room-strip').count()) && (await H.locator('.here-fold').count()) === 1, 'no room strip: the fold control and count sit right above the people');
 await H.locator('.here-fold').click();
 check(await H.locator('.nchips .nchip', { hasText: 'Mayahost' }).count() === 1 && !(await H.locator('.r', { hasText: 'Mayahost (you)' }).count()), 'Fold to names folds the people here');
-await H.reload(); await H.locator('.room-strip').waitFor({ timeout: 8000 });
+await H.reload(); await H.locator('.here-fold').waitFor({ timeout: 8000 });
 check(await H.locator('.here-fold').getAttribute('aria-expanded') === 'false' && await H.locator('.away-sec').getAttribute('aria-expanded') === 'true', 'folding is remembered');
 await H.locator('.here-fold').click();
 
@@ -74,7 +73,7 @@ check(await brow.getByRole('button', { name: 'Join' }).isEnabled(), 'an away per
 // The host picks 10 "minutes" (10 s here): Alicat is moved out.
 await H.getByRole('group', { name: /away for/i }).getByRole('button', { name: '10 min' }).click();
 check(await until(async () => /out after 10 min/.test(await H.locator('.away-sec').innerText())), 'the host can shorten it');
-check(await until(async () => !(await H.locator('.away-sec').count()) && /1\/2 here/.test(await H.locator('.room-strip').innerText()), 20000), 'after the limit, the away person is moved out', await H.locator('.room-strip').innerText());
+check(await until(async () => !(await H.locator('.away-sec').count()) && /1\/2 here/i.test(await H.locator('.here-fold').innerText()), 20000), 'after the limit, the away person is moved out', await H.locator('.here-fold').innerText());
 
 // Alicat comes back: told why, with Rejoin.
 const A3 = await A.c.newPage();
@@ -86,7 +85,7 @@ if (A3) {
   check(await rj.count() === 1 && /Your last room/.test(await rj.innerText()), 'with a Rejoin card for the room');
   await shot(A3, 'away-rejoin');
   await rj.getByRole('button', { name: 'Rejoin' }).click();
-  await A3.locator('.room-strip').waitFor({ timeout: 8000 }).catch(() => {});
+  await A3.locator('.here-fold').waitFor({ timeout: 8000 }).catch(() => {});
   check(await A3.getByRole('button', { name: 'Leave room' }).isVisible().catch(() => false), 'Rejoin walks back in');
 }
 

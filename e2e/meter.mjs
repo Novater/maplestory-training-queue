@@ -89,12 +89,12 @@ const H = await ov(await newCtx(), HC, 'Mayahost');
 await H.getByRole('button', { name: 'New room' }).click();
 await H.getByLabel('Room name').fill('Bishop leech');
 await H.getByRole('button', { name: 'Open room' }).click();
-await H.locator('.room-strip').waitFor({ timeout: 8000 });
+await H.locator('.here-fold').waitFor({ timeout: 8000 });
 
 async function joiner(code, ign, step) {
   const P = await ov(await newCtx(), code, ign);
   await P.locator('.r--room', { hasText: 'Bishop leech' }).getByRole('button', { name: 'Join' }).click();
-  await P.locator('.room-strip').waitFor({ timeout: 8000 });
+  await P.locator('.here-fold').waitFor({ timeout: 8000 });
   await game(P, step);
   await P.getByRole('button', { name: 'Share my EXP', exact: true }).click();
   await P.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
@@ -166,7 +166,7 @@ check(await until(async () => /Bobcat \(you\)/.test(await B.locator('.lr').first
 // Reloading the overlay (an update) and sharing again carries on the same session.
 const sesBefore = await A.locator('.xm__sess b').innerText();
 await A.reload();
-await A.locator('.room-strip').waitFor({ timeout: 10000 });
+await A.locator('.here-fold').waitFor({ timeout: 10000 });
 await game(A, 150);
 await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
