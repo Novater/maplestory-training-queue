@@ -127,16 +127,19 @@ check((await ar.locator('.lvbar__pct').innerText()) !== p0, 'rows update by them
 await H.locator('.mt-mode').selectOption('rate');
 check(/Alicat/.test(await rows.nth(0).innerText()) && /Bobcat/.test(await rows.nth(1).innerText()) && /Mayahost/.test(await rows.nth(2).innerText()), 'Sort: EXP/hr ranks the fastest first', await txt());
 await H.locator('.mt-mode').selectOption('joined');
-// Copy for chat
-await H.getByRole('button', { name: '⧉ Copy' }).click();
-const line = await H.locator('.mt-chat').innerText();
-check(/^\[Maya's House\] Bishop leech EXP\/hr: 1\. Alicat \d+k 2\. Bobcat \d+k$/.test(line), 'Copy for chat makes one line ranked by EXP/hr, whatever the sort', line);
+// Copy for chat: one click copies
+await H.evaluate(() => navigator.clipboard.writeText(''));
+await H.getByRole('button', { name: '⧉ Copy top 3' }).click();
+check(await until(async () => /Copied\. In game: Enter, Ctrl\+V, Enter/.test(await H.locator('body').innerText()), 4000), 'one click copies and tells you how to paste it in game');
+const line = await H.evaluate(() => navigator.clipboard.readText());
+check(/^\[Maya's House\] Bishop leech EXP\/hr: 1\. Alicat \d+k 2\. Bobcat \d+k$/.test(line), 'the line is ranked by EXP/hr, whatever the sort', line);
 check(line.length <= 100, 'short enough for one chat line', String(line.length));
-check(!(await H.getByRole('radio', { name: 'Just me' }).count()), '"Just me" isn’t offered when you aren’t sharing EXP');
+await H.getByRole('button', { name: 'Choose what to copy' }).click();
+check(!(await H.getByRole('menuitem', { name: 'Just me' }).count()), '"Just me" isn’t offered when you aren’t sharing EXP');
 await H.screenshot({ path: '/tmp/shots/m2-copy.png' });
-await H.locator('.mt-pop').getByRole('button', { name: 'Copy', exact: true }).click();
-check(await until(async () => /Copied\. In game: Enter, Ctrl\+V, Enter/.test(await H.locator('body').innerText()), 4000), 'then tells you how to paste it in game');
-check((await H.evaluate(() => navigator.clipboard.readText())) === line, 'and the line is on the clipboard');
+await H.getByRole('menuitem', { name: 'Everyone' }).click();
+check(await until(async () => (await H.getByRole('button', { name: '⧉ Copy everyone' }).count()) === 1, 3000), 'picking from ▾ copies and becomes the default');
+await H.getByRole('button', { name: '⧉ Copy everyone' }).click();
 
 // A player's card
 await ar.locator('.lr__nm').click();
@@ -169,10 +172,10 @@ await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
 check(await until(async () => /\+[\d.]+k EXP/.test(await A.locator('.xm__sess b').innerText()), 15000) && !/^\+0 EXP$/.test(await A.locator('.xm__sess b').innerText()), 'sharing again after a reload keeps the session', `${sesBefore} → ${await A.locator('.xm__sess b').innerText().catch(() => '')}`);
 check(!(await A.locator('.xm__ss', { hasText: 'just started' }).count()), 'and its time (not "just started")', await A.locator('.xm__sess').innerText().catch(() => ''));
-await A.getByRole('button', { name: '⧉ Copy' }).click();
-await A.getByRole('radio', { name: 'Just me' }).check();
-check(/^Alicat: \d+k\/hr · Lv 73 in .* · \+[\d.]+k this session$/.test(await A.locator('.mt-chat').innerText()), '"Just me" is a one-line brag about you', await A.locator('.mt-chat').innerText());
-await A.locator('.mt-pop').getByRole('button', { name: 'Cancel' }).click();
+await A.getByRole('button', { name: 'Choose what to copy' }).click();
+await A.getByRole('menuitem', { name: 'Just me' }).click();
+const mine = await until(async () => /^Alicat: /.test(await A.evaluate(() => navigator.clipboard.readText())), 4000) ? await A.evaluate(() => navigator.clipboard.readText()) : '';
+check(/^Alicat: \d+k\/hr · Lv 73 in .* · \+[\d.]+k this session$/.test(mine), '"Just me" is a one-line brag about you', mine);
 await A.locator('.xm__ctl').getByRole('button', { name: /Reset/ }).click();
 await A.getByRole('button', { name: 'Start new' }).click();
 await A.getByRole('button', { name: /Your session/ }).click();

@@ -97,23 +97,34 @@ export function chatLine(rows: RoomRow[], who: 'top3' | 'all' | 'me', place: str
   return line;
 }
 
-function CopyForChat({ rows, place, onClose }: { rows: RoomRow[]; place: string; onClose: () => void }) {
-  const [who, setWho] = useState<'top3' | 'all' | 'me'>('top3');
-  const line = chatLine(rows, who, place);
+type Who = 'top3' | 'all' | 'me';
+const WHO: readonly (readonly [Who, string])[] = [['top3', 'Top 3'], ['all', 'Everyone'], ['me', 'Just me']];
+const loadWho = (): Who => { try { const v = localStorage.getItem('tq.room.copy') as Who | null; return v && WHO.some(([k]) => k === v) ? v : 'top3'; } catch { return 'top3'; } };
+const copyWho = signal<Who>(loadWho());
+
+/** One click copies a line for game chat; ▾ picks who's in it (that copies too, and is remembered). */
+function CopyForChat({ rows, place }: { rows: RoomRow[]; place: string }) {
+  const [menu, setMenu] = useState(false);
+  const canMe = rows.some((r) => r.you && r.sharing);
+  const who: Who = copyWho.value === 'me' && !canMe ? 'top3' : copyWho.value;
+  const go = async (w: Who) => {
+    setMenu(false);
+    if (w !== copyWho.value) { copyWho.value = w; try { localStorage.setItem('tq.room.copy', w); } catch { /* private mode */ } }
+    const line = chatLine(rows, w, place);
+    const ok = await copyText(line);
+    toast(ok ? 'Copied. In game: Enter, Ctrl+V, Enter.' : `Couldn’t copy. Type it in: ${line}`);
+  };
+  const label = WHO.find(([k]) => k === who)![1];
   return (
-    <div class="mt-pop" role="dialog" aria-label="Copy for game chat">
-      <b>Copy for game chat</b>
-      <span class="mt-pop__opts" role="radiogroup">
-        {([['top3', 'Top 3'], ['all', 'Everyone'], ['me', 'Just me']] as const).filter(([k]) => k !== 'me' || rows.some((r) => r.you && r.sharing)).map(([k, l]) => (
-          <label key={k} class="mt-opt"><input type="radio" name="mt-who" checked={who === k} onChange={() => setWho(k)} />{l}</label>
+    <span class="mt-cp">
+      <button class="mt-copy" type="button" title={chatLine(rows, who, place)} onClick={() => go(who)}>{`⧉ Copy ${who === 'top3' ? 'top 3' : label.toLowerCase()}`}</button>
+      <button class="mt-copy mt-copy__more" type="button" aria-label="Choose what to copy" aria-expanded={menu} onClick={() => setMenu(!menu)}>▾</button>
+      {menu && <span class="mt-cp__menu" role="menu">
+        {WHO.filter(([k]) => k !== 'me' || canMe).map(([k, l]) => (
+          <button key={k} type="button" role="menuitem" class={k === who ? 'on' : ''} onClick={() => go(k)}>{l}</button>
         ))}
-      </span>
-      <div class="mt-chat">{line}</div>
-      <span class="brow">
-        <button class="b b--acc" type="button" onClick={async () => { const ok = await copyText(line); onClose(); toast(ok ? 'Copied. In game: Enter, Ctrl+V, Enter.' : 'Couldn’t copy: select the text and copy it'); }}>Copy</button>
-        <button class="b b--out" type="button" onClick={onClose}>Cancel</button>
-      </span>
-    </div>
+      </span>}
+    </span>
   );
 }
 
@@ -160,7 +171,6 @@ function Row({ x, open, onOpen, menu }: { x: RoomRow; open: boolean; onOpen: () 
 export function RoomPeople({ place, people, folded, onFold, chips, menu, under }: { place: string; people: RoomPerson[]; folded: boolean; onFold: () => void; chips: preact.ComponentChildren; menu?: (eid: string) => preact.ComponentChildren; under?: (eid: string) => preact.ComponentChildren }) {
   const rows = roomRows(people);
   const [open, setOpen] = useState<string | null>(null);
-  const [copy, setCopy] = useState(false);
   return (
     <div class="mt">
       <div class="mt-bar">
@@ -170,9 +180,8 @@ export function RoomPeople({ place, people, folded, onFold, chips, menu, under }
         <select class="mt-mode" aria-label="Sort" value={roomSort.value} onChange={(e) => setSort((e.target as HTMLSelectElement).value as RoomSort)}>
           {SORTS.map(([k, l]) => <option key={k} value={k}>{`Sort: ${l}`}</option>)}
         </select>
-        <button class="mt-copy" type="button" title="Copy a line for game chat" aria-expanded={copy} onClick={() => setCopy(!copy)}>⧉ Copy</button>
+        <CopyForChat rows={rows} place={place} />
       </div>
-      {copy && <CopyForChat rows={rows} place={place} onClose={() => setCopy(false)} />}
       {folded ? chips : rows.map((x) => (
         <div key={x.eid}>
           <Row x={x} open={open === x.eid} onOpen={() => setOpen(open === x.eid ? null : x.eid)} menu={menu?.(x.eid)} />

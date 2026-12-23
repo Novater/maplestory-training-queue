@@ -564,7 +564,8 @@ $room-lo: #6b42a6;
 .mt-tabs button:first-child { border-left: 0; }
 .mt-tabs button.on { background: $bl; color: #fff; }
 .mt-mode { height: 18px; padding: 0 2px; border: 1px solid #7d8ea6; border-radius: 3px; background: linear-gradient(#fff, #dfe6ee); color: #2b3a52; font: 700 9.5px Inter, sans-serif; cursor: pointer; }
-.mt-copy { margin-left: auto; height: 18px; padding: 0 6px; border: 1px solid #6d8c2a; border-radius: 3px; background: linear-gradient(#f3fbd9, #cfe58b); color: #34470a; font: 700 9.5px Inter, sans-serif; cursor: pointer; }
+.mt-cp { position: relative; display: inline-flex; margin-left: auto; }
+.mt-copy { height: 18px; padding: 0 6px; border: 1px solid #6d8c2a; border-radius: 3px; background: linear-gradient(#f3fbd9, #cfe58b); color: #34470a; font: 700 9.5px Inter, sans-serif; cursor: pointer; }
 .mt-row { position: relative; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 4px 0 6px; box-sizing: border-box; border-radius: 2px; background: $cell; border: 1px solid $cell-line; overflow: hidden; white-space: nowrap; font-size: 11px; }
 .mt-row > :not(.mt-fill) { position: relative; }
 .mt-fill { position: absolute; left: 0; top: 0; bottom: 0; opacity: 0.42; border-right: 2px solid rgba(0, 0, 0, 0.18); pointer-events: none; transition: width 0.4s; }
@@ -580,11 +581,6 @@ $room-lo: #6b42a6;
 .mt-more { flex: none; width: 18px; height: 18px; }
 .mt-foot { display: flex; justify-content: space-between; gap: 8px; padding: 1px 2px 0; font-size: 9.5px; color: $ink2; }
 .mt-foot span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mt-pop { display: flex; flex-direction: column; gap: 6px; margin: 0 0 4px; padding: 8px; background: #fff; border: 1px solid #8193ab; border-radius: 4px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); font-size: 11px; }
-.mt-pop .brow { margin: 0; }
-.mt-pop__opts { display: flex; gap: 10px; }
-.mt-opt { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; cursor: pointer; }
-.mt-chat { padding: 6px 8px; border-radius: 3px; background: #1c1f26; color: #f2f2f2; font: 500 11px/1.45 'Courier New', monospace; word-break: break-word; user-select: all; }
 .mt-card { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 4px 18px; padding: 6px; background: #f4f1ea; border: 1px solid #c9c2b4; border-radius: 3px; }
 .mt-card__top { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 11px; }
 .mt-card__top .lvb { color: #fff; }
@@ -634,4 +630,10 @@ $room-lo: #6b42a6;
 .lvbar__pct { position: absolute; inset: 0; text-align: center; color: #fff; font: 700 8.5px/11px Inter, sans-serif; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .here-fold--in { width: auto; margin: 0; border: 0; padding: 0 4px 0 0; text-transform: uppercase; letter-spacing: 0.06em; font-size: 9.5px; }
 .mt .mt-mode { margin-left: auto; }
+.mt .mt-cp { margin-left: 4px; }
+.mt-cp > .mt-copy:first-child { border-radius: 3px 0 0 3px; }
+.mt-copy__more { padding: 0 4px; border-left: 0; border-radius: 0 3px 3px 0; }
+.mt-cp__menu { position: absolute; right: 0; top: 20px; z-index: 5; display: flex; flex-direction: column; min-width: 84px; padding: 2px; background: #fff; border: 1px solid #8193ab; border-radius: 4px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
+.mt-cp__menu button { padding: 4px 8px; border: 0; background: none; text-align: left; font: 600 10.5px Inter, sans-serif; color: #2b3a52; cursor: pointer; }
+.mt-cp__menu button:hover, .mt-cp__menu button.on { background: #eef3d9; }
 .mg__fill--old { background: rgba(216, 201, 138, 0.55); border-right: 0; }
