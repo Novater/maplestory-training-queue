@@ -84,11 +84,23 @@ function bracketRows(all: Stem[]): Stem[][] {
     if (same.length >= 2 && !rows.some((r) => r[0] === same[0] && r.length === same.length)) rows.push(same);
   }
   // The bar's row has a handful of brackets (HP, MP, EXP: 6); green chat text, foliage and the
-  // like make rows of their own. Plausible rows only, nearest the bottom of the game first.
+  // like make rows of their own. Plausible rows only, the most bar-like first: brackets that
+  // come in pairs, all the same size, spread across the bar (HP to EXP is ~40 bracket heights);
+  // then nearest the bottom of the game. Position alone isn't enough: the chat box and the bar's
+  // own decorations can sit lower than the brackets.
+  const score = (r: Stem[]) => {
+    const h = r.map((x) => x.bot - x.top);
+    let sc = 0;
+    if (r.length % 2) sc += 2;
+    if (Math.max(...h) - Math.min(...h) > 1 || Math.max(...r.map((x) => x.top)) - Math.min(...r.map((x) => x.top)) > 1) sc += 1;
+    if (r[r.length - 1].x - r[0].x >= (h[0] + 1) * 25) sc -= 2;
+    if (r.length >= 4 && r.length <= 6) sc -= 1;
+    return sc;
+  };
   return rows
     .filter((r) => r.length <= 12 && r[r.length - 1].x - r[0].x >= (r[0].bot - r[0].top) * 3)
-    .sort((p, q) => q[0].bot - p[0].bot)
-    .slice(0, 8);
+    .sort((p, q) => score(p) - score(q) || q[0].bot - p[0].bot)
+    .slice(0, 10);
 }
 
 /**
@@ -342,13 +354,15 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   const opens = (st: Stem) => side(st, 1) > side(st, -1);
   let pairs: Array<{ a: Stem; b: Stem }> = [];
   for (let i = 0; i < row.length - 1; i++) if (opens(row[i]) && !opens(row[i + 1])) { pairs.push({ a: row[i], b: row[i + 1] }); i++; }
-  // Too soft to see the serifs: brackets come as [ ] [ ] ..., so pair them in order.
-  if (!pairs.length && blurry && row.length >= 2 && row.length % 2 === 0) pairs = row.flatMap((st, i) => (i % 2 ? [] : [{ a: st, b: row[i + 1] }]));
+  // Too soft to see the serifs: try each neighbouring pair of marks (a stray green mark at either
+  // end of the row would throw off pairing them in order); only one with a % inside counts.
+  const guessed = !pairs.length && blurry && row.length >= 2;
+  if (guessed) pairs = row.slice(0, -1).map((st, i) => ({ a: st, b: row[i + 1] }));
   if (!pairs.length) { why ||= 'green marks, but no [ ] pairs'; return null; }
   // A steadier ruler than the bracket height: the HP and MP brackets follow their labels at fixed
   // places on the bar, 111 game pixels apart. A pixel of blur is <1% there, not 10–15%.
   // (The EXP bracket moves with the length of the EXP number.)
-  if (pairs.length >= 3) {
+  if (pairs.length >= 3 && !guessed) {
     const [hp, mp] = pairs.slice(-3).map((p) => p.a.x);
     const s1 = (mp - hp) / 111;
     if (Math.abs(s1 - s) / s < 0.3) s = s1;
