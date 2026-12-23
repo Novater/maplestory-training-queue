@@ -383,16 +383,15 @@ export function MyExp({ eid }: { eid: string }) {
           <span class="brow"><button class="b b--acc" type="button" onClick={() => { setConfirmEnd(false); awaitReport(window.open('', '_blank')); endExp(); }}>End and open report</button><button class="b b--out" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button></span>
         </div>
       )}
-      <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>
-        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{!r.held && expShare.value === 'on' && <Beat />}{r.held ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}{!r.held && <LiveParse rate={r.rate} map={whereNow()} lv={r.lv} />}</span>
+      <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}${paceOf(r).tone ? ` xp-mine--${paceOf(r).tone}` : ''}`} onClick={() => setOpen(!open)}>
+        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="grow" />{!r.held && expShare.value === 'on' && <Beat />}
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held && <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>}
             <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => { setConfirmEnd(false); setConfirmReset(!confirmReset); }}>↺</button>
             <button class={`xctl${confirmEnd ? ' xctl--on' : ''}`} type="button" title="End this session: save it and get its report" onClick={() => { setConfirmReset(false); setConfirmEnd(!confirmEnd); }}>■ End</button>
           </span></span>
         <Gains g={r.me?.g} fmt={fmtExp} />
-        <StatTiles r={r} />
-        {r.me && <BarGraph m={r.me} h={64} />}
+        <PaceHero r={r} />
         {r.me && <SessionLine r={r} />}
         {r.me && <ParseLine r={r} />}
         <TrainingAt />
@@ -421,6 +420,35 @@ function TrainingAt() {
       {roomMap
         ? <span class="xm__atv" title="The room’s map: your parse and report use it">{mapName(roomMap)}</span>
         : <MapSelect class={`xm__atsel${trainAt.value ? '' : ' xm__atsel--want'}`} label="Training at" none="Pick a map…" value={trainAt.value} onChange={setTrainAt} />}
+    </span>
+  );
+}
+
+/** How you're doing compared with your session average: up (5% or more faster), down, or about the same. */
+function paceOf(r: ExpView) {
+  const now = r.st === 'live' && !r.held ? r.now ?? null : null;
+  const avg = r.me?.avg ?? null;
+  if (now === null || !avg) return { now, avg, tone: '' as const, diff: null as number | null };
+  const diff = now / avg - 1;
+  return { now, avg, diff, tone: diff >= 0.05 ? ('up' as const) : diff <= -0.05 ? ('dn' as const) : ('eq' as const) };
+}
+
+/** The big number: EXP/hr over the last minute, coloured against your average, with a pace bar. */
+function PaceHero({ r }: { r: ExpView }) {
+  const p = paceOf(r);
+  const top = Math.max((p.avg ?? 0) * 1.6, (p.now ?? 0) * 1.05, 1);
+  return (
+    <span class="xh" title="EXP/hr over the last minute. Green: faster than your session average; red: slower.">
+      <span class="xh__row">
+        <span class="xh__l"><span class="xh__lab">Last minute</span><span class={`xh__big xh--${p.tone}`}>{r.held ? 'paused' : p.now === null ? (r.st === 'live' ? 'measuring…' : '—') : <Roll v={p.now} fmt={fmtExp} />}</span>{p.now !== null && <span class="xh__u">/hr</span>}</span>
+        {p.diff !== null && <span class="xh__vs"><b class={`xh--${p.tone}`}>{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b><span>{`vs avg ${fmtExp(p.avg!)}`}</span></span>}
+      </span>
+      {p.avg && <span class="xpace" aria-hidden="true"><i class={`xh--${p.tone}`} style={{ width: `${Math.min(100, ((p.now ?? 0) / top) * 100)}%` }} /><u style={{ left: `${(p.avg / top) * 100}%` }} /></span>}
+      <span class="xh__small">
+        <span>{'3 min '}<b>{r.rate === null ? '…' : fmtExp(r.rate)}</b>{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span>
+        <span>{'peak '}<b>{r.me?.best ? fmtExp(r.me.best) : '…'}</b></span>
+        {!r.held && <span class="xh__pq"><LiveParse rate={r.rate} map={whereNow()} lv={r.lv} /></span>}
+      </span>
     </span>
   );
 }
@@ -633,16 +661,19 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
   if (!r) return null;
   const m = r.me;
   return (
-    <div class="mini-xp" title="Your EXP, read from your game">
+    <div class={`mini-xp${paceOf(r).tone ? ` mini-xp--${paceOf(r).tone}` : ''}`} title="EXP/hr over the last minute, against your session average">
       <div class="mini-xp__top">
         <span class="lvb">{`Lv ${r.lv}`}</span>
-        <b title="EXP/hr over about the last 3 minutes (recent kills count most)">{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}</b>{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
-        {r.quiet ? <span class="xp__quiet">{`no EXP ${r.quiet}m`}</span> : m ? <span class="mini-xp__s">{`+${fmtExp(m.g)} this session`}</span> : null}
+        {(() => {
+          const p = paceOf(r);
+          return <>
+            <b class={`mini-xp__big xh--${p.tone}`}>{r.st !== 'live' || r.held ? 'paused' : p.now === null ? 'measuring…' : <Roll v={p.now} fmt={fmtExp} />}</b>
+            {p.now !== null && <span class="mini-xp__u">/hr<br />last min</span>}
+            <span class="grow" />
+            <span class="mini-xp__side">{p.diff !== null && <><b class={`xh--${p.tone}`}>{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b>{' vs avg'}<br /></>}{r.quiet ? `no EXP ${r.quiet}m` : r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : m ? `+${fmtExp(m.g)} this session` : ''}</span>
+          </>;
+        })()}
         {r.me && r.held && <button class="xctl xctl--on mini-xp__q" type="button" title="Resume" aria-label="Resume" onClick={resumeExp}>▶</button>}
-      </div>
-      <div class="mini-xp__row">
-        <StatTiles r={r} small />
-        {m && (m.bars15 ?? m.bars).filter((b) => b !== null).length >= 2 && <div class="mini-xp__g"><BarGraph m={m} h={32} marks={false} tips={false} /></div>}
       </div>
     </div>
   );

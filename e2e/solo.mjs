@@ -92,7 +92,7 @@ await A.getByRole('button', { name: 'Start tracking' }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'your card shows your level, on your own', await A.locator('.ov').innerText().catch(() => ''));
 await A.waitForTimeout(70_000); // a minute for EXP/hr and a session total
 const g1 = await A.locator('.xm__sess b').innerText();
-check(/k\/hr/.test(await A.locator('.xm__rate').innerText()), 'and your EXP/hr', await A.locator('.xm__rate').innerText());
+check(/\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()) && /\/hr/.test(await A.locator('.xh').innerText()), 'and your EXP/hr, big', await A.locator('.xh').innerText().catch(() => ''));
 check(/^\+[\d.]+k EXP$/.test(g1), 'and the session total', g1);
 await A.getByLabel('Training at').selectOption('perilous-descent-iii');
 check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'you can say where you’re training');

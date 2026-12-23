@@ -144,18 +144,27 @@ check(/Lv 72/.test(ft) && /k\/hr/.test(ft), 'a friend on a phone (not in the que
 await frow.scrollIntoViewIfNeeded().catch(() => {});
 await F.screenshot({ path: '/tmp/shots/x6-phone.png' });
 await fctx.close();
-// The graph: one bar per minute, in three colours, with a tooltip for each minute.
-const bars = A.locator('.xp-mine .xbars rect.xbars__b');
+const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 500)); } return false; };
+// The big number: last minute's EXP/hr, with a pace bar against your average.
+check(await until(async () => /\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()), 80000), 'your card leads with last minute’s EXP/hr, big', await A.locator('.xp-mine').innerText().catch(() => ''));
+check(await until(async () => (await A.locator('.xpace u').count()) === 1, 20000), 'with a pace bar marking your average', await A.locator('.xp-mine').innerText().catch(() => ''));
+check(/3 min/.test(await A.locator('.xh__small').innerText()) && /peak/.test(await A.locator('.xh__small').innerText()), 'and the 3-minute rate and peak under it');
+await A.screenshot({ path: '/tmp/shots/x3e-hero.png' });
+// The graph (in Your session): one bar per 30 s, in three colours, with a tooltip for each.
+await A.locator('.xm__sess').click();
+await A.locator('.xs__seg').getByRole('button', { name: '15m' }).click();
+const bars = A.locator('.xp-card .xbars rect.xbars__b');
 const t0 = Date.now(); while (Date.now() - t0 < 75_000 && (await bars.count()) < 2) await A.waitForTimeout(1000);
 check((await bars.count()) >= 2, 'your card’s graph draws a bar every 30 seconds', String(await bars.count()));
-check((await A.locator('.xp-mine .xbars__b--up, .xp-mine .xbars__b--mid, .xp-mine .xbars__b--low').count()) === (await bars.count()) - (await A.locator('.xp-mine .xbars__b--cur').count()), 'each finished bar is gold, grey or red against your average');
-check((await A.locator('.xp-mine .xbars__b--cur').count()) <= 1, 'and at most one bar is the live one for the running 30 s');
-const gb = await A.locator('.xp-mine .xbars').boundingBox();
+check((await A.locator('.xp-card .xbars__b--up, .xp-card .xbars__b--mid, .xp-card .xbars__b--low').count()) === (await bars.count()) - (await A.locator('.xp-card .xbars__b--cur').count()), 'each finished bar is gold, grey or red against your average');
+check((await A.locator('.xp-card .xbars__b--cur').count()) <= 1, 'and at most one bar is the live one for the running 30 s');
+const gb = await A.locator('.xp-card .xbars').first().boundingBox();
 if (gb) await A.mouse.move(gb.x + gb.width - 4, gb.y + gb.height - 6);
-await A.locator('.xp-mine .xbars__tip').waitFor({ timeout: 3000 }).catch(() => {});
-check(/EXP in those 30 s/.test(await A.locator('.xp-mine .xbars__tip').innerText().catch(() => '')) && /\d:\d\d:\d\d/.test(await A.locator('.xp-mine .xbars__tip').innerText().catch(() => '')), 'hovering a bar shows those 30 seconds', await A.locator('.xp-mine .xbars__tip').innerText().catch(() => 'no tip'));
+await A.locator('.xp-card .xbars__tip').waitFor({ timeout: 3000 }).catch(() => {});
+check(/EXP in those 30 s/.test(await A.locator('.xp-card .xbars__tip').innerText().catch(() => '')) && /\d:\d\d:\d\d/.test(await A.locator('.xp-card .xbars__tip').innerText().catch(() => '')), 'hovering a bar shows those 30 seconds', await A.locator('.xp-card .xbars__tip').innerText().catch(() => 'no tip'));
 await A.screenshot({ path: '/tmp/shots/x3d-bars.png' });
 await A.mouse.move(5, 5);
+await A.locator('.xm__sess').click(); // close Your session again
 // This session's total, and Reset.
 check(/This session/i.test(await A.locator('.xm__sess').innerText().catch(() => '')) && /\+[\d.]+[kM]? EXP/.test(await A.locator('.xm__sess').innerText()), 'your card shows the EXP earned this session', await A.locator('.xm__sess').innerText().catch(() => ''));
 check(!(await A.locator('.xm__ctl').getByRole('button', { name: /Pause/ }).count()), 'there’s no Pause button (taken out)');

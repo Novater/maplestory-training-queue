@@ -1,3 +1,5 @@
+// The big EXP/hr number uses the website's heading face (bold, latin only).
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 700; font-display: swap; src: url('@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2') format('woff2'); }
 // Overlay skin "M1 · Stat sheet": a blue-grey game window with label chips and value cells,
 // lime main buttons, a game-style EXP gauge and a level-up band with an original golden leaf.
 // Loaded after _overlay-maple.scss, so it overrides it. Pure CSS, no game artwork.
@@ -710,3 +712,32 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .room-nomap b { color: #3a2d00; }
 .room-nomap .xm__atsel { height: 24px; }
 .set-mine { display: flex; justify-content: center; text-decoration: none; }
+
+// ---------- the big number: last minute's EXP/hr against your average (option B) ----------
+.xh { display: flex; flex-direction: column; gap: 4px; }
+.xh__row { display: flex; align-items: flex-end; gap: 8px; }
+.xh__l { display: flex; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
+.xh__lab { flex-basis: 100%; font: 800 9px Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: $ink2; }
+.xh__big { font: 700 40px/0.95 'Space Grotesk', Inter, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: $ink; transition: color 0.4s; }
+.xh__u { font: 800 12px Inter, sans-serif; color: $ink2; padding-bottom: 4px; }
+.xh__vs { margin-left: auto; text-align: right; font-size: 10.5px; color: $ink2; padding-bottom: 2px; line-height: 1.2; }
+.xh__vs b { display: block; font: 800 15px Inter, sans-serif; }
+.xh--up { color: #1f8a2e; }
+.xh--dn { color: #c0392b; }
+.xpace { position: relative; height: 8px; border-radius: 999px; background: #e3ddd2; }
+.xpace i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #8a96a6; transition: width 0.6s ease, background-color 0.4s; }
+.xpace i.xh--up { background: #2fb344; }
+.xpace i.xh--dn { background: #e0473a; }
+.xpace u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: $ink; }
+.xh__small { display: flex; align-items: center; gap: 10px; font-size: 11px; color: $ink2; }
+.xh__small b { color: $ink; font-weight: 800; }
+.xh__pq { margin-left: auto; }
+.xp-mine--up { box-shadow: inset 4px 0 0 #2fb344, 0 0 0 1px rgba(47, 179, 68, 0.4); }
+.xp-mine--dn { box-shadow: inset 4px 0 0 #e0473a, 0 0 0 1px rgba(224, 71, 58, 0.35); }
+.mini-xp__big { font: 700 28px/1 'Space Grotesk', Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.mini-xp__u { font: 800 9.5px/1.15 Inter, sans-serif; color: $ink2; }
+.mini-xp__side { font-size: 10.5px; color: $ink2; text-align: right; line-height: 1.25; }
+.mini-xp__side b { font-weight: 800; }
+.mini-xp--up { box-shadow: inset 0 -3px 0 #2fb344; }
+.mini-xp--dn { box-shadow: inset 0 -3px 0 #e0473a; }
+@media (prefers-reduced-motion: reduce) { .xh__big, .xpace i { transition: none; } }
