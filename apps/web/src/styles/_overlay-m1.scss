@@ -398,16 +398,16 @@ body.phone .r__k { width: 82px; }
 
 button.xm__more { border: 0; background: none; padding: 0; font: inherit; font-size: 10.5px; color: $link; text-decoration: underline; cursor: pointer; }
 
-// ---------- Rooms (purple) and the party.quest mark ----------
-$room: #8a5cc8;
-$room-lo: #6b42a6;
+// ---------- Rooms (the overlay's party blue) and the party.quest mark ----------
+$room: #3d8fe0;
+$room-lo: #2a6db8;
 .mh { flex: none; vertical-align: -2px; }
 .ov__bar .mh { margin-right: 2px; }
-.room-tag { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; padding: 1px 5px 1px 3px; border-radius: 3px; background: #efe6fb; color: $room-lo; border: 1px solid #c7b0e8; font: 800 8.5px/12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; vertical-align: 1px; }
+.room-tag { display: inline-flex; align-items: center; gap: 3px; margin-right: 5px; padding: 1px 5px 1px 3px; border-radius: 3px; background: #e6f0fc; color: $room-lo; border: 1px solid #a9c6ea; font: 800 8.5px/12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; vertical-align: 1px; }
 .r__edge--room { background: $room; }
-.b--room { background: linear-gradient(#b48ae8, $room); color: #fff; border: 1px solid $room-lo; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.b--room { background: linear-gradient(#7fb1ee, $room); color: #fff; border: 1px solid $room-lo; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
 .b--roomout { display: inline-flex; align-items: center; gap: 4px; color: $room-lo; }
-.room-strip { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 2px 0 6px; border-radius: 4px; background: linear-gradient(#f4edfd, #e7dbf8); border: 1px solid #c7b0e8; }
+.room-strip { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin: 2px 0 6px; border-radius: 4px; background: linear-gradient(#eef5fd, #dfeafa); border: 1px solid #a9c6ea; }
 .room-strip .room-tag { margin: 0; }
 .room-strip__t { display: flex; flex-direction: column; min-width: 0; }
 .room-strip__t b { font: 800 12.5px/16px Inter, sans-serif; color: $ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -505,7 +505,7 @@ $room-lo: #6b42a6;
 
 .leftnote { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 3px 4px 3px 8px; border-radius: 3px; background: #fff7e0; border: 1px solid #e8cf86; color: $ink; font-size: 11px; }
 .leftnote span { flex: 1; min-width: 0; }
-.rejoin { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 5px 6px; border-radius: 4px; background: linear-gradient(#f4edfd, #e7dbf8); border: 1px solid #c7b0e8; }
+.rejoin { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 5px 6px; border-radius: 4px; background: linear-gradient(#eef5fd, #dfeafa); border: 1px solid #a9c6ea; }
 .rejoin .room-tag { margin: 0; }
 .rejoin__t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rejoin__t b { font: 800 12px/15px Inter, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -759,3 +759,27 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .upd__go.b--mini { background: #2b2200; color: #ffe066; border: 0; font-weight: 800; padding: 2px 9px; border-radius: 3px; }
 @keyframes updIn { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .upd { animation: none; } }
+
+// ---------- next level, and this session as three equal numbers ----------
+.xm__next { display: flex; flex-direction: column; gap: 3px; padding: 5px 7px; border-radius: 3px; background: #fff; border: 1px solid #c9d2de; }
+.xm__nrow { display: flex; align-items: baseline; gap: 6px; }
+.xm__nrow i, .xm__t i { font: 800 9px Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: $ink2; font-style: normal; white-space: nowrap; }
+.xm__nrow b { font: 700 20px/1.05 'Space Grotesk', Inter, sans-serif; color: #9a6d00; }
+.xm__nrow span { margin-left: auto; font-size: 11px; color: $ink2; font-variant-numeric: tabular-nums; }
+.xm__ngauge { position: relative; height: 9px; border-radius: 2px; background: linear-gradient(#3a3a3a, #1c1c1c); border: 1px solid #111; overflow: hidden; }
+.xm__ngauge i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#fff3a0, #ffd400 45%, #e6a800); transition: width 0.6s ease; }
+.xm__trio.xm__sess { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0; background: none; border: 0; white-space: normal; }
+.xm__t { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 3px 7px; border-radius: 3px; background: #fff; border: 1px solid #c9d2de; }
+.xm__t b { font: 500 16px/1.2 Inter, sans-serif; color: $ink; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+// ---------- your row: a slow rainbow border, and a quick shimmer on a level-up or new peak ----------
+@property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.lr--me {
+  border: 2px solid transparent; box-shadow: none;
+  background: linear-gradient($cell, $cell) padding-box,
+    conic-gradient(from var(--ang), #ff6b6b, #ffd43b, #69db7c, #4dabf7, #b197fc, #ff6b6b) border-box;
+  animation: youSpin 8s linear infinite;
+}
+.lr--me.lr--cheer { animation-duration: 1.2s; box-shadow: 0 0 10px rgba(255, 212, 59, 0.5); }
+@keyframes youSpin { to { --ang: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .lr--me, .lr--me.lr--cheer { animation: none; } }

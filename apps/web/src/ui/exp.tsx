@@ -94,7 +94,7 @@ export function ExpLine({ eid }: { eid?: string }) {
       <span class="xp__bar"><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /></span>
       <span class="xp__pct">{pctText(r.pct)}</span>
       <span class="xp__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">
-        {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.rate === null ? 'measuring… (about a minute)' : <>{fmtRate(r.rate)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
+        {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.now == null ? 'measuring… (about a minute)' : <>{fmtRate(r.now)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
       </span>
       {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
       {r.up && now - r.up < 5 * 60_000 && !r.died && <span class="xp__up">★ Lv up</span>}
@@ -129,7 +129,7 @@ export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
         </span>
         <span class="xg__right">
           <span class="xp__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">
-            {r.held ? (r.me?.avg ? `paused · avg ${fmtExp(r.me.avg)}/hr` : 'paused') : r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.rate === null ? 'measuring…' : r.idle ? '0/hr now' : <>{fmtRate(r.rate)}{falling(r) && <span class="xp__fall" aria-label="falling"> ▼</span>}</>}
+            {r.held ? (r.me?.avg ? `paused · avg ${fmtExp(r.me.avg)}/hr` : 'paused') : r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.now == null ? 'measuring…' : r.idle ? '0/hr now' : fmtRate(r.now)}
           </span>
           <TtlChip r={r} />
         </span>
@@ -144,7 +144,7 @@ const copyGz = (name: string) => { void navigator.clipboard?.writeText(`gz ${nam
 export function PartyRate({ eids }: { eids: Array<string | undefined> }) {
   let sum = 0;
   let n = 0;
-  for (const id of eids) { const r = id ? expRows.value[id] : undefined; if (r && r.st === 'live' && r.rate) { sum += r.rate; n++; } }
+  for (const id of eids) { const r = id ? expRows.value[id] : undefined; if (r && r.st === 'live' && r.now) { sum += r.now; n++; } }
   return n >= 2 ? <span class="xp-total" title="Added up from everyone sharing EXP">{`${fmtRate(sum).replace('/hr', ' EXP/hr')} together`}</span> : null;
 }
 
@@ -392,12 +392,12 @@ export function MyExp({ eid }: { eid: string }) {
           </span></span>
         <Gains g={r.me?.g} fmt={fmtExp} />
         <PaceHero r={r} />
+        <NextLevel r={r} />
         {r.me && <SessionLine r={r} />}
-        {r.me && <ParseLine r={r} />}
         <TrainingAt />
         {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
-        <span class="xm__foot">{r.held ? <span>{`Lv ${r.lv + 1} in — (paused)`}</span> : r.eta ? <span>{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}<button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide session ▴' : 'Your session ▾'}</button></span>
+        <span class="xm__foot"><button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide details ▴' : 'Session details ▾'}</button></span>
       </div>
       {open && <Session r={r} />}
     </>
@@ -419,7 +419,7 @@ function TrainingAt() {
       <span class="xm__atl">Training at</span>
       {roomMap
         ? <span class="xm__atv" title="The room’s map: your parse and report use it">{mapName(roomMap)}</span>
-        : <MapSelect class={`xm__atsel${trainAt.value ? '' : ' xm__atsel--want'}`} label="Training at" none="Pick a map…" value={trainAt.value} onChange={setTrainAt} />}
+        : <MapSelect class={`xm__atsel${trainAt.value ? '' : ' xm__atsel--want'}`} label="Training at" none="Pick a map for your report…" value={trainAt.value} onChange={setTrainAt} />}
     </span>
   );
 }
@@ -445,9 +445,8 @@ function PaceHero({ r }: { r: ExpView }) {
       </span>
       {p.avg && <span class="xpace" aria-hidden="true"><i class={`xh--${p.tone}`} style={{ width: `${Math.min(100, ((p.now ?? 0) / top) * 100)}%` }} /><u style={{ left: `${(p.avg / top) * 100}%` }} /></span>}
       <span class="xh__small">
-        <span>{'3 min '}<b>{r.rate === null ? '…' : fmtExp(r.rate)}</b>{falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}</span>
+        <span>{'avg '}<b>{p.avg ? fmtExp(p.avg) : '…'}</b></span>
         <span>{'peak '}<b>{r.me?.best ? fmtExp(r.me.best) : '…'}</b></span>
-        {!r.held && <span class="xh__pq"><LiveParse rate={r.rate} map={whereNow()} lv={r.lv} /></span>}
       </span>
     </span>
   );
@@ -475,12 +474,26 @@ function ParseLine({ r }: { r: ExpView }) {
 /** Minutes of this session (paused time left out). */
 const sessionMin = (r: ExpView) => (r.me ? Math.max(0, Math.round(((r.held ?? serverNow()) - r.me.since) / 60_000)) : 0);
 
-/** "This session +1.24M EXP · +18.6% · 52m". */
+const plusK = (n: number) => `+${fmtExp(n)}`;
+/** This session as three equal numbers: EXP gained, % of a level gained, and time. */
 function SessionLine({ r }: { r: ExpView }) {
   const m = r.me!;
+  const mins = sessionMin(r);
   return (
-    <span class="xm__sess" title="EXP earned since you started sharing (or since Reset); deaths aren’t taken off">
-      <span class="xm__sk">This session</span><b><Roll v={m.g} fmt={plusExp} /></b><span class="xm__ss">{sessionMin(r) < 1 ? 'just started' : `+${m.gainedPct.toFixed(1)}% · ${fmtMin(sessionMin(r))}`}</span>
+    <span class="xm__sess xm__trio" title="This session (since you started, or since Reset). Deaths aren’t taken off.">
+      <span class="xm__t"><i>EXP gained</i><b><Roll v={m.g} fmt={plusK} /></b></span>
+      <span class="xm__t"><i>Level gained</i><b>{`+${m.gainedPct.toFixed(1)}%`}</b></span>
+      <span class="xm__t"><i>Session time</i><b>{mins < 1 ? 'just started' : fmtMin(mins)}</b></span>
+    </span>
+  );
+}
+
+/** Time to the next level, with your level bar: as important as the rate. */
+function NextLevel({ r }: { r: ExpView }) {
+  return (
+    <span class="xm__next" title="At your pace over the last few minutes">
+      <span class="xm__nrow"><i>Next level</i><b>{r.held ? `Lv ${r.lv + 1} (paused)` : r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : `Lv ${r.lv + 1} · measuring…`}</b><span>{pctText(r.pct)}</span></span>
+      <span class="xm__ngauge"><i style={{ width: `${Math.min(100, Math.max(0, r.pct / 100))}%` }} /></span>
     </span>
   );
 }
@@ -536,7 +549,7 @@ function Session({ r }: { r: ExpView }) {
         <span class="xs__key"><i class="k-up" />better than avg <i class="k-mid" />worse <i class="k-low" />under half</span>
       </div>
       <div class="xp-stats xp-stats--3">
-        <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>last 3 min</span></div>
+        
         <div><b>{r.now == null ? '…' : fmtRate(r.now)}</b><span>last minute</span></div>
         <div><b>{m?.avg ? fmtRate(m.avg) : '…'}</b><span>average</span></div>
         <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 5 min</span></div>

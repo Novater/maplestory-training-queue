@@ -34,10 +34,16 @@ html[data-theme="dark"] {
   // New room / queue: the choice cards.
   .kind-pick__o { background: $sub; border-color: $line; color: $txt; }
   .kind-pick__o.is-on { background: rgba(61, 143, 224, 0.14); border-color: #3d8fe0; }
-  .kind-pick__o--room.is-on { background: rgba(138, 92, 200, 0.18); border-color: #a77be0; box-shadow: 0 0 0 1px #a77be0; }
+  .kind-pick__o--room.is-on { background: rgba(255, 212, 0, 0.08); border-color: $gold; box-shadow: 0 0 0 1px $gold; }
   .radio-row, .room-ctl--dlg { color: $txt; }
-  .soon { background: rgba(138, 92, 200, 0.25); color: #d7c2f5; }
-  .room-tag { background: rgba(138, 92, 200, 0.2); color: #d7c2f5; border-color: rgba(167, 123, 224, 0.5); }
+  .soon { background: rgba(255, 212, 0, 0.12); color: #ffd76a; }
+  .room-tag { background: rgba(255, 212, 0, 0.1); color: #ffd76a; border-color: rgba(255, 212, 0, 0.35); }
+  // Rooms take the main accent: gold.
+  .b--room { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; text-shadow: none; }
+  .b--roomout { color: #ffd76a; border-color: rgba(255, 212, 0, 0.45); }
+  .r__edge--room { background: $gold; }
+  .tabs__t.is-on, .sbox { box-shadow: inset 0 -2px 0 $gold; }
+  .rejoin { background: rgba(255, 212, 0, 0.08); border-color: rgba(255, 212, 0, 0.35); }
 
   // Selects and text boxes in the dark.
   select, .select, input[type="text"], input:not([type]), textarea { background-color: $sub; color: $txt; border-color: $line; }
@@ -54,4 +60,9 @@ html[data-theme="dark"] {
   .xctl--finish { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
   .upd { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
   .upd__go.b--mini { background: #14181f; color: $gold; }
+}
+html[data-theme="dark"] .xm__nrow b { color: $gold; }
+html[data-theme="dark"] .lr--me {
+  background: linear-gradient($cell, $cell) padding-box,
+    conic-gradient(from var(--ang), #ff6b6b, #ffd43b, #69db7c, #4dabf7, #b197fc, #ff6b6b) border-box;
 }

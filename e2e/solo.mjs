@@ -101,12 +101,12 @@ await game(A, 150);
 await A.getByRole('button', { name: 'Start tracking' }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'your card shows your level, on your own', await A.locator('.ov').innerText().catch(() => ''));
 await A.waitForTimeout(70_000); // a minute for EXP/hr and a session total
-const g1 = await A.locator('.xm__sess b').innerText();
+const g1 = await A.locator('.xm__sess b').first().innerText();
 check(/\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()) && /\/hr/.test(await A.locator('.xh').innerText()), 'and your EXP/hr, big', await A.locator('.xh').innerText().catch(() => ''));
-check(/^\+[\d.]+k EXP$/.test(g1), 'and the session total', g1);
+check(/^\+[\d.]+k$/.test(g1), 'and the session total', g1);
 await A.getByLabel('Training at').selectOption('perilous-descent-iii');
 check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'you can say where you’re training');
-check(await until(async () => /Parse after 10 min of training · \d+ min to go/.test(await A.locator('.xm__why').innerText()), 6000), 'the card says why there’s no parse yet: under 10 minutes', await A.locator('.xp-mine').innerText().catch(() => ''));
+check(!(await A.locator('.xm__why, .xp-mine .pq').count()), 'no parse talk on the card');
 
 // 2. A room opens; joining it brings the session.
 const H = await ov(await newCtx(), HC, 'Mayahost');
@@ -131,12 +131,12 @@ await A.screenshot({ path: '/tmp/shots/solo-room.png' });
 
 // 3. Leaving: the session carries on, on your own.
 await A.waitForTimeout(6000);
-const inRoom = kOf(await A.locator('.xm__sess b').innerText());
+const inRoom = kOf(await A.locator('.xm__sess b').first().innerText());
 await A.getByRole('button', { name: 'Leave room' }).first().click();
 check(await until(async () => /Your session keeps going/.test(await A.locator('body').innerText()), 6000), 'leaving says the session keeps going');
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText().catch(() => '')), 15000), 'your card is back on the overlay home', await A.locator('.ov').innerText().catch(() => ''));
 await A.waitForTimeout(6000);
-const after = kOf(await A.locator('.xm__sess b').innerText());
+const after = kOf(await A.locator('.xm__sess b').first().innerText());
 check(after >= inRoom, 'with the same session, still counting', `${inRoom}k → ${after}k`);
 check(await until(async () => !(await H.locator('.lr', { hasText: 'Alicat' }).count()), 10000), 'and the room no longer shows you');
 await A.screenshot({ path: '/tmp/shots/solo-home.png' });

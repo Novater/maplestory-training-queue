@@ -164,21 +164,21 @@ await H.getByRole('button', { name: 'Expand overlay' }).click();
 // Members see the meter too, and past sessions are kept
 check(await until(async () => /Bobcat \(you\)/.test(await B.locator('.lr').first().innerText()) && (await B.locator('.lr .lvbar').count()) === 2), 'members see everyone’s bars too, themselves first', await B.locator('.mt').innerText().catch(() => ''));
 // Reloading the overlay (an update) and sharing again carries on the same session.
-const sesBefore = await A.locator('.xm__sess b').innerText();
+const sesBefore = await A.locator('.xm__sess b').first().innerText();
 await A.reload();
 await A.locator('.here-fold').waitFor({ timeout: 10000 });
 await game(A, 150);
 await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
-check(await until(async () => /\+[\d.]+k EXP/.test(await A.locator('.xm__sess b').innerText()), 15000) && !/^\+0 EXP$/.test(await A.locator('.xm__sess b').innerText()), 'sharing again after a reload keeps the session', `${sesBefore} → ${await A.locator('.xm__sess b').innerText().catch(() => '')}`);
-check(!(await A.locator('.xm__ss', { hasText: 'just started' }).count()), 'and its time (not "just started")', await A.locator('.xm__sess').innerText().catch(() => ''));
+check(await until(async () => /\+[\d.]+k/.test(await A.locator('.xm__sess b').first().innerText()), 15000) && !/^\+0$/.test(await A.locator('.xm__sess b').first().innerText()), 'sharing again after a reload keeps the session', `${sesBefore} → ${await A.locator('.xm__sess b').first().innerText().catch(() => '')}`);
+check(!(await A.locator('.xm__t', { hasText: 'just started' }).count()), 'and its time (not "just started")', await A.locator('.xm__sess').innerText().catch(() => ''));
 await A.getByRole('button', { name: 'Choose what to copy' }).click();
 await A.getByRole('menuitem', { name: 'Just me' }).click();
 const mine = await until(async () => /^Alicat: /.test(await A.evaluate(() => navigator.clipboard.readText())), 4000) ? await A.evaluate(() => navigator.clipboard.readText()) : '';
 check(/^Alicat: \d+k\/hr · Lv 73 in .* · \+[\d.]+k this session$/.test(mine), '"Just me" is a one-line brag about you', mine);
 await A.locator('.xm__ctl').getByRole('button', { name: /Reset/ }).click();
 await A.getByRole('button', { name: 'Start new' }).click();
-await A.getByRole('button', { name: /Your session/ }).click();
+await A.getByRole('button', { name: /Session details/ }).click();
 await A.getByRole('button', { name: 'Past sessions' }).click();
 check(await until(async () => (await A.locator('.xp-past__li').count()) === 1, 6000), 'a finished session shows in Past sessions', await A.locator('.xp-past').innerText().catch(() => ''));
 check(/Today[\s\S]*Bishop leech[\s\S]*\+[\d.]+k/.test(await A.locator('.xp-past__li').first().innerText()), 'with when, where and how much', await A.locator('.xp-past__li').first().innerText().catch(() => ''));

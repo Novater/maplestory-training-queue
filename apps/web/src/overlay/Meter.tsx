@@ -1,6 +1,6 @@
 import { copyText, playerLink } from '../lib/copy';
 import { signal } from '@preact/signals';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ExpView } from '@tq/protocol';
 import { expRows, toast } from '../lib/store';
 import { BarGraph, expStatus, fmtExp, fmtMin, fmtRate, pctText } from '../ui/exp';
@@ -48,7 +48,7 @@ export function roomRows(people: RoomPerson[], sort = roomSort.value): RoomRow[]
   });
   const youFirst = (a: RoomRow, b: RoomRow) => Number(!!b.you) - Number(!!a.you);
   if (sort === 'joined') return out.sort(youFirst);
-  const key = (x: RoomRow) => !x.r ? -Infinity : sort === 'rate' ? x.r.rate ?? 0 : sort === 'avg' ? x.r.ses?.avg ?? 0 : sort === 'gain' ? x.r.ses?.g ?? 0 : x.r.eta === null ? -Infinity : -x.r.eta;
+  const key = (x: RoomRow) => !x.r ? -Infinity : sort === 'rate' ? x.r.now ?? 0 : sort === 'avg' ? x.r.ses?.avg ?? 0 : sort === 'gain' ? x.r.ses?.g ?? 0 : x.r.eta === null ? -Infinity : -x.r.eta;
   return out.sort((a, b) => key(b) - key(a));
 }
 
@@ -68,7 +68,7 @@ function rateText(r: ExpView) {
   if (r.held) return 'paused';
   if (r.st !== 'live') return 'away';
   if (r.idle) return `idle ${r.idle}m`;
-  return r.rate === null ? 'measuring…' : fmtRate(r.rate);
+  return r.now == null ? 'measuring…' : fmtRate(r.now);
 }
 
 /** One short line for game chat, ranked by EXP/hr whatever the sort (chat sends one line and cuts long ones). */
@@ -76,12 +76,12 @@ export function chatLine(rows: RoomRow[], who: 'top3' | 'all' | 'me', place: str
   const me = rows.find((r) => r.you);
   if (who === 'me' && me?.r) {
     const r = me.r;
-    return `${me.ign}: ${r.rate === null ? '' : `${fmtExp(r.rate)}/hr · `}${r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : `Lv ${r.lv} ${pctText(r.pct)}`}${r.ses ? ` · +${fmtExp(r.ses.g)} this session` : ''}`;
+    return `${me.ign}: ${r.now == null ? '' : `${fmtExp(r.now)}/hr · `}${r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : `Lv ${r.lv} ${pctText(r.pct)}`}${r.ses ? ` · +${fmtExp(r.ses.g)} this session` : ''}`;
   }
-  const list = rows.filter((r) => r.r && r.r.rate !== null).sort((a, b) => (b.r!.rate ?? 0) - (a.r!.rate ?? 0)).slice(0, who === 'top3' ? 3 : 99);
+  const list = rows.filter((r) => r.r && r.r.now != null).sort((a, b) => (b.r!.now ?? 0) - (a.r!.now ?? 0)).slice(0, who === 'top3' ? 3 : 99);
   let line = `[party.quest] ${place} EXP/hr:`;
   list.forEach((r, i) => {
-    const bit = ` ${i + 1}. ${r.ign} ${fmtExp(r.r!.rate!)}`;
+    const bit = ` ${i + 1}. ${r.ign} ${fmtExp(r.r!.now!)}`;
     if ((line + bit).length <= 100 || i === 0) line += bit;
   });
   return line;
@@ -136,19 +136,36 @@ function PlayerCard({ row }: { row: RoomRow }) {
 /** Two good minutes in a row: last minute well over their session average, and the 3-minute rate too. */
 const isHot = (r: ExpView) => r.st === 'live' && !r.idle && !r.held && !!r.now && !!r.ses?.avg && r.now > r.ses.avg * 1.25 && (r.rate ?? 0) > r.ses.avg * 1.1;
 
+/** Your row shimmers for a few seconds on a big moment: a level-up or a new peak. */
+function useCheer(r: ExpView | null | undefined, levelUp: boolean) {
+  const [on, setOn] = useState(false);
+  const best = useRef<number | null>(null);
+  const peak = r?.me?.best ?? null;
+  useEffect(() => {
+    const was = best.current;
+    best.current = peak;
+    if (!levelUp && !(was && peak && peak > was)) return;
+    setOn(true);
+    const t = setTimeout(() => setOn(false), 4000);
+    return () => clearTimeout(t);
+  }, [peak, levelUp]);
+  return on;
+}
+
 function Row({ x, open, onOpen, menu, passed, burst }: { x: RoomRow; open: boolean; onOpen: () => void; menu?: preact.ComponentChildren; passed?: boolean; burst?: boolean }) {
   const r = x.r;
   const st = r ? expStatus(r) : null;
   const tag = !r ? null : r.idle && !r.held && r.st === 'live' ? <span class="lr__tag lr__tag--idle">Idle</span> : passed ? <span class="lr__tag lr__tag--pass">▲ passed you</span> : isHot(r) ? <span class="lr__tag lr__tag--hot">Hot</span> : null;
+  const cheer = useCheer(x.you ? r : null, !!burst && !!x.you);
   return (
-    <div class={`lr${x.you ? ' lr--me' : ''}${r ? '' : ' lr--off'}${r && isHot(r) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}`}>
+    <div class={`lr${x.you ? ' lr--me' : ''}${cheer ? ' lr--cheer' : ''}${r ? '' : ' lr--off'}${r && isHot(r) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}`}>
       <span class="lr__top">
         <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} role="img" aria-label={st?.label ?? 'Not sharing EXP'} />
         {x.host && <span class="mt-host" aria-label="Host">★</span>}
         <button class="lr__nm" type="button" aria-expanded={open} title={`${x.ign}: tap for their card`} onClick={onOpen}>{x.ign}{x.you ? ' (you)' : ''}</button><a class="lr__pg" href={playerLink(x.ign)} target="_blank" rel="noopener" title={`${x.ign}’s sessions and parses`} aria-label={`${x.ign}’s page`} onClick={(e) => e.stopPropagation()}>↗</a>
         {tag}
         {r && <span class="lr__lv">{`Lv ${r.lv}`}</span>}
-        {r && <span class="lr__rate">{r.held || r.st !== 'live' || r.idle || r.rate === null ? rateText(r) : <Roll v={r.rate} fmt={fmtRate} tint />}</span>}
+        {r && <span class="lr__rate">{r.held || r.st !== 'live' || r.idle || r.now == null ? rateText(r) : <Roll v={r.now} fmt={fmtRate} tint />}</span>}
         {menu}
       </span>
       {r ? <>
@@ -171,7 +188,7 @@ export function RoomPeople({ place, size, people, folded, onFold, chips, menu, u
   const was = useRef<{ lv: Record<string, number>; rank: string[] }>({ lv: {}, rank: [] });
   const fx = useRef<Record<string, { burst?: number; pass?: number }>>({});
   const t = Date.now();
-  const rank = rows.filter((x) => x.r?.st === 'live' && x.r.rate != null).sort((a, b) => b.r!.rate! - a.r!.rate!).map((x) => x.eid);
+  const rank = rows.filter((x) => x.r?.st === 'live' && x.r.now != null).sort((a, b) => b.r!.now! - a.r!.now!).map((x) => x.eid);
   const mine = rows.find((x) => x.you)?.eid;
   const pr = was.current.rank;
   if (mine && rank.join() !== pr.join()) for (const e of rank) {

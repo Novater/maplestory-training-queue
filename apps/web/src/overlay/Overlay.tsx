@@ -306,7 +306,7 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
             <span class="mg__star" aria-label={x.host ? 'Host' : undefined}>{x.host ? '★' : ''}</span>
             <span class={`mg__dot mg__dot--${expStatus(x.r)?.k ?? 'off'}`} role="img" aria-label={expStatus(x.r)?.label ?? 'Not sharing EXP'} />
             <span class="mg__nm">{x.ign}{x.you ? ' (you)' : ''}</span>
-            <span class="mg__c">{!x.r ? '—' : x.r.held ? 'paused' : x.r.st !== 'live' ? '—' : x.r.idle ? 'idle' : x.r.rate === null ? '…' : fmtExp(x.r.rate)}</span>
+            <span class="mg__c">{!x.r ? '—' : x.r.held ? 'paused' : x.r.st !== 'live' ? '—' : x.r.idle ? 'idle' : x.r.now == null ? '…' : fmtExp(x.r.now)}</span>
             <span class="mg__p">{x.r ? `${x.now.toFixed(1)}%` : '—'}</span>
           </div>
         ))}
@@ -326,7 +326,7 @@ export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: (
             {ra ? <span class="mg__star" aria-label={who.host ? 'Host' : undefined}>{who.host ? '★' : ''}</span> : <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : ids.indexOf(id) + 1}</span>}
             <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} aria-label={st?.label ?? 'Not sharing EXP'} role="img" />
             <span class="mg__nm">{who.ign}{you ? ' (you)' : ''}</span>
-            <span class="mg__c">{!r ? '—' : r.held ? 'paused' : r.st !== 'live' ? '—' : r.idle ? 'idle' : r.rate === null ? '…' : fmtExp(r.rate)}</span>
+            <span class="mg__c">{!r ? '—' : r.held ? 'paused' : r.st !== 'live' ? '—' : r.idle ? 'idle' : r.now == null ? '…' : fmtExp(r.now)}</span>
             <span class="mg__p">{r ? `${pct.toFixed(1)}%` : '—'}</span>
           </div>
         );
