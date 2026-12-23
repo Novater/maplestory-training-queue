@@ -330,9 +330,20 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
       for (let r = 0; r < rows; r++) sum += greenAt(st.x + dir * k, st.top + r) + greenAt(st.x + dir * k, st.bot - r) - 2 * greenAt(st.x + dir * k, mid);
     return sum;
   };
+  // A soft picture at about the game's own size (a scaled or filtered window) smears each 1-pixel
+  // stem over two columns: then it's blurry even though the scale rounds to a whole number.
+  const wide = row.filter((st) => {
+    const m = Math.round((st.top + st.bot) / 2);
+    const c = greenAt(st.x, m), n = Math.max(greenAt(st.x + 1, m), greenAt(st.x - 1, m));
+    return c > 0 && n >= c * 0.6;
+  }).length;
+  const soft = s < 1.5 && wide >= Math.ceil(row.length / 2);
+  if (soft) blurry = true;
   const opens = (st: Stem) => side(st, 1) > side(st, -1);
-  const pairs: Array<{ a: Stem; b: Stem }> = [];
+  let pairs: Array<{ a: Stem; b: Stem }> = [];
   for (let i = 0; i < row.length - 1; i++) if (opens(row[i]) && !opens(row[i + 1])) { pairs.push({ a: row[i], b: row[i + 1] }); i++; }
+  // Too soft to see the serifs: brackets come as [ ] [ ] ..., so pair them in order.
+  if (!pairs.length && blurry && row.length >= 2 && row.length % 2 === 0) pairs = row.flatMap((st, i) => (i % 2 ? [] : [{ a: st, b: row[i + 1] }]));
   if (!pairs.length) { why ||= 'green marks, but no [ ] pairs'; return null; }
   // A steadier ruler than the bracket height: the HP and MP brackets follow their labels at fixed
   // places on the bar, 111 game pixels apart. A pixel of blur is <1% there, not 10–15%.
@@ -342,7 +353,7 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
     const s1 = (mp - hp) / 111;
     if (Math.abs(s1 - s) / s < 0.3) s = s1;
   }
-  blurry = Math.abs(s - Math.round(s)) > 0.05;
+  blurry = soft || Math.abs(s - Math.round(s)) > 0.05;
   lastInfo.scale = Math.round(s * 1000) / 1000; lastInfo.blurry = blurry;
   lastInfo.pairs = pairs.map((p) => `${p.a.x}-${p.b.x}@${p.a.top}-${p.a.bot}`).join(' ');
   const y0 = top - s; // one native row above
@@ -387,6 +398,9 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
       // The percentage is always digits, a separator and two decimals: tidy stray specks.
       const tidy = (x: string) => { const n = x.replace(/[.,]/g, ''); return /^\d{3,5}$/.test(n) ? `${n.slice(0, -2)}.${n.slice(-2)}` : null; };
       pct = [...new Set(candidates(gs.slice(0, -1)).map(tidy).filter((x): x is string => !!x))];
+      // Something ending in "%" that isn't a percentage (a stray row of green marks): keep looking,
+      // so a false row can't end the search with nothing read.
+      if (!pct.length) continue;
       pair = p;
       break;
     }
@@ -399,10 +413,17 @@ function readRow(img: Img, row: Stem[]): { read: RawRead; spot: BarSpot } | null
   // Walk left while the characters look like the number's (the bold EXP label doesn't).
   const numG: Guess[][] = [];
   let edge = cols;
+  const digitsSoFar = () => numG.filter((g) => /\d/.test(g[0].ch)).length;
+  const hasSep = () => numG.some((g) => /[.,]/.test(g[0].ch));
   for (let i = gl.length - 1; i >= 0; i--) {
     // The number starts right by the bracket; inside it, characters are close together.
-    if (edge - gl[i].x1 - 1 > (numG.length ? 6 : 5)) break;
+    const gap = edge - gl[i].x1 - 1;
+    // In a soft picture the thousands comma can blur away, leaving a wider gap after exactly
+    // three digits ("90,328" seen as "90 328"): bridge it, once, as the separator.
+    const lostComma = blurry && gap > 6 && gap <= 9 && digitsSoFar() === 3 && !hasSep();
+    if (gap > (numG.length ? 6 : 5) && !lostComma) break;
     const m = match(gl[i].g, TEXT_GLYPHS);
+    if (lostComma && m[0] && m[0].d <= 14 && /\d/.test(m[0].ch)) numG.unshift([{ ch: ',', d: 0 } as Guess]);
     if (!m[0] || m[0].d > (blurry ? 14 : 9) || !/[\d.,]/.test(m[0].ch)) break; // live video adds a little noise
     numG.unshift(m);
     edge = gl[i].x0;

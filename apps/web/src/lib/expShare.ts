@@ -7,7 +7,7 @@ import { entryOfUser, type RawRead } from '@tq/protocol';
 import type { BarSpot } from './expRead';
 import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, takeGlyphsToShare, takeWrongToReport } from './expReader';
 import { api } from './api';
-import { expNote, expRows, me, queueConn, shown } from './store';
+import { expNote, expRows, me, queueConn, serverNow, shown } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
 export const expShare = signal<ShareState>('off');
@@ -49,6 +49,16 @@ export function resumeExp() { expPaused.value = false; lastSent = ''; send({ res
 /** A new session from now (the old one comes back as a one-line recap). */
 export function resetExp() { expPaused.value = false; lastSent = ''; send({ reset: true }); readOnce(); }
 
+/** Your session on the server is live, or stopped less than half an hour ago. */
+function recentSession() {
+  const v = shown.value, uid = me.value?.userId;
+  const e = v && uid ? (v.role === 'leader' ? entryOfUser(v.state, uid) : v.state.me) : null;
+  const r = e ? expRows.value[e.id] : undefined;
+  if (!r?.me) return false;
+  if (r.st === 'live' || r.held) return true;
+  return !!r.awayAt && serverNow() - r.awayAt < 30 * 60_000;
+}
+
 export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
 
 /** Ask the browser to share the game window, then start reading. Call from a click. */
@@ -81,9 +91,10 @@ export async function startExpShare(fresh = true) {
   busy = false;
   spot = null; band = 0; lastSent = ''; lastSentAt = 0; misses = 0; sentCount = 0; readCount = 0; expDiag.value = null; expBlank.value = false; sameFrames = 0;
   expShare.value = 'finding';
-  // Starting to share is a new session: nothing carries over from the last one (a long idle
-  // stretch before stopping would otherwise drag the average down). Share again keeps it.
-  if (fresh) send({ off: true });
+  // Starting to share is a new session, unless your last one is still recent: sharing again after
+  // reloading the overlay (an update) or re-picking the window carries on where you were. Reset
+  // starts over on purpose; an old session (half an hour gone) starts over by itself.
+  if (fresh && !recentSession()) send({ off: true });
   readOnce();
   timer = setInterval(readOnce, READ_MS);
 }

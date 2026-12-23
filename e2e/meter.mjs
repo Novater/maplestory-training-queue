@@ -160,6 +160,15 @@ await H.getByRole('button', { name: 'Expand overlay' }).click();
 
 // Members see the meter too, and past sessions are kept
 check(await until(async () => /Bobcat \(you\)/.test(await B.locator('.lr').first().innerText()) && (await B.locator('.lr .lvbar').count()) === 2), 'members see everyone’s bars too, themselves first', await B.locator('.mt').innerText().catch(() => ''));
+// Reloading the overlay (an update) and sharing again carries on the same session.
+const sesBefore = await A.locator('.xm__sess b').innerText();
+await A.reload();
+await A.locator('.room-strip').waitFor({ timeout: 10000 });
+await game(A, 150);
+await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
+await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
+check(await until(async () => /\+[\d.]+k EXP/.test(await A.locator('.xm__sess b').innerText()), 15000) && !/^\+0 EXP$/.test(await A.locator('.xm__sess b').innerText()), 'sharing again after a reload keeps the session', `${sesBefore} → ${await A.locator('.xm__sess b').innerText().catch(() => '')}`);
+check(!(await A.locator('.xm__ss', { hasText: 'just started' }).count()), 'and its time (not "just started")', await A.locator('.xm__sess').innerText().catch(() => ''));
 await A.getByRole('button', { name: '⧉ Copy' }).click();
 await A.getByRole('radio', { name: 'Just me' }).check();
 check(/^Alicat: \d+k\/hr · Lv 73 in .* · \+[\d.]+k this session$/.test(await A.locator('.mt-chat').innerText()), '"Just me" is a one-line brag about you', await A.locator('.mt-chat').innerText());
