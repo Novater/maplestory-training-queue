@@ -14,11 +14,10 @@ import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
   partyNames,
-  leftRoom, roomCount, roomFull, setLeftRoom, QUEUES_SOON, queuesOn, soloExp,
-} from '../lib/store';
+  leftRoom, roomCount, roomFull, setLeftRoom, QUEUES_SOON, queuesOn, soloExp, loadLastSession } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
-import { canShareScreen, expShare } from '../lib/expShare';
-import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { canShareScreen, expShare, myExpRowId } from '../lib/expShare';
+import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, LastSessionCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { RoomHost, RoomMember, broughtNote } from './Room';
 import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
 import { playerLink } from '../lib/copy';
@@ -353,16 +352,18 @@ function Stale() {
   return <div class="ov__stale" role="status">May be out of date · reconnecting…</div>;
 }
 
+let lastLoaded = false;
 function Body({ m, expanded, setDlg, quiet, setQuiet }: { m: MeInfo | null | undefined; expanded: boolean; setDlg: (d: Dlg) => void; quiet: boolean; setQuiet: (q: boolean) => void }) {
   if (m === undefined) return <p class="muted">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</p>;
   if (m === null) return <OverlaySignIn />;
   if (choosing.value && accounts.value.length > 1) return <AccountPicker overlay />;
   if (!m.profile) return <OverlayProfile />;
+  if (!lastLoaded) { lastLoaded = true; void loadLastSession(); }
   const v = shown.value;
   const otherAlerts = alerts.value.filter((a) => a.note.k === 'nudge' ? Date.now() - a.at < 10 * 60_000 : a.note.k === 'fill_ping' ? a.note.expiresAt > Date.now() && a.note.queueId !== queueId.value /* the queue view shows its own */ : a.note.k === 'called' && a.note.queueId !== queueId.value && Date.now() - a.note.calledAt < (a.note.graceSec + 60) * 1000 /* not after the call is long over */);
   return (
     <>
-      <ExpSummaryCard ign={m.profile.ign} />
+      <LastSessionCard eid={myExpRowId()} />
       {otherAlerts.map((a) => <AlertBanner key={a.id} a={a} />)}
       {!m.currentQueueId || !v ? (
         m.currentQueueId ? <p class="muted">Loading your queue…</p> : <Picker expanded={expanded} setDlg={setDlg} />
@@ -399,8 +400,9 @@ function UpdateBar() {
   const sharing = expShare.value !== 'off' && expShare.value !== 'denied' && expShare.value !== 'closed';
   return (
     <div class="upd" role="status">
-      <span class="grow">{sharing ? 'party.quest was updated. Reload when you’re ready (you’ll share EXP again).' : 'party.quest was updated.'}</span>
-      <button class="b b--mini" type="button" onClick={() => location.reload()}>Reload</button>
+      <span class="upd__ic" aria-hidden="true">★</span>
+      <span class="grow"><b>New version of party.quest</b>{sharing ? ' · reload when you’re ready (you’ll share EXP again)' : ' · reload to get it'}</span>
+      <button class="b b--mini upd__go" type="button" onClick={() => location.reload()}>Reload now</button>
     </div>
   );
 }
@@ -1331,7 +1333,7 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
           <div class="row set-theme" style={{ gap: '8px' }}><span class="small">Appearance</span>
             <span class="seg" role="radiogroup" aria-label="Appearance">
               {([['light', 'Light'], ['dark', 'Dark'], ['system', 'Match my computer']] as const).map(([k, l]) => (
-                <button key={k} type="button" role="radio" aria-checked={(settings.theme ?? 'light') === k} class={(settings.theme ?? 'light') === k ? 'on' : ''} onClick={() => { update({ theme: k }); applyTheme(k); }}>{l}</button>
+                <button key={k} type="button" role="radio" aria-checked={(settings.theme ?? 'dark') === k} class={(settings.theme ?? 'dark') === k ? 'on' : ''} onClick={() => { update({ theme: k }); applyTheme(k); }}>{l}</button>
               ))}
             </span>
           </div>

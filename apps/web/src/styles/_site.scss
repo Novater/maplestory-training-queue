@@ -109,8 +109,9 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
 .choice { border-color: $line; border-radius: 12px; }
 .table th, .table td, .party-row, .log-row, .qrow, .lrow { border-top-color: $line; }
 .party-row--me { background: rgba(255, 212, 0, 0.06); }
-.upd--web { background: rgba(255, 212, 0, 0.1); color: $txt; border-bottom: 1px solid rgba(255, 212, 0, 0.25); }
-.upd--web .b--mini { background: $gold; border-color: $gold; color: $gold-ink; font-weight: 600; }
+.upd--web { background: $gold; color: $gold-ink; border-bottom: 0; font-size: 14px; }
+.upd--web b { font-weight: 700; }
+.upd--web .b--mini { background: $gold-ink; border-color: $gold-ink; color: $gold; font-weight: 700; }
 .acctpick__row { background: $surf; border-color: $line; color: $txt; }
 .acctpick__row:hover { background: $surf2; border-color: $line2; }
 .seg, .seg__b + .seg__b, .pick-list, .pick { border-color: $line2; }

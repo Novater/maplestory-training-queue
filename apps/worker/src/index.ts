@@ -311,7 +311,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
 
   // Your own finished EXP sessions, newest first (kept 30 days).
   if (path === '/api/exp/sessions' && req.method === 'GET') {
-    const r = await env.DB.prepare('SELECT started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place, slug AS id FROM exp_sessions WHERE user_id = ? ORDER BY ended_at DESC LIMIT 50').bind(me.id).all();
+    const r = await env.DB.prepare('SELECT started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place, slug AS id, map_id AS map FROM exp_sessions WHERE user_id = ? ORDER BY ended_at DESC LIMIT 50').bind(me.id).all();
     return json({ sessions: r.results ?? [] });
   }
 

@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
-import { awaitReport, expDone, expNote, expRows, me, rowOf, serverNow, shown, toast } from '../lib/store';
+import { awaitReport, dismissLastSession, expDone, expNote, expRows, lastSession, lastSessionDismissed, me, rowOf, serverNow, shown, toast } from '../lib/store';
 import { LiveParse, MapSelect, ParseNum, mapName, useParseState } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
@@ -324,7 +324,7 @@ export function MyExp({ eid }: { eid: string }) {
   if (expEnded.value && st !== 'off' && st !== 'denied' && st !== 'closed') return (
     <div class="xp-card xp-ended">
       <b>Session saved</b>
-      <p class="small">Your game window is still shared, so the next session starts right away.</p>
+      <p class="small">Your game window is still shared, so the next session starts right away.{lastSession.value && <> <a href={reportLink(lastSession.value.id)} target="_blank" rel="noopener">Open its report ↗</a></>}</p>
       <span class="xm__at xm__at--ask"><span class="xm__atl">Map</span><MapSelect class="xm__atsel" label="Where are you training?" none="Not sure yet (pick it later)" value={trainAt.value} onChange={setTrainAt} /></span>
       <span class="brow"><button class="b b--acc" type="button" onClick={newSession}>Start a new session</button><button class="b b--out" type="button" onClick={stopExpShare}>Stop sharing</button></span>
     </div>
@@ -377,10 +377,10 @@ export function MyExp({ eid }: { eid: string }) {
         </div>
       )}
       {confirmEnd && (
-        <div class="xp-confirm" role="alertdialog" aria-label="End this session?">
-          <b>End this session?</b>
-          <span>{`It’s saved with a report you can open and share (${r.me ? `+${fmtExp(r.me.g)}` : 'so far'}${r.me && sessionMin(r) ? ` in ${fmtMin(sessionMin(r))}` : ''}). Tracking stops until you start again.`}</span>
-          <span class="brow"><button class="b b--acc" type="button" onClick={() => { setConfirmEnd(false); awaitReport(window.open('', '_blank')); endExp(); }}>End and open report</button><button class="b b--out" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button></span>
+        <div class="xp-confirm" role="alertdialog" aria-label="Finish this session?">
+          <b>Finish this session?</b>
+          <span>{`It’s saved with a report you can open and share (${r.me ? `+${fmtExp(r.me.g)}` : 'so far'}${r.me && sessionMin(r) ? ` in ${fmtMin(sessionMin(r))}` : ''}). Your game window stays shared for the next one.`}</span>
+          <span class="brow"><button class="b b--acc" type="button" onClick={() => { setConfirmEnd(false); awaitReport(window.open('', '_blank')); endExp(); }}>Finish and open report</button><button class="b b--out" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button></span>
         </div>
       )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}${paceOf(r).tone ? ` xp-mine--${paceOf(r).tone}` : ''}`} onClick={() => setOpen(!open)}>
@@ -388,7 +388,7 @@ export function MyExp({ eid }: { eid: string }) {
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held && <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>}
             <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => { setConfirmEnd(false); setConfirmReset(!confirmReset); }}>↺</button>
-            <button class={`xctl${confirmEnd ? ' xctl--on' : ''}`} type="button" title="End this session: save it and get its report" onClick={() => { setConfirmReset(false); setConfirmEnd(!confirmEnd); }}>■ End</button>
+            <button class={`xctl xctl--finish${confirmEnd ? ' xctl--on' : ''}`} type="button" title="Finish this session and open its report (sessions also finish by themselves after 30 quiet minutes)" onClick={() => { setConfirmReset(false); setConfirmEnd(!confirmEnd); }}>✓ Finish</button>
           </span></span>
         <Gains g={r.me?.g} fmt={fmtExp} />
         <PaceHero r={r} />
@@ -679,26 +679,26 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
   );
 }
 
-/** "Nice session" when you finish while sharing. */
-export function ExpSummaryCard({ ign }: { ign?: string | null }) {
-  const s = expDone.value;
-  if (!s || s.reset) return null;
+/**
+ * "Last session saved" with its report, however it ended (End, Stop sharing, by itself after a quiet
+ * half hour, leaving a queue). Stays until dismissed or a new session starts.
+ */
+export function LastSessionCard({ eid }: { eid?: string | null } = {}) {
+  const s = lastSession.value;
+  const live = rowOf(eid)?.me && rowOf(eid)?.st === 'live';
+  if (!s || lastSessionDismissed.value === s.id || live || expEnded.value) return null;
+  const where = mapName(s.map) || s.place || '';
+  const mins = Math.max(1, Math.round(s.act / 60_000));
+  const avg = s.avg ?? (s.act >= 60_000 ? Math.round((s.g / s.act) * 3_600_000) : null);
+  const ago = Date.now() - s.endedAt < 120_000 ? 'just now' : (() => { const d = new Date(s.endedAt); return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); })();
   return (
-    <div class="xp-card xp-summary" role="status">
-      <b>{ign ? `Nice session, ${ign}` : 'Nice session'}</b>
-      <div class="xp-stats">
-        <div><b>{s.fromLv === s.toLv ? `Lv ${s.toLv}` : `Lv ${s.fromLv} → ${s.toLv}`}</b><span>level</span></div>
-        <div><b>{s.g ? `+${fmtExp(s.g)}` : `+${s.gainedPct.toFixed(1)}%`}</b><span>{s.g ? `EXP gained · +${s.gainedPct.toFixed(1)}%` : 'EXP gained'}</span></div>
-        <div><b>{fmtMin(Math.round(s.ms / 60_000))}</b><span>time</span></div>
-        <div><b>{s.avg ? fmtRate(s.avg) : '…'}</b><span>average</span></div>
-      </div>
-      {s.id
-        ? <span class="brow xp-summary__acts">
-            <a class="b b--acc" href={reportLink(s.id)} target="_blank" rel="noopener">Open report</a>
-            <button class="b b--out" type="button" onClick={() => { void copyText(reportLink(s.id!)).then((ok) => toast(ok ? 'Report link copied: paste it anywhere' : 'Couldn’t copy the link')); }}>Copy link</button>
-            <button class="b b--out" type="button" onClick={() => { expDone.value = null; }}>Close</button>
-          </span>
-        : <button class="b b--out" type="button" onClick={() => { expDone.value = null; }}>Close</button>}
+    <div class="xp-card xp-last" role="status">
+      <span class="xp-last__top"><b>✓ Last session saved</b><span class="xp-last__when">{ago}</span><button class="ib xp-last__x" type="button" aria-label="Dismiss" onClick={dismissLastSession}>×</button></span>
+      <span class="xp-last__facts">{[where, fmtMin(mins), `+${fmtExp(s.g)} EXP`, avg ? `${fmtExp(avg)}/hr` : '', s.toLv > s.fromLv ? `Lv ${s.fromLv} → ${s.toLv}` : ''].filter(Boolean).join(' · ')}</span>
+      <span class="brow">
+        <a class="b b--acc xp-last__open" href={reportLink(s.id)} target="_blank" rel="noopener" onClick={dismissLastSession}>Open report ↗</a>
+        <button class="b b--out" type="button" onClick={() => { void copyText(reportLink(s.id)).then((ok) => toast(ok ? 'Report link copied: paste it anywhere' : 'Couldn’t copy the link')); }}>Copy link</button>
+      </span>
     </div>
   );
 }

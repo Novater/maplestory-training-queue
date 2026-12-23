@@ -741,3 +741,21 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .mini-xp--up { box-shadow: inset 0 -3px 0 #2fb344; }
 .mini-xp--dn { box-shadow: inset 0 -3px 0 #e0473a; }
 @media (prefers-reduced-motion: reduce) { .xh__big, .xpace i { transition: none; } }
+
+// ---------- last session, Finish, and the update banner ----------
+.xp-last { display: flex; flex-direction: column; gap: 5px; border-left: 4px solid #2fb344; }
+.xp-last__top { display: flex; align-items: center; gap: 6px; }
+.xp-last__top b { font-size: 12px; }
+.xp-last__when { color: $ink2; font-size: 10.5px; }
+.xp-last__x { margin-left: auto; }
+.xp-last__facts { font-size: 11px; color: $ink2; }
+.xp-last__open { text-decoration: none; display: inline-flex; align-items: center; }
+.xctl--finish { background: linear-gradient(#3a4a63, #273247); color: #fff; border-color: #1d2638; }
+.xctl--finish:hover { filter: brightness(1.15); }
+// A new version: gold and impossible to miss, with a solid Reload button.
+.upd { background: linear-gradient(#fff1a8, #ffd94d); border: 1px solid #c9a200; color: #2b2200; font: 500 11px/1.35 Inter, sans-serif; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); animation: updIn 0.35s ease-out; }
+.upd b { font-weight: 800; }
+.upd__ic { font-size: 13px; }
+.upd__go.b--mini { background: #2b2200; color: #ffe066; border: 0; font-weight: 800; padding: 2px 9px; border-radius: 3px; }
+@keyframes updIn { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .upd { animation: none; } }

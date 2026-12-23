@@ -261,8 +261,8 @@ await A.getByText('The game window closed.').waitFor({ timeout: 10000 }).catch((
 check(await A.getByText('The game window closed.').isVisible(), 'closing the game window says so, with Share it again');
 
 await A.getByRole('button', { name: 'I’m done' }).first().click();
-await A.locator('.xp-summary').waitFor({ timeout: 8000 }).catch(() => {});
-check(/Nice session, TofuDew/.test(await A.locator('body').innerText()), 'I’m done shows the session summary', frames.slice(-4).join('\n'));
+await A.locator('.xp-last').waitFor({ timeout: 8000 }).catch(() => {});
+check(/Last session saved/.test(await A.locator('body').innerText()) && (await A.getByRole('link', { name: /Open report/ }).count()) > 0, 'I’m done shows the last session with its report', frames.slice(-4).join('\n'));
 await A.screenshot({ path: '/tmp/shots/x4-summary.png' });
 await L.waitForTimeout(3500);
 check(!(await L.locator('.lvb').count()), 'and the EXP leaves the leader’s view with them');

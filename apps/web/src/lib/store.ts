@@ -236,6 +236,25 @@ export const expRows = signal<Record<string, ExpView>>({});
 /** The session that just ended. reset: ended by Reset (a one-line recap on your card), not by leaving. */
 export const expDone = signal<(ExpSummary & { reset?: true }) | null>(null);
 
+/** Your last saved session, shown on the overlay until dismissed or a new session starts. */
+export interface LastSession { id: string; endedAt: number; act: number; g: number; gainedPct: number; avg: number | null; fromLv: number; toLv: number; map?: string | null; place?: string }
+export const lastSession = signal<LastSession | null>(null);
+const DISMISSED = 'tq.lastSessionSeen';
+export const lastSessionDismissed = signal<string>((() => { try { return localStorage.getItem(DISMISSED) ?? ''; } catch { return ''; } })());
+export function dismissLastSession() {
+  const id = lastSession.value?.id ?? '';
+  lastSessionDismissed.value = id;
+  try { localStorage.setItem(DISMISSED, id); } catch { /* private mode */ }
+}
+/** On opening the overlay: a session that ended while it was closed (within 12 hours) is waiting for you. */
+export async function loadLastSession() {
+  try {
+    const r = await api<{ sessions: Array<LastSession & { id: string | null }> }>('/api/exp/sessions');
+    const s = r.sessions[0];
+    if (s?.id && Date.now() - s.endedAt < 12 * 3_600_000 && !lastSession.value) lastSession.value = s as LastSession;
+  } catch { /* signed out or offline */ }
+}
+
 /** The tab opened by End (during the click, so it isn't blocked), waiting for the report's link. */
 let reportTab: { w: Window; at: number } | null = null;
 export function awaitReport(w: Window | null) {
@@ -252,10 +271,16 @@ function gotSummary(sum: ExpSummary, reset?: true) {
     reportTab = null;
     t.w.location.href = `${location.origin}/s/${sum.id}`;
     expDone.value = null;
+    rememberSession(sum);
     toast('Session saved: your report is open in a new tab');
     return;
   }
-  expDone.value = reset ? { ...sum, reset: true } : sum;
+  expDone.value = reset ? { ...sum, reset: true } : null;
+  rememberSession(sum);
+}
+function rememberSession(sum: ExpSummary) {
+  if (!sum.id) return;
+  lastSession.value = { id: sum.id, endedAt: Date.now(), act: sum.act ?? sum.ms, g: sum.g ?? 0, gainedPct: sum.gainedPct, avg: sum.avg, fromLv: sum.fromLv, toLv: sum.toLv };
 }
 /** From the server: why your EXP readings aren't shown yet. */
 export const expNote = signal('');

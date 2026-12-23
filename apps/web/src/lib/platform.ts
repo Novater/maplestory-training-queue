@@ -14,12 +14,12 @@ export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
 export const isTauri = !!tauri;
 
 const SETTINGS_KEY = 'tq.settings';
-export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; /** Folded down to a one-line bar. */ collapsed?: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean; /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean; /** A leader's controls hidden for now (they see the players' view). */ leadQuiet?: boolean; /** Stay on top of the game (default). Off: an ordinary window you can Alt+Tab to. */ onTop?: boolean; /** Overlay colours: light (default), dark, or follow the computer. */ theme?: Theme }
+export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; /** Folded down to a one-line bar. */ collapsed?: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean; /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean; /** A leader's controls hidden for now (they see the players' view). */ leadQuiet?: boolean; /** Stay on top of the game (default). Off: an ordinary window you can Alt+Tab to. */ onTop?: boolean; /** Overlay colours: dark (default), light, or follow the computer. */ theme?: Theme }
 
 export type Theme = 'light' | 'dark' | 'system';
 const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 /** Put the overlay in its light or dark colours (the website is always dark). */
-export function applyTheme(t: Theme = loadSettings().theme ?? 'light') {
+export function applyTheme(t: Theme = loadSettings().theme ?? 'dark') {
   const dark = t === 'dark' || (t === 'system' && !!darkQuery?.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';

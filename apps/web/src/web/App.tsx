@@ -88,7 +88,7 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
         )}
       </nav>
     </header>
-    {updateReady.value && <div class="upd upd--web" role="status"><span class="grow">party.quest was updated.</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload</button></div>}
+    {updateReady.value && <div class="upd upd--web" role="status"><span class="grow"><b>New version of party.quest</b> · reload to get it</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload now</button></div>}
     {choose && <OverlayChoice onClose={() => setChoose(false)} />}
     </>
   );

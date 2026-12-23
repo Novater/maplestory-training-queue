@@ -2,7 +2,7 @@
 // channel changed, queue closed); it goes out over the one socket the player keeps open.
 
 import { DurableObject } from 'cloudflare:workers';
-import { type ClientMsg, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expMap, expPlace, mapById, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
+import { type ClientMsg, EXP_END_IDLE_MS, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expMap, expPlace, mapById, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
 import { saveSession } from './sessions';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
@@ -118,7 +118,7 @@ export class InboxObject extends DurableObject<Env> {
       await this.saveTrack();
       this.flush();
       // End session: the summary with its report link.
-      if (msg.end && sum) this.sendAll({ t: 'exp_done', sum });
+      if (sum) this.sendAll({ t: 'exp_done', sum }); // End or Stop sharing: the overlay shows where its report is
       return;
     }
     if (msg.hold || msg.resume || msg.reset) {
@@ -149,6 +149,7 @@ export class InboxObject extends DurableObject<Env> {
     if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
     else changed = trackRead(t, msg.r ?? null, now);
     if (t.first) expMap(t, now, mapById(msg.map)?.id ?? '');
+    await this.armIdleEnd(t.lastMsg);
     if (changed) this.mark();
     const why = t.cur && !t.why?.startsWith('the EXP number') ? '' : t.why ?? '';
     if (why !== this.why) { this.why = why; this.sendAll({ t: 'exp_note', why }); }
@@ -188,6 +189,30 @@ export class InboxObject extends DurableObject<Env> {
       if (Date.now() - t.lastMsg <= EXP_PAUSE_MS) this.armSweep();
     }, 2_000);
   }
+  /** End the session by itself after a long quiet spell (the alarm survives the object sleeping). */
+  private idleAt = 0;
+  private async armIdleEnd(last: number) {
+    const at = last + this.idleMs();
+    if (at - this.idleAt < 60_000) return; // armed recently enough
+    this.idleAt = at;
+    if (this.uid) await this.ctx.storage.put('uid', this.uid);
+    await this.ctx.storage.setAlarm(at);
+  }
+  private idleMs() { return Number(this.env.EXP_IDLE_MS ?? '') || EXP_END_IDLE_MS; }
+  async alarm() {
+    const t = this.track ?? (this.track = await this.loadTrack());
+    if (!t?.cur) return;
+    const now = Date.now();
+    if (now - t.lastMsg < this.idleMs()) { await this.ctx.storage.setAlarm(t.lastMsg + this.idleMs()); return; }
+    this.uid ??= (await this.ctx.storage.get<string>('uid')) ?? null;
+    const sum = expSummary(t, now);
+    this.keep(sum, t);
+    this.track = null;
+    await this.saveTrack();
+    this.flush();
+    if (sum) this.sendAll({ t: 'exp_done', sum });
+  }
+
   /** Reset, or back from a very long pause: the old session is kept, and a new one starts. */
   private async restart(now: number, recap: boolean) {
     const t = this.track;

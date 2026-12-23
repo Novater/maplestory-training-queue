@@ -29,6 +29,7 @@ import {
   EXP_PAUSE_MS,
   type ExpSummary,
   EXP_HOLD_MAX_MS,
+  EXP_END_IDLE_MS,
   expHold,
   roomPresence,
   expFreshTrack,
@@ -435,7 +436,7 @@ export class QueueObject extends DurableObject<Env> {
     const s = this.state!;
     const e = entryOfUser(s, att.userId);
     if (!e || e.state !== 'party' || s.status === 'closed') return;
-    if (msg.off) { this.expEnd(e.id, false); return; }
+    if (msg.off) { this.expEnd(e.id, true, att.userId); return; } // Stop sharing: saved, and the player is told
     // End session: saved, and the player gets the summary with its report link.
     if (msg.end) { this.expEnd(e.id, true, att.userId); return; }
     // Pause, resume, new session (the player's own buttons).
@@ -481,6 +482,7 @@ export class QueueObject extends DurableObject<Env> {
     // Saved every 30 s, and at once on level-ups and deaths.
     const big = !was || was.lv !== t.cur?.lv || was.d !== t.death?.at;
     if (big || now - (this.expSaved.get(e.id) ?? 0) > 30_000) this.expSave(e.id);
+    void this.armExpIdle(t.lastMsg + this.idleMs());
     this.expArmSweep();
   }
 
@@ -527,6 +529,27 @@ export class QueueObject extends DurableObject<Env> {
       }
       if (live) this.expArmSweep();
     }, 2_000);
+  }
+
+  /** Sessions with no readings for a long while end by themselves (saved, like End). */
+  private idleMs() { return Number(this.env.EXP_IDLE_MS ?? '') || EXP_END_IDLE_MS; }
+  private expIdleAt = 0;
+  private async armExpIdle(at: number) {
+    if (at - this.expIdleAt < 60_000) return;
+    this.expIdleAt = at;
+    const cur = await this.ctx.storage.getAlarm();
+    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+  }
+  private expIdleEnd() {
+    const now = Date.now();
+    let next = 0;
+    for (const [id, t] of [...this.exp]) {
+      if (!t.cur) continue;
+      if (now - t.lastMsg >= this.idleMs()) this.expEnd(id, true, this.state?.entries[id]?.userId);
+      else next = next ? Math.min(next, t.lastMsg + this.idleMs()) : t.lastMsg + this.idleMs();
+    }
+    this.expIdleAt = 0;
+    if (next) void this.armExpIdle(next);
   }
 
   /** Someone left the party or stopped sharing: their summary, then the row goes. */
@@ -951,6 +974,7 @@ export class QueueObject extends DurableObject<Env> {
       await this.scheduleTimeUp().catch(logErr('time-up schedule'));
     }
     if (this.state?.settings.room && this.state.status !== 'closed') await this.roomSweep().catch(logErr('room sweep'));
+    if (this.state && this.state.status !== 'closed') this.expIdleEnd();
     if (this.state && this.state.status !== 'closed') {
       if (Date.now() - this.lastBeat >= HEARTBEAT_MS - 60_000) { this.lastBeat = Date.now(); await this.heartbeat().catch(logErr('heartbeat')); }
       else await this.armHeartbeat();

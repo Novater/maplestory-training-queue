@@ -87,10 +87,11 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now(
 // 1. On your own: the overlay home has your EXP card; Start tracking reads the game.
 const A = await ov(await newCtx(), AC, 'Alicat');
 // Appearance: dark mode applies at once and is remembered.
-check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'the overlay starts in the light theme');
+check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'the overlay starts in the dark theme');
 await A.getByRole('button', { name: 'Settings' }).click();
+await A.getByRole('radio', { name: 'Light' }).click();
+check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'light', 'Appearance → Light switches at once');
 await A.getByRole('radio', { name: 'Dark' }).click();
-check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'Appearance → Dark switches at once');
 await A.keyboard.press('Escape'); await A.locator('.dlg-scrim').click({ position: { x: 5, y: 5 } }).catch(() => {});
 await A.reload(); await A.getByText(/Find a party/).waitFor();
 check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'and stays dark after a reload');
@@ -141,9 +142,9 @@ check(await until(async () => !(await H.locator('.lr', { hasText: 'Alicat' }).co
 await A.screenshot({ path: '/tmp/shots/solo-home.png' });
 
 // 4. End session: saved with a report anyone can open from its link.
-await A.getByRole('button', { name: /End$/ }).click();
-check(await A.getByText('End this session?').isVisible(), 'End asks first');
-const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: 'End and open report' }).click()]);
+await A.getByRole('button', { name: /Finish$/ }).click();
+check(await A.getByText('Finish this session?').isVisible(), 'Finish asks first');
+const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: 'Finish and open report' }).click()]);
 check(await until(async () => /\/s\/[a-z0-9]{10}$/.test(tab.url()), 8000), 'one click: the report opens in a new tab', tab.url());
 await tab.locator('.rp__h1').waitFor({ timeout: 8000 });
 check(/Alicat’s session/.test(await tab.locator('.rp__h1').innerText()), 'showing this session');

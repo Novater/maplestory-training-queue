@@ -49,3 +49,9 @@ html[data-theme="dark"] .mt-copy { background: linear-gradient(#ffe24d, $gold); 
 
 // The pace bar's average tick: light on the dark track.
 html[data-theme="dark"] .xpace u { background: $txt; width: 3px; margin-left: -1.5px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+html[data-theme="dark"] {
+  .xp-last { border-left-color: #3ecf5a; }
+  .xctl--finish { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
+  .upd { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
+  .upd__go.b--mini { background: #14181f; color: $gold; }
+}

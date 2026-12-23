@@ -42,6 +42,8 @@ let skip = 0;
 let band = 0;
 
 /** Your entry if you're in a party (a room, or a queue's spot): then that's where your session lives. */
+/** Your row id in the party you're in (else your own "solo" row). */
+export const myExpRowId = () => partyEntry()?.id ?? 'solo';
 function partyEntry() {
   const v = shown.value, uid = me.value?.userId;
   const e = v && uid ? (v.role === 'leader' ? entryOfUser(v.state, uid) : v.state.me) : null;

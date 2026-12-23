@@ -220,6 +220,8 @@ const SESSION_MIN = 24 * 60;
 
 /** Paused this long, the session is over: resuming starts a new one (with the recap). */
 export const EXP_HOLD_MAX_MS = 2 * 3_600_000;
+/** No readings this long (overlay or game closed, gone): the session ends and is saved by itself, like End. */
+export const EXP_END_IDLE_MS = 30 * 60_000;
 /** A new session that starts from where the last one is (Reset): it shows at once, with nothing earned. */
 export function expFreshTrack(old: ExpTrack | undefined, now: number): ExpTrack {
   const t = newTrack(now);
