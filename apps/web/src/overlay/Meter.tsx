@@ -1,14 +1,15 @@
 import { signal } from '@preact/signals';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { ExpView } from '@tq/protocol';
 import { expRows, toast } from '../lib/store';
 import { BarGraph, expStatus, fmtExp, fmtMin, fmtRate, pctText } from '../ui/exp';
+import { Roll, useSlide } from '../ui/live';
 
 // A room's people, each with their own EXP bar: how far into the level they are, with what
 // they gained this session shown brighter from a tick where they started. Sorting is optional.
 
-export type RoomSort = 'joined' | 'rate' | 'ttl' | 'gain';
-const SORTS: Array<[RoomSort, string]> = [['joined', 'Joined'], ['rate', 'EXP/hr'], ['ttl', 'Next level soonest'], ['gain', 'EXP this session']];
+export type RoomSort = 'joined' | 'rate' | 'avg' | 'ttl' | 'gain';
+const SORTS: Array<[RoomSort, string]> = [['joined', 'Joined'], ['rate', 'EXP/hr now'], ['avg', 'Session average'], ['ttl', 'Next level soonest'], ['gain', 'EXP this session']];
 const loadSort = (): RoomSort => { try { const v = localStorage.getItem('tq.room.sort') as RoomSort | null; return v && SORTS.some(([k]) => k === v) ? v : 'joined'; } catch { return 'joined'; } };
 export const roomSort = signal<RoomSort>(loadSort());
 const setSort = (v: RoomSort) => { roomSort.value = v; try { localStorage.setItem('tq.room.sort', v); } catch { /* private mode */ } };
@@ -46,7 +47,7 @@ export function roomRows(people: RoomPerson[], sort = roomSort.value): RoomRow[]
   });
   const youFirst = (a: RoomRow, b: RoomRow) => Number(!!b.you) - Number(!!a.you);
   if (sort === 'joined') return out.sort(youFirst);
-  const key = (x: RoomRow) => !x.r ? -Infinity : sort === 'rate' ? x.r.rate ?? 0 : sort === 'gain' ? x.r.ses?.g ?? 0 : x.r.eta === null ? -Infinity : -x.r.eta;
+  const key = (x: RoomRow) => !x.r ? -Infinity : sort === 'rate' ? x.r.rate ?? 0 : sort === 'avg' ? x.r.ses?.avg ?? 0 : sort === 'gain' ? x.r.ses?.g ?? 0 : x.r.eta === null ? -Infinity : -x.r.eta;
   return out.sort((a, b) => key(b) - key(a));
 }
 
@@ -143,17 +144,22 @@ function PlayerCard({ row }: { row: RoomRow }) {
 }
 
 /** One person: name, level, EXP/hr; their EXP bar and time to level; what they got this session. */
-function Row({ x, open, onOpen, menu }: { x: RoomRow; open: boolean; onOpen: () => void; menu?: preact.ComponentChildren }) {
+/** Two good minutes in a row: last minute well over their session average, and the 3-minute rate too. */
+const isHot = (r: ExpView) => r.st === 'live' && !r.idle && !r.held && !!r.now && !!r.ses?.avg && r.now > r.ses.avg * 1.25 && (r.rate ?? 0) > r.ses.avg * 1.1;
+
+function Row({ x, open, onOpen, menu, passed, burst }: { x: RoomRow; open: boolean; onOpen: () => void; menu?: preact.ComponentChildren; passed?: boolean; burst?: boolean }) {
   const r = x.r;
   const st = r ? expStatus(r) : null;
+  const tag = !r ? null : r.idle && !r.held && r.st === 'live' ? <span class="lr__tag lr__tag--idle">Idle</span> : passed ? <span class="lr__tag lr__tag--pass">▲ passed you</span> : isHot(r) ? <span class="lr__tag lr__tag--hot">Hot</span> : null;
   return (
-    <div class={`lr${x.you ? ' lr--me' : ''}${r ? '' : ' lr--off'}`}>
+    <div class={`lr${x.you ? ' lr--me' : ''}${r ? '' : ' lr--off'}${r && isHot(r) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}`}>
       <span class="lr__top">
         <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} role="img" aria-label={st?.label ?? 'Not sharing EXP'} />
         {x.host && <span class="mt-host" aria-label="Host">★</span>}
         <button class="lr__nm" type="button" aria-expanded={open} title={`${x.ign}: tap for their card`} onClick={onOpen}>{x.ign}{x.you ? ' (you)' : ''}</button>
+        {tag}
         {r && <span class="lr__lv">{`Lv ${r.lv}`}</span>}
-        {r && <span class="lr__rate">{rateText(r)}</span>}
+        {r && <span class="lr__rate">{r.held || r.st !== 'live' || r.idle || r.rate === null ? rateText(r) : <Roll v={r.rate} fmt={fmtRate} tint />}</span>}
         {menu}
       </span>
       {r ? <>
@@ -171,8 +177,24 @@ function Row({ x, open, onOpen, menu }: { x: RoomRow; open: boolean; onOpen: () 
 export function RoomPeople({ place, people, folded, onFold, chips, menu, under }: { place: string; people: RoomPerson[]; folded: boolean; onFold: () => void; chips: preact.ComponentChildren; menu?: (eid: string) => preact.ComponentChildren; under?: (eid: string) => preact.ComponentChildren }) {
   const rows = roomRows(people);
   const [open, setOpen] = useState<string | null>(null);
+  const box = useSlide<HTMLDivElement>();
+  // Moments: someone levels (a burst on their row), or overtakes you on EXP/hr ("passed you", 30 s).
+  const was = useRef<{ lv: Record<string, number>; rank: string[] }>({ lv: {}, rank: [] });
+  const fx = useRef<Record<string, { burst?: number; pass?: number }>>({});
+  const t = Date.now();
+  const rank = rows.filter((x) => x.r?.st === 'live' && x.r.rate != null).sort((a, b) => b.r!.rate! - a.r!.rate!).map((x) => x.eid);
+  const mine = rows.find((x) => x.you)?.eid;
+  const pr = was.current.rank;
+  if (mine && rank.join() !== pr.join()) for (const e of rank) {
+    if (e !== mine && pr.includes(e) && pr.includes(mine) && pr.indexOf(e) > pr.indexOf(mine) && rank.indexOf(e) < rank.indexOf(mine)) fx.current[e] = { ...fx.current[e], pass: t + 30_000 };
+  }
+  for (const x of rows) {
+    const lv0 = was.current.lv[x.eid];
+    if (x.r && lv0 && x.r.lv > lv0) fx.current[x.eid] = { ...fx.current[x.eid], burst: t + 1300 };
+  }
+  was.current = { rank, lv: Object.fromEntries(rows.filter((x) => x.r).map((x) => [x.eid, x.r!.lv])) };
   return (
-    <div class="mt">
+    <div class="mt" ref={box}>
       <div class="mt-bar">
         <button class="here-fold here-fold--in" type="button" aria-expanded={!folded} title={folded ? 'Show everyone' : 'Fold to names'} onClick={onFold}>
           <span class="away-sec__chev" aria-hidden="true">{folded ? '▸' : '▾'}</span>{`${people.length} here`}
@@ -183,8 +205,8 @@ export function RoomPeople({ place, people, folded, onFold, chips, menu, under }
         <CopyForChat rows={rows} place={place} />
       </div>
       {folded ? chips : rows.map((x) => (
-        <div key={x.eid}>
-          <Row x={x} open={open === x.eid} onOpen={() => setOpen(open === x.eid ? null : x.eid)} menu={menu?.(x.eid)} />
+        <div key={x.eid} data-k={x.eid}>
+          <Row x={x} open={open === x.eid} onOpen={() => setOpen(open === x.eid ? null : x.eid)} menu={menu?.(x.eid)} passed={(fx.current[x.eid]?.pass ?? 0) > t} burst={(fx.current[x.eid]?.burst ?? 0) > t} />
           {under?.(x.eid)}
           {open === x.eid && <PlayerCard row={x} />}
         </div>

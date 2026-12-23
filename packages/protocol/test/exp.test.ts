@@ -354,6 +354,14 @@ describe('the steady rate and "now"', () => {
     for (const b of m.bars.slice(1)) expect(Math.abs(b! - 270_000)).toBeLessThanOrEqual(18_000);
     expect(m.barEnd).toBe(20 * 60_000);
   });
+  it('the graph: the running 30 s comes with it, for the bar that grows live', () => {
+    const t = run(20 * 60 + 20); // 20 s into a new slot
+    const m = expView(t, 20 * 60_000 + 20_000, true)!.me!;
+    expect(m.barEnd).toBe(20 * 60_000);
+    // 300 EXP on half the readings: about 1,500 EXP in 20 s
+    expect(m.cur).toBeGreaterThan(900);
+    expect(m.cur).toBeLessThan(2100);
+  });
   it('the graph: 30-second bars for the last 15 minutes', () => {
     const t = run(20 * 60);
     const m = expView(t, 20 * 60_000, true)!.me!;

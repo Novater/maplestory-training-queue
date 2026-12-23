@@ -540,6 +540,7 @@ export interface GraphData {
   /** EXP/hr each slot (SLOT_MS), oldest first, covering the last 15 minutes. */ bars15: Array<number | null>;
   /** When the last slot ended (server time); minutes end there too. */ barEnd: number;
   /** Deaths (d) and level-ups (l): [index into bars, kind], and the same for bars15. */ marks: Array<[number, 'd' | 'l']>; marks15: Array<[number, 'd' | 'l']>;
+  /** EXP so far in the slot that's still running (from barEnd), for the bar that grows live; null if no reading yet. */ cur?: number | null;
 }
 /** The finished slots up to `now`, without changing the track. */
 export function barsView(t: ExpTrack, now: number): GraphData {
@@ -566,7 +567,7 @@ export function barsView(t: ExpTrack, now: number): GraphData {
     const j = bars15.length - Math.ceil((at - m.at) / SLOT_MS);
     if (j >= 0) marks15.push([j, m.k]);
   }
-  return { bars, bars15, barEnd: at, marks, marks15 };
+  return { bars, bars15, barEnd: at, marks, marks15, cur: seen ? Math.round(g) : null };
 }
 
 export function expSummary(t: ExpTrack, now: number): ExpSummary | null {

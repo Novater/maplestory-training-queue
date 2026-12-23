@@ -148,7 +148,8 @@ await fctx.close();
 const bars = A.locator('.xp-mine .xbars rect.xbars__b');
 const t0 = Date.now(); while (Date.now() - t0 < 75_000 && (await bars.count()) < 2) await A.waitForTimeout(1000);
 check((await bars.count()) >= 2, 'your card’s graph draws a bar every 30 seconds', String(await bars.count()));
-check((await A.locator('.xp-mine .xbars__b--up, .xp-mine .xbars__b--mid, .xp-mine .xbars__b--low').count()) === (await bars.count()), 'each bar is gold, grey or red against your average');
+check((await A.locator('.xp-mine .xbars__b--up, .xp-mine .xbars__b--mid, .xp-mine .xbars__b--low').count()) === (await bars.count()) - (await A.locator('.xp-mine .xbars__b--cur').count()), 'each finished bar is gold, grey or red against your average');
+check((await A.locator('.xp-mine .xbars__b--cur').count()) <= 1, 'and at most one bar is the live one for the running 30 s');
 const gb = await A.locator('.xp-mine .xbars').boundingBox();
 if (gb) await A.mouse.move(gb.x + gb.width - 4, gb.y + gb.height - 6);
 await A.locator('.xp-mine .xbars__tip').waitFor({ timeout: 3000 }).catch(() => {});
@@ -183,7 +184,7 @@ await L.waitForTimeout(35_000);
 const after = await row.locator('.xp__rate').innerText();
 check(before !== after && /\/hr/.test(after), 'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)', `${before} → ${after}`);
 await A.evaluate(() => { window.__freeze = false; });
-await A.locator('.xp-mine').click();
+await A.locator('.xm__sess').click();
 check(/last minute/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });
 check(await A.locator('.r', { hasText: 'Leaddo' }).locator('.ovdot--dot').count() > 0, 'a player sees the leader’s status dot');
@@ -201,7 +202,7 @@ await L.screenshot({ path: '/tmp/shots/x4-collapsed-group.png' });
 await L.getByRole('button', { name: 'Expand overlay' }).click();
 await A.getByRole('button', { name: 'Expand overlay' }).click();
 await A.waitForTimeout(800);
-if (!(await A.locator('.xs__seg').count())) await A.locator('.xp-mine').click();
+if (!(await A.locator('.xs__seg').count())) await A.locator('.xm__sess').click();
 
 // A level-up: 🎉 for everyone, with gz to copy a congrats.
 // TofuDew has the overlay collapsed when it happens: the celebration still shows (a slim band).
@@ -217,7 +218,7 @@ check(await A.locator('.lvup-mini', { hasText: 'Level 73!' }).isVisible(), 'and 
 await A.screenshot({ path: '/tmp/shots/x7-levelup-mini.png' });
 await A.getByRole('button', { name: 'Expand overlay' }).click();
 await A.waitForTimeout(600);
-if (!(await A.locator('.xs__seg').count())) await A.locator('.xp-mine').click();
+if (!(await A.locator('.xs__seg').count())) await A.locator('.xm__sess').click();
 await L.screenshot({ path: '/tmp/shots/x7-levelup.png' });
 await A.evaluate(() => { window.__freeze = false; });
 

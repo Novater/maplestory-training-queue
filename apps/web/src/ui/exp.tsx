@@ -10,6 +10,8 @@ import { expDone, expNote, expRows, serverNow, toast } from '../lib/store';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, pauseExp, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare } from '../lib/expShare';
+import { Beat, Gains, Roll, still } from './live';
+const plusExp = (x: number) => `+${fmtExp(x)} EXP`;
 
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -352,15 +354,16 @@ export function MyExp({ eid }: { eid: string }) {
         </div>
       )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}`} onClick={() => setOpen(!open)}>
-        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b>{pctText(r.pct)}</b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{r.held ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}</span>
+        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="xm__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">{!r.held && expShare.value === 'on' && <Beat />}{r.held ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}{!r.held && r.rate !== null && <span class="xm__win">last 3 min</span>}</span>
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held
               ? <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>
               : <button class="xctl" type="button" title="Pause for a town run or a break: your average isn’t dragged down" onClick={pauseExp}>❚❚ Pause</button>}
             <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Start a new session" onClick={() => setConfirmReset(!confirmReset)}>↺ Reset</button>
           </span></span>
-        {r.me && <BarGraph m={r.me} h={64} />}
+        <Gains g={r.me?.g} fmt={fmtExp} />
         <StatTiles r={r} />
+        {r.me && <BarGraph m={r.me} h={64} />}
         {r.me && <SessionLine r={r} />}
         {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span>{r.quiet >= 5 && <button class="linkish" type="button" onClick={pauseExp}>Pause?</button>}</span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
@@ -379,7 +382,7 @@ function SessionLine({ r }: { r: ExpView }) {
   const m = r.me!;
   return (
     <span class="xm__sess" title="EXP earned since you started sharing (or since Reset); deaths aren’t taken off">
-      <span class="xm__sk">This session</span><b>{`+${fmtExp(m.g)} EXP`}</b><span class="xm__ss">{sessionMin(r) < 1 ? 'just started' : `+${m.gainedPct.toFixed(1)}% · ${fmtMin(sessionMin(r))}`}</span>
+      <span class="xm__sk">This session</span><b><Roll v={m.g} fmt={plusExp} /></b><span class="xm__ss">{sessionMin(r) < 1 ? 'just started' : `+${m.gainedPct.toFixed(1)}% · ${fmtMin(sessionMin(r))}`}</span>
     </span>
   );
 }
@@ -433,7 +436,6 @@ function Session({ r }: { r: ExpView }) {
         <span class="xs__seg" role="group" aria-label="Graph range">{([15, 60] as const).map((n) => <button type="button" class={span === n ? 'on' : ''} aria-pressed={span === n} onClick={() => setSpan(n)}>{n === 15 ? '15m' : '1h'}</button>)}</span>
         <span class="xs__key"><i class="k-up" />better than avg <i class="k-mid" />worse <i class="k-low" />under half</span>
       </div>
-      {m && <BarGraph m={m} h={88} span={span} labels />}
       <div class="xp-stats xp-stats--3">
         <div><b>{r.rate === null ? '…' : fmtRate(r.rate)}</b><span>last 3 min</span></div>
         <div><b>{r.now == null ? '…' : fmtRate(r.now)}</b><span>last minute</span></div>
@@ -442,6 +444,7 @@ function Session({ r }: { r: ExpView }) {
         <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
         <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
       </div>
+      {m && <BarGraph m={m} h={88} span={span} labels />}
       <PastSessions />
       <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button><FixLevel lv={r.lv} /></div>
       <ExpReport />
@@ -459,7 +462,7 @@ let hatchN = 0;
  * scaled to your own normal swings, so a steady grind never looks flat. A hatched gap is paused
  * or away; ✕ died, ★ levelled. Tap or hover a bar to see that minute.
  */
-export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: { bars: Array<number | null>; bars15?: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']>; marks15?: Array<[number, 'd' | 'l']>; avg?: number | null }; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
+export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips = true }: { m: { bars: Array<number | null>; bars15?: Array<number | null>; barEnd: number; marks: Array<[number, 'd' | 'l']>; marks15?: Array<[number, 'd' | 'l']>; avg?: number | null; cur?: number | null }; h: number; span?: 15 | 60; labels?: boolean; marks?: boolean; tips?: boolean }) {
   const [tip, setTip] = useState<number | null>(null);
   const [pid] = useState(() => `xb${++hatchN}`);
   // 15 minutes: a bar every 30 seconds (30 bars); an hour: a bar a minute.
@@ -470,8 +473,16 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
   const allMarks = fine ? m.marks15 ?? [] : m.marks;
   const avg = m.avg ?? null;
   if (!avg || all.filter((b) => b !== null).length < 2) return <div class="xgraph xgraph--empty" style={{ height: `${h}px` }}><span>The graph starts after a couple of minutes</span></div>;
-  const bars = all.slice(-count);
-  const off = all.length - bars.length; // index of bars[0] in the full list
+  // The 30-second view adds the slot that's still running, as a bar that grows live (where this
+  // 30 s is heading, once it's 9 s in; until then it sits at the average).
+  const skew = serverNow() - Date.now();
+  const into = serverNow() - m.barEnd;
+  const liveV = fine && m.cur != null && avg && into >= 0 && into < SLOT_MS ? (into < 9000 ? avg : (m.cur * 3_600_000) / into) : null;
+  const done = all.slice(-(liveV === null ? count : count - 1));
+  const bars = liveV === null ? done : [...done, liveV];
+  const n = done.length;
+  const off = all.length - n; // index of bars[0] in the full list
+  const slot0 = Math.round(m.barEnd / step) - n; // each bar's slot number, so bars keep their element and slide
   const w = 300;
   const bw = w / count;
   const x0 = (count - bars.length) * bw; // fewer bars than the span: they sit on the right
@@ -482,8 +493,7 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
   const sw = Math.max((devs[Math.floor(devs.length * 0.9)] ?? 0) * 1.15, avg * 0.04);
   const dy = (v: number) => (Math.max(-1, Math.min(1, (v - avg) / sw)) * (mid - 3));
   const gap = bw > 6 ? 1.2 : bw > 3 ? 0.8 : 0.5;
-  const skew = serverNow() - Date.now();
-  const at = (i: number) => new Date(m.barEnd - (bars.length - i) * step - skew);
+  const at = (i: number) => new Date(m.barEnd - (n - i) * step - skew);
   const markAt = new Map<number, 'd' | 'l'>();
   for (const [i, k] of allMarks) if (i >= off) markAt.set(i - off, markAt.get(i - off) === 'd' ? 'd' : k);
   const pick = (ev: PointerEvent) => {
@@ -499,9 +509,9 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
         <defs><pattern id={pid} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#eef1f5" /><line x1="0" y1="0" x2="0" y2="5" stroke="#c9d2de" stroke-width="2" /></pattern></defs>
         {bars.map((v, i) => {
-          if (v === null) return <rect key={i} x={x0 + i * bw} y="0" width={bw} height={h} fill={`url(#${pid})`} />;
-          const d = dy(v);
-          return <rect key={i} x={x0 + i * bw + gap / 2} y={d >= 0 ? mid - d : mid} width={Math.max(0.5, bw - gap)} height={Math.max(1, Math.abs(d))} class={`xbars__b xbars__b--${barTone(v, avg)}${tip === i ? ' xbars__b--on' : ''}`} />;
+          if (v === null) return <rect key={slot0 + i} x={x0 + i * bw} y="0" width={bw} height={h} fill={`url(#${pid})`} />;
+          const d = dy(v), x = x0 + i * bw + gap / 2, y = d >= 0 ? mid - d : mid, hh = Math.max(1, Math.abs(d));
+          return <rect key={slot0 + i} x={x} y={y} width={Math.max(0.5, bw - gap)} height={hh} style={`x:${x}px;y:${y}px;height:${hh}px`} class={`xbars__b xbars__b--${i === n ? 'cur' : barTone(v, avg)}${tip === i ? ' xbars__b--on' : ''}`} />;
         })}
         {bars.map((v, i) => v !== null && Math.abs(v - avg) > sw
           ? <polygon key={`c${i}`} points={v > avg ? `${x0 + i * bw + bw / 2 - 3},3 ${x0 + i * bw + bw / 2 + 3},3 ${x0 + i * bw + bw / 2},0` : `${x0 + i * bw + bw / 2 - 3},${h - 3} ${x0 + i * bw + bw / 2 + 3},${h - 3} ${x0 + i * bw + bw / 2},${h}`} fill={v > avg ? '#a36a00' : '#a52b25'} />
@@ -514,6 +524,7 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
         <span class="xbars__tip" style={{ left: pct(x0 + tip * bw + bw / 2), ...(x0 + tip * bw + bw / 2 > w / 2 ? { transform: 'translateX(calc(-100% - 6px))' } : { marginLeft: '6px' }) }}>
           {markAt.get(tip) === 'd' && <span class="xbars__tm">✕ Died · </span>}{markAt.get(tip) === 'l' && <span class="xbars__tl">★ Level up · </span>}
           {at(tip).toLocaleTimeString([], fine ? { hour: 'numeric', minute: '2-digit', second: '2-digit' } : { hour: 'numeric', minute: '2-digit' })}
+          {tip === n ? <><br />this 30 s so far</> : null}
           {tv === null ? <><br />paused or away</> : <><br /><b>{fmtRate(tv)}</b>{` (${tv >= avg ? '+' : '−'}${Math.round((Math.abs(tv - avg) / avg) * 100)}%)`}<br />{fine ? `+${fmtExp(Math.round((tv * SLOT_MS) / 3_600_000))} EXP in those ${SLOT_MS / 1000} s` : `+${fmtExp(Math.round(tv / 60))} EXP that minute`}</>}
         </span>
       )}
@@ -525,12 +536,22 @@ export function BarGraph({ m, h, span = 15, labels = false, marks = true, tips =
 function StatTiles({ r, small }: { r: ExpView; small?: boolean }) {
   const m = r.me;
   const live = r.st === 'live';
-  const nowTxt = !live ? '—' : r.now == null ? '…' : fmtExp(r.now);
+  // A new peak gets a moment: the tile flashes and says so.
+  const pk = useRef(m?.best ?? null);
+  const [peaked, setPeaked] = useState(false);
+  useEffect(() => {
+    const was = pk.current;
+    pk.current = m?.best ?? null;
+    if (!was || !m?.best || m.best <= was || still()) return;
+    setPeaked(true);
+    const t = setTimeout(() => setPeaked(false), 2400);
+    return () => clearTimeout(t);
+  }, [m?.best]);
   return (
     <span class={`tiles${small ? ' tiles--sm' : ''}`}>
-      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last minute"><span class="tile__k"><i class="sw sw--now" />last min</span><b>{nowTxt}</b></span>
-      <span class="tile" title="EXP/hr over this whole session (paused time left out)"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? fmtExp(m.avg) : '…'}</b></span>
-      <span class="tile" title="EXP/hr in your best 5 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? fmtExp(m.best) : '…'}</b></span>
+      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last minute"><span class="tile__k"><i class="sw sw--now" />last min</span><b>{!live ? '—' : r.now == null ? '…' : <Roll v={r.now} fmt={fmtExp} />}</b></span>
+      <span class="tile" title="EXP/hr over this whole session (paused time left out)"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? <Roll v={m.avg} fmt={fmtExp} /> : '…'}</b></span>
+      <span class={`tile${peaked ? ' tile--peak' : ''}`} title="EXP/hr in your best 5 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? <Roll v={m.best} fmt={fmtExp} /> : '…'}</b>{peaked && !small && <span class="peakpill">New peak!</span>}</span>
     </span>
   );
 }
@@ -544,15 +565,15 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
     <div class="mini-xp" title="Your EXP, read from your game">
       <div class="mini-xp__top">
         <span class="lvb">{`Lv ${r.lv}`}</span>
-        <b title="EXP/hr over about the last 3 minutes (recent kills count most)">{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : fmtRate(r.rate)}</b>{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
+        <b title="EXP/hr over about the last 3 minutes (recent kills count most)">{r.st !== 'live' ? 'paused' : r.rate === null ? 'measuring…' : <Roll v={r.rate} fmt={fmtRate} tint />}</b>{!r.held && falling(r) && <span class="xp__fall" aria-label="falling">▼</span>}
         {r.quiet ? <span class="xp__quiet">{`no EXP ${r.quiet}m`}</span> : m ? <span class="mini-xp__s">{`+${fmtExp(m.g)} this session`}</span> : null}
         {r.me && (r.held
           ? <button class="xctl xctl--on mini-xp__q" type="button" title="Resume" aria-label="Resume" onClick={resumeExp}>▶</button>
           : <button class="xctl mini-xp__q" type="button" title="Pause for a town run or a break" aria-label="Pause" onClick={pauseExp}>❚❚</button>)}
       </div>
       <div class="mini-xp__row">
-        {m && (m.bars15 ?? m.bars).filter((b) => b !== null).length >= 2 && <div class="mini-xp__g"><BarGraph m={m} h={32} marks={false} tips={false} /></div>}
         <StatTiles r={r} small />
+        {m && (m.bars15 ?? m.bars).filter((b) => b !== null).length >= 2 && <div class="mini-xp__g"><BarGraph m={m} h={32} marks={false} tips={false} /></div>}
       </div>
     </div>
   );

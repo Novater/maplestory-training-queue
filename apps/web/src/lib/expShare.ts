@@ -11,6 +11,8 @@ import { expNote, expRows, me, queueConn, serverNow, shown } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
 export const expShare = signal<ShareState>('off');
+/** Goes up each time the game is read successfully (the overlay's heartbeat dot). */
+export const readBeat = signal(0);
 /** What the reader is doing, for "What the overlay sees" (stays on this computer). */
 export const expDiag = signal<{ size: string; why: string; read: RawRead | null; sent: number; reads: number } | null>(null);
 /** While "What the overlay sees" is open: a picture of the part of the game it reads. */
@@ -192,6 +194,7 @@ async function readTick() {
     return;
   }
   misses = 0;
+  readBeat.value++;
   spot = { ...r.spot, y0: r.spot.y0 + y0, y1: r.spot.y1 + y0 };
   if (expShare.value === 'lost' || expShare.value === 'finding') expShare.value = expShare.value === 'lost' ? 'on' : 'finding';
   // The player told us their level (we can't read it, and the EXP number is hidden): send it

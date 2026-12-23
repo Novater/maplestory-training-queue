@@ -642,3 +642,34 @@ $room-lo: #6b42a6;
 .ov__title .wm__tld { color: #b88a00; }
 .ov__foot-tag { text-transform: none; letter-spacing: 0.01em; font-size: 12.5px; }
 .ov__foot-tag .wm__tld { color: #ffd400; }
+
+// ---------- Alive: motion that shows something just happened (all off under reduce motion) ----------
+.roll { font-variant-numeric: tabular-nums; transition: color .4s; }
+.roll--up { color: #1f8a3b; }
+.roll--dn { color: #c2362b; }
+.beat { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #9aa9bc; vertical-align: 1px; }
+.beat--on { animation: beat .7s ease-out; }
+@keyframes beat { 0% { background: #3fb950; box-shadow: 0 0 0 0 rgba(63, 185, 80, .7); } 100% { background: #9aa9bc; box-shadow: 0 0 0 6px rgba(63, 185, 80, 0); } }
+.xp-mine { position: relative; }
+.xpop { position: absolute; right: 10px; top: 62px; z-index: 2; pointer-events: none; font: 800 12px Inter, sans-serif; color: #1f8a3b; text-shadow: 0 1px 0 #fff; animation: xpop 1s ease-out forwards; }
+@keyframes xpop { 0% { transform: translateY(4px); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-22px); opacity: 0; } }
+.tile { position: relative; }
+.tile--peak { animation: tpeak 1.2s ease; }
+@keyframes tpeak { 0% { background: #fff3b0; } 100% { background: #fff; } }
+.peakpill { position: absolute; right: 4px; top: -9px; background: #ffd400; color: #3b2f00; font: 800 9.5px Inter, sans-serif; padding: 1px 6px; border-radius: 999px; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); animation: peakpill 2.4s ease forwards; }
+@keyframes peakpill { 0% { transform: scale(.4); opacity: 0; } 12% { transform: scale(1.1); opacity: 1; } 20% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+.xbars__b { transition: x .6s ease, y .45s ease, height .45s ease; }
+.xbars__b--cur { fill: #ffd400; stroke: #e0a800; stroke-width: 1; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px rgba(255, 190, 0, .9)); }
+.lr { position: relative; }
+.lr__tag { flex: none; font: 800 9px Inter, sans-serif; padding: 1px 5px; border-radius: 999px; }
+.lr__tag--hot { background: #ffe3a3; color: #8a4b00; }
+.lr__tag--idle { background: #e4e7ec; color: #5b6b80; }
+.lr__tag--pass { background: #d7f5dd; color: #1f6b30; }
+.lr--hot .lvbar__new { background: linear-gradient(90deg, #f2c200, #fff2a8, #f2c200); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+@keyframes shim { 0% { background-position: 200% 0; } 100% { background-position: 0 0; } }
+.lr--burst::after { content: ''; position: absolute; inset: -2px; border-radius: 5px; pointer-events: none; animation: burst 1.2s ease-out forwards; }
+@keyframes burst { 0% { box-shadow: 0 0 0 0 rgba(255, 212, 0, .95); background: rgba(255, 240, 150, .55); } 100% { box-shadow: 0 0 0 12px rgba(255, 212, 0, 0); background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .beat--on, .xpop, .tile--peak, .peakpill, .lr--hot .lvbar__new, .lr--burst::after { animation: none !important; }
+  .xbars__b, .roll { transition: none !important; }
+}
