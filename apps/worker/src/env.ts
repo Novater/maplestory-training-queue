@@ -12,6 +12,8 @@ export interface Env {
   DEV_LOGIN?: string;
   /** Tests only: how long a "minute" is for rooms' away timers (e.g. 1000 to run them fast). */
   ROOM_MINUTE_MS?: string;
+  /** '1' lets players open training queues. Off for now (coming soon): only rooms can be opened. */
+  QUEUES?: string;
   /** A code you choose that makes its first user an admin, while there is no admin yet. */
   ADMIN_INVITE_CODE?: string;
   /** Where players download the desktop overlay installer, e.g. a GitHub release. */

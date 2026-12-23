@@ -7,7 +7,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const c = await b.newContext({ viewport: { width: 1200, height: 800 } });
 await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
 const o = await c.newPage();
-await o.goto('http://localhost:8787/overlay');
+await o.goto('http://localhost:8787/overlay?code');
 await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
 await o.getByLabel('Your code').fill(CODE);
 await o.getByRole('button', { name: 'Sign in', exact: true }).click();

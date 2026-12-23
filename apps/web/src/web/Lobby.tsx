@@ -1,8 +1,8 @@
 import type { QueueSummary } from '@tq/protocol';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { leftRoom, lobby, me, roomCount, roomFull, roomHere, setLeftRoom, setSubscribed, useLobbyFeed } from '../lib/store';
-import { Button, Icon, IconButton, TextField } from '../ui/kit';
-import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
+import { QUEUES_SOON, leftRoom, lobby, me, queuesOn, roomCount, roomFull, roomHere, setLeftRoom, setSubscribed, toast, useLobbyFeed } from '../lib/store';
+import { Button, Icon, IconButton } from '../ui/kit';
+import { openOverlayWindow, overlaySupported } from '../lib/overlayWindow';
 import { NewQueueDialog } from '../ui/shared';
 import { MushroomHouse } from '../ui/brand';
 import { go } from './router';
@@ -14,7 +14,6 @@ export function Lobby() {
   const [creating, setCreating] = useState<false | 'queue' | 'room'>(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
-  const [searching, setSearching] = useState(false);
   const m = me.value!;
   const all = [...lobby.value.values()];
   const list = useMemo(() => {
@@ -28,75 +27,46 @@ export function Lobby() {
       .sort((a, b) => a.channel - b.channel || a.mapName.localeCompare(b.mapName));
   }, [lobby.value, filter, q, m.subscriptions]);
   const mine = m.currentQueueId ? lobby.value.get(m.currentQueueId) : undefined;
-  const subscribed = all.filter((x) => m.subscriptions.includes(x.id));
 
+  const soon = !queuesOn.value;
   return (
-    <div class="page">
-      <OverlayHero />
+    <main class="page page--site">
       {!m.currentQueueId && <LeftRoomCard />}
-      {m.currentQueueId && (
+      {mine && (
         <div class="your-queue">
           <div class="grow">
-            <div style={{ fontWeight: 500 }}>{mine?.room ? `Your room: ${mine.room.name}` : `Your queue${mine ? `: ${mine.mapName} · Ch ${mine.channel}` : ''}`}</div>
+            <div style={{ fontWeight: 600 }}>{mine.room ? `Your room: ${mine.room.name}` : `Your queue: ${mine.mapName} · Ch ${mine.channel}`}</div>
             <div class="small muted">You can be in one queue or room at a time.</div>
           </div>
-          <Button you href={`/q/${m.currentQueueId}`}>Open</Button>
+          <Button kind="outlined" href={`/q/${m.currentQueueId}`}>Open</Button>
         </div>
       )}
-      <div class="lobby-grid">
-        <div class="stack">
-          <div class="card card__pad stack" style={{ gap: '12px' }}>
-            <div>
-              <h2 class="section-title">Start something</h2>
-              <p class="small muted">A <b>queue</b> has spots and a waiting line. A <b>room</b> has no line: anyone can walk in and train together.</p>
-            </div>
-            {m.currentQueueId ? (() => {
-              // In a queue already: say which one and how to get to it, not just a greyed-out button.
-              const q = lobby.value.get(m.currentQueueId!);
-              return (
-                <div class="stack" style={{ gap: '6px' }}>
-                  <p class="small">{q ? `You’re in ${q.room ? `the room “${q.room.name}”` : `${q.mapName} · Ch ${q.channel}`}${q.leaderIgn === m.profile?.ign ? ' (you lead it)' : ''}.` : 'You’re in a queue already.'} Close or leave it to open a new one.</p>
-                  <Button icon="arrow" onClick={() => go(`/q/${m.currentQueueId}`)}>Open it</Button>
-                </div>
-              );
-            })() : <div class="row" style={{ gap: '8px', flexWrap: 'wrap' }}><Button icon="plus" onClick={() => setCreating('queue')}>New queue</Button><Button kind="outlined" onClick={() => setCreating('room')}><MushroomHouse size={16} /> New room</Button></div>}
-          </div>
-          <div class="card">
-            <div class="card__head"><h2>Subscribed</h2></div>
-            <p class="small muted" style={{ padding: '0 16px 8px' }}>You get a ping when these leaders need someone to fill a spot.</p>
-            {subscribed.length === 0 && <p class="small muted" style={{ padding: '0 16px 16px' }}>Tap the bell on a queue to follow it without joining.</p>}
-            {subscribed.map((x) => (
-              <div class="row" style={{ padding: '4px 4px 4px 16px', borderTop: '1px solid rgba(0,0,0,.08)' }}>
-                <span class="grow ellipsis">{x.mapName} · Ch {x.channel}</span>
-                <Button kind="text" onClick={() => void setSubscribed(x.id, false)}>Stop</Button>
-              </div>
-            ))}
-          </div>
+      <div class="ph">
+        <div class="grow">
+          <h1 class="ph__h1">Find a party</h1>
+          <p class="ph__lead">Rooms open right now. Join from the overlay to see everyone’s EXP.</p>
         </div>
-        <div class="card">
-          <div class="card__head" style={{ flexWrap: 'wrap' }}>
-            <h2>Open now</h2>
-            <IconButton icon={searching ? 'close' : 'search'} on={searching} label={searching ? 'Close search' : 'Search'} onClick={() => { if (searching) setQ(''); setSearching(!searching); }} />
-            {(['all', 'rooms', 'open-slot', 'subscribed'] as const).map((f) => (
-              <button type="button" class={`filter${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {f === 'all' ? 'All' : f === 'rooms' ? 'Rooms' : f === 'open-slot' ? 'Has open spot' : 'Subscribed'}
-              </button>
-            ))}
-          </div>
-          {searching && (
-            <div class="wsbox">
-              <Icon name="search" small />
-              <input ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus(); } }} type="search" aria-label="Search map, channel, room or leader" placeholder="Map, channel, room or leader" value={q}
-                onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Escape') { setSearching(false); setQ(''); } }} />
-            </div>
-          )}
-          {list.length === 0 && <div class="empty">{all.length ? 'Nothing matches.' : 'Nothing open yet. Start a queue or a room!'}</div>}
-          {list.map((x) => <QueueRow key={x.id} q={x} subscribed={m.subscriptions.includes(x.id)} mine={m.currentQueueId === x.id} />)}
-        </div>
+        <Button disabled={!!m.currentQueueId} title={m.currentQueueId ? 'Leave your room or queue first' : undefined} onClick={() => setCreating('room')}><MushroomHouse size={16} /> New room</Button>
+        {soon
+          ? <button type="button" class="btn-soon" aria-disabled="true" title={QUEUES_SOON} onClick={() => toast(QUEUES_SOON)}>New queue <span class="soon">Soon</span></button>
+          : <Button kind="outlined" disabled={!!m.currentQueueId} onClick={() => setCreating('queue')}>New queue</Button>}
       </div>
-      <p class="small muted" style={{ marginTop: '8px' }}>The list updates live. Queues with no activity for 2 hours drop off.</p>
+      <div class="ph__tools">
+        <label class="search"><Icon name="search" small /><input type="search" aria-label="Search map, channel, room or leader" placeholder="Search by room, map or host" value={q}
+          onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }} /></label>
+        {(['all', 'open-slot', ...(soon && !all.some((x) => !x.room) ? [] : ['rooms']), 'subscribed'] as Filter[]).map((f) => (
+          <button type="button" class={`filter${filter === f ? ' on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {f === 'all' ? 'All' : f === 'rooms' ? 'Rooms' : f === 'open-slot' ? 'Has space' : 'Following'}
+          </button>
+        ))}
+      </div>
+      <section class="list">
+        {list.length === 0 && <div class="list__empty">{all.length ? 'Nothing matches.' : 'Nothing open yet. Start a room!'}</div>}
+        {list.map((x) => <QueueRow key={x.id} q={x} subscribed={m.subscriptions.includes(x.id)} mine={m.currentQueueId === x.id} />)}
+      </section>
+      <p class="small muted ph__foot">{soon ? 'Training queues (spots and a waiting line) are coming soon. ' : ''}The list updates live. Rooms with no activity for 2 hours close by themselves.</p>
       {creating && <NewQueueDialog lobby={all} startRoom={creating === 'room'} onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); if (overlaySupported()) void openOverlayWindow(); go(`/q/${id}`); }} />}
-    </div>
+    </main>
   );
 }
 
@@ -137,33 +107,6 @@ function QueueRow({ q, subscribed, mine }: { q: QueueSummary; subscribed: boolea
         ? <Button kind="outlined" href={`/q/${q.id}`}>Open</Button>
         : <Button title="Joins the line and opens the overlay on top of the game" onClick={() => { if (overlaySupported()) void openOverlayWindow(); go(`/q/${q.id}${(q.types?.length ?? 0) > 1 ? '' : '?join=1'}`); }}>Join</Button>}
       <IconButton icon={subscribed ? 'bell-on' : 'bell'} on={subscribed} label={subscribed ? `Unsubscribe from ${q.mapName} Ch ${q.channel}` : `Subscribe to ${q.mapName} Ch ${q.channel} for fill pings`} onClick={() => void setSubscribed(q.id, !subscribed)} />
-    </div>
-  );
-}
-
-/** The overlay is the main way to use the app, so the lobby leads with it. */
-function OverlayHero() {
-  const open = overlayOpen.value;
-  if (!overlaySupported()) {
-    return (
-      <div class="overlay-hero overlay-hero--muted">
-        <div class="grow">
-          <div class="overlay-hero__title">Play with the overlay</div>
-          <div class="small muted">{/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent) ? 'Safari can’t keep the overlay on top of the game. ' : 'This browser can’t keep the overlay on top of the game. '}Open this site in <b>Chrome or Edge</b> to get a small window that stays on top.</div>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div class={`overlay-hero${open ? ' overlay-hero--on' : ''}`}>
-      <Icon name="expand" />
-      <div class="grow">
-        <div class="overlay-hero__title">{open ? 'The overlay is open' : 'Play with the overlay'}</div>
-        <div class="small">{open
-          ? 'Join a queue, see your place and get called right from the small window on top of the game. You can close this tab.'
-          : 'Join queues and rooms, see your place and get called in a small window that stays on top of the game. Play in windowed or borderless mode.'}</div>
-      </div>
-      <Button you={!open} kind={open ? 'outlined' : 'contained'} onClick={() => void openOverlayWindow()}>{open ? 'Show overlay' : 'Open overlay'}</Button>
     </div>
   );
 }

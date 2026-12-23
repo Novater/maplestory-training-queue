@@ -20,14 +20,13 @@ await A.waitForTimeout(1000);
 // 1. website: just an IGN
 const P = await ctx();
 await P.goto(BASE + '/');
-await P.getByText('Join Maya’s House').waitFor();
+await P.getByRole('heading', { name: /Hang out,\s*train together\./ }).waitFor();
 await P.screenshot({ path: '/tmp/shots/q1-web.png' });
 await P.getByLabel('IGN', { exact: true }).fill('Newbie');
-await P.getByLabel('Guild (optional)').fill('Dewdrop');
 await P.getByRole('button', { name: 'Start', exact: true }).click();
 await P.waitForTimeout(1500);
 const m1 = await meOf(P);
-check(m1.profile?.ign === 'Newbie' && m1.profile?.guild === 'Dewdrop', 'the website signs someone up with just IGN + guild, no code', JSON.stringify(m1.profile));
+check(m1.profile?.ign === 'Newbie', 'the website signs someone up with just an IGN, no code', JSON.stringify(m1.profile));
 await P.screenshot({ path: '/tmp/shots/q2-after.png' });
 
 // 2. same person, new device

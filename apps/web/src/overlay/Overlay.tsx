@@ -14,13 +14,13 @@ import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
   accounts, choosing, markPicked, switchCharacter, offlineCount, reconnecting, serverNow, setSubscribed, setWatchParty, shown, signOut, snack, toast, useLobbyFeed,
   partyNames,
-  leftRoom, roomCount, roomFull, setLeftRoom,
+  leftRoom, roomCount, roomFull, setLeftRoom, QUEUES_SOON, queuesOn,
 } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { expShare } from '../lib/expShare';
 import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, ExpSummaryCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
 import { RoomHost, RoomMember } from './Room';
-import { MushroomHouse, roomWhere } from '../ui/brand';
+import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
 import { updateReady } from '../lib/version';
 import { AddPlayerDialog, nextSpotTag, LinkDiscord, EditQueueDialog, NewQueueDialog, PingDialog, SeatDialog, TakeSpot, CoverDialog, TrainingPick, allLeaders } from '../ui/shared';
 
@@ -186,13 +186,13 @@ export function Overlay() {
   const toggleCollapse = (c: boolean) => update({ collapsed: c });
 
   const tv = m?.currentQueueId ? v : null; // not a queue we've left
-  const title = tv?.state.settings.room ? tv.state.settings.room.name : tv ? `${tv.state.settings.mapName} · Ch ${tv.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m !== null ? 'Maya’s House' : 'Maya’s House · sign in';
+  const title = tv?.state.settings.room ? tv.state.settings.room.name : tv ? `${tv.state.settings.mapName} · Ch ${tv.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m !== null ? 'party.quest' : 'party.quest · sign in';
   return (
     <div ref={panel} class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}`} style={{ '--alpha': String(settings.opacity) }}>
       <div class="ov__bar" data-tauri-drag-region>
         <Icon name="grip" small />
         {(!tv || tv.state.settings.room) && <MushroomHouse size={14} />}
-        <span class="ov__title" data-tauri-drag-region>{title}</span>
+        <span class="ov__title" data-tauri-drag-region>{tv ? title : m !== null ? <Wordmark /> : <><Wordmark />{' · sign in'}</>}</span>
         {leader && leader.state.leaderId === m?.userId && leader.state.status !== 'closed' && m?.currentQueueId && <CloseBtn room={!!leader.state.settings.room} />}
         <button class="ib" type="button" aria-label="Settings" title="Settings and guides" onClick={() => setDlg({ k: 'settings' })}><Icon name="more" small /></button>
         {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Open the overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
@@ -207,7 +207,7 @@ export function Overlay() {
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
       </div>
       {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
-        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag">Maya’s House</span>}</div>
+        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag"><Wordmark /></span>}</div>
         : null}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}
@@ -398,7 +398,7 @@ function UpdateBar() {
   const sharing = expShare.value !== 'off' && expShare.value !== 'denied' && expShare.value !== 'closed';
   return (
     <div class="upd" role="status">
-      <span class="grow">{sharing ? 'Maya’s House was updated. Reload when you’re ready (you’ll share EXP again).' : 'Maya’s House was updated.'}</span>
+      <span class="grow">{sharing ? 'party.quest was updated. Reload when you’re ready (you’ll share EXP again).' : 'party.quest was updated.'}</span>
       <button class="b b--mini" type="button" onClick={() => location.reload()}>Reload</button>
     </div>
   );
@@ -462,9 +462,11 @@ function OverlaySignIn() {
   const [api, setApi] = useState(loadSettings().apiBase);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [needServer, setNeedServer] = useState(false);
+  // Players start with just their IGN. A code or key (invite links, admins, tests) only with ?code in the address.
   const [useCode, setUseCode] = useState(false);
+  const codeOk = new URLSearchParams(location.search).has('code');
   const [ign, setIgn] = useState('');
-  const [guild, setGuild] = useState('');
+  const guild = '';
   const [qErr, setQErr] = useState<{ code: string; text: string; ign: string } | null>(null);
   useEffect(() => {
     void getProviders().then((p) => { setProv(p); setNeedServer(false); }).catch(() => setNeedServer(isTauri));
@@ -523,10 +525,9 @@ function OverlaySignIn() {
     const mine = qErr && qErr.ign === ign;
     return (
       <form class="signin" onSubmit={(e) => { e.preventDefault(); if (ok) void start(); }}>
-        <div class="ov__sec"><span>Join the training queue</span></div>
+        <div class="ov__sec"><span>Join party.quest</span></div>
         <p class="small muted">Just your IGN. Nothing to remember.</p>
         <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} grabsFocus />
-        <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus />
         {mine && qErr.code === 'ign_exists' ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void start(true)} />
           : mine && qErr.code === 'ign_discord' ? (
             <div class="claim-ign" role="alert">
@@ -536,9 +537,7 @@ function OverlaySignIn() {
           )
           : qErr && <p class="small" role="alert" style={{ color: '#f28b82' }}>{qErr.text}</p>}
         <button class="b b--acc" type="submit" disabled={busy || !ok}>Start</button>
-        {prov.discord && (isTauri ? <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('discord')}>Sign in with Discord</button>
-          : <button class="b b--out" type="button" onClick={() => discordPopup()}>Sign in with Discord</button>)}
-        <button class="linkish small" type="button" onClick={() => setUseCode(true)}>Have a code or key?</button>
+        {codeOk && <button class="linkish small" type="button" onClick={() => setUseCode(true)}>Have a code or key?</button>}
       </form>
     );
   }
@@ -653,7 +652,8 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
         );
       })}
       <div class="brow">
-        <button class="b b--out" type="button" onClick={() => setDlg({ k: 'new' })}>New queue</button>
+        {queuesOn.value ? <button class="b b--out" type="button" onClick={() => setDlg({ k: 'new' })}>New queue</button>
+          : <button class="b b--out b--soon" type="button" aria-disabled="true" title={QUEUES_SOON} onClick={() => toast(QUEUES_SOON)}>New queue <span class="soon">Soon</span></button>}
         <button class="b b--out b--roomout" type="button" onClick={() => setDlg({ k: 'new', room: true })}><MushroomHouse size={13} /> New room</button>
       </div>
       <p class="small ov__guide">New here? <a href="/guide" target="_blank" rel="noopener">Player guide</a> · <a href="/guide/leader" target="_blank" rel="noopener">Party leader guide</a></p>
@@ -1429,7 +1429,7 @@ async function popOut() {
     win.document.head.appendChild(copy);
   }
   win.document.body.classList.add('pip');
-  win.document.title = 'Maya’s House';
+  win.document.title = 'party.quest';
   win.document.body.append(app);
   hostWin.value = win;
   const placeholder = document.getElementById('popped');

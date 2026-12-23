@@ -5,7 +5,7 @@ import { freeSlots, LIMITS, slotHolder, sortedSlots, spotTypes, waitingLine } fr
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { MushroomHouse } from './brand';
-import { act, createQueue, errText, maps, me, shown, toast } from '../lib/store';
+import { QUEUES_SOON, act, createQueue, errText, maps, me, queuesOn, shown, toast } from '../lib/store';
 import { Button, Dialog, Select, TextField } from './kit';
 
 /** Channels 1–40, for the channel dropdowns. */
@@ -19,7 +19,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby, startRoom }
   const [autoNew, setAutoNew] = useState(true);
   const [named, setNamed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [kind, setKind] = useState<'queue' | 'room'>(startRoom ? 'room' : 'queue');
+  const [kind, setKind] = useState<'queue' | 'room'>(startRoom || !queuesOn.value ? 'room' : 'queue');
   const [roomName, setRoomName] = useState('');
   const [size, setSize] = useState<number | null>(6);
   const ch = Number(channel);
@@ -49,7 +49,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby, startRoom }
       </>}
     >
       <div class="kind-pick" role="radiogroup" aria-label="What to open">
-        <button type="button" role="radio" aria-checked={!isRoom} class={`kind-pick__o${!isRoom ? ' is-on' : ''}`} onClick={() => setKind('queue')}><b>Queue</b><span>Spots and a waiting line. Players are called in order.</span></button>
+        <button type="button" role="radio" aria-checked={!isRoom} aria-disabled={!queuesOn.value} title={queuesOn.value ? undefined : QUEUES_SOON} class={`kind-pick__o${!isRoom ? ' is-on' : ''}${queuesOn.value ? '' : ' is-soon'}`} onClick={() => queuesOn.value ? setKind('queue') : toast(QUEUES_SOON)}><b>Queue{!queuesOn.value && <span class="soon">Soon</span>}</b><span>Spots and a waiting line. Players are called in order.</span></button>
         <button type="button" role="radio" aria-checked={isRoom} class={`kind-pick__o kind-pick__o--room${isRoom ? ' is-on' : ''}`} onClick={() => setKind('room')}><b><MushroomHouse size={14} /> Room</b><span>No line. Anyone can walk in and train together.</span></button>
       </div>
       {isRoom && <TextField label="Room name" value={roomName} onInput={setRoomName} maxLength={LIMITS.roomNameMax} help={`Leave empty for “${defaultName}”`} grabsFocus={overlay} />}

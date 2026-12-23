@@ -1,4 +1,4 @@
-// Web app: GM2 light theme, 48 dp touch targets.
+// Web app: GM2 components, re-skinned dark in _site.scss.
 @use "@material/theme" with (
   $primary: #b84d00,
   $secondary: #1a73e8,
@@ -11,3 +11,5 @@
 @use "fonts";
 @use "components";
 @use "app";
+@use "site-fonts";
+@use "site";

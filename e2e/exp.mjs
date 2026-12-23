@@ -24,7 +24,7 @@ const png = fs.readFileSync(SHOT).toString('base64');
 
 async function ov(ctx, code, ign) {
   const o = await ctx.newPage(); o.on('dialog', (d) => d.accept());
-  await o.goto(BASE + '/overlay');
+  await o.goto(BASE + '/overlay?code');
   await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
   await o.getByLabel('Your code').fill(code);
   await o.getByRole('button', { name: 'Sign in', exact: true }).click();

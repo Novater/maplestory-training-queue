@@ -12,7 +12,7 @@ await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); });
 const P = await c.newPage();
 // A leader opens a queue on a computer first, so the phone has something to look at.
 const d = await (await b.newContext({ viewport: { width: 380, height: 800 } })).newPage();
-await d.goto(BASE + '/overlay');
+await d.goto(BASE + '/overlay?code');
 await d.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
 await d.getByLabel('Your code').fill(LC);
 await d.getByRole('button', { name: 'Sign in', exact: true }).click();

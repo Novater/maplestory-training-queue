@@ -10,7 +10,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const c = await b.newContext({ viewport: { width: 380, height: 800 }, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15' });
 await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); delete window.documentPictureInPicture; });
 const L = await c.newPage();
-await L.goto(BASE + '/overlay');
+await L.goto(BASE + '/overlay?code');
 await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
 await L.getByLabel('Your code').fill(LC);
 await L.getByRole('button', { name: 'Sign in', exact: true }).click();

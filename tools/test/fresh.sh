@@ -9,7 +9,9 @@ pkill -f 'wrangler.* dev' 2>/dev/null; pkill -f workerd 2>/dev/null
 # old one, which then dies under the test).
 for i in $(seq 30); do curl -s -o /dev/null --max-time 1 localhost:8787/api/maps || break; sleep 1; done; sleep 1
 rm -rf .wrangler/state && npx wrangler d1 migrations apply DB --local >/dev/null 2>&1
-(nohup npx wrangler dev --port 8787 --ip 127.0.0.1 "$@" > /tmp/devserver.log 2>&1 &)
+# Training queues are on hold in the app (coming soon); the tests still cover them. NO_QUEUES=1 tests the hold.
+QV=(--var QUEUES:1); [ "${NO_QUEUES:-}" = 1 ] && QV=()
+(nohup npx wrangler dev --port 8787 --ip 127.0.0.1 "${QV[@]}" "$@" > /tmp/devserver.log 2>&1 &)
 # Ready when both the API and the pages answer (the first page load also builds the asset index).
 for i in $(seq 90); do
   a=$(curl -s --max-time 3 -o /dev/null -w '%{http_code}' localhost:8787/api/maps); p=$(curl -s --max-time 3 -o /dev/null -w '%{http_code}' localhost:8787/overlay)

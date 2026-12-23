@@ -359,7 +359,7 @@ button { font-family: inherit; }
 @keyframes lvup-in { from { transform: translateY(-6px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes lvup-pop { 0%, 100% { transform: scale(1) rotate(0); } 40% { transform: scale(1.35) rotate(-12deg); } }
 
-// ---------- Maya's House brand and rooms on the website ----------
+// ---------- party.quest brand and rooms on the website ----------
 .brand { display: inline-flex; align-items: center; gap: 8px; }
 .brand__tag { font-size: 12px; font-weight: 400; opacity: 0.8; }
 @media (max-width: 640px) { .brand__tag { display: none; } }
@@ -375,3 +375,6 @@ button { font-family: inherit; }
 .wsbox input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: rgba(0, 0, 0, 0.87); }
 .upd--web { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #e4f0ff; color: #1f3f6b; border-bottom: 1px solid #8fb4e3; font-size: 14px; }
 .upd--web .b--mini { padding: 4px 12px; border-radius: 4px; border: 1px solid #5a86c2; background: #fff; color: #1f3f6b; cursor: pointer; }
+
+.wm__tld { color: #ffd400; }
+.card .wm__tld { color: #e0a800; }

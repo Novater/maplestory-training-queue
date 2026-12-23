@@ -24,7 +24,7 @@ const png = fs.readFileSync(SHOT).toString('base64');
 
 async function ov(ctx, code, ign) {
   const o = await ctx.newPage(); o.on('dialog', (d) => d.accept());
-  await o.goto(BASE + '/overlay');
+  await o.goto(BASE + '/overlay?code');
   await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
   await o.getByLabel('Your code').fill(code);
   await o.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -132,7 +132,7 @@ await H.evaluate(() => navigator.clipboard.writeText(''));
 await H.getByRole('button', { name: '⧉ Copy top 3' }).click();
 check(await until(async () => /Copied\. In game: Enter, Ctrl\+V, Enter/.test(await H.locator('body').innerText()), 4000), 'one click copies and tells you how to paste it in game');
 const line = await H.evaluate(() => navigator.clipboard.readText());
-check(/^\[Maya's House\] Bishop leech EXP\/hr: 1\. Alicat \d+k 2\. Bobcat \d+k$/.test(line), 'the line is ranked by EXP/hr, whatever the sort', line);
+check(/^\[party.quest\] Bishop leech EXP\/hr: 1\. Alicat \d+k 2\. Bobcat \d+k$/.test(line), 'the line is ranked by EXP/hr, whatever the sort', line);
 check(line.length <= 100, 'short enough for one chat line', String(line.length));
 await H.getByRole('button', { name: 'Choose what to copy' }).click();
 check(!(await H.getByRole('menuitem', { name: 'Just me' }).count()), '"Just me" isn’t offered when you aren’t sharing EXP');

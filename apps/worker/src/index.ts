@@ -232,6 +232,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     const profile = profileOf(me);
     if (!profile) return errorJson(400, 'no_profile');
     const b = await body<{ mapId?: string; channel?: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean; namedSpots?: boolean; room?: { name?: string; size?: number | null } }>(req);
+    if (!b?.room && env.QUEUES !== '1') return errorJson(403, 'queues_soon');
     const room = b?.room ? { name: clean(b.room.name ?? '', LIMITS.roomNameMax), size: b.room.size ?? null } : undefined;
     // Rooms don't need a map or channel (channel 0 = none); queues always do.
     const channel = room && !b?.channel ? 0 : Math.floor(Number(b?.channel));
@@ -359,7 +360,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       if (!botReady(env)) return errorJson(400, 'bot_not_ready');
       const st = await botSettings(env);
       if (!st.channelId) return errorJson(400, 'no_channel');
-      const id = await post(env, st.channelId, { content: 'Maya’s House bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
+      const id = await post(env, st.channelId, { content: 'party.quest bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
       return id ? json({ ok: true }) : errorJson(502, 'discord_error');
     }
     // ----- problem reports -----

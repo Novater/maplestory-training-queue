@@ -396,7 +396,7 @@ body.phone .r__k { width: 82px; }
 
 button.xm__more { border: 0; background: none; padding: 0; font: inherit; font-size: 10.5px; color: $link; text-decoration: underline; cursor: pointer; }
 
-// ---------- Rooms (purple) and the Maya's House mark ----------
+// ---------- Rooms (purple) and the party.quest mark ----------
 $room: #8a5cc8;
 $room-lo: #6b42a6;
 .mh { flex: none; vertical-align: -2px; }
@@ -637,3 +637,8 @@ $room-lo: #6b42a6;
 .mt-cp__menu button { padding: 4px 8px; border: 0; background: none; text-align: left; font: 600 10.5px Inter, sans-serif; color: #2b3a52; cursor: pointer; }
 .mt-cp__menu button:hover, .mt-cp__menu button.on { background: #eef3d9; }
 .mg__fill--old { background: rgba(216, 201, 138, 0.55); border-right: 0; }
+
+.ov__title .wm { text-transform: none; letter-spacing: 0.01em; }
+.ov__title .wm__tld { color: #b88a00; }
+.ov__foot-tag { text-transform: none; letter-spacing: 0.01em; font-size: 12.5px; }
+.ov__foot-tag .wm__tld { color: #ffd400; }

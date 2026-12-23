@@ -10,7 +10,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const c = await b.newContext({ viewport: { width: 1100, height: 900 } });
 await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
 const L = await c.newPage();
-await L.goto(BASE + '/overlay');
+await L.goto(BASE + '/overlay?code');
 await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
 await L.getByLabel('Your code').fill(LC);
 await L.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -25,11 +25,11 @@ await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 await L.goto(BASE + '/queues');
 await L.getByRole('button', { name: 'Skip' }).click({ timeout: 4000 }).catch(() => {}); // the first-visit walkthrough
-await L.getByText('Start something').waitFor();
+await L.getByRole('heading', { name: 'Find a party' }).waitFor();
 await L.waitForTimeout(1000);
-const card = L.locator('.card', { hasText: 'Start something' });
-check(/You’re in .*Ch 7 \(you lead it\)\. Close or leave it to open a new one\./.test(await card.innerText()), 'instead of a greyed-out New queue, it says which queue you’re in', await card.innerText());
-await card.getByRole('button', { name: 'Open it' }).click();
+const card = L.locator('.your-queue');
+check(/Your queue: .* · Ch 7/.test(await card.innerText()) && await L.locator('.ph').getByRole('button', { name: /New room/ }).isDisabled(), 'it says which queue you’re in, and New room waits until you leave it', await card.innerText());
+await card.getByRole('link', { name: 'Open' }).click();
 await L.waitForTimeout(800);
 check(/\/q\//.test(L.url()), 'and Open it takes you to that queue', L.url());
 await b.close();

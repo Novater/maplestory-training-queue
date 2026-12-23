@@ -30,9 +30,9 @@ async function player(name, invite, ign, job, level, guild, viewport = { width: 
   await page.getByRole('button', { name: 'Save and continue' }).click();
   await page.getByText('Getting started').waitFor();
   await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('heading', { name: 'Play from the overlay' }).waitFor(); // home is the overlay launcher
-  await page.getByRole('link', { name: 'Browse queues in the browser' }).click();
-  await page.getByRole('heading', { name: 'Open now' }).waitFor();
+  await page.getByRole('heading', { name: 'Your overlay is ready.' }).waitFor(); // home is the overlay launcher
+  await page.locator('.nav').getByRole('link', { name: 'Find a party' }).click();
+  await page.getByRole('heading', { name: 'Find a party' }).waitFor();
   return { ctx, page };
 }
 

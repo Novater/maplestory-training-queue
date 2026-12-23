@@ -89,7 +89,7 @@ export function chatLine(rows: RoomRow[], who: 'top3' | 'all' | 'me', place: str
     return `${me.ign}: ${r.rate === null ? '' : `${fmtExp(r.rate)}/hr · `}${r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : `Lv ${r.lv} ${pctText(r.pct)}`}${r.ses ? ` · +${fmtExp(r.ses.g)} this session` : ''}`;
   }
   const list = rows.filter((r) => r.r && r.r.rate !== null).sort((a, b) => (b.r!.rate ?? 0) - (a.r!.rate ?? 0)).slice(0, who === 'top3' ? 3 : 99);
-  let line = `[Maya's House] ${place} EXP/hr:`;
+  let line = `[party.quest] ${place} EXP/hr:`;
   list.forEach((r, i) => {
     const bit = ` ${i + 1}. ${r.ign} ${fmtExp(r.r!.rate!)}`;
     if ((line + bit).length <= 100 || i === 0) line += bit;

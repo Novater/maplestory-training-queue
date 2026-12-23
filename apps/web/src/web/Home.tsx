@@ -1,10 +1,12 @@
-// The web home page: a launcher for the overlay, which is where players should play from.
-// The full queue list lives at /queues, behind a small link at the bottom.
+// The web home page: a launcher for the overlay, which is where players play from.
+// A short list of open rooms sits underneath; the full list lives at /queues.
 import { useEffect } from 'preact/hooks';
 import { openOverlayWindow, overlayOpen, overlaySupported } from '../lib/overlayWindow';
-import { lobby, me, useLobbyFeed } from '../lib/store';
-import { Button, Icon } from '../ui/kit';
-import { GuideLinks } from './GuidePage';
+import { lobby, me, roomCount, useLobbyFeed } from '../lib/store';
+import { Button } from '../ui/kit';
+import { MushroomHouse } from '../ui/brand';
+import { HeroArt } from './Account';
+import { go } from './router';
 
 export function Home() {
   useEffect(() => useLobbyFeed(), []);
@@ -12,35 +14,36 @@ export function Home() {
   const open = overlayOpen.value;
   const supported = overlaySupported();
   const mine = m.currentQueueId ? lobby.value.get(m.currentQueueId) : undefined;
-  const openCount = [...lobby.value.values()].filter((x) => x.status === 'open').length;
+  const rooms = [...lobby.value.values()].filter((x) => x.status === 'open').sort((a, b) => (b.room ? 1 : 0) - (a.room ? 1 : 0)).slice(0, 4);
   return (
-    <div class="page page--narrow home">
-      <div class="home__card">
-        <div class="home__icon"><Icon name="expand" /></div>
-        {open ? (
-          <>
-            <h1 class="home__title">The overlay is open</h1>
-            <p class="home__lead">Join a queue, see your place and get called from the small window on top of the game. You can minimize this tab.</p>
-            <Button kind="outlined" onClick={() => void openOverlayWindow()}>Show the overlay</Button>
-          </>
-        ) : (
-          <>
-            <h1 class="home__title">Play from the overlay</h1>
-            <p class="home__lead">A small window that stays on top of the game. Join queues, see your place in line, get called and run your party without alt-tabbing.</p>
-            <Button you icon="expand" class="home__cta" onClick={() => void openOverlayWindow()}>Open overlay</Button>
-            {!supported && <p class="small home__note">For it to stay on top of the game, open this site in <b>Chrome or Edge</b> on your gaming PC.</p>}
-            <p class="small home__note">Play the game in windowed or borderless mode.</p>
-          </>
-        )}
-        <div class="home__status small">
-          {mine ? <>{mine.room ? 'You’re in a room' : 'You’re in a queue'}: <b>{mine.room ? mine.room.name : `${mine.mapName} · Ch ${mine.channel}`}</b></> : m.currentQueueId ? 'You’re in a queue.' : `${openCount} open ${openCount === 1 ? 'queue' : 'queues'} right now`}
+    <main class="hero hero--home">
+      <div class="hero__text">
+        <span class="hero__hi">{`Welcome back, ${m.profile!.ign}`}</span>
+        <h1 class="hero__h1 hero__h1--md">{open ? 'Your overlay is open.' : 'Your overlay is ready.'}</h1>
+        <p class="hero__lead">{open
+          ? 'Put it over the game and share your EXP. Everything happens in there; you can close this tab.'
+          : 'Open it, put it over the game, and share your EXP. Everything happens in there; you can close this tab.'}</p>
+        <div class="hero__cta">
+          <Button icon="expand" class="btn-big" onClick={() => void openOverlayWindow()}>{open ? 'Show the overlay' : 'Open the overlay'}</Button>
+          <span class="hero__fine">{supported ? 'Play the game in windowed or borderless mode.' : 'Use Chrome or Edge so it stays on top of the game.'}</span>
         </div>
+        {mine && <p class="hero__note">{mine.room ? 'You’re in the room ' : 'You’re in '}<a href={`/q/${mine.id}`}>{mine.room ? `“${mine.room.name}”` : `${mine.mapName} · Ch ${mine.channel}`}</a></p>}
+        <section class="list home__list" aria-label="Open rooms">
+          <div class="list__head"><b>Open now</b><span class="grow" /><a href="/queues">See all →</a></div>
+          {rooms.length === 0 && <div class="list__empty">Nothing open right now. Start a room from the overlay.</div>}
+          {rooms.map((x) => (
+            <a class="prow" key={x.id} href={`/q/${x.id}`} onClick={(e) => { e.preventDefault(); go(`/q/${x.id}`); }}>
+              {x.room ? <MushroomHouse size={20} /> : <span class="prow__ch">{`Ch ${x.channel}`}</span>}
+              <b class="prow__name">{x.room ? x.room.name : x.mapName}</b>
+              <span class="prow__host">{`★ ${x.leaderIgn}`}</span>
+              <span class="grow" />
+              <span class="prow__n">{x.room ? roomCount(x) : `${x.party}/${x.slots} spots`}</span>
+              <span class="prow__go">Open →</span>
+            </a>
+          ))}
+        </section>
       </div>
-      <GuideLinks />
-      <p class="small muted home__alt">
-        Can’t use the overlay? <a href="/queues">Browse queues in the browser</a>
-        {m.currentQueueId && <> · <a href={`/q/${m.currentQueueId}`}>open your queue here</a></>}
-      </p>
-    </div>
+      <HeroArt small />
+    </main>
   );
 }

@@ -1,4 +1,4 @@
-// Maya's House: the mushroom-house logo (used for the app and for rooms).
+// party.quest: the mushroom-house logo (used for the app and for rooms).
 
 import { useMemo } from 'preact/hooks';
 
@@ -35,5 +35,8 @@ export function MushroomHouse({ size = 16, title }: { size?: number; title?: str
 /** Where a room is, if its host set a map or channel (rooms don't need either). */
 export const roomWhere = (s: { mapName: string; channel: number }) => [s.channel ? `Ch ${s.channel}` : '', s.mapName].filter(Boolean).join(' · ');
 
-export const APP_NAME = 'Maya’s House';
+export const APP_NAME = 'party.quest';
+
+/** The name with EXP picked out in gold. */
+export const Wordmark = () => <span class="wm">party<span class="wm__tld">.quest</span></span>;
 export const APP_TAGLINE = 'Hang out, train together.';

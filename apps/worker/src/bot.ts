@@ -321,7 +321,7 @@ async function ensureCommands(env: Env) {
 export function pinMessage(env: Env) {
   return {
     content: [
-      '## 🍄 Maya’s House',
+      '## 🍄 party.quest',
       '**How to queue**',
       '1. Tap **Join** on a queue’s board below (or **Open the overlay** here to keep it on top of the game). The first time, it asks your IGN.',
       '2. When it’s your turn, I DM you. Tap **On my way** and go to the channel.',

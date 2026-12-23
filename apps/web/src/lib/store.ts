@@ -31,6 +31,9 @@ import { Live } from './socket';
 /** undefined while loading, null when signed out. */
 export const me = signal<MeInfo | null | undefined>(undefined);
 export const maps = signal<MapPreset[]>([]);
+/** Training queues are on hold (coming soon): only rooms can be opened, unless the server turns them on. */
+export const queuesOn = computed(() => !!me.value?.providers.queues);
+export const QUEUES_SOON = 'Training queues are coming soon. Start a room to train together.';
 
 /**
  * The website and its overlay window share one sign-in (the same cookie). When either one

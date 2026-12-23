@@ -33,7 +33,7 @@ const c = await b.newContext({ viewport: { width: 380, height: 760 } });
 await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
 const L = await c.newPage();
 L.on('dialog', (d) => d.accept());
-await L.goto(BASE + '/overlay');
+await L.goto(BASE + '/overlay?code');
 await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
   await L.getByLabel('Your code').fill(LEAD);
 await L.getByRole('button', { name: 'Sign in', exact: true }).click();

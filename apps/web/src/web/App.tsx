@@ -8,7 +8,7 @@ import { Lobby } from './Lobby';
 import { Home } from './Home';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
-import { MushroomHouse } from '../ui/brand';
+import { MushroomHouse, Wordmark } from '../ui/brand';
 import { updateReady } from '../lib/version';
 import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
 import { Guide, guideOpen, initGuide } from './Guide';
@@ -50,31 +50,36 @@ export function App() {
   return <>{page}<Alerts /><Snack /></>;
 }
 
-function TopBar() {
-  const m = me.value!;
+/** The site's top bar: the name on the left, a few quiet links on the right. Signed out, just Guide and language. */
+export function SiteNav({ home }: { home?: boolean } = {}) {
+  const m = me.value;
   const [choose, setChoose] = useState(false);
   return (
     <>
-    <header class="appbar">
-      <a href="/" class="appbar__title brand" style={{ color: '#fff', textDecoration: 'none', paddingLeft: '8px' }}><MushroomHouse size={22} /><span>Maya’s House</span><span class="brand__tag">Hang out, train together.</span></a>
+    <header class="nav">
+      <a href="/" class="nav__brand" aria-label="party.quest home"><MushroomHouse size={26} /><Wordmark /></a>
       <span class="grow" />
-      {m.admin && <Button kind="text" class="on-bar" href="/admin">Admin</Button>}
-      <Button kind="text" class="on-bar" href="/guide">Guide</Button>
-      {accounts.value.length > 1 && <Button kind="text" class="on-bar" onClick={switchCharacter}>Switch character</Button>}
-      <LangToggle class="on-bar" />
-      <OverlayButton onChoose={() => setChoose(true)} />
-      {m.profile && (
-        <a class="appbar__me" href="/profile" title="Your profile">
-          <span class="avatar">{m.profile.ign[0]}</span>
-          <span>{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>
-        </a>
-      )}
+      <nav class="nav__links">
+        {m?.profile && <a href="/queues" class={path.value === '/queues' ? 'on' : ''}>Find a party</a>}
+        {m?.admin && <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>Admin</a>}
+        <a href="/guide">Guide</a>
+        {accounts.value.length > 1 && <button type="button" class="nav__btn" onClick={switchCharacter}>Switch character</button>}
+        <LangToggle class="nav__btn" />
+        {m?.profile && (!home || isPhone()) && <OverlayButton onChoose={() => setChoose(true)} />}
+        {m?.profile && (
+          <a class="nav__me" href="/profile" title="Your profile">
+            <span class="avatar">{m.profile.ign[0]}</span>
+            <span>{m.profile.ign}</span>
+          </a>
+        )}
+      </nav>
     </header>
-    {updateReady.value && <div class="upd upd--web" role="status"><span class="grow">Maya’s House was updated.</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload</button></div>}
+    {updateReady.value && <div class="upd upd--web" role="status"><span class="grow">party.quest was updated.</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload</button></div>}
     {choose && <OverlayChoice onClose={() => setChoose(false)} />}
     </>
   );
 }
+const TopBar = () => <SiteNav home={path.value === '/' && !guideOpen.value} />;
 
 function Snack() {
   const s = snack.value;
@@ -127,9 +132,9 @@ function AlertCard({ a }: { a: Alert }) {
 export function OverlayButton({ onChoose }: { onChoose?: () => void }) {
   const m = me.value;
   const open = overlayOpen.value;
-  if (isPhone()) return <Button you icon="expand" class="appbar__overlay" onClick={() => setFullSite(false)} title="The overlay’s view, made for a phone screen">Overlay view</Button>;
+  if (isPhone()) return <Button kind="outlined" icon="expand" class="nav__overlay" onClick={() => setFullSite(false)} title="The overlay’s view, made for a phone screen">Overlay view</Button>;
   return (
-    <Button you icon="expand" class="appbar__overlay" onClick={() => (m?.overlayDownloadUrl && onChoose ? onChoose() : void openOverlayWindow())}
+    <Button kind="outlined" icon="expand" class="nav__overlay" onClick={() => (m?.overlayDownloadUrl && onChoose ? onChoose() : void openOverlayWindow())}
       title="Join queues, see your place and get called in a small window on top of the game">{open ? 'Overlay open' : 'Open overlay'}</Button>
   );
 }
@@ -174,13 +179,14 @@ function OpenOverlayLanding() {
     setTimeout(() => void tick(), 2500);
   };
   return (
-    <div class="signin">
-      <div class="card card__pad stack" style={{ textAlign: 'center' }}>
+    <div class="site">
+      <SiteNav />
+      <div class="center-card">
         <MushroomHouse size={56} />
-        <h1 class="card__title">Maya’s House</h1>
-        <p class="brand-slogan">Hang out, train together.</p>
+        <h1 class="hero__h1 hero__h1--sm"><Wordmark /></h1>
+        <p class="brand-slogan">Hang out, <em>train together.</em></p>
         <p class="muted">{opened ? 'The overlay is open. Enter your IGN there if it asks, then keep it on top of the game.' : 'Opens a small window that stays on top of the game.'}</p>
-        <Button you icon="expand" onClick={() => void open()}>{opened ? 'Open it again' : 'Open the overlay'}</Button>
+        <Button icon="expand" class="btn-big" onClick={() => void open()}>{opened ? 'Open it again' : 'Open the overlay'}</Button>
         <button class="linkish small" type="button" onClick={leaveLanding}>Use the website instead</button>
       </div>
     </div>

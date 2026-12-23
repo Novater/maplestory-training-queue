@@ -14,7 +14,7 @@ await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorag
 const opener = await c.newPage();
 await opener.goto(BASE + '/');
 // The overlay in a pop-up window (which, like the always-on-top window, can be resized by the page).
-let [L] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html', 'ov', 'popup,width=700,height=700'))]);
+let [L] = await Promise.all([c.waitForEvent('page'), opener.evaluate(() => window.open('/overlay.html?code', 'ov', 'popup,width=700,height=700'))]);
 await L.waitForLoadState();
 await L.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
 await L.getByLabel('Your code').fill(LC);

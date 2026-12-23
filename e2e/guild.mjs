@@ -10,7 +10,7 @@ async function ov(code, ign, guild) {
   const c = await b.newContext({ viewport: { width: 380, height: 820 } });
   await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
   const o = await c.newPage(); o.on('dialog', (d) => d.accept());
-  await o.goto(BASE + '/overlay');
+  await o.goto(BASE + '/overlay?code');
   await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
   await o.getByLabel('Your code').fill(code);
   await o.getByRole('button', { name: 'Sign in', exact: true }).click();

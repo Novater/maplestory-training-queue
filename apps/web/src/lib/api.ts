@@ -11,7 +11,7 @@ export interface MeInfo {
   currentQueueId: string | null;
   subscriptions: string[];
   linked: string[];
-  providers: { code?: boolean; quick?: boolean; google: boolean; discord: boolean; dev: boolean };
+  providers: { code?: boolean; quick?: boolean; google: boolean; discord: boolean; dev: boolean; queues?: boolean };
   overlayDownloadUrl: string | null;
 }
 
@@ -76,6 +76,7 @@ export function signInUrl(provider: 'google' | 'discord', invite: string, ret?: 
 }
 
 export const ERRORS: Record<string, string> = {
+  queues_soon: 'Training queues are coming soon. Start a room to train together.',
   bot_not_ready: 'The Discord bot isn’t set up yet: add its secrets in Cloudflare first.',
   no_channel: 'Save a channel ID first.',
   discord_error: 'Discord didn’t accept that. Check the bot token, that the bot is in your server, and that it can post in the channel.',
