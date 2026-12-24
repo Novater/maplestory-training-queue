@@ -299,6 +299,12 @@ let foundShown = false;
 
 /** Your own EXP: the share button, the one-time explanation, and your session. */
 export function MyExp({ eid }: { eid: string }) {
+  // A phone can't read the game: it shows the card your computer is tracking (solo or in a room).
+  if (!canShareScreen()) return <ExpMirror eid={eid} />;
+  return <MyExpHere eid={eid} />;
+}
+
+function MyExpHere({ eid }: { eid: string }) {
   const r = rowOf(eid) as ExpView;
   const solo = eid === 'solo';
   const st = expShare.value;
@@ -514,8 +520,8 @@ function paceOf(r: ExpView) {
  * On a phone: your EXP card as your computer tracks it, live and view only (a phone can't read the
  * game). Your inbox sends the session to every device you're signed in on.
  */
-export function ExpMirror() {
-  const r = soloExp.value;
+export function ExpMirror({ eid = 'solo' }: { eid?: string }) {
+  const r = rowOf(eid);
   if (!r) return null;
   const away = r.st === 'lost' || (r.st === 'paused' && !r.held);
   return (

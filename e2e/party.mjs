@@ -157,6 +157,21 @@ const t0 = Date.now();
 check(await until(async () => (await A.locator('.lr').count()) >= 3 || /Alicat/.test(await A.locator('.ov').innerText()), 15000), 'all three are in the room', await A.locator('.ov').innerText().catch(() => ''));
 check(await until(async () => /Perilous Descent III\s*3 here/.test(await A.locator('.mt-map').first().innerText()), 15000), 'the room groups people under the map they’re on', await A.locator('.mt').innerText().catch(() => ''));
 check(!(await A.getByText('YOU’RE HERE').count()), 'with no “you’re here” tag');
+// Kirra's phone, while her computer tracks in the room: the same card, view only.
+{
+  const pc = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await pc.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+  const P = await pc.newPage();
+  await P.goto(BASE + '/overlay?code');
+  await P.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
+  await P.getByLabel('Your code').fill(AC);
+  await P.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const sv = P.getByRole('button', { name: 'I’ve saved it' }); if (await sv.isVisible({ timeout: 2500 }).catch(() => false)) await sv.click();
+  const mir = P.locator('.xp-mine--mirror');
+  check(await until(async () => /Lv 72/.test(await mir.innerText()) && /Tracking on your computer/.test(await mir.innerText()), 20000), 'in a room too, your phone shows your EXP card live from your computer', await P.locator('.ov').innerText().catch(() => ''));
+  await P.screenshot({ path: '/tmp/shots/phone-mirror-room.png' });
+  await pc.close();
+}
 
 // No party bars for Alicat: after a little while, the overlay asks to turn on Display HP. Not for the others.
 const hint = (P) => P.locator('.xm__party');

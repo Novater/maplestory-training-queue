@@ -599,7 +599,7 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
     <>
       <LeftRoomCard />
       {canShareScreen() && <><div class="ov__sec"><span>Your EXP</span></div><MyExp eid="solo" /></>}
-      {!canShareScreen() && soloExp.value && <><div class="ov__sec"><span>Your EXP</span></div><ExpMirror /></>}
+      {!canShareScreen() && soloExp.value && <><div class="ov__sec"><span>Your EXP</span></div><ExpMirror eid="solo" /></>}
       <div class="ov__sec"><span>Find a party</span><span class="ov__sec-r">{open.length} open<button class={`sec-ib${searching ? ' is-on' : ''}`} type="button" aria-label={searching ? 'Close search' : 'Search'} aria-expanded={searching} title="Search map, channel, room or leader" onClick={() => (searching ? closeSearch() : setSearching(true))}><Icon name={searching ? 'close' : 'search'} small /></button></span></div>
       {searching ? (
         <div class="sbox">
