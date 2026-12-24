@@ -828,3 +828,19 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .xm__mirror { display: flex; align-items: center; gap: 6px; margin-top: 6px; font: 12px Inter, sans-serif; color: $ink2; }
 .xm__mirror i { width: 7px; height: 7px; border-radius: 50%; background: #3fae4a; flex: none; }
 .xm__mirror--away i { background: #9aa3ae; }
+
+// ---------- your EXP on your phone: the tip and the QR panel ----------
+.phtip { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 6px 10px; border: 1px dashed #c9d2de; border-radius: 3px; font: 12px Inter, sans-serif; color: $ink2; }
+.phtip svg { color: #c9a600; flex: none; }
+.phtip__x { flex: none; }
+.phc { display: flex; gap: 12px; align-items: center; margin: 6px 0 2px; padding: 12px; border: 1px solid #c9d2de; border-radius: 3px; background: $cell; font: 12px Inter, sans-serif; color: $ink2; }
+.phc__qr { position: relative; width: 110px; height: 110px; flex: none; background: #fff; border-radius: 2px; overflow: hidden; }
+.phc__qr img { display: block; width: 110px; height: 110px; image-rendering: pixelated; }
+.phc__blur { position: absolute; inset: 0; background: repeating-conic-gradient(#222 0% 25%, #fff 0% 50%) 0 0 / 14px 14px; filter: blur(5px); opacity: 0.6; }
+.phc__show { position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-50%); padding: 10px 0; border: 0; border-radius: 2px; background: #ffd400; color: #14181f; font: 700 12px Inter, sans-serif; cursor: pointer; }
+.phc__txt { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.phc__top { display: flex; align-items: center; gap: 8px; }
+.phc__top b { font-size: 13px; color: $ink; }
+.phc__x { margin-left: auto; }
+.phc__mut { color: #8a8f98; }
+.phc__mut b { color: $ink; }

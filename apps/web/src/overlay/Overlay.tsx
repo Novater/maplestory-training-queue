@@ -17,7 +17,7 @@ import {
   leftRoom, roomCount, roomFull, setLeftRoom, QUEUES_SOON, queuesOn, soloExp, loadLastSession } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { canShareScreen, expShare, myExpRowId } from '../lib/expShare';
-import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, LastSessionCard, LvBadge, MyExp, ExpMirror, PartyRate, useLevelUps } from '../ui/exp';
+import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, LastSessionCard, LvBadge, MyExp, ExpMirror, PartyRate, PhoneCodeLazy, useLevelUps } from '../ui/exp';
 import { RoomHost, RoomMember, broughtNote } from './Room';
 import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
 import { playerLink } from '../lib/copy';
@@ -1312,6 +1312,12 @@ function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; set
   }
 }
 
+/** Settings: "Your EXP on your phone" (the QR code), opened on demand. */
+function SetPhone() {
+  const [open, setOpen] = useState(false);
+  return open ? <PhoneCodeLazy onClose={() => setOpen(false)} /> : <button class="b b--out set-mine" type="button" onClick={() => setOpen(true)}>Your EXP on your phone</button>;
+}
+
 function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<typeof loadSettings>; update: (p: Partial<ReturnType<typeof loadSettings>>) => void; onClose: () => void }) {
   const [api, setApi] = useState(settings.apiBase);
   return (
@@ -1339,6 +1345,7 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
             </span>
           </div>
           {me.value?.profile && <a class="b b--out set-mine" href={playerLink(me.value.profile.ign)} target="_blank" rel="noopener">My sessions and parses ↗</a>}
+          {me.value?.profile && !phone && <SetPhone />}
           <label class="row" data-notranslate style={{ gap: '8px' }}><span class="small">Language / Ngôn ngữ</span>
             <select class="select" style={{ width: 'auto', height: '24px' }} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value as 'en' | 'vi')}>
               <option value="en">English</option><option value="vi">Tiếng Việt</option>

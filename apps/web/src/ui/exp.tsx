@@ -398,6 +398,7 @@ function MyExpHere({ eid }: { eid: string }) {
         <span class="xm__foot"><button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide details ▴' : 'Session details ▾'}</button></span>
       </div>
       {open && <Session r={r} />}
+      {r.st === 'live' && <PhoneTip />}
     </>
   );
 }
@@ -516,6 +517,31 @@ function paceOf(r: ExpView) {
 }
 
 /** The big number: EXP/hr over the last minute, coloured against your average, with a pace bar. */
+/** The phone panel (QR code), loaded only when it's opened. */
+export function PhoneCodeLazy({ onClose }: { onClose?: () => void }) {
+  const [C, setC] = useState<null | ((p: { onClose?: () => void }) => preact.JSX.Element)>(null);
+  useEffect(() => { void import('./phoneCode').then((m) => setC(() => m.PhoneCode)); }, []);
+  return C ? <C onClose={onClose} /> : null;
+}
+
+const PHONE_TIP = 'tq.phoneTip';
+/** "See this on your phone too": once you're tracking, until you close it (Settings has it after that). */
+function PhoneTip() {
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem(PHONE_TIP) === 'off'; } catch { return false; } });
+  const [open, setOpen] = useState(false);
+  if (gone && !open) return null;
+  if (open) return <PhoneCodeLazy onClose={() => setOpen(false)} />;
+  const close = () => { setGone(true); try { localStorage.setItem(PHONE_TIP, 'off'); } catch { /* private mode */ } };
+  return (
+    <div class="phtip">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M11 18h2" /></svg>
+      <span class="grow">See this on your phone too</span>
+      <button class="linkish" type="button" onClick={() => setOpen(true)}>Show me</button>
+      <button class="ib phtip__x" type="button" aria-label="Don’t show this again" title="Don’t show this again (it’s in Settings)" onClick={close}>×</button>
+    </div>
+  );
+}
+
 /**
  * On a phone: your EXP card as your computer tracks it, live and view only (a phone can't read the
  * game). Your inbox sends the session to every device you're signed in on.

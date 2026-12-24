@@ -124,17 +124,30 @@ check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.
 {
   const pc = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await pc.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+  // The overlay tells you: a tip under your card, then a QR code that signs your phone in.
+  check(await until(async () => await A.locator('.phtip').isVisible(), 10000), 'the overlay tells you about the phone view (a tip under your card)', await A.locator('.xp-mine').innerText().catch(() => ''));
+  await A.locator('.phtip').getByRole('button', { name: 'Show me' }).click();
+  check(await until(async () => await A.locator('.phc__show').isVisible(), 8000) && !(await A.locator('.phc__qr img').count()), 'the code stays hidden until you ask for it (the panel loads when opened)', await A.locator('.xp-mine').innerText().catch(() => ''));
+  const [linkRes] = await Promise.all([A.waitForResponse((r) => r.url().endsWith('/api/phone-link')), A.locator('.phc__show').click()]);
+  const link = (await linkRes.json()).url;
+  check(await A.locator('.phc__qr img').isVisible() && /Works once, for [12]:\d\d/.test(await A.locator('.phc').innerText()), 'Show code: a QR code that works once, for 2 minutes', await A.locator('.phc').innerText().catch(() => ''));
   const P = await pc.newPage();
-  await P.goto(BASE + '/overlay?code');
-  await P.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
-  await P.getByLabel('Your code').fill(AC);
-  await P.getByRole('button', { name: 'Sign in', exact: true }).click();
-  const sv = P.getByRole('button', { name: 'I’ve saved it' }); if (await sv.isVisible({ timeout: 2500 }).catch(() => false)) await sv.click();
+  await P.goto(link);
+  check(/\/overlay/.test(P.url()), 'scanning it opens the overlay view on the phone', P.url());
   const mir = P.locator('.xp-mine--mirror');
   check(await until(async () => /Lv 72/.test(await mir.innerText()) && /Tracking on your computer/.test(await mir.innerText()), 20000), 'on a phone signed in as you, your EXP card shows live from your computer', await P.locator('.ov').innerText().catch(() => ''));
   check(/Perilous Descent III/.test(await mir.innerText()) && !(await mir.locator('button').count()) && !(await P.getByRole('button', { name: /Track my EXP/ }).count()), 'view only: your map, no buttons, no Track my EXP', await mir.innerText().catch(() => ''));
   await P.screenshot({ path: '/tmp/shots/phone-mirror.png' });
   await pc.close();
+  // The code works once.
+  const pc2 = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const P2 = await pc2.newPage();
+  await P2.goto(link);
+  check(/link=expired/.test(P2.url()), 'and only once', P2.url());
+  await pc2.close();
+  await A.locator('.phc').getByRole('button', { name: 'Close' }).click();
+  await A.locator('.phtip').getByRole('button', { name: /Don’t show/ }).click();
+  check(!(await A.locator('.phtip').count()), 'closing the tip hides it for good (it’s in Settings)');
 }
 check(reqs.some((u) => /\/ocr\/eng\.traineddata/.test(u)) && !reqs.some((u) => /jsdelivr|unpkg|tessdata/.test(u)), 'the text reader and its data come from our own site', reqs.filter((u) => /ocr|tess/.test(u)).join(' '));
 

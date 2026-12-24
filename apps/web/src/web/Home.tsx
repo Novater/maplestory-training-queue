@@ -57,9 +57,29 @@ export function Home() {
           <span class="hero__fine">{supported ? 'Play the game in windowed or borderless mode.' : 'Use Chrome or Edge so it stays on top of the game.'}</span>
         </div>
         {mine && <p class="hero__note">{mine.room ? 'You’re in the room ' : 'You’re in '}<a href={`/q/${mine.id}`}>{mine.room ? `“${mine.room.name}”` : `${mine.mapName} · Ch ${mine.channel}`}</a></p>}
+        <PhoneSteps />
         {roomList}
       </div>
       <HeroArt small />
     </main>
+  );
+}
+
+/** How to see your EXP on your phone, in three real screenshots (the code itself is in the overlay). */
+function PhoneSteps() {
+  const step = (n: number, src: string, t: string) => (
+    <figure class="phs__step"><span class="phs__pic"><img src={src} alt="" loading="lazy" /></span><figcaption><b>{n}</b>{` ${t}`}</figcaption></figure>
+  );
+  return (
+    <section class="phs" aria-label="Your EXP on your phone">
+      <b class="phs__h">Your EXP on your phone, live</b>
+      <div class="phs__row">
+        {step(1, '/img/phone-step1.png', 'Track in the overlay')}
+        <span class="phs__arr" aria-hidden="true">→</span>
+        {step(2, '/img/phone-step2.png', 'Tap “See this on your phone” and scan the code')}
+        <span class="phs__arr" aria-hidden="true">→</span>
+        {step(3, '/img/phone-step3.png', 'Your card, live on your phone')}
+      </div>
+    </section>
   );
 }

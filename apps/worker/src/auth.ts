@@ -366,10 +366,21 @@ export async function magicLink(env: Env, u: { id: string }, openOverlay = false
   return `${env.APP_URL}/auth/magic?t=${encodeURIComponent(t)}`;
 }
 
+/** How long a phone code (QR) works: a code on screen signs in whoever scans it, so it's short. */
+export const PHONE_LINK_MS = 2 * 60_000;
+
+/** The overlay's phone code: signs this player in on a phone once, within 2 minutes, at the overlay view. */
+export async function phoneLink(env: Env, u: { id: string }): Promise<{ url: string; exp: number }> {
+  const row = await env.DB.prepare('SELECT session_gen FROM users WHERE id = ?').bind(u.id).first<{ session_gen: number }>();
+  const exp = Date.now() + PHONE_LINK_MS;
+  const t = await sign(env, { k: 'magic', uid: u.id, gen: row?.session_gen ?? 0, n: randomId(12), exp, ph: 1 });
+  return { url: `${env.APP_URL}/auth/magic?t=${encodeURIComponent(t)}`, exp };
+}
+
 /** GET /auth/magic?t=…: sign in and go to the home page (with the Open overlay button). */
 export async function useMagicLink(env: Env, req: Request): Promise<Response> {
   const t = new URL(req.url).searchParams.get('t') ?? '';
-  const p = await verify<{ k: string; exp: number; uid: string; gen: number; n: string; ov?: number }>(env, t, 'magic');
+  const p = await verify<{ k: string; exp: number; uid: string; gen: number; n: string; ov?: number; ph?: number }>(env, t, 'magic');
   const home = (q = '') => new Response(null, { status: 302, headers: { location: `${env.APP_URL}/${q}` } });
   if (!p) return home('?link=expired');
   // Each link works once.
@@ -377,7 +388,8 @@ export async function useMagicLink(env: Env, req: Request): Promise<Response> {
   if (!used) return home('?link=expired');
   const u = await env.DB.prepare('SELECT id, session_gen FROM users WHERE id = ?').bind(p.uid).first<{ id: string; session_gen: number }>();
   if (!u || u.session_gen !== p.gen) return home('?link=expired');
-  const h = new Headers([['location', `${env.APP_URL}/${p.ov ? '?open=overlay' : ''}`], ...(await signedInCookies(env, req, u))]);
+  // A phone code opens the overlay view (made for a phone); the bot's links open the home page.
+  const h = new Headers([['location', `${env.APP_URL}/${p.ph ? 'overlay' : p.ov ? '?open=overlay' : ''}`], ...(await signedInCookies(env, req, u))]);
   return new Response(null, { status: 302, headers: h });
 }
 

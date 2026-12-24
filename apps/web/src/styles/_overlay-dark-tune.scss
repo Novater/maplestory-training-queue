@@ -83,3 +83,8 @@ html[data-theme="dark"] .xh__small b.xdim { color: #5b6470; }
 html[data-theme="dark"] .xm__mirror { color: $mut; }
 html[data-theme="dark"] .xm__mirror i { background: #7ee06a; }
 html[data-theme="dark"] .xm__mirror--away i { background: #5b6470; }
+html[data-theme="dark"] .phtip { border-color: #3a424d; color: #c9ced5; }
+html[data-theme="dark"] .phtip svg { color: $gold; }
+html[data-theme="dark"] .phc { background: $cell; border-color: #3a424d; color: #c9ced5; }
+html[data-theme="dark"] .phc__top b, html[data-theme="dark"] .phc__mut b { color: $txt; }
+html[data-theme="dark"] .phc__mut { color: $mut; }

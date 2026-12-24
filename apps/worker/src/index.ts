@@ -6,7 +6,7 @@ import { IGN_RE, LIMITS, mapById, type MapPreset, makeInviteCode, normalizeInvit
 import { setExpMinute } from '@tq/protocol';
 import { COMMANDS, interactions, pinMessage } from './bot';
 import { botReady, botSettings, discord, post } from './discord';
-import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, phoneLink, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
 import { ogImage, ogParty, partyHtml, reportPage } from './og';
@@ -250,6 +250,8 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return json(await meInfo(env, me), 200, renew);
   }
   if (path === '/api/ticket' && req.method === 'POST') return json({ ticket: await wsTicket(env, me) });
+  // The overlay's "your EXP on your phone" code: a one-time sign-in link that works for 2 minutes.
+  if (path === '/api/phone-link' && req.method === 'POST') return json(await phoneLink(env, me));
   if (path === '/api/logout-everywhere' && req.method === 'POST') {
     await env.DB.prepare('UPDATE users SET session_gen = session_gen + 1 WHERE id = ?').bind(me.id).run();
     return signOutResponse(env, req, me.id);

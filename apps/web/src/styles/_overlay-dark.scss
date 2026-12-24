@@ -1955,6 +1955,47 @@ html[data-theme="dark"] .xdim {
 html[data-theme="dark"] .xh__small b.xdim {
   color: #9aa3ae;
 }
+html[data-theme="dark"] .xm__mirror {
+  color: #c9ced5;
+}
+html[data-theme="dark"] .xm__mirror i {
+  background: #3fae4a;
+}
+html[data-theme="dark"] .xm__mirror--away i {
+  background: #2a313b;
+}
+html[data-theme="dark"] .phtip {
+  border: 1px dashed #2a313b;
+  color: #c9ced5;
+}
+html[data-theme="dark"] .phtip svg {
+  color: #ffe35c;
+}
+html[data-theme="dark"] .phc {
+  border: 1px solid #2a313b;
+  background: #171c23;
+  color: #c9ced5;
+}
+html[data-theme="dark"] .phc__qr {
+  background: #171c23;
+}
+html[data-theme="dark"] .phc__blur {
+  background: repeating-conic-gradient(#222222 0% 25%, #171c23 0% 50%) 0 0/14px 14px;
+}
+html[data-theme="dark"] .phc__show {
+  border: 0;
+  background: #ffd400;
+  color: #f4efe6;
+}
+html[data-theme="dark"] .phc__top b {
+  color: #f4efe6;
+}
+html[data-theme="dark"] .phc__mut {
+  color: #9aa3ae;
+}
+html[data-theme="dark"] .phc__mut b {
+  color: #f4efe6;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="dark"] .r--due {
     outline: 2px solid #e35a74;

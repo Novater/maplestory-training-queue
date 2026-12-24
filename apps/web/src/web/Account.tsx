@@ -145,7 +145,7 @@ export function SignIn({ note }: { note?: string } = {}) {
 export function HeroArt({ small }: { small?: boolean }) {
   return (
     <div class={`hero__art${small ? ' hero__art--sm' : ''}`} aria-hidden="true">
-      <img class="hero__shot" src="/img/overlay-room.png" width={380} height={506} alt="" />
+      <img class="hero__shot" src="/img/overlay-room.png" width={380} height={598} alt="" />
       {!small && <img class="hero__mini" src="/img/overlay-mini.png" width={380} height={129} alt="" />}
     </div>
   );

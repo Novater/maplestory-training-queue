@@ -578,3 +578,15 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
   .mpx__pick { flex-basis: 100%; }
   .mpx__find { margin-left: 0; width: 100%; }
 }
+
+// ---------- home: your EXP on your phone, in three steps ----------
+.phs { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: $surf; border: 1px solid $line; border-radius: 2px; }
+.phs__h { font-size: 15px; color: $txt; }
+.phs__row { display: flex; gap: 10px; align-items: flex-start; }
+.phs__step { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.phs__pic { display: block; height: 120px; overflow: hidden; border: 1px solid $line2; border-radius: 2px; background: $bg; }
+.phs__pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.phs__step figcaption { font-size: 12px; color: $txt2; line-height: 1.4; }
+.phs__step figcaption b { color: $gold; }
+.phs__arr { align-self: center; margin-top: -20px; color: $mut; }
+@media (max-width: 640px) { .phs__arr { display: none; } .phs__row { gap: 8px; } }

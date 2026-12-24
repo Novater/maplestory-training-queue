@@ -15,6 +15,7 @@
     "@preact/signals": "^1.3.1",
     "@tq/protocol": "workspace:*",
     "preact": "^10.25.4",
+    "qrcode-generator": "^2.0.4",
     "tesseract.js": "7"
   },
   "devDependencies": {
