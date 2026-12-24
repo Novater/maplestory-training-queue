@@ -1,6 +1,10 @@
-// Which map you're on, read off the game's minimap every few seconds while your EXP is tracked.
-//   - A new map only counts after 20 seconds on it (walking through a map doesn't count), except the
-//     first one found, which counts at once.
+// Which map you're on, read off the game's minimap every second while your EXP is tracked.
+//   - The game fades to black between maps: when the picture comes back, the minimap is read
+//     straight away, so a new map shows within about 2 seconds.
+//   - A new map counts once two reads in a row agree (a misread doesn't switch you); the first map
+//     found counts at once. Maps you only walk through drop out of the report (under a minute).
+//   - Only the minimap's corner of the window is looked at each second; the whole window only when
+//     it isn't where it was (moved, closed), at most every 4 seconds.
 //   - Towns, shops and the Free Market: "in town", not a training map.
 //   - Minimap closed, covered, or its name panel hidden: we keep the last map and say what to do.
 //   - Two maps with the same name: we ask which one.
@@ -10,7 +14,7 @@
 import { signal } from '@preact/signals';
 import { matchMapRead, mapById } from '@tq/protocol';
 import type { MapCut } from './mapFind';
-import { readMapCut } from './expReader';
+import { frameBrightness, readMapCut } from './expReader';
 import { readCut } from './mapOcr';
 
 export type MapSeen =
@@ -29,8 +33,16 @@ export const mapSeen = signal<MapSeen>({ st: 'off' });
 /** True while you've picked a map by hand: detection waits until you move to another map. */
 export const mapManual = signal(false);
 
-export let MAP_EVERY_MS = 4000;
-export let MAP_SETTLE_MS = 20_000;
+/** How often the minimap's corner is read. */
+export let MAP_EVERY_MS = 1000;
+/** A new map counts after two reads in a row this far apart agree. */
+export let MAP_SETTLE_MS = 900;
+/** The whole window is searched at most this often (minimap moved or closed). */
+const MAP_SEARCH_MS = 4000;
+/** Darker than this (0..255, the whole picture), the game is fading between maps. */
+const DARK = 14;
+/** After a fade, a missing minimap isn't "closed" yet (the map is still loading). */
+const FADE_GRACE_MS = 4000;
 /** Tests only: localStorage "tq.test.mapClock" = "every,settle" in ms, so a test doesn't wait 20 s per map. */
 function testClock() {
   try {
@@ -47,6 +59,10 @@ let hint: MapCut['at'] | null = null;
 let lastHash = '';
 let lastSeen: MapSeen | null = null;
 let misses = 0;
+let reads = 0; // reads in a row of the pending map
+let darkAt = 0; // when the picture last went dark
+let brightAt = 0; // when it came back after being dark
+let searchedAt = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let busy = false;
 let onMap: (id: string | null) => void = () => undefined;
@@ -90,10 +106,11 @@ export function seeMap(seen: MapSeen, now: number) {
     return;
   }
   if (key === committed) { pending = null; mapSeen.value = seen; return; }
-  // The first map found counts at once; after that, a new one has to stay 20 seconds.
+  // The first map found counts at once; after that, a new one needs two reads in a row that agree.
   if (committed !== null && !committed.startsWith('unsure:')) {
-    if (pending?.key !== key) { pending = { key, seen, since: now }; return; }
-    if (now - pending.since < MAP_SETTLE_MS) return;
+    if (pending?.key !== key) { pending = { key, seen, since: now }; reads = 1; return; }
+    reads++;
+    if (reads < 2 || now - pending.since < MAP_SETTLE_MS) return;
   }
   pending = null;
   committed = key;
@@ -103,15 +120,26 @@ export function seeMap(seen: MapSeen, now: number) {
   if (!mapManual.value && seen.st !== 'unsure') onMap(seen.st === 'map' ? seen.id : '');
 }
 
-async function tick(video: HTMLVideoElement) {
-  const cut = await readMapCut(video, hint);
+/** Read the minimap once. Returns true when the picture just came back from a fade (read again soon). */
+async function tick(video: HTMLVideoElement): Promise<boolean> {
   const now = Date.now();
+  // The fade to black between maps: nothing to read while it's dark.
+  const lum = frameBrightness(video);
+  if (lum !== null && lum < DARK) { darkAt = now; return false; }
+  const cameBack = darkAt > brightAt && now - darkAt < 10_000;
+  if (cameBack) brightAt = now;
+  const afterFade = now - brightAt < FADE_GRACE_MS;
+  // Look where the minimap was; search the whole window when it isn't there (at most every few seconds).
+  let cut = hint ? await readMapCut(video, hint) : null;
+  // Not where it was (moved, or gone): search the whole window at once, then at most every few
+  // seconds while it stays missing.
+  if (!cut && (!hint || misses === 0 || now - searchedAt >= MAP_SEARCH_MS || cameBack)) { searchedAt = now; cut = await readMapCut(video, null, true); }
   mapDebug.tries++;
   if (cut) { mapDebug.found++; mapDebug.lastKind = cut.kind; mapDebug.lastAt = cut.at; }
   if (!cut) {
-    // Twice in a row: the minimap is closed or covered (one miss can be a loading screen).
-    if (++misses >= 2) { hint = null; seeMap({ st: 'hidden', why: 'closed' }, now); }
-    return;
+    // Missing twice in a row, and not just after a fade (the new map may still be loading): closed or covered.
+    if (++misses >= 2 && !afterFade) { hint = null; seeMap({ st: 'hidden', why: 'closed' }, now); }
+    return cameBack;
   }
   misses = 0;
   hint = cut.at;
@@ -136,7 +164,8 @@ async function tick(video: HTMLVideoElement) {
     lastSeen = seen;
   }
   mapDebug.lastSeen = JSON.stringify(seen);
-  seeMap(seen, now);
+  seeMap(seen, Date.now());
+  return cameBack;
 }
 
 /** Start reading the minimap of the shared window. `apply` gets each map change (id, or '' in town). */
@@ -144,14 +173,15 @@ export function startMapWatch(getVideo: () => HTMLVideoElement | null, isPaused:
   stopMapWatch();
   testClock();
   onMap = apply;
-  committed = null; pending = null; hint = null; lastHash = ''; lastSeen = null; misses = 0;
+  committed = null; pending = null; hint = null; lastHash = ''; lastSeen = null; misses = 0; reads = 0; darkAt = 0; brightAt = 0; searchedAt = 0;
   mapManual.value = false; manualAt = null;
   mapSeen.value = { st: 'looking' };
   const run = () => {
     const v = getVideo();
     if (!v || busy || isPaused() || !v.videoWidth) return;
     busy = true;
-    void tick(v).catch(() => undefined).finally(() => { busy = false; });
+    // Just back from a fade: read again half a second later, so the new map is confirmed quickly.
+    void tick(v).then((back) => { if (back) setTimeout(run, 500); }, () => undefined).finally(() => { busy = false; });
   };
   setTimeout(run, 800);
   timer = setInterval(run, MAP_EVERY_MS);

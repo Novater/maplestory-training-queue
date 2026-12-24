@@ -58,7 +58,7 @@ await P.evaluate(({ FONT, LVF, png, STEP }) => {
   const minimap = () => {
     const mm = w.__mm;
     if (!mm) return;
-    const X = 6, Y = 6, Wd = 230;
+    const X = w.__mmX ?? 6, Y = 6, Wd = 230;
     ctx.fillStyle = '#223344'; ctx.fillRect(X - 2, Y - 2, Wd + 4, 108);           // window frame
     ctx.fillStyle = '#fff'; ctx.fillRect(X, Y, Wd, 16);                             // title bar
     ctx.fillStyle = '#222'; ctx.font = '9px monospace'; ctx.fillText('mini map', X + 4, Y + 11);
@@ -73,7 +73,7 @@ await P.evaluate(({ FONT, LVF, png, STEP }) => {
     ctx.fillStyle = '#0b1622'; ctx.fillRect(X, Y + 62, Wd, 40);                     // the map picture
   };
   const draw = () => {
-    if (w.__black) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 800, 600); return; } // full-screen mode: the browser gets black
+    if (w.__black || w.__fade) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 800, 600); return; } // full-screen mode (or the fade between maps): black
     ctx.fillStyle = '#334'; ctx.fillRect(0, 0, 800, 463);
     minimap();
     ctx.drawImage(img, 0, 463);
@@ -112,7 +112,6 @@ const ctxA = await newCtx();
 const reqs = [];
 ctxA.on('request', (r) => reqs.push(r.url()));
 
-await ctxA.addInitScript(() => localStorage.setItem('tq.test.mapClock', '1000,2500')); // look every second, switch after 2.5 s
 const A = await ov(ctxA, AC, 'Kirra');
 await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
 await game(A, 150);
@@ -123,21 +122,31 @@ const at = () => A.locator('.xm__at').innerText().catch(() => '');
 check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 45000), 'the map is read off the minimap (no picking)', await at());
 check(reqs.some((u) => /\/ocr\/eng\.traineddata/.test(u)) && !reqs.some((u) => /jsdelivr|unpkg|tessdata/.test(u)), 'the text reader and its data come from our own site', reqs.filter((u) => /ocr|tess/.test(u)).join(' '));
 
-// Walking through a map doesn't count; staying 20 seconds does.
-await A.evaluate(() => { window.__mm = ['Shallow Passage', 'The End of Fleeting Light']; });
-await A.waitForTimeout(1000);
-check(/Perilous Descent III/.test(await at()), 'a new map isn’t taken straight away', await at());
-check(await until(async () => /The End of Fleeting Light/.test(await at()), 30000), 'after a while there (20 seconds; a few in this test), it is', await at());
+// A map change, as in the game: the screen fades to black, then the new map. It shows within seconds.
+await A.evaluate(() => { window.__fade = true; });
+await A.waitForTimeout(900);
+await A.evaluate(() => { window.__mm = ['Shallow Passage', 'The End of Fleeting Light']; window.__fade = false; });
+const t0 = Date.now();
+check(await until(async () => /The End of Fleeting Light/.test(await at()), 15000), 'after the fade to black, the new map is picked up', await at());
+const took = (Date.now() - t0) / 1000;
+check(took <= 4, `within a few seconds (${took.toFixed(1)} s)`, String(took));
+
+// Moving the minimap somewhere else: found again at once, and no "can't see it" in between.
+let lost = false;
+await A.evaluate(() => { window.__mmX = 420; });
+for (let i = 0; i < 6; i++) { if (/Can’t see your minimap/.test(await A.locator('.xp-mine').innerText())) lost = true; await A.waitForTimeout(500); }
+check(!lost && /The End of Fleeting Light/.test(await at()), 'moving the minimap doesn’t lose it', await at());
+await A.evaluate(() => { window.__mmX = 6; });
 await A.waitForTimeout(MIN + 10_000); // the report keeps maps per whole minute: stay a while
 
 // Town: not a training map.
 await A.evaluate(() => { window.__mm = ['Victoria Road', 'Henesys Market']; });
-check(await until(async () => /In town · Henesys Market/.test(await at()), 35000), 'in town, the card says so', await at());
+check(await until(async () => /In town · Henesys Market/.test(await at()), 10000), 'in town, the card says so (no fade here: read every second)', await at());
 await A.waitForTimeout(MIN + 8000);
 
 // Minimap closed: we say how to fix it.
 await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
-check(await until(async () => /Perilous Descent III/.test(await at()), 35000), 'back on a map', await at());
+check(await until(async () => /Perilous Descent III/.test(await at()), 10000), 'back on a map', await at());
 await A.evaluate(() => { window.__mm = null; });
 check(await until(async () => /Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()), 15000), 'minimap closed: the card says to open it', await A.locator('.xp-mine').innerText().catch(() => ''));
 check(/Perilous Descent III/.test(await at()), 'and keeps the last map', await at());
@@ -153,7 +162,7 @@ await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III'];
 // Picking by hand turns it off until you move; "auto" turns it back on.
 await A.locator('.xm__chg').click();
 await A.getByLabel('Training at').selectOption('perilous-descent-ii');
-await A.waitForTimeout(4000);
+await A.waitForTimeout(3000);
 check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-ii', 'a map picked by hand stays, even though the minimap says otherwise');
 await A.getByRole('button', { name: 'auto' }).click();
 check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 8000), '“auto” goes back to the minimap', await at());

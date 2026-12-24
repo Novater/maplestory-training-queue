@@ -109,22 +109,50 @@ export async function readFrame(video: HTMLVideoElement, y0: number, h: number, 
 }
 
 let mapPageCanvas: HTMLCanvasElement | null = null;
-/** The minimap's title cut out of the whole window (see mapFind.ts), or null if it isn't showing. */
-export async function readMapCut(video: HTMLVideoElement, hint: MapCut['at'] | null): Promise<MapCut | null> {
+/**
+ * The minimap's title cut out of the window (see mapFind.ts), or null if it isn't showing. With
+ * `hint` (where it was last time) only that corner of the window is grabbed, which is cheap enough
+ * to do every second; `whole` looks at the whole window.
+ */
+export async function readMapCut(video: HTMLVideoElement, hint: MapCut['at'] | null, whole = !hint): Promise<MapCut | null> {
   const W = video.videoWidth, H = video.videoHeight;
   if (!W || !H) return null;
-  const w = thread();
-  if (w) {
-    const bmp = await createImageBitmap(video);
-    const m = await ask({ t: 'map', id: ++seq, bmp, hint }, [bmp]);
-    if (m.t === 'map' && m.id !== -1) return m.cut;
+  // The corner around the WORLD button: the title bar runs left of it, the name panel below.
+  let x = 0, y = 0, w = W, h = H;
+  if (!whole && hint) {
+    x = Math.max(0, Math.round(hint.x - hint.h * 40)); y = Math.max(0, Math.round(hint.y - hint.h * 2));
+    w = Math.min(W, Math.round(hint.x + hint.w + hint.h * 3)) - x; h = Math.min(H, Math.round(hint.y + hint.h * 12)) - y;
+    if (w < 8 || h < 8) { x = 0; y = 0; w = W; h = H; }
+  }
+  const rel = (c: MapCut | null) => (c ? { ...c, at: { ...c.at, x: c.at.x + x, y: c.at.y + y } } : null);
+  const local = hint ? { ...hint, x: hint.x - x, y: hint.y - y } : null;
+  const t = thread();
+  if (t) {
+    const bmp = await createImageBitmap(video, x, y, w, h);
+    const m = await ask({ t: 'map', id: ++seq, bmp, hint: local }, [bmp]);
+    if (m.t === 'map' && m.id !== -1) return rel(m.cut);
   }
   const c = (mapPageCanvas ??= document.createElement('canvas'));
-  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const ctx = c.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
-  ctx.drawImage(video, 0, 0);
-  return findMinimap(ctx.getImageData(0, 0, W, H), hint);
+  ctx.drawImage(video, x, y, w, h, 0, 0, w, h);
+  return rel(findMinimap(ctx.getImageData(0, 0, w, h), local));
+}
+
+let lumCanvas: HTMLCanvasElement | null = null;
+/** How bright the whole window is, 0..255, from a tiny copy (to see the game fade to black between maps). */
+export function frameBrightness(video: HTMLVideoElement): number | null {
+  if (!video.videoWidth) return null;
+  const c = (lumCanvas ??= document.createElement('canvas'));
+  c.width = 32; c.height = 18;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, 32, 18);
+  const d = ctx.getImageData(0, 0, 32, 18).data;
+  let s = 0;
+  for (let i = 0; i < d.length; i += 4) s += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+  return s / (d.length / 4);
 }
 
 /** The exact pixels last read (for a problem report), or null. */
