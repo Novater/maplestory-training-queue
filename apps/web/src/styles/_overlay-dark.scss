@@ -1862,6 +1862,26 @@ html[data-theme="dark"] .lr--me {
 html[data-theme="dark"] .lr--me.lr--cheer {
   box-shadow: 0 0 10px rgba(255, 212, 59, 0.5);
 }
+html[data-theme="dark"] .ov__bar .ib.ib--bar {
+  background: linear-gradient(#171c23, #171c23);
+  border: 1px solid #3a4250;
+  color: #f4efe6;
+  box-shadow: none;
+}
+html[data-theme="dark"] .ov__bar .ib.ib--bar:first-of-type {
+  background: linear-gradient(#171c23, #171c23);
+  border: 1px solid #3a4250;
+  color: #f4efe6;
+  box-shadow: none;
+}
+html[data-theme="dark"] .ov__bar .ib.ib--bar:hover {
+  background: #171c23;
+  border-color: #3a4250;
+}
+html[data-theme="dark"] .ov__bar .ib.ib--bar:focus-visible {
+  background: #171c23;
+  border-color: #3a4250;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="dark"] .r--due {
     outline: 2px solid #e35a74;

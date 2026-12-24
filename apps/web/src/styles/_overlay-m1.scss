@@ -783,3 +783,14 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .lr--me.lr--cheer { animation-duration: 1.2s; box-shadow: 0 0 10px rgba(255, 212, 59, 0.5); }
 @keyframes youSpin { to { --ang: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .lr--me, .lr--me.lr--cheer { animation: none; } }
+
+// ---------- Share / Track my EXP: a map and one big button ----------
+.xp-ask2 { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 6px; }
+.xp-ask2__row { position: relative; display: flex; }
+.xp-ask2__go.b { flex: 1; height: auto; padding: 9px 10px; font-size: 13px; letter-spacing: 0.02em; }
+.xp-ask2__x { position: absolute; right: 4px; top: -7px; width: 16px; height: 16px; min-width: 0; padding: 0; border-radius: 50%; font-size: 11px; line-height: 14px; }
+
+// Title bar buttons (settings, collapse): quiet, like the overlay's other small buttons.
+.ov__bar .ib.ib--bar, .ov__bar .ib.ib--bar:first-of-type { background: linear-gradient(#fff, #e4e9ef); border: 1px solid #8a9ab0; color: #2b3a52; box-shadow: none; }
+.ov__bar .ib.ib--bar:hover, .ov__bar .ib.ib--bar:focus-visible { background: #fff; border-color: #2b3a52; filter: none; }
+.ov__bar .ib.ib--bar .icon { width: 12px; height: 12px; stroke-width: 2.4; }

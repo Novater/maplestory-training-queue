@@ -104,9 +104,9 @@ await A.evaluate(({ FONT, LVF, png }) => {
   img.src = `data:image/png;base64,${png}`;
   navigator.mediaDevices.getDisplayMedia = async () => { const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
 }, { FONT: font, LVF: lvFont, png });
-check(await A.locator('.xp-ask').isVisible(), 'in the party, the share card shows by default (sharing is opt-out)');
-check(await A.getByText('Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.', { exact: false }).isVisible(), 'sharing explains that nobody sees your screen');
-await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
+check(await A.locator('.xp-ask2').isVisible(), 'in the party, the Share my EXP button shows by default (sharing is opt-out)');
+check(/Nobody sees your screen/.test(await A.getByRole('button', { name: /Share my EXP/ }).getAttribute('title')), 'the button explains that nobody sees your screen (on hover)');
+await A.getByRole('button', { name: /Share my EXP/ }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
 check(/Found your EXP bar · Lv 72/.test(await A.locator('body').innerText()), 'the overlay finds the EXP bar by itself and the server confirms Lv 72', (await A.locator('body').innerText()).slice(0, 400));
 check((await A.evaluate(() => performance.getEntriesByType('resource').some((e) => /expReadWorker/.test(e.name)))) === !NO_THREAD, NO_THREAD ? 'without OffscreenCanvas it reads on the page instead' : 'the reading runs on its own background thread');

@@ -60,7 +60,7 @@ export function NewQueueDialog({ onClose, onCreated, overlay, lobby, startRoom }
         <div class="field">
           <label class="select-label" for="room-map">Map (optional)</label>
           <MapSelect id="room-map" value={roomMap} onChange={setRoomMap} none="No map" />
-          <p class="small muted">Everyone’s parse and report use the room’s map.</p>
+          <p class="small muted">Everyone’s report and the map rankings use the room’s map.</p>
         </div>
       )}
       {!isRoom && <Select label="Map" value={mapId} onChange={setMapId} options={maps.value.map((m) => ({ value: m.id, label: m.name }))} />}

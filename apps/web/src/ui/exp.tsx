@@ -332,19 +332,16 @@ export function MyExp({ eid }: { eid: string }) {
   if (st === 'off' || st === 'denied') {
     if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>{solo ? 'Track my EXP' : 'Share my EXP with the party'}</button>;
     return (
-      <div class="xp-card xp-ask">
-        <b>{solo ? 'Track your EXP' : 'Share your EXP with the party'}</b>
-        <p class="small">{solo ? 'The overlay reads the EXP bar off your game: EXP/hr, a graph, and time to your next level. Only you see it until you join a room.' : 'The overlay reads the EXP number off your game and shows your EXP/hr to the party.'}</p>
-        <p class="small">Where are you training? Your parse and report use it.</p>
-        {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
+      <div class="xp-ask2">
         {/* In a room, the room's map wins; a host sets it with the banner above, not here. */}
         {!(shown.value?.state.settings.room && (shown.value.state.settings.mapId || shown.value.role === 'leader')) && (
-          <span class="xm__at xm__at--ask"><span class="xm__atl">Map</span><MapSelect class="xm__atsel" label="Where are you training?" none="Not sure yet (pick it later)" value={trainAt.value} onChange={setTrainAt} /></span>
+          <span class="xm__at xm__at--ask"><span class="xm__atl">Map</span><MapSelect class="xm__atsel" label="Where are you training?" none="Pick where you’re training…" value={trainAt.value} onChange={setTrainAt} /></span>
         )}
-        <button class="b b--acc" type="button" onClick={() => { void startExpShare(true); }}>{solo ? 'Start tracking' : 'Share my EXP'}</button>
-        <p class="small muted">{solo ? '🔒 Nobody sees your screen; it’s read on your computer.' : '🔒 Nobody sees your screen. The overlay only shares your level and EXP % with people viewing this queue.'}</p>
-        <p class="small muted">Next, your browser asks what to share: pick the game window.</p>
-        {st !== 'denied' && <button class="linkish" type="button" onClick={() => { notNow.add(eid); setAsk(false); }}>Not now</button>}
+        <span class="xp-ask2__row">
+          <button class="b b--acc xp-ask2__go" type="button" title={solo ? 'Nobody sees your screen: the EXP bar is read on your computer. Your browser asks you to pick the game window.' : 'Nobody sees your screen: only your level and EXP % are shared with the party. Your browser asks you to pick the game window.'} onClick={() => { void startExpShare(true); }}>{solo ? 'Track my EXP' : 'Share my EXP'}</button>
+          {st !== 'denied' && <button class="ib xp-ask2__x" type="button" aria-label="Not now" title="Not now" onClick={() => { notNow.add(eid); setAsk(false); }}>×</button>}
+        </span>
+        {st === 'denied' && <p class="small xp-warn">Nothing was shared. Try again and pick the game window.</p>}
       </div>
     );
   }
@@ -418,7 +415,7 @@ function TrainingAt() {
     <span class="xm__at" onClick={(e) => e.stopPropagation()}>
       <span class="xm__atl">Training at</span>
       {roomMap
-        ? <span class="xm__atv" title="The room’s map: your parse and report use it">{mapName(roomMap)}</span>
+        ? <span class="xm__atv" title="The room’s map: your report and the map rankings use it">{mapName(roomMap)}</span>
         : <MapSelect class={`xm__atsel${trainAt.value ? '' : ' xm__atsel--want'}`} label="Training at" none="Pick a map for your report…" value={trainAt.value} onChange={setTrainAt} />}
     </span>
   );

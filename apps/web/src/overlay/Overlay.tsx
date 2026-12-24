@@ -194,8 +194,8 @@ export function Overlay() {
         {(!tv || tv.state.settings.room) && <MushroomHouse size={14} />}
         <span class="ov__title" data-tauri-drag-region>{tv ? title : m !== null ? <Wordmark /> : <><Wordmark />{' · sign in'}</>}</span>
         {leader && leader.state.leaderId === m?.userId && leader.state.status !== 'closed' && m?.currentQueueId && <CloseBtn room={!!leader.state.settings.room} />}
-        <button class="ib" type="button" aria-label="Settings" title="Settings and guides" onClick={() => setDlg({ k: 'settings' })}><Icon name="more" small /></button>
-        {m && <button class="ib" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Open the overlay' : 'Collapse to a small bar'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'down' : 'up'} small /></button>}
+        <button class="ib ib--bar" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
+        {m && <button class="ib ib--bar" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand: show the whole overlay' : 'Collapse to a small bar (just your EXP/hr)'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'expand' : 'collapse'} small /></button>}
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
       </div>
       <Stale />

@@ -96,7 +96,7 @@ async function joiner(code, ign, step) {
   await P.locator('.r--room', { hasText: 'Bishop leech' }).getByRole('button', { name: 'Join' }).click();
   await P.locator('.here-fold').waitFor({ timeout: 8000 });
   await game(P, step);
-  await P.getByRole('button', { name: 'Share my EXP', exact: true }).click();
+  await P.getByRole('button', { name: /Share my EXP/ }).click();
   await P.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
   return P;
 }
@@ -168,7 +168,7 @@ const sesBefore = await A.locator('.xm__sess b').first().innerText();
 await A.reload();
 await A.locator('.here-fold').waitFor({ timeout: 10000 });
 await game(A, 150);
-await A.getByRole('button', { name: 'Share my EXP', exact: true }).click();
+await A.getByRole('button', { name: /Share my EXP/ }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
 check(await until(async () => /\+[\d.]+k/.test(await A.locator('.xm__sess b').first().innerText()), 15000) && !/^\+0$/.test(await A.locator('.xm__sess b').first().innerText()), 'sharing again after a reload keeps the session', `${sesBefore} → ${await A.locator('.xm__sess b').first().innerText().catch(() => '')}`);
 check(!(await A.locator('.xm__t', { hasText: 'just started' }).count()), 'and its time (not "just started")', await A.locator('.xm__sess').innerText().catch(() => ''));

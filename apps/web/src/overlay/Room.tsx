@@ -156,7 +156,7 @@ export function RoomHost({ s }: { s: QueueState }) {
     <>
       {!s.settings.mapId && (
         <div class="room-nomap" role="status">
-          <span>⚠ <b>Set the room’s map</b> so everyone here gets a parse.</span>
+          <span>⚠ <b>Set the room’s map</b> for everyone’s reports and the map rankings.</span>
           <MapSelect class="xm__atsel xm__atsel--want" label="Set the room’s map" none="Pick map…" value="" onChange={(mapId) => mapId && act({ a: 'room_update', mapId })} />
         </div>
       )}

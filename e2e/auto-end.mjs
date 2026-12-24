@@ -88,7 +88,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now(
 
 const A = await ov(await newCtx(), AC, 'Alicat');
 await game(A, 150);
-await A.getByRole('button', { name: 'Start tracking' }).click();
+await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'tracking');
 await A.waitForTimeout(70_000); // over a minute, so the session is kept
 await A.evaluate(() => window.__stop());
@@ -114,7 +114,7 @@ const B = await ov(await newCtx(), process.argv[4], 'Kirra');
 await B.locator('.r--room', { hasText: 'Quiet room' }).getByRole('button').click();
 await B.locator('.here-fold').waitFor({ timeout: 8000 });
 await game(B, 150);
-await B.getByRole('button', { name: /Share my EXP|Start tracking/ }).click();
+await B.getByRole('button', { name: /Share my EXP|Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await B.locator('.xp-mine').innerText()), 30000), 'tracking in a room');
 await B.waitForTimeout(70_000);
 await B.evaluate(() => window.__stop());

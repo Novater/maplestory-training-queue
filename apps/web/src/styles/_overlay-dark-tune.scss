@@ -66,3 +66,5 @@ html[data-theme="dark"] .lr--me {
   background: linear-gradient($cell, $cell) padding-box,
     conic-gradient(from var(--ang), #ff6b6b, #ffd43b, #69db7c, #4dabf7, #b197fc, #ff6b6b) border-box;
 }
+html[data-theme="dark"] .ov__bar .ib.ib--bar, html[data-theme="dark"] .ov__bar .ib.ib--bar:first-of-type { background: $sub; border-color: $line; color: $txt; }
+html[data-theme="dark"] .ov__bar .ib.ib--bar:hover, html[data-theme="dark"] .ov__bar .ib.ib--bar:focus-visible { background: #2a313b; border-color: $gold; color: $gold; }

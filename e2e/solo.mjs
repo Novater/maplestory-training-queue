@@ -96,9 +96,9 @@ await A.keyboard.press('Escape'); await A.locator('.dlg-scrim').click({ position
 await A.reload(); await A.getByText(/Find a party/).waitFor();
 check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'and stays dark after a reload');
 check((await A.evaluate(() => getComputedStyle(document.querySelector('.ov__sec')).borderBottomColor)) !== 'rgba(0, 0, 0, 0)', 'with the dark styles applied');
-check(await A.getByText('Track your EXP').isVisible(), 'the overlay home offers to track your EXP, no room needed');
+check(await A.getByRole('button', { name: /Track my EXP/ }).isVisible() && await A.getByLabel('Where are you training?').isVisible(), 'the overlay home offers to track your EXP (a map and one button), no room needed');
 await game(A, 150);
-await A.getByRole('button', { name: 'Start tracking' }).click();
+await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'your card shows your level, on your own', await A.locator('.ov').innerText().catch(() => ''));
 await A.waitForTimeout(70_000); // a minute for EXP/hr and a session total
 const g1 = await A.locator('.xm__sess b').first().innerText();
