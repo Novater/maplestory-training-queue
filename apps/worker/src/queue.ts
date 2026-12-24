@@ -181,6 +181,8 @@ export class QueueObject extends DurableObject<Env> {
       this.save(null, s);
       this.state = s;
       await this.afterChange(null, s);
+      // A new room: its host brings the session they were tracking on their own (as when joining one).
+      if (s.settings.room) for (const e of Object.values(s.entries)) if (e.userId && e.state === 'party' && !this.exp.has(e.id)) await this.expTakeFrom(e.id, e.userId);
       return Response.json(summary(s));
     }
     if (url.pathname === '/presence' && req.method === 'POST') {

@@ -146,6 +146,21 @@ check(after >= inRoom, 'with the same session, still counting', `${inRoom}k → 
 check(await until(async () => !(await H.locator('.lr', { hasText: 'Alicat' }).count()), 10000), 'and the room no longer shows you');
 await A.screenshot({ path: '/tmp/shots/solo-home.png' });
 
+// 3b. Opening a new room yourself while tracking brings the session too (it used to start a new one).
+await A.getByRole('button', { name: 'New room' }).click();
+await A.getByLabel('Room name').fill('Alicat solo room');
+await A.getByRole('button', { name: 'Open room' }).click();
+await A.locator('.here-fold').waitFor({ timeout: 8000 });
+await A.waitForTimeout(4000);
+const own = kOf(await A.locator('.xm__sess b').first().innerText());
+check(own >= after && own > 0, 'opening your own room keeps your session (not a new one)', `${after}k → ${own}k`);
+await A.getByRole('button', { name: /Leave room|Close room/ }).first().click();
+const sure = A.getByRole('button', { name: /Close room|Close it/ });
+if (await sure.isVisible({ timeout: 1500 }).catch(() => false)) await sure.click();
+check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText().catch(() => '')), 15000), 'and closing it, the session comes back home', await A.locator('.ov').innerText().catch(() => ''));
+await A.waitForTimeout(4000);
+check(kOf(await A.locator('.xm__sess b').first().innerText()) >= own, 'still the same session', await A.locator('.xm__sess b').first().innerText());
+
 // 4. End session: saved with a report anyone can open from its link.
 await A.getByRole('button', { name: /Finish$/ }).click();
 check(await A.getByText('Finish this session?').isVisible(), 'Finish asks first');
