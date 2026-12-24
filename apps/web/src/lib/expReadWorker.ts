@@ -4,6 +4,7 @@
 // It also keeps the learned digit shapes (the page saves them, since this thread has no storage).
 
 import * as R from './expRead';
+import { findMinimap } from './mapFind';
 import type { ReaderReply, ReaderRequest } from './expReader';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -15,6 +16,7 @@ R.useStore({
 });
 
 let canvas: OffscreenCanvas | null = null;
+let mapCanvas: OffscreenCanvas | null = null;
 const post = (m: ReaderReply, transfer: Transferable[] = []) => self.postMessage(m, transfer);
 /** Shapes to send to the server, and the reader's state after each step. */
 const extras = () => ({ share: R.takeGlyphsToShare(), wrong: R.takeWrongToReport(), digits: R.levelDigitCount() });
@@ -31,6 +33,18 @@ self.onmessage = async (e: MessageEvent<ReaderRequest>) => {
       // The exact pixels last read, for a problem report.
       const bmp = canvas ? await createImageBitmap(canvas) : null;
       post({ t: 'strip', id: m.id, bmp }, bmp ? [bmp] : []);
+      break;
+    }
+    case 'map': {
+      // The whole window, to find the minimap's title (every few seconds).
+      const { bmp, hint, id } = m;
+      if (!mapCanvas || mapCanvas.width !== bmp.width || mapCanvas.height !== bmp.height) mapCanvas = new OffscreenCanvas(bmp.width, bmp.height);
+      const ctx = mapCanvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) { bmp.close(); post({ t: 'map', id, cut: null }); break; }
+      ctx.drawImage(bmp, 0, 0);
+      bmp.close();
+      const cut = findMinimap(ctx.getImageData(0, 0, mapCanvas.width, mapCanvas.height), hint);
+      post({ t: 'map', id, cut }, cut ? [cut.bin.buffer] : []);
       break;
     }
     case 'read': {

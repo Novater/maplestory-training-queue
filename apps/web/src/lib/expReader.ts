@@ -5,6 +5,7 @@
 
 import type { RawRead } from '@tq/protocol';
 import * as R from './expRead';
+import { findMinimap, type MapCut } from './mapFind';
 
 type Stats = { bright: number; hash: string };
 type Extras = { share: Array<{ digit: string; shape: string[] }>; wrong: Array<{ digit: string; shape: string[] }>; digits: number };
@@ -15,13 +16,15 @@ export type ReaderRequest =
   | { t: 'correct'; lv: number }
   | { t: 'teach'; id: number; lv: number }
   | { t: 'strip'; id: number }
-  | { t: 'read'; id: number; bmp: ImageBitmap; hint: R.BarSpot | null };
+  | { t: 'read'; id: number; bmp: ImageBitmap; hint: R.BarSpot | null }
+  | { t: 'map'; id: number; bmp: ImageBitmap; hint: MapCut['at'] | null };
 export type ReaderReply =
   | { t: 'ready' }
   | { t: 'store'; k: string; v: string }
   | ({ t: 'state' } & Extras)
   | ({ t: 'teach'; id: number; ok: boolean } & Extras)
   | { t: 'strip'; id: number; bmp: ImageBitmap | null }
+  | { t: 'map'; id: number; cut: MapCut | null }
   | ({ t: 'read'; id: number; r: { read: RawRead; spot: R.BarSpot } | null; why: string; info: typeof R.lastInfo; stats: Stats } & Extras);
 
 export interface ReadResult { r: { read: RawRead; spot: R.BarSpot } | null; why: string; stats: Stats }
@@ -103,6 +106,25 @@ export async function readFrame(video: HTMLVideoElement, y0: number, h: number, 
   digits = R.levelDigitCount();
   take({ share: R.takeGlyphsToShare(), wrong: R.takeWrongToReport(), digits });
   return { r, why, stats: R.frameStats(img.data, W * h) };
+}
+
+let mapPageCanvas: HTMLCanvasElement | null = null;
+/** The minimap's title cut out of the whole window (see mapFind.ts), or null if it isn't showing. */
+export async function readMapCut(video: HTMLVideoElement, hint: MapCut['at'] | null): Promise<MapCut | null> {
+  const W = video.videoWidth, H = video.videoHeight;
+  if (!W || !H) return null;
+  const w = thread();
+  if (w) {
+    const bmp = await createImageBitmap(video);
+    const m = await ask({ t: 'map', id: ++seq, bmp, hint }, [bmp]);
+    if (m.t === 'map' && m.id !== -1) return m.cut;
+  }
+  const c = (mapPageCanvas ??= document.createElement('canvas'));
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0);
+  return findMinimap(ctx.getImageData(0, 0, W, H), hint);
 }
 
 /** The exact pixels last read (for a problem report), or null. */

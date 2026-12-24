@@ -16,11 +16,12 @@ const GROUPS = (() => {
 })();
 
 /** A map dropdown. `none` is the label for no map. */
-export function MapSelect({ value, onChange, label, none = 'Not set', id, class: cls }: { value: string; onChange: (id: string) => void; label?: string; none?: string; id?: string; class?: string }) {
+export function MapSelect({ value, onChange, label, none = 'Not set', id, class: cls, only }: { value: string; onChange: (id: string) => void; label?: string; none?: string; id?: string; class?: string; /** Just these maps (named with their street), e.g. two maps that share a name. */ only?: string[] }) {
   return (
     <select id={id} class={cls ?? 'select'} aria-label={label ?? 'Map'} value={value} onChange={(e) => onChange((e.target as HTMLSelectElement).value)}>
       <option value="">{none}</option>
-      {GROUPS.map(([k, ms]) => <optgroup key={k} label={k}>{ms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}
+      {only ? only.map((i) => mapById(i)).map((m) => m && <option key={m.id} value={m.id}>{`${m.name} (${m.street})`}</option>)
+        : GROUPS.map(([k, ms]) => <optgroup key={k} label={k}>{ms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}
     </select>
   );
 }
@@ -81,4 +82,4 @@ export function useParseState(map: string, lv: number | null | undefined, avg: n
   const p = avg ? parseOf(avg, b.pool) : null;
   return p === null ? null : { k: 'ok', p, lvP: b.lvPool && avg ? parseOf(avg, b.lvPool) : null, lv: b.lv };
 }
-export const NO_PARSE_WHY: Record<'map' | 'short' | 'few', string> = { map: 'no map was picked', short: 'under 10 minutes', few: 'fewer than 5 sessions on this map yet' };
+export const NO_PARSE_WHY: Record<'map' | 'short' | 'few', string> = { map: 'no map found', short: 'never 10 minutes in a row on one map', few: 'fewer than 5 others on this map yet' };

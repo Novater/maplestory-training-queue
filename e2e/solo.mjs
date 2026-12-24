@@ -96,7 +96,7 @@ await A.keyboard.press('Escape'); await A.locator('.dlg-scrim').click({ position
 await A.reload(); await A.getByText(/Find a party/).waitFor();
 check((await A.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'and stays dark after a reload');
 check((await A.evaluate(() => getComputedStyle(document.querySelector('.ov__sec')).borderBottomColor)) !== 'rgba(0, 0, 0, 0)', 'with the dark styles applied');
-check(await A.getByRole('button', { name: /Track my EXP/ }).isVisible() && await A.getByLabel('Where are you training?').isVisible(), 'the overlay home offers to track your EXP (a map and one button), no room needed');
+check(await A.getByRole('button', { name: /Track my EXP/ }).isVisible() && !(await A.getByLabel('Where are you training?').count()), 'the overlay home offers one button to track your EXP: no map question, no room needed');
 await game(A, 150);
 await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'your card shows your level, on your own', await A.locator('.ov').innerText().catch(() => ''));
@@ -104,6 +104,8 @@ await A.waitForTimeout(70_000); // a minute for EXP/hr and a session total
 const g1 = await A.locator('.xm__sess b').first().innerText();
 check(/\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()) && /\/hr/.test(await A.locator('.xh').innerText()), 'and your EXP/hr, big', await A.locator('.xh').innerText().catch(() => ''));
 check(/^\+[\d.]+k$/.test(g1), 'and the session total', g1);
+// This fake game has no minimap: the card says so, and you can pick the map by hand.
+check(await until(async () => /Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()), 15000), 'no minimap in the game: the card says to open it', await A.locator('.xp-mine').innerText().catch(() => ''));
 await A.getByLabel('Training at').selectOption('perilous-descent-iii');
 check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'you can say where you’re training');
 check(!(await A.locator('.xm__why, .xp-mine .pq').count()), 'no parse talk on the card');
@@ -123,10 +125,11 @@ const ar = H.locator('.lr', { hasText: 'Alicat' });
 check(await until(async () => /Lv 72/.test(await ar.innerText()) && /this session/.test(await ar.innerText()), 15000), 'the room sees your EXP at once', await ar.innerText().catch(() => ''));
 const kOf = (t) => parseFloat((t.match(/\+([\d.]+)k/) ?? [])[1] ?? '0');
 check(kOf(await ar.innerText()) >= kOf(g1), 'with the session you trained before joining (not a new one)', `${g1} → ${await ar.innerText()}`);
-// The host sets the room's map: it shows on your card instead of your own pick.
+// The host sets the room's map: your own map (read off your minimap, or picked) still wins for you.
 await H.getByRole('button', { name: /Room settings/ }).click();
 await H.getByLabel('Room map').selectOption('drake-hunting-ground');
-check(await until(async () => /Training at\s*Drake Hunting Ground/.test(await A.locator('.xm__at').innerText()), 8000), 'the room’s map shows on your card', await A.locator('.xm__at').innerText().catch(() => ''));
+await A.waitForTimeout(3000);
+check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'your own map stays on your card when the room sets one', await A.locator('.xm__at').innerText().catch(() => ''));
 await A.screenshot({ path: '/tmp/shots/solo-room.png' });
 
 // 3. Leaving: the session carries on, on your own.
@@ -146,8 +149,8 @@ await A.getByRole('button', { name: /Finish$/ }).click();
 check(await A.getByText('Finish this session?').isVisible(), 'Finish asks first');
 const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: 'Finish and open report' }).click()]);
 check(await until(async () => /\/s\/[a-z0-9]{10}$/.test(tab.url()), 8000), 'one click: the report opens in a new tab', tab.url());
-await tab.locator('.rp__h1').waitFor({ timeout: 8000 });
-check(/Alicat’s session/.test(await tab.locator('.rp__h1').innerText()), 'showing this session');
+await tab.locator('.rq__h1').waitFor({ timeout: 8000 });
+check(/Alicat’s session/.test(await tab.locator('.rq__h1').innerText()), 'showing this session');
 check(!(await A.locator('.xp-summary').count()), 'no overview card in the overlay first');
 check(!(await A.locator('.xp-mine').count()), 'and tracking stopped');
 check(await A.locator('.xp-ended').isVisible() && /still shared/.test(await A.locator('.xp-ended').innerText()), 'the game window stays shared after End', await A.locator('.ov').innerText().catch(() => ''));
@@ -163,13 +166,14 @@ const link = { getAttribute: async () => tab.url() };
 // Anyone can open it, signed in or not.
 const R = await (await b.newContext({ viewport: { width: 1200, height: 900 } })).newPage();
 await R.goto(await link.getAttribute('href'));
-await R.locator('.rp__h1').waitFor({ timeout: 8000 });
-const rt = await R.locator('.rp').innerText();
+await R.locator('.rq__h1').waitFor({ timeout: 8000 });
+const rt = await R.locator('.rq').innerText();
 check(/Alicat’s session/.test(rt), 'the report opens for someone signed out', rt.slice(0, 200));
-check(/Alicat’s session at (Perilous Descent III|Drake Hunting Ground)/.test(rt), 'the report names the map', rt.slice(0, 200));
-check(/No parse: under 10 minutes/.test(rt) && /The parse compares/.test(rt), 'and says why there’s no parse, and how parses work', rt);
-check(/EXP gained\s*\+[\d.]+k/.test(rt) && /Average/.test(rt), 'with the totals', rt);
-check(await R.locator('.rp__bar').count() >= 1, 'and the minute-by-minute graph', String(await R.locator('.rp__bar').count()));
+check(/Perilous Descent III/.test(await R.locator('.rq__table').innerText()) && !/Drake Hunting Ground/.test(rt), 'the report’s map table has your map (not the room’s)', rt.slice(0, 400));
+check((await R.locator('.rq__r').first().locator('.rq__pqn').count()) === 1 && /Each map’s parse compares your best 10 minutes/.test(rt), 'a short session has no parse yet, and the page says how parses work', rt);
+check(/EXP gained\s*\+[\d.]+k/.test(rt) && /Best 10 minutes/.test(rt), 'with the totals', rt);
+check(await R.locator('.rq__gw svg path').count() >= 1, 'and the EXP/hr graph', String(await R.locator('.rq__gw svg path').count()));
+check(!(await R.getByRole('button', { name: /Copy for chat/ }).count()) && await R.getByRole('button', { name: 'Copy link' }).isVisible(), 'one button: Copy link');
 await R.screenshot({ path: '/tmp/shots/report.png', fullPage: true });
 // The link unfurls: the page has preview tags, and the picture is a PNG.
 const href = await link.getAttribute('href');
@@ -182,7 +186,7 @@ check(img.status === 200 && img.headers.get('content-type') === 'image/png' && s
 await R.goto(BASE + '/p/Alicat');
 check(await until(async () => /Sessions[\s\S]*(Perilous Descent III|Drake Hunting Ground)/.test(await R.locator('.pl').innerText()), 6000), 'the player page lists the session', await R.locator('body').innerText().catch(() => ''));
 await R.goto(BASE + '/m/drake-hunting-ground');
-check(await until(async () => /Drake Hunting Ground/.test(await R.locator('.mp').innerText()) && /No sessions here yet/.test(await R.locator('.mp').innerText()), 6000), 'the map page opens (a session under 10 minutes doesn’t rank)', await R.locator('body').innerText().catch(() => ''));
+check(await until(async () => /Drake Hunting Ground/.test(await R.locator('.mp').innerText()) && /No one has trained 10 minutes in a row here yet/.test(await R.locator('.mp').innerText()), 6000), 'the map page opens (a session under 10 minutes doesn’t rank)', await R.locator('body').innerText().catch(() => ''));
 // Signed in, the top bar links to your own page.
 const W = await A.context().newPage();
 await W.goto(BASE + '/');

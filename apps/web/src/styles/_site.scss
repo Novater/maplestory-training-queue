@@ -345,3 +345,87 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
 .rp__parse--none { max-width: 340px; }
 .rp__pick { margin-top: 6px; height: 32px; width: 100%; border-radius: 8px; background: $surf; border: 1px solid rgba(255, 212, 0, 0.5); color: $txt; padding: 0 8px; font: 13px Inter, sans-serif; }
 .pl__why { color: $mut; font-size: 12.5px; }
+
+// ---------- Session report (/s/<id>): square and sharp, Warcraft Logs-style tables and graph ----------
+.rq { --rq-line: rgba(255, 255, 255, 0.13); }
+.rq__crumb { font-size: 12.5px; color: $mut; }
+.rq__crumb a { color: $txt2; text-decoration: none; }
+.rq__crumb a:hover { color: $txt; text-decoration: underline; }
+.rq__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-top: 6px; }
+.rq__h1 { font: 700 30px/1.15 $head; margin: 0; }
+.rq__meta { color: $mut; margin-top: 4px; font-size: 14px; }
+.rq__btn { flex: none; background: $gold; border: 1px solid $gold; color: $gold-ink; padding: 8px 14px; border-radius: 2px; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.rq__btn:hover { background: #ffe14d; }
+.rq__h2 { font: 600 12.5px Inter, sans-serif; letter-spacing: 0.03em; color: $mut; text-transform: uppercase; }
+.rq__note { margin-top: 16px; padding: 12px 14px; background: $surf; border: 1px solid rgba(255, 212, 0, 0.45); border-radius: 2px; color: $txt2; font-size: 14px; }
+.rq__pick { display: block; margin-top: 8px; height: 32px; max-width: 360px; width: 100%; border-radius: 2px; background: $surf2; border: 1px solid var(--rq-line); color: $txt; padding: 0 8px; font: 13px Inter, sans-serif; }
+
+.rq__tl { margin-top: 20px; background: $surf; border: 1px solid var(--rq-line); border-radius: 2px; padding: 14px 16px 10px; }
+.rq__strip { display: flex; height: 34px; margin-top: 10px; gap: 1px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.14); background: #000; }
+.rq__blk { display: flex; align-items: center; min-width: 0; padding: 0 8px; font: 600 12px Inter, sans-serif; color: #0f1318; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.rq__blk:hover { filter: brightness(1.12); }
+.rq__blk--off { cursor: default; background: repeating-linear-gradient(135deg, #2b323b 0 6px, #323a44 6px 12px); }
+.rq__blk--dim { opacity: 0.28; }
+.rq__ticks { position: relative; height: 16px; margin-top: 5px; color: $mut; font-size: 11px; }
+.rq__ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.rq__ticks span:first-child { transform: none; }
+.rq__ticks span:last-child { transform: translateX(-100%); }
+
+.rq__scope { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; color: $mut; font-size: 13px; }
+.rq__scope b { color: $txt; font-weight: 600; }
+.rq__chip { padding: 3px 9px; border-radius: 2px; background: $surf2; border: 1px solid var(--rq-line); color: $txt; font: 12px Inter, sans-serif; cursor: pointer; }
+.rq__tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+@media (max-width: 760px) { .rq__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rq__k { background: $surf; border: 1px solid var(--rq-line); border-top: 2px solid rgba(255, 255, 255, 0.2); border-radius: 2px; padding: 12px 14px; min-width: 0; }
+.rq__k i { display: block; font-style: normal; color: $mut; font-size: 12px; }
+.rq__k b { display: block; font: 500 24px/1.2 $head; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.rq__k s { display: block; text-decoration: none; color: $mut; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+// Map table, like Warcraft Logs' tables: parse first, dense striped rows, bars for time.
+.rq__table { margin-top: 10px; background: #12161c; border: 1px solid var(--rq-line); border-radius: 2px; overflow: hidden; font-size: 12.5px; }
+.rq__rh, .rq__r { display: grid; grid-template-columns: 48px minmax(160px, 1.3fr) minmax(220px, 2fr) 96px 96px; align-items: center; column-gap: 12px; padding: 0 12px; }
+.rq__rh { height: 28px; background: #0b0e12; color: $mut; font-size: 11.5px; font-weight: 600; border-bottom: 1px solid var(--rq-line); }
+.rq__r { height: 36px; cursor: pointer; }
+.rq__r:nth-child(even) { background: #161b22; }
+.rq__r:hover { background: #202733; }
+.rq__r.on { background: #232b37; box-shadow: inset 3px 0 0 $gold, inset 0 1px 0 $gold, inset 0 -1px 0 $gold; }
+.rq__r--off { cursor: default; color: $mut; }
+.rq__r--off:hover { background: transparent; }
+.rq__table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.rq__pq { font: 700 14px/1 Inter, sans-serif; text-decoration: none; font-variant-numeric: tabular-nums; }
+.rq__pq:hover { text-decoration: underline; }
+.rq__pqn, .rq__dim { color: #6b737d; }
+.rq__nm { display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; font-weight: 600; }
+.rq__nm a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+.rq__nm a:hover { text-decoration: underline; }
+.rq__nm small { color: $mut; font-weight: 400; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.rq__amt { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 8px; }
+.rq__bar { position: relative; height: 16px; background: #0b0e12; border: 1px solid rgba(255, 255, 255, 0.06); }
+.rq__bar u { position: absolute; top: 0; bottom: 0; text-decoration: none; }
+.rq__bar u.off { background: #4a535e; }
+.rq__v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rq__v s { text-decoration: none; color: $mut; margin-left: 6px; font-size: 11.5px; }
+@media (max-width: 640px) {
+  .rq__rh, .rq__r { grid-template-columns: 36px minmax(110px, 1fr) minmax(90px, 1fr) 70px; column-gap: 8px; }
+  .rq__hide { display: none; }
+  .rq__amt { grid-template-columns: 1fr; } .rq__bar { display: none; }
+  .rq__nm small { display: none; }
+}
+
+// EXP/hr graph, like Warcraft Logs': near-black, gridlines, a smooth line.
+.rq__graph { margin-top: 14px; background: #141414; border: 1px solid #2a2a2a; border-radius: 2px; padding: 12px 14px 8px; }
+.rq__legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: #d6d6d6; }
+.rq__ln { display: inline-block; width: 18px; height: 2px; margin-right: 6px; vertical-align: 3px; background: #7fb3ff; }
+.rq__ln--avg { background: repeating-linear-gradient(90deg, #d6d6d6 0 4px, transparent 4px 7px); }
+.rq__ln--best { width: 12px; height: 10px; vertical-align: -1px; background: #1e2a6b; }
+.rq__mkl b { font-weight: 400; margin-right: 4px; }
+.rq__mkl .up, .rq__gmk.up { color: #7fd18b; fill: #7fd18b; }
+.rq__mkl .dn, .rq__gmk.dn { color: #e0a85a; fill: #e0a85a; }
+.rq__gw { position: relative; }
+.rq__gw svg { display: block; width: 100%; height: auto; margin-top: 6px; }
+.rq__gw svg text { font: 11.5px Inter, sans-serif; fill: #d6d6d6; }
+.rq__gw svg .rq__gy { font-size: 12px; font-weight: 600; }
+.rq__gw svg .rq__gmap { font-size: 11px; font-weight: 600; }
+.rq__gw svg .rq__gmk { font-size: 10px; }
+.rq__tip { position: absolute; top: 6px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; background: #000; border: 1px solid #444; padding: 5px 8px; font-size: 12px; line-height: 1.5; }
+.rq__foot { color: #6b7480; font-size: 12.5px; margin-top: 16px; max-width: 780px; }

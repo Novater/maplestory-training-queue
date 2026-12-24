@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { matchMapRead } from '../src';
+
+// Reads taken from real minimap screenshots (the misreads are what the reader really produced).
+describe('matchMapRead', () => {
+  it('matches clean and slightly wrong reads to the right map', () => {
+    expect(matchMapRead('Shallow Passage\nThe End of Aleeting Light')).toMatchObject({ kind: 'map', id: 'the-end-of-fleeting-light' });
+    expect(matchMapRead('Deep Passage\nPerilous Descent ill')).toMatchObject({ kind: 'map', name: 'Perilous Descent III' });
+  });
+  it('knows towns', () => {
+    expect(matchMapRead('Victoria Road\nHenesys Market')).toMatchObject({ kind: 'town', name: 'Henesys Market' });
+  });
+  it('knows the Free Market rooms, however the channel number reads', () => {
+    expect(matchMapRead('| Hidden Street\n. Free Market <17')).toMatchObject({ kind: 'town', name: 'Free Market' });
+    expect(matchMapRead('Hidden Street : Free Market =1 "=')).toMatchObject({ kind: 'town' });
+    expect(matchMapRead('Hiklen Street\nFree Market <17>')).toMatchObject({ kind: 'town' });
+  });
+  it('does not guess when nothing readable came out', () => {
+    expect(matchMapRead('')).toMatchObject({ kind: 'unread' });
+    expect(matchMapRead('—')).toMatchObject({ kind: 'unread' });
+    expect(matchMapRead('mint trae ||')).toMatchObject({ kind: 'unread' });
+  });
+  it('says a clearly read name it doesn’t know is unknown', () => {
+    expect(matchMapRead('Somewhere Road\nBrand Newmap Place')).toMatchObject({ kind: 'unknown' });
+  });
+  it('reads every cut-out from the screenshots', () => {
+    for (const [t, want] of [['Shallow Passage\nThe End of Fleeting Light', 'The End of Fleeting Light'], ['} Shallow Passage\n* The End of Fleeting Light', 'The End of Fleeting Light'],
+      ['Deep Passage\nPerilous Descent Ill', 'Perilous Descent III'], ['Deep Passage\nPerilors Descent ill', 'Perilous Descent III'], ['Victoria Road\nHenesys Market', 'Henesys Market'],
+      ['Hidden Street :Free tlarket<17> LJ', 'Free Market'], ['Hidden Street :Free Markete17> Ld', 'Free Market'], ['2S Hidden Street\nx Free Market <17>', 'Free Market']] as const) expect((matchMapRead(t) as { name?: string }).name, t).toBe(want);
+  });
+  it('reads the folded one-line title', () => {
+    expect(matchMapRead('Deep Passage : Perilous Descent III')).toMatchObject({ kind: 'map', name: 'Perilous Descent III' });
+  });
+});

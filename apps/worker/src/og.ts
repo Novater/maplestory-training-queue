@@ -16,7 +16,7 @@ type RGB = [number, number, number];
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const C = {
   bg: hex('#11161d'), tile: hex('#1a2029'), line: hex('#2a313b'), txt: hex('#f4efe6'), txt2: hex('#c9ced5'), mut: hex('#9aa3ae'),
-  gold: hex('#ffd400'), grey: hex('#6b7685'), red: hex('#f28b82'), glow: hex('#ff8a1c'),
+  gold: hex('#ffd400'), grey: hex('#6b7685'), low: hex('#3d4550'), glow: hex('#ff8a1c'),
 };
 const PARSE: Record<ReturnType<typeof parseTier>, RGB> = {
   gold: hex('#e5cc80'), pink: hex('#e268a8'), orange: hex('#ff8000'), purple: hex('#a335ee'), blue: hex('#0070dd'), green: hex('#1eff00'), grey: hex('#9d9d9d'),
@@ -159,7 +159,8 @@ function facts(r: Report) {
   const lv = r.fromLv === r.toLv ? `Lv ${r.toLv}` : `Lv ${r.fromLv} to ${r.toLv}`;
   const d = new Date(r.startedAt);
   const date = `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[d.getUTCMonth()]} ${d.getUTCDate()}`;
-  const where = r.mapName || r.place || '';
+  const ms = r.maps ?? [];
+  const where = ms.length > 1 ? `${ms.length} maps` : r.mapName || r.place || '';
   return { mins, lv, date, where, ign: r.ign ?? 'Someone' };
 }
 
@@ -181,12 +182,11 @@ export async function drawCard(r: Report, id: string) {
   c.text('s', `${f.lv} · ${mm(f.mins)} · ${f.date}`, L, f.where ? 296 : 240, C.mut);
   // Four tiles
   const mn = r.rec.mn.length > 1 ? r.rec.mn.slice(0, -1) : r.rec.mn;
-  let best10 = 0;
-  for (let i = 0, s = 0; i < mn.length; i++) { s += mn[i] ?? 0; if (i >= 10) s -= mn[i - 10] ?? 0; if (i >= 9) best10 = Math.max(best10, s * 6); }
+  const best10 = Math.max(0, ...(r.maps ?? []).map((m) => m.best ?? 0));
   const tiles: Array<[string, string]> = [
     ['EXP gained', `+${fmtExp(r.g)}`],
-    ['Average EXP/hr', r.avg ? fmtExp(r.avg) : '—'],
-    ['Best 10 minutes', best10 ? fmtExp(best10) : r.best ? fmtExp(r.best) : '—'],
+    ['Average EXP/hr', r.avg ? fmtExp(r.avg) : '–'],
+    ['Best 10 minutes', best10 ? fmtExp(best10) : '–'],
     [r.toLv > r.fromLv ? 'Levels' : 'Level progress', r.toLv > r.fromLv ? `+${r.toLv - r.fromLv}` : `${r.gainedPct.toFixed(1)}%`],
   ];
   tiles.forEach(([k, v], i) => {
@@ -194,25 +194,41 @@ export async function drawCard(r: Report, id: string) {
     c.text('s', k, tx + 20, ty + 36, C.mut);
     c.text('num', v, tx + 20, ty + 86, C.txt);
   });
-  // Right: the parse, the minute bars, the link
-  const RX = 800, RW = W - 64 - RX;
-  const pp = r.parse?.p ?? null;
+  // Right: the parse (one map), or each map's parse (several), the minute bars, the link
+  const RX = 800, RW = 1200 - 64 - RX; // layout units (the card is laid out 1200 wide)
+  const maps = r.maps ?? [];
+  const pp = maps.length > 1 ? null : r.parse?.p ?? null;
+  const rowsShown = maps.length > 1 ? maps.filter((m) => m.parse?.p != null).slice(0, 3) : [];
+  if (maps.length > 1) {
+    const list = rowsShown.length ? rowsShown : maps.slice(0, 3);
+    list.forEach((m, i) => {
+      const y = 150 + i * 86;
+      const v = m.parse?.p ?? null;
+      const num = v === null ? '–' : String(v);
+      const wn = c.width('num', num);
+      c.text('num', num, RX + RW - wn, y + 30, v === null ? C.mut : PARSE[parseTier(v)]);
+      c.text('s', c.fit('s', m.name, RW - wn - 16), RX, y, C.txt);
+      c.text('s', m.best !== null ? `${fmtExp(m.best)}/hr · ${mm(m.mins)}` : mm(m.mins), RX, y + 32, C.mut);
+    });
+    const more = maps.length - list.length;
+    if (more > 0) c.text('s', `+${more} more map${more === 1 ? '' : 's'}`, RX, 150 + list.length * 86, C.mut);
+  }
   if (pp !== null) {
     const col = PARSE[parseTier(pp)];
     const wnum = c.width('big', String(pp));
     c.text('big', String(pp), RX + RW - wnum, 196, col);
     c.text('t', 'parse', RX + RW - c.width('t', 'parse'), 238, C.txt2);
-    const sub = `on this map · ${r.parse!.n + 1} sessions`;
+    const sub = `best 10 min · ${r.parse!.n + 1} on this map`;
     c.text('s', sub, RX + RW - c.width('s', sub), 272, C.mut);
   }
-  // Minute bars, coloured like the report: gold above the average, grey below, red under half.
+  // Minute bars: gold above the average, grey below, dark grey under half.
   const top = Math.max(1, ...mn.map((v) => v ?? 0));
-  const by = 556, bh = pp !== null ? 220 : 380, n = Math.max(1, mn.length);
+  const by = 556, bh = maps.length > 1 ? 120 : pp !== null ? 220 : 380, n = Math.max(1, mn.length);
   const step = RW / n, avgM = r.avg ? r.avg / 60 : 0;
   mn.forEach((v, i) => {
     if (v === null) return;
     const h = Math.max(2, Math.round((v / top) * bh));
-    const col = avgM && v >= avgM ? C.gold : avgM && v < avgM / 2 ? C.red : C.grey;
+    const col = avgM && v >= avgM ? C.gold : avgM && v < avgM / 2 ? C.low : C.grey;
     const x0 = Math.round(RX + i * step), x1 = Math.max(x0 + 1, Math.round(RX + (i + 1) * step - (step > 4 ? 1 : 0)));
     c.rect(x0, by - h, x1 - x0, h, col);
   });
@@ -243,9 +259,10 @@ export async function reportPage(env: Env, req: Request, id: string): Promise<Re
   if (!r) return page;
   const f = facts(r);
   const origin = new URL(req.url).origin;
-  const pr = r.parse?.p ?? null;
-  const title = `${f.ign}’s session${f.where ? ` at ${f.where}` : ''}`;
-  const desc = [`+${fmtExp(r.g)} EXP in ${mm(f.mins)}`, r.avg ? `${fmtExp(r.avg)} EXP/hr` : '', pr !== null ? `parse ${pr} on this map` : '', f.lv].filter(Boolean).join(' · ');
+  const ms = r.maps ?? [];
+  const title = `${f.ign}’s session${f.where ? (ms.length > 1 ? ` on ${f.where}` : ` at ${f.where}`) : ''}`;
+  const parses = ms.filter((m) => m.parse?.p != null).slice(0, 3).map((m) => `${m.name} ${m.parse!.p}`);
+  const desc = [`+${fmtExp(r.g)} EXP in ${mm(f.mins)}`, parses.length ? `parse: ${parses.join(', ')}` : '', f.lv].filter(Boolean).join(' · ');
   const img = `${origin}/og/s/${id}.png`;
   const tags = [
     ['og:site_name', 'party.quest'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],

@@ -7,6 +7,7 @@ import { entryOfUser, type RawRead } from '@tq/protocol';
 import type { BarSpot } from './expRead';
 import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, takeGlyphsToShare, takeWrongToReport } from './expReader';
 import { api } from './api';
+import { detectedMap, pickedByHand, startMapWatch, stopMapWatch } from './mapDetect';
 import { expNote, expRows, inboxSend, me, queueConn, serverNow, shown, soloExp } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
@@ -52,7 +53,9 @@ function partyEntry() {
 /** Readings go to the room you're in, or to your own inbox when you train on your own. */
 /** Where you say you're training ("Training at"), for your parse and report; a room's own map wins. */
 export const trainAt = signal<string>((() => { try { return localStorage.getItem('tq.trainAt') ?? ''; } catch { return ''; } })());
-export function setTrainAt(id: string) {
+/** Set the map: `auto` when the minimap reader found it; otherwise you picked it (detection waits until you move). */
+export function setTrainAt(id: string, auto = false) {
+  if (!auto) pickedByHand();
   trainAt.value = id;
   lastSent = ''; // the next reading goes out at once, with the map
   const ign = me.value?.profile?.ign;
@@ -71,7 +74,9 @@ effect(() => {
   } catch { /* private mode */ }
 });
 const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true; end?: true }) => {
-  const msg = { t: 'exp' as const, ...m, ...(m.r && trainAt.value ? { map: trainAt.value } : {}) };
+  // The map read off the minimap ('' in town), else the one picked by hand.
+  const map = detectedMap() ?? (trainAt.value || null);
+  const msg = { t: 'exp' as const, ...m, ...(m.r && map !== null ? { map } : {}) };
   return partyEntry() ? queueConn.value?.send(msg) : inboxSend(msg);
 };
 
@@ -129,6 +134,7 @@ export async function startExpShare(fresh = true) {
   if (fresh && !recentSession()) send({ off: true });
   readOnce();
   timer = setInterval(readOnce, READ_MS);
+  startMapWatch(() => video, () => expPaused.value, (id) => { if (id !== null) setTrainAt(id, true); });
 }
 
 /** Pick the window again (after an issue): stops this share and opens the browser's box. From a click. */
@@ -172,6 +178,7 @@ export function endExpShare() {
 }
 
 function stopReading() {
+  stopMapWatch();
   if (timer) clearInterval(timer);
   timer = null;
   stream?.getTracks().forEach((t) => t.stop());

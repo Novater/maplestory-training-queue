@@ -148,7 +148,7 @@ export class InboxObject extends DurableObject<Env> {
     let changed: boolean;
     if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
     else changed = trackRead(t, msg.r ?? null, now);
-    if (t.first) expMap(t, now, mapById(msg.map)?.id ?? '');
+    if (t.first) expMap(t, now, mapById(msg.map)?.id ?? '', msg.map === '');
     await this.armIdleEnd(t.lastMsg);
     if (changed) this.mark();
     const why = t.cur && !t.why?.startsWith('the EXP number') ? '' : t.why ?? '';

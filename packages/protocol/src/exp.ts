@@ -173,6 +173,8 @@ export interface ExpTrack {
   pl?: Array<[number, string]>;
   /** Which map (an id from MAPS, or '' if not said), by minute, like pl. */
   mp?: Array<[number, string]>;
+  /** The overlay said "in town" (not a training map) at some point: a map found later doesn't count for earlier minutes. */
+  mpTown?: true;
   /** Deaths this session, and the EXP % they cost. */
   deaths?: number;
   lostPct?: number;
@@ -389,10 +391,12 @@ function start(t: ExpTrack, r: Reading & { at: number }) {
 
 /** Where the session is from now on (a room's name, or '' on your own), for the report. */
 export function expPlace(t: ExpTrack, now: number, place: string) { stretchSet((t.pl ??= []), t, now, place); }
-/** Which map the session is on from now on (a map id, or ''). */
-export function expMap(t: ExpTrack, now: number, map: string) {
-  // The first map picked counts for the whole session so far (forgot to pick it at the start).
-  if (map && !(t.mp ?? []).some(([, v]) => v)) { t.mp = [[0, map]]; return; }
+/** Which map the session is on from now on (a map id, or ''). `town`: the overlay saw a town, not "unknown". */
+export function expMap(t: ExpTrack, now: number, map: string, town = false) {
+  if (town) t.mpTown = true;
+  // The first map picked counts for the whole session so far (forgot to pick it at the start), unless
+  // the overlay said it was in town before: then those minutes stay in town.
+  if (map && !t.mpTown && !(t.mp ?? []).some(([, v]) => v)) { t.mp = [[0, map]]; return; }
   stretchSet((t.mp ??= []), t, now, map);
 }
 /** The map the player is on now, if said. */
@@ -682,4 +686,55 @@ export function parseOf(rate: number, pool: number[]): number | null {
 /** Colour names for a parse, as on Warcraft Logs. */
 export function parseTier(p: number): 'gold' | 'pink' | 'orange' | 'purple' | 'blue' | 'green' | 'grey' {
   return p >= 100 ? 'gold' : p >= 99 ? 'pink' : p >= 95 ? 'orange' : p >= 75 ? 'purple' : p >= 50 ? 'blue' : p >= 25 ? 'green' : 'grey';
+}
+
+/** Minutes in a row that a parse is taken over: a session's (or a map's) best stretch this long. */
+export const PARSE_WINDOW_MIN = 10;
+
+/** One map within a session: all its visits together. */
+export interface MapRun {
+  map: string;
+  /** Visits: [first minute, minute after the last). */
+  parts: Array<[number, number]>;
+  /** Minutes there with a reading (gaps left out). */
+  mins: number;
+  /** EXP earned there. */
+  g: number;
+  /** Average EXP/hr there. */
+  avg: number;
+  /** Best 10 minutes in a row there, as EXP/hr, and the minute it starts (null under 10 minutes in a row). */
+  best: number | null;
+  bestAt: number | null;
+  /** The level at its first minute. */
+  lv: number;
+}
+
+/**
+ * The maps of a session, longest first. Visits to the same map are added together. The best 10
+ * minutes have to be 10 minutes in a row on that map with a reading each minute: a trip to town or
+ * a gap breaks the stretch.
+ */
+export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
+  const mn = rec.mn ?? [];
+  const mp = rec.mp ?? [];
+  const n = mn.length;
+  const byMap = new Map<string, MapRun>();
+  mp.forEach(([a, map], i) => {
+    const b = Math.min(n, i + 1 < mp.length ? mp[i + 1][0] : n);
+    if (!map || b <= a) return;
+    const r = byMap.get(map) ?? { map, parts: [], mins: 0, g: 0, avg: 0, best: null, bestAt: null, lv: fromLv };
+    if (!r.parts.length) r.lv = fromLv + rec.sm.filter(([k, kind]) => kind === 'l' && k < a).length;
+    r.parts.push([a, b]);
+    for (let k = a; k < b; k++) if (mn[k] !== null && mn[k] !== undefined) { r.mins++; r.g += mn[k] as number; }
+    // The best 10 minutes in a row within this visit.
+    for (let s = a; s + PARSE_WINDOW_MIN <= b; s++) {
+      let sum = 0, ok = true;
+      for (let k = s; k < s + PARSE_WINDOW_MIN; k++) { const v = mn[k]; if (v === null || v === undefined) { ok = false; break; } sum += v; }
+      if (!ok) continue;
+      const rate = (sum / PARSE_WINDOW_MIN) * 60;
+      if (r.best === null || rate > r.best) { r.best = Math.round(rate); r.bestAt = s; }
+    }
+    byMap.set(map, r);
+  });
+  return [...byMap.values()].map((r) => ({ ...r, g: Math.round(r.g), avg: r.mins ? Math.round((r.g / r.mins) * 60) : 0 })).sort((x, y) => y.mins - x.mins);
 }

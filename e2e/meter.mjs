@@ -108,25 +108,24 @@ await H.waitForTimeout(75_000); // a minute for EXP/hr and the first bars
 
 const rows = H.locator('.lr');
 const txt = async () => (await rows.allInnerTexts()).join(' | ');
-check(/Mayahost \(you\)/.test(await rows.nth(0).innerText()), 'you first (sort: joined)', await txt());
-check(/Alicat/.test(await rows.nth(1).innerText()) && /Bobcat/.test(await rows.nth(2).innerText()), 'then who joined first', await txt());
+check((await H.locator('.mt-mode').inputValue()) === 'rate', 'sorted by EXP/hr unless you pick another sort');
+check(/Alicat/.test(await rows.nth(0).innerText()) && /Bobcat/.test(await rows.nth(1).innerText()) && /Mayahost/.test(await rows.nth(2).innerText()), 'the fastest first (you, not sharing, last)', await txt());
 const ar = rows.filter({ hasText: 'Alicat' });
 check(await ar.locator('.lvbar').count() === 1 && /0\.\d\d%/.test(await ar.locator('.lvbar__pct').innerText()), 'each row has their own EXP bar with their %', await ar.innerText());
 const neu = parseFloat(await ar.locator('.lvbar__new').evaluate((e) => e.style.width));
 check(neu > 0, 'what they gained this session is the brighter part', String(neu));
 check(/Lv 72/.test(await ar.innerText()) && /k\/hr/.test(await ar.innerText()) && /Lv 73 in/.test(await ar.innerText()), 'with level, EXP/hr and time to level', await ar.innerText());
 check(/\+[\d.]+k this session · from 0\.\d%/.test(await ar.innerText()), 'and “+N this session · from X%”', await ar.innerText());
-check(/not sharing EXP/.test(await rows.nth(0).innerText()), 'not sharing says so', await rows.nth(0).innerText());
+check(/not sharing EXP/.test(await rows.nth(2).innerText()), 'not sharing says so', await rows.nth(2).innerText());
 check(!(await H.locator('.mt-tabs').count()) && !(await H.locator('.mt-row').count()), 'no meter modes or time ranges any more');
 await H.screenshot({ path: '/tmp/shots/m1-meter.png' });
 // It refreshes by itself: the bar keeps growing with no clicks.
 const p0 = await ar.locator('.lvbar__pct').innerText();
 await H.waitForTimeout(9000);
 check((await ar.locator('.lvbar__pct').innerText()) !== p0, 'rows update by themselves', `${p0} → ${await ar.locator('.lvbar__pct').innerText()}`);
-// Optional sort
-await H.locator('.mt-mode').selectOption('rate');
-check(/Alicat/.test(await rows.nth(0).innerText()) && /Bobcat/.test(await rows.nth(1).innerText()) && /Mayahost/.test(await rows.nth(2).innerText()), 'Sort: EXP/hr ranks the fastest first', await txt());
+// Optional sort: Joined puts you first, then who joined first.
 await H.locator('.mt-mode').selectOption('joined');
+check(/Mayahost \(you\)/.test(await rows.nth(0).innerText()) && /Alicat/.test(await rows.nth(1).innerText()) && /Bobcat/.test(await rows.nth(2).innerText()), 'Sort: Joined puts you first, then who joined first', await txt());
 // Copy for chat: one click copies
 await H.evaluate(() => navigator.clipboard.writeText(''));
 await H.getByRole('button', { name: '⧉ Copy top 3' }).click();
@@ -162,7 +161,7 @@ await H.screenshot({ path: '/tmp/shots/m4-collapsed.png' });
 await H.getByRole('button', { name: 'Expand overlay' }).click();
 
 // Members see the meter too, and past sessions are kept
-check(await until(async () => /Bobcat \(you\)/.test(await B.locator('.lr').first().innerText()) && (await B.locator('.lr .lvbar').count()) === 2), 'members see everyone’s bars too, themselves first', await B.locator('.mt').innerText().catch(() => ''));
+check(await until(async () => /Alicat/.test(await B.locator('.lr').first().innerText()) && /Bobcat \(you\)/.test(await B.locator('.lr').nth(1).innerText()) && (await B.locator('.lr .lvbar').count()) === 2), 'members see everyone’s bars too, fastest first', await B.locator('.mt').innerText().catch(() => ''));
 // Reloading the overlay (an update) and sharing again carries on the same session.
 const sesBefore = await A.locator('.xm__sess b').first().innerText();
 await A.reload();

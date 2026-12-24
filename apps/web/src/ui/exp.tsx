@@ -7,9 +7,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
 import { awaitReport, dismissLastSession, expDone, expNote, expRows, lastSession, lastSessionDismissed, me, rowOf, serverNow, shown, toast } from '../lib/store';
-import { LiveParse, MapSelect, ParseNum, mapName, useParseState } from './maps';
+import { MapSelect, mapName } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
+import { backToAuto, detectedMap, mapManual, mapSeen } from '../lib/mapDetect';
 import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp, expEnded, newSession, setTrainAt, trainAt } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
 import { copyText, playerLink, reportLink } from '../lib/copy';
@@ -325,7 +326,6 @@ export function MyExp({ eid }: { eid: string }) {
     <div class="xp-card xp-ended">
       <b>Session saved</b>
       <p class="small">Your game window is still shared, so the next session starts right away.{lastSession.value && <> <a href={reportLink(lastSession.value.id)} target="_blank" rel="noopener">Open its report ↗</a></>}</p>
-      <span class="xm__at xm__at--ask"><span class="xm__atl">Map</span><MapSelect class="xm__atsel" label="Where are you training?" none="Not sure yet (pick it later)" value={trainAt.value} onChange={setTrainAt} /></span>
       <span class="brow"><button class="b b--acc" type="button" onClick={newSession}>Start a new session</button><button class="b b--out" type="button" onClick={stopExpShare}>Stop sharing</button></span>
     </div>
   );
@@ -333,10 +333,6 @@ export function MyExp({ eid }: { eid: string }) {
     if (!ask && st !== 'denied') return <button class="linkish xp-share" type="button" onClick={() => setAsk(true)}>{solo ? 'Track my EXP' : 'Share my EXP with the party'}</button>;
     return (
       <div class="xp-ask2">
-        {/* In a room, the room's map wins; a host sets it with the banner above, not here. */}
-        {!(shown.value?.state.settings.room && (shown.value.state.settings.mapId || shown.value.role === 'leader')) && (
-          <span class="xm__at xm__at--ask"><span class="xm__atl">Map</span><MapSelect class="xm__atsel" label="Where are you training?" none="Pick where you’re training…" value={trainAt.value} onChange={setTrainAt} /></span>
-        )}
         <span class="xp-ask2__row">
           <button class="b b--acc xp-ask2__go" type="button" title={solo ? 'Nobody sees your screen: the EXP bar is read on your computer. Your browser asks you to pick the game window.' : 'Nobody sees your screen: only your level and EXP % are shared with the party. Your browser asks you to pick the game window.'} onClick={() => { void startExpShare(true); }}>{solo ? 'Track my EXP' : 'Share my EXP'}</button>
           {st !== 'denied' && <button class="ib xp-ask2__x" type="button" aria-label="Not now" title="Not now" onClick={() => { notNow.add(eid); setAsk(false); }}>×</button>}
@@ -401,23 +397,55 @@ export function MyExp({ eid }: { eid: string }) {
   );
 }
 
-/** The map this session is on: the room's, or your own "Training at". */
+/** The map this session is on: read off your minimap, or picked; else the room's. */
 function whereNow(): string {
   const st = shown.value?.state.settings;
-  return (st?.room && st.mapId) || trainAt.value;
+  const d = detectedMap();
+  return d !== null ? d : trainAt.value || (st?.room && st.mapId) || '';
 }
 
-/** "Training at": sets the map for your parse and report. In a room with a map, the room's. */
+const HIDDEN_HINT = {
+  closed: 'Can’t see your minimap. Open it (M) so your map is found by itself.',
+  nopanel: 'Show the map’s name on your minimap so your map is found by itself.',
+  unread: 'Can’t read your minimap’s name. Move windows off it.',
+} as const;
+
+/**
+ * "Training at": the map read off your minimap ("auto"), in town, or one you pick by hand.
+ * Picking by hand turns the minimap reader off until you move to another map.
+ */
 function TrainingAt() {
+  const [changing, setChanging] = useState(false);
+  const s = mapSeen.value;
+  const manual = mapManual.value;
   const st = shown.value?.state.settings;
-  const roomMap = st?.room && st.mapId ? st.mapId : '';
+  const pick = (id: string) => { setChanging(false); setTrainAt(id); };
+  const select = (only?: string[], none = 'Pick a map for your report…') => (
+    <MapSelect class={`xm__atsel${trainAt.value || only ? '' : ' xm__atsel--want'}`} label="Training at" none={none} only={only} value={only ? '' : trainAt.value} onChange={pick} />
+  );
+  let body;
+  if (s.st === 'unsure' && !manual) body = select(s.ids, `Which ${s.name}?`);
+  else if (changing || manual || s.st === 'off' || s.st === 'broken' || (s.st === 'hidden' && !trainAt.value)) {
+    body = <>{select()}{manual && s.st !== 'off' && <button class="linkish xm__auto" type="button" title="Find the map off your minimap again" onClick={() => { setChanging(false); backToAuto(); }}>auto</button>}</>;
+  } else if (s.st === 'looking') body = <span class="xm__atv xm__atv--soft">Finding your map…</span>;
+  else if (s.st === 'town' && !trainAt.value) body = <span class="xm__atv xm__atv--soft" title="Time in town doesn’t count towards any map">{`${s.name === 'Not a training map' ? 'Not a training map' : `In town · ${s.name}`}`}</span>;
+  else {
+    const id = whereNow();
+    body = <>
+      <span class="xm__atv">{mapName(id) || (st?.room && st.mapId ? mapName(st.mapId) : '')}</span>
+      {s.st === 'map' && <span class="xm__live" title="Read off your game’s minimap">● auto</span>}
+      <button class="linkish xm__chg" type="button" onClick={() => setChanging(true)}>change</button>
+    </>;
+  }
   return (
-    <span class="xm__at" onClick={(e) => e.stopPropagation()}>
-      <span class="xm__atl">Training at</span>
-      {roomMap
-        ? <span class="xm__atv" title="The room’s map: your report and the map rankings use it">{mapName(roomMap)}</span>
-        : <MapSelect class={`xm__atsel${trainAt.value ? '' : ' xm__atsel--want'}`} label="Training at" none="Pick a map for your report…" value={trainAt.value} onChange={setTrainAt} />}
-    </span>
+    <>
+      <span class="xm__at" onClick={(e) => e.stopPropagation()}>
+        <span class="xm__atl">{s.st === 'town' && !trainAt.value ? 'Now' : 'Training at'}</span>
+        {body}
+      </span>
+      {s.st === 'hidden' && !manual && <span class="xm__athint small" onClick={(e) => e.stopPropagation()}>{HIDDEN_HINT[s.why]}</span>}
+      {s.st === 'broken' && <span class="xm__athint small">Your map can’t be found by itself in this browser: pick it here.</span>}
+    </>
   );
 }
 
@@ -445,25 +473,6 @@ function PaceHero({ r }: { r: ExpView }) {
         <span>{'avg '}<b>{p.avg ? fmtExp(p.avg) : '…'}</b></span>
         {r.me?.best ? <span>{'peak '}<b>{fmtExp(r.me.best)}</b></span> : null}
       </span>
-    </span>
-  );
-}
-
-/** Why there's no parse yet (and progress toward one), or the session's parse so far. */
-function ParseLine({ r }: { r: ExpView }) {
-  const st = shown.value?.state.settings;
-  const inRoomNoMap = !!st?.room && !st.mapId;
-  const act = Math.max(0, (r.held ?? serverNow()) - r.me!.since);
-  const ps = useParseState(whereNow(), r.lv, r.me!.avg, act);
-  if (!ps) return null;
-  const stop = (e: Event) => e.stopPropagation();
-  if (ps.k === 'map') return <span class="xm__why xm__why--need" onClick={stop}>⚠ <span><b>No parse:</b> {inRoomNoMap ? 'this room has no map. Pick yours, or ask the host.' : 'pick where you’re training. It counts this whole session.'}</span></span>;
-  if (ps.k === 'short') return <span class="xm__why" onClick={stop}><span class="xm__gauge"><i style={{ width: `${Math.round(ps.done * 100)}%` }} /></span><span>{'Parse after '}<b>10 min</b>{` of training · ${ps.left} min to go`}</span></span>;
-  if (ps.k === 'few') return <span class="xm__why" onClick={stop}><span class="xm__gauge"><i style={{ width: `${(ps.n / 5) * 100}%` }} /></span><span>{'Parse once '}<b>5 sessions</b>{' are saved on this map · '}<b>{ps.n}</b>{' so far'}</span></span>;
-  return (
-    <span class="xm__why xm__why--ok" onClick={stop} title="Your session’s average so far, against everyone’s sessions on this map">
-      <span>Session parse</span><ParseNum p={ps.p} />
-      {ps.lvP !== null && <span class="xm__lvp">{`Lv ${ps.lv}–${ps.lv + 4}: `}<ParseNum p={ps.lvP} /></span>}
     </span>
   );
 }

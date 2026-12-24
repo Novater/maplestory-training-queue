@@ -11,7 +11,7 @@ import { Roll, useSlide } from '../ui/live';
 
 export type RoomSort = 'joined' | 'rate' | 'avg' | 'ttl' | 'gain';
 const SORTS: Array<[RoomSort, string]> = [['joined', 'Joined'], ['rate', 'EXP/hr now'], ['avg', 'Session average'], ['ttl', 'Next level soonest'], ['gain', 'EXP this session']];
-const loadSort = (): RoomSort => { try { const v = localStorage.getItem('tq.room.sort') as RoomSort | null; return v && SORTS.some(([k]) => k === v) ? v : 'joined'; } catch { return 'joined'; } };
+const loadSort = (): RoomSort => { try { const v = localStorage.getItem('tq.room.sort') as RoomSort | null; return v && SORTS.some(([k]) => k === v) ? v : 'rate'; } catch { return 'rate'; } };
 export const roomSort = signal<RoomSort>(loadSort());
 const setSort = (v: RoomSort) => { roomSort.value = v; try { localStorage.setItem('tq.room.sort', v); } catch { /* private mode */ } };
 

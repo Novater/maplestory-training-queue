@@ -1,0 +1,176 @@
+// Map detection: the fake game has a minimap (drawn like the game's: title bar with − + WORLD, and
+// a name panel), and the overlay reads the map off it with the text reader served from /ocr/.
+// The player moves between maps and to town, closes the minimap, picks by hand, and finishes; the
+// report has a row for each map.
+// Needs a screenshot of the status bar at the game's normal size (EXP_SHOT); it shows
+// players' names, so it isn't kept in the repo.
+// Run: node e2e/solo.mjs <code> <code>
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const [HC, AC] = process.argv.slice(2);
+const SHOT = process.env.EXP_SHOT ?? new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
+const BASE = 'http://localhost:8787';
+let fails = 0;
+const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+
+// The game font, from the overlay's own font file.
+const src = fs.readFileSync(new URL('../apps/web/src/lib/expGlyphs.ts', import.meta.url), 'utf8');
+const font = JSON.parse(src.match(/TEXT_GLYPHS: Record<string, string\[\]> = (\{[\s\S]*?\});/)[1]);
+const lvFont = JSON.parse(src.match(/LEVEL_GLYPHS: Record<string, string\[\]> = (\{[\s\S]*?\});/)[1]);
+const png = fs.readFileSync(SHOT).toString('base64');
+
+async function ov(ctx, code, ign) {
+  const o = await ctx.newPage(); o.on('dialog', (d) => d.accept());
+  await o.goto(BASE + '/overlay?code');
+  await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
+  await o.getByLabel('Your code').fill(code);
+  await o.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const s = o.getByRole('button', { name: 'I’ve saved it' });
+  if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
+  await o.getByLabel('IGN', { exact: true }).fill(ign);
+  await o.getByRole('button', { name: 'Save and find a queue' }).click();
+  await o.getByText(/Find a party/).waitFor();
+  return o;
+}
+const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); return c; };
+async function game(P, step) {
+await P.evaluate(({ FONT, LVF, png, STEP }) => {
+  const TT = { 72: 2295216, 73: 2420993 }; // EXP for levels 72 and 73
+  const w = window;
+  w.__exp = 1256;
+  w.__lv = 72;
+  const c = document.createElement('canvas'); c.width = 800; c.height = 600;
+  const ctx = c.getContext('2d');
+  const img = new Image();
+  const text = (s, x, alignRight) => {
+    const gl = [...s].map((ch) => FONT[ch]);
+    const wd = gl.reduce((m, g) => m + g[0].length + 1, -1);
+    let at = alignRight ? x - wd : x;
+    for (const g of gl) { g.forEach((row, r) => [...row].forEach((p, cc) => { if (p === '#') ctx.fillRect(at + cc, 463 + 105 + r - 1, 1, 1); })); at += g[0].length + 1; }
+    return at;
+  };
+  // The minimap, like the game's at 1×: w.__mm = [street, map] (null: closed).
+  const minimap = () => {
+    const mm = w.__mm;
+    if (!mm) return;
+    const X = 6, Y = 6, Wd = 230;
+    ctx.fillStyle = '#223344'; ctx.fillRect(X - 2, Y - 2, Wd + 4, 108);           // window frame
+    ctx.fillStyle = '#fff'; ctx.fillRect(X, Y, Wd, 16);                             // title bar
+    ctx.fillStyle = '#222'; ctx.font = '9px monospace'; ctx.fillText('mini map', X + 4, Y + 11);
+    ctx.fillStyle = 'rgb(85,204,255)'; ctx.fillRect(X + Wd - 64, Y + 4, 9, 9);     // −
+    ctx.fillStyle = 'rgb(68,170,221)'; ctx.fillRect(X + Wd - 53, Y + 4, 9, 9);     // +
+    ctx.fillStyle = 'rgb(221,153,17)'; ctx.fillRect(X + Wd - 40, Y + 4, 36, 9);    // WORLD
+    ctx.fillStyle = 'rgb(255,238,221)'; ctx.fillRect(X + Wd - 34, Y + 6, 24, 1);
+    ctx.fillStyle = 'rgb(153,187,204)'; ctx.fillRect(X, Y + 17, Wd, 44);            // name panel
+    ctx.fillStyle = '#2a6'; ctx.beginPath(); ctx.arc(X + 20, Y + 39, 16, 0, 7); ctx.fill(); // the map's round icon
+    ctx.font = 'bold 13px Arial'; ctx.letterSpacing = '1px'; ctx.lineWidth = 2; ctx.strokeStyle = 'rgb(82,117,156)'; ctx.fillStyle = '#fff';
+    for (const [t, ty] of [[mm[0], Y + 34], [mm[1], Y + 53]]) { ctx.strokeText(t, X + 46, ty); ctx.fillText(t, X + 46, ty); }
+    ctx.fillStyle = '#0b1622'; ctx.fillRect(X, Y + 62, Wd, 40);                     // the map picture
+  };
+  const draw = () => {
+    if (w.__black) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 800, 600); return; } // full-screen mode: the browser gets black
+    ctx.fillStyle = '#334'; ctx.fillRect(0, 0, 800, 463);
+    minimap();
+    ctx.drawImage(img, 0, 463);
+    for (let y = 103; y <= 115; y++) { const p = ctx.getImageData(436, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; ctx.fillRect(437, 463 + y, 60, 1); ctx.fillRect(501, 463 + y, 31, 1); }
+    ctx.fillStyle = '#fff';
+    const T = TT[w.__lv];
+    // The level boxes: refill with the box's orange, then the digits (a digit the font lacks, like 3, as a block).
+    const orange = ctx.getImageData(48, 463 + 111, 1, 1).data;
+    String(w.__lv).split('').forEach((dg, k) => {
+      const bx = k ? 60 : 48;
+      ctx.fillStyle = `rgb(${orange[0]},${orange[1]},${orange[2]})`; ctx.fillRect(bx, 463 + 112, 9, 9);
+      ctx.fillStyle = '#fff';
+      const g = LVF[dg] ?? ['#######', '.....##', '..####.', '.....##', '.....##', '##...##', '.#####.'];
+      g.forEach((row, r) => [...row].forEach((p, cc) => { if (p === '#') ctx.fillRect(bx + 1 + cc, 463 + 113 + r, 1, 1); }));
+    });
+    const pct = Math.floor((w.__exp * 10000) / T);
+    text(w.__exp.toLocaleString('en-US'), 496, true);
+    const end = text(`${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`, 502, false);
+    // Like the game, the closing bracket follows the text: move it when the % is wider.
+    if (end + 1 > 532) {
+      for (let y = 100; y <= 119; y++) { const q = ctx.getImageData(545, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${q[0]},${q[1]},${q[2]})`; ctx.fillRect(end, 463 + y, 545 - end, 1); }
+      ctx.drawImage(img, 532, 100, 6, 20, end + 1, 463 + 100, 6, 20);
+      ctx.fillStyle = '#fff';
+    }
+  };
+  img.onload = () => { draw(); setInterval(() => { if (!w.__freeze) w.__exp += STEP; draw(); }, 2000); setInterval(draw, 250); };
+  img.src = `data:image/png;base64,${png}`;
+  navigator.mediaDevices.getDisplayMedia = async () => { w.__picks = (w.__picks ?? 0) + 1; const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
+}, { FONT: font, LVF: lvFont, png, STEP: step });
+}
+const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 500)); } return false; };
+
+
+
+const ctxA = await newCtx();
+const reqs = [];
+ctxA.on('request', (r) => reqs.push(r.url()));
+
+const A = await ov(ctxA, AC, 'Kirra');
+await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
+await game(A, 150);
+await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
+await A.getByRole('button', { name: /Track my EXP/ }).click();
+check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'tracking starts with one click', await A.locator('.ov').innerText().catch(() => ''));
+const at = () => A.locator('.xm__at').innerText().catch(() => '');
+check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 45000), 'the map is read off the minimap (no picking)', await at());
+check(reqs.some((u) => /\/ocr\/eng\.traineddata/.test(u)) && !reqs.some((u) => /jsdelivr|unpkg|tessdata/.test(u)), 'the text reader and its data come from our own site', reqs.filter((u) => /ocr|tess/.test(u)).join(' '));
+
+// Walking through a map doesn't count; staying 20 seconds does.
+await A.evaluate(() => { window.__mm = ['Shallow Passage', 'The End of Fleeting Light']; });
+await A.waitForTimeout(9000);
+check(/Perilous Descent III/.test(await at()), 'a new map isn’t taken straight away', await at());
+check(await until(async () => /The End of Fleeting Light/.test(await at()), 30000), 'after 20 seconds there, it is', await at());
+await A.waitForTimeout(70_000); // the report keeps maps per whole minute: stay a while
+
+// Town: not a training map.
+await A.evaluate(() => { window.__mm = ['Victoria Road', 'Henesys Market']; });
+check(await until(async () => /In town · Henesys Market/.test(await at()), 35000), 'in town, the card says so', await at());
+await A.waitForTimeout(65_000);
+
+// Minimap closed: we say how to fix it.
+await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
+check(await until(async () => /Perilous Descent III/.test(await at()), 35000), 'back on a map', await at());
+await A.evaluate(() => { window.__mm = null; });
+check(await until(async () => /Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()), 15000), 'minimap closed: the card says to open it', await A.locator('.xp-mine').innerText().catch(() => ''));
+check(/Perilous Descent III/.test(await at()), 'and keeps the last map', await at());
+await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
+
+// Picking by hand turns it off until you move; "auto" turns it back on.
+await A.locator('.xm__chg').click();
+await A.getByLabel('Training at').selectOption('perilous-descent-ii');
+await A.waitForTimeout(9000);
+check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-ii', 'a map picked by hand stays, even though the minimap says otherwise');
+await A.getByRole('button', { name: 'auto' }).click();
+check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 8000), '“auto” goes back to the minimap', await at());
+await A.screenshot({ path: '/tmp/shots/map-detect.png' });
+await A.waitForTimeout(65_000);
+
+// Finish: the report has a row for each map, and town time.
+await A.getByRole('button', { name: /Finish$/ }).click();
+const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: 'Finish and open report' }).click()]);
+await tab.locator('.rq__table').waitFor({ timeout: 10000 });
+await tab.setViewportSize({ width: 1100, height: 900 });
+await tab.screenshot({ path: '/tmp/shots/map-report-all.png', fullPage: true });
+const t = await tab.locator('.rq__table').innerText();
+// The Discord picture lists each map.
+const og = await fetch(tab.url().replace('/s/', '/og/s/') + '.png');
+const ogb = Buffer.from(await og.arrayBuffer());
+fs.writeFileSync('/tmp/shots/og-maps.png', ogb);
+check(og.status === 200 && ogb[1] === 80 && ogb[2] === 78, 'the Discord picture draws', String(og.status));
+const page = await (await fetch(tab.url())).text();
+check(/og:title" content="Kirra’s session on 2 maps"/.test(page), 'and the link’s title says how many maps', (page.match(/og:title" content="[^"]+"/) ?? [''])[0]);
+check(/Perilous Descent III/.test(t) && /The End of Fleeting Light/.test(t) && /Town or no map/.test(t), 'the report lists each map and the town time', t);
+check(await tab.locator('.rq__blk').count() >= 3, 'with a timeline of where you were', String(await tab.locator('.rq__blk').count()));
+await tab.locator('.rq__r', { hasText: 'The End of Fleeting Light' }).click();
+check(/Showing\s+The End of Fleeting Light/.test(await tab.locator('.rq__scope').innerText()), 'clicking a map shows just that map', await tab.locator('.rq__scope').innerText());
+await tab.setViewportSize({ width: 1100, height: 900 });
+await tab.screenshot({ path: '/tmp/shots/map-report.png', fullPage: true });
+
+await b.close();
+console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
+process.exit(fails ? 1 : 0);

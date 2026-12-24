@@ -1,54 +1,38 @@
 // A session's report: party.quest/s/<id>. Anyone with the link can open it, signed in or not.
+// Laid out like a Warcraft Logs report: a timeline of the maps you trained on, a table with each
+// map's parse (its best 10 minutes against everyone's there), and an EXP/hr graph. Clicking a map
+// shows just that map.
 
-import type { ExpRecord } from '@tq/protocol';
+import { type ExpRecord, mapById, parseTier } from '@tq/protocol';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { toast } from '../lib/store';
 import { copyText, reportLink } from '../lib/copy';
-import { fmtExp, fmtMin, fmtRate } from '../ui/exp';
-import { Button } from '../ui/kit';
-import { MapSelect, NO_PARSE_WHY, ParseNum } from '../ui/maps';
+import { fmtExp } from '../ui/exp';
+import { MapSelect, NO_PARSE_WHY } from '../ui/maps';
 
+interface RunParse { p: number | null; n: number; lvP: number | null; lvN: number; lv: number }
+export interface MapRow {
+  map: string; name: string; street: string; parts: Array<[number, number]>; mins: number; g: number; avg: number;
+  best: number | null; bestAt: number | null; lv: number; parse: RunParse | null; why: 'map' | 'short' | 'few' | null;
+}
 export interface Report {
   ign: string | null; startedAt: number; endedAt: number; act: number; g: number; gainedPct: number;
   fromLv: number; toLv: number; deaths: number; place: string; avg: number | null; best: number | null; rec: ExpRecord;
   map: string | null; mapName: string | null; mine?: boolean; why: 'map' | 'short' | 'few' | null;
-  parse: { p: number | null; n: number; lvP: number | null; lvN: number; lv: number } | null;
+  parse: RunParse | null; maps?: MapRow[];
 }
 
+/** Map colours, in order of time spent (never purple or red). */
+const COLS = ['#4fb3bf', '#e0a85a', '#7d9cff', '#8fbf6a', '#c98a6b', '#d6c35a', '#5fc9a0', '#9fb0c4'];
+const dur = (m: number) => { const h = Math.floor(m / 60), x = m % 60; return h ? `${h} h${x ? ` ${x} min` : ''}` : `${x} min`; };
+const clock = (i: number) => `${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`;
 
-/** The whole minutes to chart: the last one is cut short when the session ends, so it's left off. */
-function minutes(r: Report): Array<number | null> {
-  const mn = r.rec.mn;
-  return mn.length > 1 ? mn.slice(0, -1) : mn;
+/** The session's stretches in order: [from, to, map id or '' for town / no map]. */
+function stretchesOf(rec: ExpRecord, n: number): Array<[number, number, string]> {
+  const mp = rec.mp?.length ? rec.mp : [[0, ''] as [number, string]];
+  return mp.map(([a, m], i) => [a, Math.min(n, i + 1 < mp.length ? mp[i + 1][0] : n), m] as [number, number, string]).filter(([a, b]) => b > a);
 }
-
-/** The best stretch of `w` minutes, as EXP/hr, and where it starts. */
-export function bestStretch(mn: Array<number | null>, w = 10): { at: number; rate: number } | null {
-  if (mn.length < w) return null;
-  let sum = 0, best = -1, at = 0;
-  for (let i = 0; i < mn.length; i++) {
-    sum += mn[i] ?? 0;
-    if (i >= w) sum -= mn[i - w] ?? 0;
-    if (i >= w - 1 && sum > best) { best = sum; at = i - w + 1; }
-  }
-  return { at, rate: (best / w) * 60 };
-}
-
-/** Where the session was, in order: a room's name, or on your own. */
-function stretches(r: Report, n: number) {
-  const pl = (r.rec.pl.length ? r.rec.pl : [[0, r.place] as [number, string]])
-    .filter(([, name], i, all) => i === 0 || all[i - 1][1] !== name); // a short visit folded away: one stretch
-  return pl.map(([a, name], i) => {
-    const b = Math.min(n, i + 1 < pl.length ? pl[i + 1][0] : n);
-    const v = r.rec.mn.slice(a, b);
-    const g = v.reduce<number>((s, x) => s + (x ?? 0), 0);
-    const live = v.filter((x) => x !== null).length;
-    return { name: name || 'On your own', a, b, rate: live ? (g / live) * 60 : null };
-  }).filter((s) => s.b > s.a);
-}
-
-const mm = (m: number) => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`);
 
 export function ReportPage({ id }: { id: string }) {
   const [r, setR] = useState<Report | null | undefined>(undefined);
@@ -57,7 +41,7 @@ export function ReportPage({ id }: { id: string }) {
   useEffect(() => { if (r) document.title = `${r.ign ?? 'A'}’s session · party.quest`; }, [r]);
   if (r === undefined) return <div class="page page--site"><p class="muted">Loading the report…</p></div>;
   if (r === null) return (
-    <div class="page page--site rp">
+    <div class="page page--site rq">
       <h1 class="ph__h1">Report not found</h1>
       <p class="ph__lead">This link doesn’t match a saved session. It may have been mistyped, or it’s more than a year old.</p>
     </div>
@@ -66,107 +50,197 @@ export function ReportPage({ id }: { id: string }) {
 }
 
 function ReportBody({ r, id, reload }: { r: Report; id: string; reload: () => void }) {
-  const mn = useMemo(() => minutes(r), [r]);
-  const best10 = useMemo(() => bestStretch(mn), [mn]);
-  const parts = useMemo(() => stretches(r, r.rec.mn.length), [r]);
-  const mins = Math.max(1, Math.round(r.act / 60_000));
-  const where = parts.length === 1 ? parts[0].name : `${parts.length} stops`;
-  const date = new Date(r.startedAt).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  const [sel, setSel] = useState<string | null>(null);
+  // The last minute is cut short when the session ends: left off.
+  const n = Math.max(1, r.rec.mn.length > 1 ? r.rec.mn.length - 1 : r.rec.mn.length);
+  const mn = r.rec.mn.slice(0, n);
+  const maps = r.maps ?? [];
+  const col = useMemo(() => new Map(maps.map((m, i) => [m.map, COLS[i % COLS.length]])), [r]);
+  const st = useMemo(() => stretchesOf(r.rec, n), [r]);
+  const offMin = st.filter(([, , m]) => !m).reduce((s, [a, b]) => s + b - a, 0);
+  const offVisits = st.filter(([, , m]) => !m).length;
+  const cur = sel ? maps.find((m) => m.map === sel) ?? null : null;
+  const toggle = (m: string) => setSel(sel === m ? null : m);
+
+  const date = new Date(r.startedAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
   const time = new Date(r.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const lv = r.fromLv === r.toLv ? `Lv ${r.toLv}` : `Lv ${r.fromLv} → ${r.toLv}`;
-  const levels = r.toLv - r.fromLv;
+  const mins = Math.max(1, Math.round(r.act / 60_000));
   const copy = async () => toast((await copyText(reportLink(id))) ? 'Link copied: paste it anywhere' : `Couldn’t copy. The link is ${reportLink(id)}`);
-  const chat = async () => {
-    const line = `${r.ign ?? 'My'} session: +${fmtExp(r.g)} EXP (+${r.gainedPct.toFixed(1)}%) in ${fmtMin(mins)}${r.avg ? ` · ${fmtRate(r.avg)}` : ''} · ${reportLink(id).replace(/^https?:\/\//, '')}`;
-    toast((await copyText(line)) ? 'Copied for chat' : 'Couldn’t copy');
-  };
+  const pickMap = (m: string) => { if (m) void api(`/api/s/${id}/map`, { method: 'POST', json: { map: m } }).then(() => { toast('Map added'); reload(); }, () => toast('Couldn’t set the map')); };
+
+  // Tiles: the whole session, or just the picked map.
+  const trainMin = maps.reduce((s, m) => s + m.mins, 0);
+  const trainG = maps.reduce((s, m) => s + m.g, 0);
+  const bestAll = maps.reduce<MapRow | null>((b, m) => (m.best !== null && (!b || m.best > b.best!) ? m : b), null);
+  const tiles = cur
+    ? [['EXP gained', `+${fmtExp(cur.g)}`, 'on this map'], ['Average', fmtExp(cur.avg), 'EXP/hr on this map'],
+      ['Best 10 minutes', cur.best !== null ? fmtExp(cur.best) : '—', cur.bestAt !== null ? `EXP/hr, from ${dur(cur.bestAt)}` : 'never 10 minutes in a row'],
+      ['Time', dur(cur.mins), cur.parts.length > 1 ? `on this map, ${cur.parts.length} visits` : 'on this map']]
+    : [['EXP gained', `+${fmtExp(r.g)}`, `+${r.gainedPct.toFixed(1)}% of a level${r.toLv > r.fromLv ? ` · ${lv}` : ''}`],
+      ['Average', trainMin ? fmtExp((trainG / trainMin) * 60) : r.avg ? fmtExp(r.avg) : '—', offMin && trainMin ? 'EXP/hr on training maps' : 'EXP/hr'],
+      ['Best 10 minutes', bestAll ? fmtExp(bestAll.best!) : '—', bestAll ? `EXP/hr, at ${bestAll.name}` : 'never 10 minutes in a row on one map'],
+      ['Time', dur(mins), offMin ? `${dur(Math.max(0, mins - offMin))} training · ${dur(offMin)} elsewhere` : r.deaths ? `${r.deaths} death${r.deaths === 1 ? '' : 's'}` : 'No deaths']];
+
   return (
-    <div class="page page--site rp">
-      <div class="rp__head">
-        <div class="rp__crumb">party.quest › {r.ign ? <a href={`/p/${encodeURIComponent(r.ign)}`}>{r.ign}</a> : <b>Player</b>} › Sessions{r.map && r.mapName ? <> › <a href={`/m/${r.map}`}>{r.mapName}</a></> : null}</div>
-        <div class="rp__row">
-          <div class="rp__titles">
-            <h1 class="rp__h1">{r.ign ? <>{r.ign}’s session{r.map && r.mapName ? <> at <a class="rp__map" href={`/m/${r.map}`}>{r.mapName}</a></> : parts.length === 1 && parts[0].name !== 'On your own' ? <> at <em>{parts[0].name}</em></> : null}</> : 'Session report'}</h1>
-            <div class="rp__meta">{`${date}, ${time} · ${mm(mins)} · ${lv}${parts.length > 1 ? ` · ${where}` : ''}`}</div>
+    <div class="page page--site rq">
+      <div class="rq__crumb"><a href="/">party.quest</a> › {r.ign ? <a href={`/p/${encodeURIComponent(r.ign)}`}>{r.ign}</a> : 'Player'} › Sessions</div>
+      <div class="rq__head">
+        <div>
+          <h1 class="rq__h1">{r.ign ? `${r.ign}’s session` : 'Session report'}</h1>
+          <div class="rq__meta">{`${date}, ${time} · ${dur(mins)} · ${lv}${maps.length ? ` · ${maps.length} map${maps.length === 1 ? '' : 's'}` : ''}`}</div>
+        </div>
+        <button class="rq__btn" type="button" onClick={copy}>Copy link</button>
+      </div>
+
+      {!maps.length && (
+        <div class="rq__note">
+          {r.mine ? <>No map was found for this session, so it has no parse. Where were you training?<MapSelect class="rq__pick" label="Pick this session’s map" none="Pick the map…" value="" onChange={pickMap} /></>
+            : 'No map was found for this session, so it has no parse.'}
+        </div>
+      )}
+
+      {maps.length > 0 && (
+        <div class="rq__tl">
+          <span class="rq__h2">Where you trained</span>
+          <div class="rq__strip">
+            {st.map(([a, b, m]) => {
+              const w = (b - a) / n;
+              const name = m ? mapById(m)?.name ?? m : '';
+              return (
+                <div key={a} class={`rq__blk${m ? '' : ' rq__blk--off'}${sel && m !== sel ? ' rq__blk--dim' : ''}`} style={{ flex: `${b - a} 0 0`, ...(m ? { background: col.get(m) } : {}) }}
+                  title={`${name || 'Town or no map'} · ${clock(a)}–${clock(b)}`} onClick={m ? () => toggle(m) : undefined}>
+                  {w > 0.12 ? name : ''}
+                </div>
+              );
+            })}
           </div>
-          {r.parse?.p != null ? (
-            <div class="rp__parse" title="How this session’s average ranks against every session on this map">
-              <a href={`/m/${r.map}`}><ParseNum p={r.parse.p} /></a>
-              <span><a href={`/m/${r.map}`}>parse on this map</a><br />{`${r.parse.n} other session${r.parse.n === 1 ? '' : 's'}`}{r.parse.lvP !== null && <>{' · '}<a href={`/m/${r.map}?lv=${r.parse.lv}`}>{`Lv ${r.parse.lv}–${r.parse.lv + 4}: `}<ParseNum p={r.parse.lvP} /></a></>}</span>
-            </div>
-          ) : r.why && (
-            <div class="rp__parse rp__parse--none">
-              <b class="pq pq--none">–</b>
-              <span>{`No parse: ${NO_PARSE_WHY[r.why]}.`}{r.why === 'few' && r.parse ? ` ${r.parse.n} so far.` : ''}
-                {r.why === 'map' && r.mine && <><br /><MapSelect class="rp__pick" label="Pick this session’s map" none="Pick the map now…" value="" onChange={(m) => { if (m) void api(`/api/s/${id}/map`, { method: 'POST', json: { map: m } }).then(() => { toast('Map added: this session counts now'); reload(); }, () => toast('Couldn’t set the map')); }} /></>}
-              </span>
+          <div class="rq__ticks">{ticks(n).map((t) => <span key={t} style={{ left: `${(t / n) * 100}%` }}>{t ? dur(t) : time}</span>)}</div>
+        </div>
+      )}
+
+      <div class="rq__scope">
+        {cur ? <>Showing <b>{cur.name}</b>{` · ${dur(cur.mins)}`}<button class="rq__chip" type="button" onClick={() => setSel(null)}>✕ Whole session</button></>
+          : <>Showing <b>the whole session</b>{maps.length > 1 ? ' · pick a map to see just that one' : ''}</>}
+      </div>
+      <div class="rq__tiles">{tiles.map(([i, b, s]) => <div class="rq__k" key={i}><i>{i}</i><b>{b}</b><s>{s}</s></div>)}</div>
+
+      {maps.length > 0 && (
+        <div class="rq__table">
+          <div class="rq__rh"><span>Parse</span><span>Map</span><span>Time on map</span><span class="n">Best 10 min</span><span class="n rq__hide">Average</span></div>
+          {maps.map((m) => {
+            const c = col.get(m.map)!;
+            const p = m.parse?.p ?? null;
+            return (
+              <div key={m.map} class={`rq__r${sel === m.map ? ' on' : ''}`} onClick={() => toggle(m.map)}>
+                {p !== null
+                  ? <a class={`rq__pq pq--${parseTier(p)}`} href={`/m/${m.map}`} onClick={(e) => e.stopPropagation()} title={`Better than ${p}% of ${m.parse!.n} on this map${m.parse!.lvP !== null ? ` · Lv ${m.parse!.lv}–${m.parse!.lv + 4}: ${m.parse!.lvP}` : ''}`}>{p}</a>
+                  : <span class="rq__pqn" title={m.why ? `No parse: ${NO_PARSE_WHY[m.why]}` : ''}>–</span>}
+                <span class="rq__nm"><a href={`/m/${m.map}`} style={{ color: c }} onClick={(e) => e.stopPropagation()}>{m.name}</a><small>{m.parts.length > 1 ? `${m.street} · ${m.parts.length} visits` : m.street}</small></span>
+                <span class="rq__amt"><span class="rq__bar">{m.parts.map(([a, b]) => <u key={a} style={{ left: `${(a / n) * 100}%`, width: `${(Math.min(b, n) - a) / n * 100}%`, background: c }} />)}</span><span class="rq__v">{dur(m.mins)}<s>{`${Math.round((m.mins / n) * 100)}%`}</s></span></span>
+                <span class="n">{m.best !== null ? fmtExp(m.best) : <span class="rq__dim">–</span>}</span>
+                <span class="n rq__hide">{fmtExp(m.avg)}</span>
+              </div>
+            );
+          })}
+          {offMin > 0 && (
+            <div class="rq__r rq__r--off">
+              <span class="rq__pqn">–</span>
+              <span class="rq__nm">Town or no map<small>{offVisits > 1 ? `${offVisits} times` : ' '}</small></span>
+              <span class="rq__amt"><span class="rq__bar">{st.filter(([, , m]) => !m).map(([a, b]) => <u key={a} class="off" style={{ left: `${(a / n) * 100}%`, width: `${((b - a) / n) * 100}%` }} />)}</span><span class="rq__v">{dur(offMin)}<s>{`${Math.round((offMin / n) * 100)}%`}</s></span></span>
+              <span class="n rq__dim">–</span><span class="n rq__hide rq__dim">–</span>
             </div>
           )}
-          <div class="rp__acts">
-            <Button icon="copy" onClick={copy}>Copy link</Button>
-            <Button kind="outlined" onClick={chat}>Copy for chat</Button>
-          </div>
         </div>
-        {parts.length > 1 && (
-          <div class="rp__parts">
-            {parts.map((p) => (
-              <div class="rp__part" key={p.a}>
-                <span class="rp__pn">{p.name}</span>
-                <span class="rp__pt">{`${mm(p.a)}–${mm(p.b)} · ${p.b - p.a} min`}</span>
-                <span class="rp__pb"><i style={{ width: `${((p.b - p.a) / r.rec.mn.length) * 100}%` }} /></span>
-                <span class="rp__pr">{p.rate ? fmtRate(p.rate) : '—'}</span>
-              </div>
-            ))}
-          </div>
-        )}
+      )}
+
+      <div class="rq__graph">
+        <div class="rq__legend"><span><i class="rq__ln" />EXP/hr</span><span><i class="rq__ln rq__ln--avg" />Average</span>{maps.some((m) => m.bestAt !== null) && <span><i class="rq__ln rq__ln--best" />Best 10 minutes</span>}{r.rec.sm.some(([, k]) => k === 'l') && <span class="rq__mkl"><b class="up">▲</b> level up</span>}{r.deaths > 0 && <span class="rq__mkl"><b class="dn">✕</b> died</span>}</div>
+        <Graph mn={mn} n={n} st={st} maps={maps} col={col} sel={sel} marks={r.rec.sm} avg={cur ? cur.avg : trainMin ? (trainG / trainMin) * 60 : r.avg} />
       </div>
-      <div class="rp__tiles">
-        <div class="rp__k"><i>EXP gained</i><b>{`+${fmtExp(r.g)}`}</b><s>{`+${r.gainedPct.toFixed(1)}% of a level`}</s></div>
-        <div class="rp__k"><i>Average</i><b>{r.avg ? fmtExp(r.avg) : '—'}</b><s>EXP/hr, pauses left out</s></div>
-        <div class="rp__k"><i>Best 10 minutes</i><b>{best10 ? fmtExp(best10.rate) : r.best ? fmtExp(r.best) : '—'}</b><s>{best10 ? `EXP/hr, from ${mm(best10.at)}` : 'EXP/hr'}</s></div>
-        <div class="rp__k"><i>Levels</i><b>{levels > 0 ? `+${levels}` : '0'}</b><s>{lv}</s></div>
-        <div class="rp__k"><i>Time</i><b>{mm(mins)}</b><s>{r.deaths ? `${r.deaths} death${r.deaths === 1 ? '' : 's'}` : 'No deaths'}</s></div>
-      </div>
-      <div class="rp__box">
-        <h2 class="rp__h2">EXP/hr, minute by minute</h2>
-        <span class="rp__sub">Gold: above your average · grey: below · red: under half</span>
-        <MinuteChart mn={mn} avg={r.avg} marks={r.rec.sm} cuts={parts.slice(1).map((p) => p.a)} />
-      </div>
-      <p class="rp__foot">{r.map ? 'Tracked with the party.quest overlay. The parse compares this session’s average EXP/hr with every session of 10 minutes or more on this map (100 is the fastest); the level one, only with players within the same 5 levels.' : 'Tracked with the party.quest overlay. Pick a map under “Training at” on your overlay to get a parse.'}</p>
+
+      <p class="rq__foot">Tracked with the party.quest overlay, which reads your map off the game’s minimap. Each map’s parse compares your best 10 minutes in a row there with everyone’s best 10 minutes on that map (100 is the fastest). Visits to the same map are added together; town time and maps under 10 minutes in a row get no parse.</p>
     </div>
   );
 }
 
-const W = 1000, H = 220;
-function MinuteChart({ mn, avg, marks, cuts }: { mn: Array<number | null>; avg: number | null; marks: Array<[number, 'd' | 'l']>; cuts: number[] }) {
-  const rates = mn.map((x) => (x === null ? null : x * 60));
-  const top = Math.max(1, ...rates.map((x) => x ?? 0), avg ?? 0) * 1.08;
-  const n = Math.max(1, rates.length);
-  const bw = W / n;
-  const y = (v: number) => H - (v / top) * H;
+function ticks(n: number) {
+  const step = n <= 40 ? 10 : n <= 90 ? 15 : n <= 200 ? 30 : 60;
+  const out: number[] = [0];
+  for (let t = step; t < n - step * 0.4; t += step) out.push(t);
+  return n > 0 ? [...out, n] : out;
+}
+
+const GW = 1000, GH = 260, L = 64, T = 14, B = 26, PW = GW - L - 8, PH = GH - T - B;
+function Graph({ mn, n, st, maps, col, sel, marks, avg }: {
+  mn: Array<number | null>; n: number; st: Array<[number, number, string]>; maps: MapRow[]; col: Map<string, string>; sel: string | null;
+  marks: Array<[number, 'd' | 'l']>; avg: number | null;
+}) {
   const [tip, setTip] = useState<number | null>(null);
-  if (!rates.length) return <p class="muted small">Not enough minutes for a graph.</p>;
-  const ticks = [...new Set(n <= 30 ? [0, Math.floor(n / 2), n] : [0, Math.round(n / 4), Math.round(n / 2), Math.round((3 * n) / 4), n])];
+  const mapAt = (i: number) => st.find(([a, b]) => i >= a && i < b)?.[2] ?? '';
+  // EXP/hr each minute, smoothed over 3 minutes (like Warcraft Logs' graph); town and gaps break the line.
+  const rate = useMemo(() => mn.map((v, i) => {
+    if (v === null || !mapAt(i)) return null;
+    let t = 0, k = 0;
+    for (let j = i - 1; j <= i + 1; j++) { const x = mn[j]; if (x === null || x === undefined || mapAt(j) !== mapAt(i)) continue; t += x * 60; k++; }
+    return t / k;
+  }), [mn, st]);
+  const vals = rate.filter((v): v is number => v !== null);
+  if (!vals.length) return <p class="muted small">Not enough minutes for a graph.</p>;
+  const raw = Math.max(...vals, avg ?? 0) * 1.12;
+  const mag = 10 ** Math.floor(Math.log10(raw / 4));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => raw / s <= 5) ?? mag * 10;
+  const ymax = Math.ceil(raw / step) * step;
+  const X = (i: number) => L + ((i + 0.5) / n) * PW, Y = (v: number) => T + PH - (v / ymax) * PH;
+  const cl = (y: number) => Math.max(T, Math.min(T + PH, y));
+  const path = (from: number, to: number) => {
+    let d = '';
+    let run: number[] = [];
+    const out = () => {
+      if (run.length === 1) { const x = X(run[0]), y = Y(rate[run[0]]!); d += `M${(x - 4).toFixed(1)},${y.toFixed(1)} L${(x + 4).toFixed(1)},${y.toFixed(1)}`; }
+      if (run.length >= 2) {
+        const P = run.map((i) => [X(i), Y(rate[i]!)]);
+        d += `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+        for (let k = 0; k < P.length - 1; k++) {
+          const p0 = P[k - 1] ?? P[k], p1 = P[k], p2 = P[k + 1], p3 = P[k + 2] ?? p2;
+          d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${cl(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${cl(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+        }
+      }
+      run = [];
+    };
+    for (let i = from; i < to; i++) { if (rate[i] === null) out(); else run.push(i); }
+    out();
+    return d;
+  };
+  const gridY: number[] = [];
+  for (let v = 0; v <= ymax + 1; v += step) gridY.push(v);
+  const tk = ticks(n);
+  const k = (v: number) => (v >= 1e6 ? `${(v / 1e6).toLocaleString()}M` : `${(v / 1e3).toLocaleString()}k`);
   return (
-    <div class="rp__chart" onMouseLeave={() => setTip(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="EXP per hour for each minute of the session">
-        {cuts.map((c) => <line key={`c${c}`} class="rp__cut" x1={c * bw} x2={c * bw} y1={0} y2={H} />)}
-        {rates.map((v, i) => {
-          if (v === null) return null;
-          const c = avg && v >= avg ? 'up' : avg && v < avg / 2 ? 'low' : 'dn';
-          const h = Math.max(2, H - y(v));
-          return <rect key={i} class={`rp__bar rp__bar--${c}${tip === i ? ' on' : ''}`} x={i * bw + bw * 0.12} width={Math.max(1, bw * 0.76)} y={H - h} height={h} onMouseEnter={() => setTip(i)} />;
+    <div class="rq__gw" onMouseLeave={() => setTip(null)}>
+      <svg viewBox={`0 0 ${GW} ${GH}`} role="img" aria-label="EXP per hour through the session"
+        onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const i = Math.floor((((e.clientX - r.left) / r.width) * GW - L) / PW * n); setTip(i >= 0 && i < n ? i : null); }}>
+        <defs><pattern id="rqhz" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#262626" /></pattern></defs>
+        {st.map(([a, b, m]) => {
+          const x = L + (a / n) * PW, w = ((b - a) / n) * PW, on = !sel || m === sel;
+          if (!m) return <rect key={a} x={x} y={T} width={w} height={PH} fill="url(#rqhz)" />;
+          const c = col.get(m) ?? '#9fb0c4';
+          return <g key={a}><rect x={x} y={T} width={w} height={PH} fill={c} opacity={on ? 0.07 : 0.02} /><rect x={x} y={T} width={w} height={3} fill={c} opacity={on ? 0.9 : 0.25} />{w > 90 && <text x={x + 5} y={T + 16} class="rq__gmap" style={{ fill: c, opacity: on ? 1 : 0.35 }}>{mapById(m)?.name ?? ''}</text>}</g>;
         })}
-        {avg ? <line class="rp__avg" x1={0} x2={W} y1={y(avg)} y2={y(avg)} /> : null}
+        {maps.map((m) => m.bestAt !== null && <rect key={`b${m.map}`} x={L + (m.bestAt / n) * PW} y={T + 3} width={(10 / n) * PW} height={PH - 3} fill="#1e2a6b" opacity={!sel || sel === m.map ? 0.85 : 0.25} />)}
+        {gridY.map((v) => <g key={v}><line x1={L} x2={GW - 8} y1={Y(v)} y2={Y(v)} stroke="#2e2e2e" /><text x={L - 6} y={Y(v) + 4} text-anchor="end">{k(v)}</text></g>)}
+        <text transform={`translate(14 ${T + PH / 2}) rotate(-90)`} text-anchor="middle" class="rq__gy">EXP per hour</text>
+        {tk.map((t) => <text key={t} x={Math.min(L + (t / n) * PW, GW - 22)} y={GH - 6} text-anchor="middle">{clock(t)}</text>)}
+        {st.filter(([, , m]) => m).map(([a, b, m]) => <path key={a} d={path(a, b)} fill="none" stroke="#7fb3ff" stroke-width={2} stroke-linejoin="round" opacity={!sel || m === sel ? 1 : 0.22} />)}
+        {avg ? <line x1={L} x2={GW - 8} y1={Y(avg)} y2={Y(avg)} stroke="#d6d6d6" stroke-dasharray="4 3" opacity={0.7} /> : null}
+        {marks.filter(([i]) => i < n).map(([i, kk], j) => <text key={j} x={X(i)} y={T + PH - 4} text-anchor="middle" class={kk === 'd' ? 'rq__gmk dn' : 'rq__gmk up'}>{kk === 'd' ? '✕' : '▲'}</text>)}
+        {tip !== null && <line x1={X(tip)} x2={X(tip)} y1={T} y2={T + PH} stroke="#fff" opacity={0.4} />}
       </svg>
-      <div class="rp__marks">
-        {marks.filter(([i]) => i < n).map(([i, k], j) => <span key={j} class={`rp__mk rp__mk--${k}`} style={{ left: `${((i + 0.5) / n) * 100}%` }} title={k === 'd' ? `Died at ${mm(i)}` : `Level up at ${mm(i)}`}>{k === 'd' ? '✕' : '▲'}</span>)}
-      </div>
-      <div class="rp__ticks">{ticks.map((t) => <span key={t} style={{ left: `${(t / n) * 100}%` }}>{mm(t)}</span>)}</div>
-      {tip !== null && rates[tip] !== null && (
-        <div class="rp__tip" style={{ left: `${((tip + 0.5) / n) * 100}%` }}>{`${mm(tip)}: ${fmtRate(rates[tip]!)}`}</div>
-      )}
-      {avg ? <span class="rp__avgl" style={{ top: `${(y(avg) / H) * 100}%` }}>{`avg ${fmtExp(avg)}`}</span> : null}
+      {tip !== null && (() => {
+        const m = mapAt(tip);
+        const v = mn[tip];
+        return <div class="rq__tip" style={{ left: `${(X(tip) / GW) * 100}%` }}><b>{clock(tip)}</b>{' · '}<span style={{ color: m ? col.get(m) : '#9aa3ae' }}>{m ? mapById(m)?.name : 'Town or no map'}</span><br /><b>{v === null || v === undefined ? 'not tracking' : !m ? 'not counted' : `${fmtExp(v * 60)} EXP/hr`}</b></div>;
+      })()}
     </div>
   );
 }

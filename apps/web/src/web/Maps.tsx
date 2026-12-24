@@ -18,9 +18,9 @@ export function MapsIndex() {
       <div class="ph"><div><h1 class="ph__h1">Maps</h1><p class="ph__lead">Where people train, and how fast. Pick a map to see its rankings.</p></div></div>
       <div class="ph__tools"><MapSelect class="mp__pick" label="Go to a map" none={`Any of the ${MAPS.length} maps…`} value="" onChange={(id) => id && go(`/m/${id}`)} /></div>
       <div class="list">
-        <div class="list__head"><b>Trained on</b><span class="grow" /><span class="muted small">Sessions of 10 minutes or more</span></div>
+        <div class="list__head"><b>Trained on</b><span class="grow" /><span class="muted small">10 minutes or more in a row</span></div>
         {list === null ? <div class="list__empty">Loading…</div>
-          : !list.length ? <div class="list__empty">No sessions yet. Track your EXP with “Training at” set, and your map shows up here.</div>
+          : !list.length ? <div class="list__empty">No sessions yet. Track your EXP: the overlay finds your map by itself, and it shows up here.</div>
           : list.map((m) => (
             <a class="prow" href={`/m/${m.map}`} key={m.map}>
               <span class="prow__name">{m.name}</span><span class="prow__host">{m.street}</span><span class="grow" />
@@ -35,7 +35,7 @@ export function MapsIndex() {
 }
 
 interface Bucket { lv: number | null; n: number; players: number; median: number; p75: number; best: number; hist: { lo: number; hi: number; n: number[] } }
-interface Top { id: string; ign: string | null; avg: number; act: number; g: number; lv: number; at: number; parse: number | null }
+interface Top { id: string; ign: string | null; best: number; avg: number; mins: number; g: number; lv: number; at: number; parse: number | null }
 interface MapData { map: { id: string; name: string; street: string; region: string }; lv: number | null; sessions: number; overall: Bucket | null; buckets: Bucket[]; top: Top[] }
 
 export function MapPage({ id }: { id: string }) {
@@ -64,28 +64,28 @@ export function MapPage({ id }: { id: string }) {
         <button type="button" role="tab" aria-selected={tab === 'stats'} class={tab === 'stats' ? 'on' : ''} onClick={() => setTab('stats')}>Statistics</button>
       </nav>
       {d === undefined ? <p class="muted">Loading…</p> : !d.buckets.length ? (
-        <div class="list"><div class="list__empty">No sessions here yet. Set “Training at” to this map on your overlay, and your next session of 10 minutes or more counts.</div></div>
+        <div class="list"><div class="list__empty">No one has trained 10 minutes in a row here yet. Track your EXP here: the overlay finds the map by itself.</div></div>
       ) : tab === 'rank' ? (
         <>
           <LvChips d={d} pick={pickLv} />
           <table class="lb">
-            <thead><tr><th class="lb__r">#</th><th>Parse</th><th>Name</th><th class="n">EXP/hr</th><th class="n hide">EXP</th><th class="n hide">Time</th><th class="n">Level</th><th class="n hide">Date</th></tr></thead>
+            <thead><tr><th class="lb__r">#</th><th>Parse</th><th>Name</th><th class="n">Best 10 min</th><th class="n hide">Average</th><th class="n hide">Time here</th><th class="n">Level</th><th class="n hide">Date</th></tr></thead>
             <tbody>
               {d.top.map((t, i) => (
                 <tr key={t.id} onClick={() => go(`/s/${t.id}`)}>
                   <td class="lb__r">{i + 1}</td>
                   <td>{t.parse !== null ? <ParseNum p={t.parse} /> : <span class="muted">–</span>}</td>
                   <td>{t.ign ? <a href={`/p/${encodeURIComponent(t.ign)}`} class={`lb__name pq--${t.parse !== null ? parseTier(t.parse) : 'grey'}`} onClick={(e) => e.stopPropagation()}>{t.ign}</a> : '—'}</td>
-                  <td class="n"><a href={`/s/${t.id}`} onClick={(e) => e.stopPropagation()}>{fmtExp(t.avg)}</a></td>
-                  <td class="n hide">{`+${fmtExp(t.g)}`}</td>
-                  <td class="n hide">{fmtMin(Math.round(t.act / 60_000))}</td>
+                  <td class="n"><a href={`/s/${t.id}`} onClick={(e) => e.stopPropagation()}>{fmtExp(t.best)}</a></td>
+                  <td class="n hide">{fmtExp(t.avg)}</td>
+                  <td class="n hide">{fmtMin(t.mins)}</td>
                   <td class="n">{t.lv}</td>
                   <td class="n hide">{new Date(t.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p class="rp__foot">{d.lv === null ? 'Each player’s best session here. The parse is how it ranks against every session on this map (100 is the fastest). Pick a level range to compare only players near that level.' : `Each player’s best session at ${range}. The parse here compares only sessions by players at ${range}.`}</p>
+          <p class="rp__foot">{d.lv === null ? 'Each player’s best 10 minutes in a row here, in EXP/hr. The parse is how it ranks against everyone’s best 10 minutes on this map (100 is the fastest). Pick a level range to compare only players near that level.' : `Each player’s best 10 minutes here at ${range}. The parse here compares only players at ${range}.`}</p>
         </>
       ) : (
         <>
@@ -96,7 +96,7 @@ export function MapPage({ id }: { id: string }) {
             <div class="rp__k"><i>Fastest</i><b>{cur ? fmtExp(cur.best) : '—'}</b><s>EXP/hr</s></div>
             <div class="rp__k"><i>Sessions</i><b>{cur?.n ?? 0}</b><s>{`${cur?.players ?? 0} player${cur?.players === 1 ? '' : 's'}`}</s></div>
           </div>
-          {cur && <div class="rp__box"><h2 class="rp__h2">How fast people go here</h2><span class="rp__sub">{`Sessions by average EXP/hr, ${range}`}</span><Hist h={cur.hist} /></div>}
+          {cur && <div class="rp__box"><h2 class="rp__h2">How fast people go here</h2><span class="rp__sub">{`Best 10 minutes in EXP/hr, ${range}`}</span><Hist h={cur.hist} /></div>}
           <div class="rp__box">
             <h2 class="rp__h2">By level</h2>
             <table class="lb lb--plain"><thead><tr><th>Levels</th><th class="n">Sessions</th><th class="n">Players</th><th class="n">Median EXP/hr</th><th class="n">Top 25%</th><th class="n">Fastest</th></tr></thead>
