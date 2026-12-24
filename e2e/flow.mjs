@@ -10,7 +10,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 const results = [];
 const RUN = Math.random().toString(36).slice(2, 5);
 const onFail = async (e) => {
-  console.log('ERROR', e.message.split('\n')[0]);
+  console.log('ERROR', e.message.split('\n').slice(0, 3).join(' | '), (e.stack || '').split('\n').find((l) => l.includes('flow.mjs')));
   let i = 0;
   for (const c of browser.contexts()) for (const pg of c.pages()) await pg.screenshot({ path: `${SHOTS}/fail-${i++}.png` }).catch(() => {});
   await browser.close();
@@ -28,8 +28,6 @@ async function player(name, invite, ign, job, level, guild, viewport = { width: 
   await page.getByLabel('IGN', { exact: true }).fill(ign.slice(0, 9) + RUN);
   if (guild) await page.getByLabel('Guild (optional)').fill(guild);
   await page.getByRole('button', { name: 'Save and continue' }).click();
-  await page.getByText('Getting started').waitFor();
-  await page.getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('heading', { name: 'Your overlay is ready.' }).waitFor(); // home is the overlay launcher
   await page.locator('.nav').getByRole('link', { name: 'Find a party' }).click();
   await page.getByRole('heading', { name: 'Find a party' }).waitFor();

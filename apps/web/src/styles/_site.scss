@@ -202,7 +202,7 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid $line; background: rgba(255, 255, 255, 0.03); font-size: 13px; color: $txt2; }
 .hero__art { position: relative; flex: none; width: 420px; padding-left: 40px; }
 .hero__shot { display: block; width: 380px; height: auto; border-radius: 10px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08); }
-.hero__mini { position: absolute; left: -30px; top: 500px; width: 300px; height: auto; border-radius: 10px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.hero__mini { position: absolute; left: -30px; top: 462px; width: 300px; height: auto; border-radius: 10px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1); }
 .hero__art--sm { width: 360px; padding-left: 0; }
 .hero__art--sm .hero__shot { width: 360px; }
 .hero--home { padding-top: 64px; }

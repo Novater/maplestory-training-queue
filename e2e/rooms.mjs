@@ -93,7 +93,6 @@ const w = await C.context().newPage();
 await C.setViewportSize({ width: 380, height: 900 });
 await w.setViewportSize({ width: 1200, height: 800 });
 await w.goto(BASE + '/');
-await w.getByRole('button', { name: 'Skip' }).click({ timeout: 5000 }).catch(() => {});
 check(await w.getByRole('heading', { name: 'Your overlay is ready.' }).isVisible({ timeout: 5000 }).catch(() => false), 'the website home leads with the overlay');
 check(await w.locator('.prow', { hasText: 'Chill KPQ' }).waitFor({ timeout: 6000 }).then(() => true, () => false), 'and lists the open room under it', await w.locator('.home__list').innerText().catch(() => ''));
 await w.locator('.nav').getByRole('link', { name: 'Find a party' }).click({ timeout: 5000 }).catch(() => {});

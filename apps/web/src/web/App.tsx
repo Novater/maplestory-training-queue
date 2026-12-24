@@ -11,8 +11,6 @@ import { go, onLink, path } from './router';
 import { MushroomHouse, Wordmark } from '../ui/brand';
 import { updateReady } from '../lib/version';
 import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
-import { Guide, guideOpen, initGuide } from './Guide';
-import { GuidePage } from './GuidePage';
 import { ReportPage } from './Report';
 import { MapPage, MapsIndex } from './Maps';
 import { PlayerPage } from './Player';
@@ -23,8 +21,6 @@ import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 if (isPhone() && !wantsFullSite() && (location.pathname === '/' || location.pathname === '/queues') && !location.search.includes('open=overlay')) location.replace('/overlay');
 
 export function App() {
-  const uid = me.value?.userId;
-  useEffect(() => { if (uid) initGuide(uid); }, [uid]);
   useEffect(() => {
     document.addEventListener('click', onLink);
     return () => document.removeEventListener('click', onLink);
@@ -33,7 +29,8 @@ export function App() {
   // A signed-in player who opens a group link just lands in the lobby.
   useEffect(() => { if (m && path.value.startsWith('/join/')) { history.replaceState(null, '', '/'); path.value = '/'; } }, [m, path.value]);
   if (m === undefined) return <div class="empty">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</div>;
-  if (path.value === '/guide' || path.value.startsWith('/guide/')) return <>{m && <TopBar />}<GuidePage /><Snack /></>;
+  // The guides were taken down: old links land on the home page.
+  if (path.value === '/guide' || path.value.startsWith('/guide/')) { go('/'); return null; }
   // A session's report is open to anyone with the link.
   const rep = path.value.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/)?.[1];
   if (rep) return <><TopBar /><ReportPage id={rep} /><Snack /></>;
@@ -49,7 +46,6 @@ export function App() {
   if (m === null) return <>{joinTok ? <JoinWithLink token={joinTok} /> : <SignIn note={expired ? 'That sign-in link has expired or was already used. In Discord, use /status to get a new one.' : undefined} />}<Snack /></>;
   if (choosing.value && accounts.value.length > 1) return <><TopBar /><div class="page"><AccountPicker /></div><Snack /></>;
   if (!m.profile) return <><TopBar /><ProfileForm first /><Snack /></>;
-  if (guideOpen.value) return <><TopBar /><Guide /><Snack /></>;
 
   const p = path.value;
   const q = p.match(/^\/q\/([a-z0-9]+)$/);
@@ -62,7 +58,7 @@ export function App() {
   return <>{page}<Alerts /><Snack /></>;
 }
 
-/** The site's top bar: the name on the left, a few quiet links on the right. Signed out, just Guide and language. */
+/** The site's top bar: the name on the left, a few quiet links on the right. Signed out, just Maps and language. */
 export function SiteNav({ home }: { home?: boolean } = {}) {
   const m = me.value;
   const [choose, setChoose] = useState(false);
@@ -76,7 +72,6 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
         {m?.admin && <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>Admin</a>}
         <a href="/m" class={path.value.startsWith('/m') ? 'on' : ''}>Maps</a>
         {m?.profile && <a href={`/p/${encodeURIComponent(m.profile.ign)}`} class={path.value.toLowerCase() === `/p/${m.profile.ign.toLowerCase()}` ? 'on' : ''}>My sessions</a>}
-        <a href="/guide">Guide</a>
         {accounts.value.length > 1 && <button type="button" class="nav__btn" onClick={switchCharacter}>Switch character</button>}
         <LangToggle class="nav__btn" />
         {m?.profile && (!home || isPhone()) && <OverlayButton onChoose={() => setChoose(true)} />}
@@ -93,7 +88,7 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
     </>
   );
 }
-const TopBar = () => <SiteNav home={path.value === '/' && !guideOpen.value} />;
+const TopBar = () => <SiteNav home={path.value === '/'} />;
 
 function Snack() {
   const s = snack.value;

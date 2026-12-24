@@ -24,7 +24,6 @@ await L.locator('.dlg select').nth(1).selectOption('7');
 await L.locator('.dlg__actions button').last().click();
 await L.getByText('Waiting line', { exact: true }).first().waitFor();
 await L.goto(BASE + '/queues');
-await L.getByRole('button', { name: 'Skip' }).click({ timeout: 4000 }).catch(() => {}); // the first-visit walkthrough
 await L.getByRole('heading', { name: 'Find a party' }).waitFor();
 await L.waitForTimeout(1000);
 const card = L.locator('.your-queue');

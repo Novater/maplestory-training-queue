@@ -660,7 +660,6 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
           : <button class="b b--out b--soon" type="button" aria-disabled="true" title={QUEUES_SOON} onClick={() => toast(QUEUES_SOON)}>New queue <span class="soon">Soon</span></button>}
         <button class="b b--out b--roomout" type="button" onClick={() => setDlg({ k: 'new', room: true })}><MushroomHouse size={13} /> New room</button>
       </div>
-      <p class="small ov__guide">New here? <a href="/guide" target="_blank" rel="noopener">Player guide</a> · <a href="/guide/leader" target="_blank" rel="noopener">Party leader guide</a></p>
     </>
   );
 }
@@ -1365,7 +1364,6 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
           )}
           <label class="radio-row"><input type="checkbox" checked={showKeys.value} onChange={() => update({ hints: !showKeys.value })} /><span>Show keyboard shortcut labels on buttons <span class="small muted">(N call next · S seat · X no-show · P ping · A add)</span></span></label>
           {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
-          <p class="small">Guides: <a href={`${location.origin}/guide`} target="_blank" rel="noopener">Player guide</a> · <a href={`${location.origin}/guide/leader`} target="_blank" rel="noopener">Party leader guide</a></p>
           {me.value && <LinkDiscord overlay />}
           {me.value && accounts.value.length > 1 && <button class="b b--out" type="button" onClick={() => { switchCharacter(); onClose(); }}>Switch character</button>}
           {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}

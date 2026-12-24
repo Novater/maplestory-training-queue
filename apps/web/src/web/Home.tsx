@@ -21,8 +21,8 @@ export function Home() {
         <span class="hero__hi">{`Welcome back, ${m.profile!.ign}`}</span>
         <h1 class="hero__h1 hero__h1--md">{open ? 'Your overlay is open.' : 'Your overlay is ready.'}</h1>
         <p class="hero__lead">{open
-          ? 'Put it over the game and share your EXP. Everything happens in there; you can close this tab.'
-          : 'Open it, put it over the game, and share your EXP. Everything happens in there; you can close this tab.'}</p>
+          ? 'Put it over the game and track your EXP. Keep this tab open: closing it closes the overlay too.'
+          : 'Open it, put it over the game, and track your EXP. Keep this tab open while you play: closing it closes the overlay too.'}</p>
         <div class="hero__cta">
           <Button icon="expand" class="btn-big" onClick={() => void openOverlayWindow()}>{open ? 'Show the overlay' : 'Open the overlay'}</Button>
           <span class="hero__fine">{supported ? 'Play the game in windowed or borderless mode.' : 'Use Chrome or Edge so it stays on top of the game.'}</span>

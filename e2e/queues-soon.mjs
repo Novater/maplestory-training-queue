@@ -20,7 +20,7 @@ check(!(await W.getByText('Have a code or key?').count()) && !(await W.getByRole
 check(await W.locator('img.hero__shot').evaluate((i) => i.complete && i.naturalWidth > 0), 'the overlay picture loads');
 await W.getByLabel('IGN', { exact: true }).fill('Kirra');
 await W.getByRole('button', { name: 'Start', exact: true }).click();
-await W.getByRole('button', { name: /Skip/ }).click({ timeout: 8000 });
+await W.getByRole('heading', { name: 'Your overlay is ready.' }).waitFor({ timeout: 8000 }).catch(() => {});
 check(await W.getByRole('heading', { name: 'Your overlay is ready.' }).isVisible(), 'signed in, home says the overlay is ready');
 
 // The server refuses a new queue, but rooms open.

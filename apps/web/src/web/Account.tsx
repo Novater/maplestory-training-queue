@@ -7,9 +7,7 @@ import { ApiError, ERRORS, api, codeSignIn, getProviders, groupJoin, quickStart,
 import { errText, loadMe, markPicked, me, toast } from '../lib/store';
 import { Button, ClaimIgn, LangToggle, TextField } from '../ui/kit';
 import { LinkDiscord } from '../ui/shared';
-import { showGuideAgain } from './Guide';
 import { SiteNav } from './App';
-import { go } from './router';
 
 /** Start with just an IGN: no code, nothing to save. The only way in on the landing page. */
 function QuickStart({ discord }: { discord: boolean }) {
@@ -131,7 +129,6 @@ export function SignIn({ note }: { note?: string } = {}) {
           </>
         )}
         {quick ? <details class="have-code"><summary class="small">Have a code or key?</summary>{codeForm}</details> : <>{providers?.discord && <div class="divider" />}{codeForm}</>}
-        <p class="small"><a href="/guide">How it works: player and party leader guides</a></p>
       </div>
       {providers?.dev && (
         <form class="card card__pad stack" style={{ marginTop: '16px' }} onSubmit={(e) => { e.preventDefault(); if (devName) location.href = `/auth/dev?name=${encodeURIComponent(devName)}${norm ? `&invite=${norm}` : ''}`; }}>
@@ -148,8 +145,8 @@ export function SignIn({ note }: { note?: string } = {}) {
 export function HeroArt({ small }: { small?: boolean }) {
   return (
     <div class={`hero__art${small ? ' hero__art--sm' : ''}`} aria-hidden="true">
-      <img class="hero__shot" src="/img/overlay-room.png" width={380} height={600} alt="" />
-      {!small && <img class="hero__mini" src="/img/overlay-mini.png" width={380} height={155} alt="" />}
+      <img class="hero__shot" src="/img/overlay-room.png" width={380} height={506} alt="" />
+      {!small && <img class="hero__mini" src="/img/overlay-mini.png" width={380} height={129} alt="" />}
     </div>
   );
 }
@@ -204,7 +201,6 @@ export function ProfileForm({ first }: { first?: boolean }) {
         <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Shown next to your name" />
         {taken && taken === ign ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} /> : err && <p class="field__error" role="alert">{err}</p>}
         <Button type="submit" disabled={busy || !ign}>{first ? 'Save and continue' : 'Save'}</Button>
-        {!first && <Button kind="text" onClick={() => { showGuideAgain(); go('/'); }}>Show the getting-started guide</Button>}
         {!first && me.value && (me.value.providers.google || me.value.providers.discord) && (
           <p class="small muted">
             Signed in with {me.value.linked.map((l) => (l === 'key' ? 'your code' : l)).join(' and ')}.{' '}

@@ -136,7 +136,6 @@ await F.getByLabel('IGN', { exact: true }).fill('Friendo');
 await F.getByRole('button', { name: 'Start', exact: true }).click();
 await F.waitForTimeout(1500);
 await F.goto(BASE + '/q/' + qid);
-await F.getByRole('button', { name: 'Skip' }).click({ timeout: 3000 }).catch(() => {});
 const frow = F.locator('.party-row', { hasText: 'TofuDew' }).first();
 await frow.locator('.lvb').waitFor({ timeout: 10000 }).catch(() => {});
 const ft = await frow.innerText().catch(() => '');
@@ -148,7 +147,7 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now(
 // The big number: last minute's EXP/hr, with a pace bar against your average.
 check(await until(async () => /\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()), 80000), 'your card leads with last minute’s EXP/hr, big', await A.locator('.xp-mine').innerText().catch(() => ''));
 check(await until(async () => (await A.locator('.xpace u').count()) === 1, 20000), 'with a pace bar marking your average', await A.locator('.xp-mine').innerText().catch(() => ''));
-check(/avg/.test(await A.locator('.xh__small').innerText()) && /peak/.test(await A.locator('.xh__small').innerText()) && !/3 min/.test(await A.locator('.xp-mine').innerText()), 'with average and peak under it, and no 3-minute rate');
+check(/avg/.test(await A.locator('.xh__small').innerText()) && !/3 min/.test(await A.locator('.xp-mine').innerText()) && !/…/.test(await A.locator('.xh__small').innerText()), 'with the average under it (peak once there is one), and no 3-minute rate');
 check(!(await A.locator('.xp-mine .pq').count()), 'no parse on the overlay');
 check(/Next level/i.test(await A.locator('.xm__next').innerText()) && /Lv 73 in/.test(await A.locator('.xm__next').innerText()), 'the time to the next level has its own block', await A.locator('.xm__next').innerText().catch(() => ''));
 await A.screenshot({ path: '/tmp/shots/x3e-hero.png' });

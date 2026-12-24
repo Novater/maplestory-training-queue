@@ -329,7 +329,7 @@ export function pinMessage(env: Env) {
       '-# **Cách xếp hàng:** 1. Bấm **Join** trên bảng hàng chờ (hoặc **Open the overlay**). Lần đầu sẽ hỏi IGN. 2. Đến lượt, bot nhắn riêng: bấm **On my way** rồi vào kênh. 3. Luyện xong: bấm **I’m done** để nhường vị trí.',
     ].join('\n'),
     // The bot knows who tapped, so the account is linked to their Discord from the start.
-    components: [row(btn('Open the overlay', 'ov', 1), { type: 2, style: 5, label: 'How it works', url: `${env.APP_URL}/guide` })],
+    components: [row(btn('Open the overlay', 'ov', 1))],
   };
 }
 

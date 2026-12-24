@@ -446,7 +446,7 @@ function PaceHero({ r }: { r: ExpView }) {
       {p.avg && <span class="xpace" aria-hidden="true"><i class={`xh--${p.tone}`} style={{ width: `${Math.min(100, ((p.now ?? 0) / top) * 100)}%` }} /><u style={{ left: `${(p.avg / top) * 100}%` }} /></span>}
       <span class="xh__small">
         <span>{'avg '}<b>{p.avg ? fmtExp(p.avg) : '…'}</b></span>
-        <span>{'peak '}<b>{r.me?.best ? fmtExp(r.me.best) : '…'}</b></span>
+        {r.me?.best ? <span>{'peak '}<b>{fmtExp(r.me.best)}</b></span> : null}
       </span>
     </span>
   );
