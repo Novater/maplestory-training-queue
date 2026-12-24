@@ -80,3 +80,6 @@ html[data-theme="dark"] .xp-done--line { border-color: $line; color: $mut; }
 html[data-theme="dark"] .xh__wait, html[data-theme="dark"] .xdim { color: #5b6470; }
 html[data-theme="dark"] .xh__in { color: $mut; }
 html[data-theme="dark"] .xh__small b.xdim { color: #5b6470; }
+html[data-theme="dark"] .xm__mirror { color: $mut; }
+html[data-theme="dark"] .xm__mirror i { background: #7ee06a; }
+html[data-theme="dark"] .xm__mirror--away i { background: #5b6470; }

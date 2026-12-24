@@ -17,7 +17,7 @@ import {
   leftRoom, roomCount, roomFull, setLeftRoom, QUEUES_SOON, queuesOn, soloExp, loadLastSession } from '../lib/store';
 import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, OverlayDot, TextField, leftLabel, duration, mmss, plannedLabel, useTick } from '../ui/kit';
 import { canShareScreen, expShare, myExpRowId } from '../lib/expShare';
-import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, LastSessionCard, LvBadge, MyExp, PartyRate, useLevelUps } from '../ui/exp';
+import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, LastSessionCard, LvBadge, MyExp, ExpMirror, PartyRate, useLevelUps } from '../ui/exp';
 import { RoomHost, RoomMember, broughtNote } from './Room';
 import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
 import { playerLink } from '../lib/copy';
@@ -599,6 +599,7 @@ function Picker({ expanded, setDlg }: { expanded: boolean; setDlg: (d: Dlg) => v
     <>
       <LeftRoomCard />
       {canShareScreen() && <><div class="ov__sec"><span>Your EXP</span></div><MyExp eid="solo" /></>}
+      {!canShareScreen() && soloExp.value && <><div class="ov__sec"><span>Your EXP</span></div><ExpMirror /></>}
       <div class="ov__sec"><span>Find a party</span><span class="ov__sec-r">{open.length} open<button class={`sec-ib${searching ? ' is-on' : ''}`} type="button" aria-label={searching ? 'Close search' : 'Search'} aria-expanded={searching} title="Search map, channel, room or leader" onClick={() => (searching ? closeSearch() : setSearching(true))}><Icon name={searching ? 'close' : 'search'} small /></button></span></div>
       {searching ? (
         <div class="sbox">

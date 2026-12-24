@@ -822,3 +822,9 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .xdim, .xh__small b.xdim { color: #9aa3ae; }
 @keyframes xhBreathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .xh__wait { animation: none; opacity: 0.6; } }
+
+// ---------- a phone mirroring your computer's tracking (view only) ----------
+.xp-mine--mirror { cursor: default; }
+.xm__mirror { display: flex; align-items: center; gap: 6px; margin-top: 6px; font: 12px Inter, sans-serif; color: $ink2; }
+.xm__mirror i { width: 7px; height: 7px; border-radius: 50%; background: #3fae4a; flex: none; }
+.xm__mirror--away i { background: #9aa3ae; }

@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
-import { awaitReport, closeLastSession, dismissLastSession, expDone, expNote, expRows, lastSession, lastSessionDismissed, lastSessionGone, me, rowOf, serverNow, shown, toast } from '../lib/store';
+import { soloExp, awaitReport, closeLastSession, dismissLastSession, expDone, expNote, expRows, lastSession, lastSessionDismissed, lastSessionGone, me, rowOf, serverNow, shown, toast } from '../lib/store';
 import { MapSelect, mapName } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
@@ -510,6 +510,27 @@ function paceOf(r: ExpView) {
 }
 
 /** The big number: EXP/hr over the last minute, coloured against your average, with a pace bar. */
+/**
+ * On a phone: your EXP card as your computer tracks it, live and view only (a phone can't read the
+ * game). Your inbox sends the session to every device you're signed in on.
+ */
+export function ExpMirror() {
+  const r = soloExp.value;
+  if (!r) return null;
+  const away = r.st === 'lost' || (r.st === 'paused' && !r.held);
+  return (
+    <div class={`xp-mine xp-mine--mirror${r.held ? ' xp-mine--held' : ''}`}>
+      <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="grow" /></span>
+      <Gains g={r.me?.g} fmt={fmtExp} />
+      <PaceHero r={r} />
+      <NextLevel r={r} />
+      {r.me && <SessionLine r={r} />}
+      {r.map && <span class="xm__at"><span class="xm__atl">Training at</span><span class="xm__atv">{mapName(r.map)}</span></span>}
+      <span class={`xm__mirror${away ? ' xm__mirror--away' : ''}`}><i aria-hidden="true" />{r.held ? 'Paused on your computer' : away ? 'Your computer stopped sending readings' : 'Tracking on your computer · updates live'}</span>
+    </div>
+  );
+}
+
 /**
  * Before the first minute's reading: a dim dash that breathes, and how long until the number shows
  * (a minute from the start of the session).

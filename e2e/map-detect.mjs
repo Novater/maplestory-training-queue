@@ -120,6 +120,22 @@ await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'tracking starts with one click', await A.locator('.ov').innerText().catch(() => ''));
 const at = () => A.locator('.xm__at').innerText().catch(() => '');
 check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 45000), 'the map is read off the minimap (no picking)', await at());
+// The same player on a phone: a live, view-only copy of the card (a phone can't read the game).
+{
+  const pc = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await pc.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+  const P = await pc.newPage();
+  await P.goto(BASE + '/overlay?code');
+  await P.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
+  await P.getByLabel('Your code').fill(AC);
+  await P.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const sv = P.getByRole('button', { name: 'I’ve saved it' }); if (await sv.isVisible({ timeout: 2500 }).catch(() => false)) await sv.click();
+  const mir = P.locator('.xp-mine--mirror');
+  check(await until(async () => /Lv 72/.test(await mir.innerText()) && /Tracking on your computer/.test(await mir.innerText()), 20000), 'on a phone signed in as you, your EXP card shows live from your computer', await P.locator('.ov').innerText().catch(() => ''));
+  check(/Perilous Descent III/.test(await mir.innerText()) && !(await mir.locator('button').count()) && !(await P.getByRole('button', { name: /Track my EXP/ }).count()), 'view only: your map, no buttons, no Track my EXP', await mir.innerText().catch(() => ''));
+  await P.screenshot({ path: '/tmp/shots/phone-mirror.png' });
+  await pc.close();
+}
 check(reqs.some((u) => /\/ocr\/eng\.traineddata/.test(u)) && !reqs.some((u) => /jsdelivr|unpkg|tessdata/.test(u)), 'the text reader and its data come from our own site', reqs.filter((u) => /ocr|tess/.test(u)).join(' '));
 
 // A map change, as in the game: the screen fades to black, then the new map. It shows within seconds.
