@@ -400,20 +400,6 @@ function wholeFrame(): HTMLCanvasElement | null {
   return c;
 }
 
-/** Save the whole game window, full size and exact (PNG), to attach to a problem report by hand. */
-export function saveMapPicture() {
-  const c = wholeFrame();
-  if (!c) return;
-  c.toBlob((b) => {
-    if (!b) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b);
-    a.download = `game-window-${c.width}x${c.height}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }, 'image/png');
-}
-
 /** A map problem report: a picture of the whole game window and what the map reader saw. */
 export async function sendMapReport(note: string): Promise<boolean> {
   const c = wholeFrame();
