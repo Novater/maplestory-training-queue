@@ -45,6 +45,7 @@ import {
   awayLimit,
   ROOM_SELF,
 } from '@tq/protocol';
+import { setExpMinute } from '@tq/protocol';
 import { roomRow } from './rooms';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
@@ -110,6 +111,7 @@ export class QueueObject extends DurableObject<Env> {
   private expWhy = new Map<WebSocket, string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
+    if (env.EXP_MINUTE_MS) setExpMinute(Number(env.EXP_MINUTE_MS)); // test servers only
     super(ctx, env);
     // Heartbeats are answered without waking the object (WebSocket hibernation).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));

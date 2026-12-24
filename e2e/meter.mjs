@@ -12,6 +12,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const [HC, AC, BC] = process.argv.slice(2);
 const SHOT = process.env.EXP_SHOT ?? new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
 const BASE = 'http://localhost:8787';
+// A test server's EXP "minute" (tools/test/run.sh runs it 4× fast); long waits scale to it.
+const MIN = Number(process.env.EXP_MINUTE_MS) || 60_000;
 let fails = 0;
 const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -104,7 +106,7 @@ const A = await joiner(AC, 'Alicat', 150);   // 270k/hr
 const B = await joiner(BC, 'Bobcat', 100);   // 180k/hr
 check(await H.locator('.mt').isVisible(), 'the room’s people list is the meter');
 check(!(await H.getByText('Inside', { exact: true }).count()), 'with no "Inside" heading');
-await H.waitForTimeout(75_000); // a minute for EXP/hr and the first bars
+await H.waitForTimeout(MIN + 15_000); // a minute for EXP/hr and the first bars
 
 const rows = H.locator('.lr');
 const txt = async () => (await rows.allInnerTexts()).join(' | ');

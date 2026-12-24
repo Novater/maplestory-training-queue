@@ -6,13 +6,16 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 code() { (cd "$ROOT/apps/worker" && node scripts/invite.mjs "$@" 2>&1 | grep -oP 'Invite code: \K\S+'); }
 run() { n=$1; shift; out=$(cd "$ROOT" && timeout 500 node "e2e/$n.mjs" "$@" 2>&1 | grep -v agent-proxy); if echo "$out" | grep -q "ALL PASSED\|passed"; then echo "OK   $n $(echo "$out" | grep -c PASS)"; else echo "FAIL $n"; echo "$out" | grep -v "^PASS" | tail -8; fi; }
+# The EXP clock runs 4× fast on the test server (a 15-second "minute"); the tests scale their waits to it.
+export EXP_MINUTE_MS=${EXP_MINUTE_MS:-15000}
+M=(--var EXP_MINUTE_MS:$EXP_MINUTE_MS)
 fails=0
 for t in ${TESTS:-flow rooms room-away exp meter overlay-polish queues-soon solo auto-end map-detect}; do
   # room-away runs the away timers with a one-second "minute".
-  if [ "$t" = room-away ]; then "$ROOT/tools/test/fresh.sh" --var ROOM_MINUTE_MS:1000 >/dev/null 2>&1
-  elif [ "$t" = queues-soon ]; then NO_QUEUES=1 "$ROOT/tools/test/fresh.sh" >/dev/null 2>&1
-  elif [ "$t" = auto-end ]; then "$ROOT/tools/test/fresh.sh" --var EXP_IDLE_MS:20000 >/dev/null 2>&1
-  else "$ROOT/tools/test/fresh.sh" >/dev/null 2>&1; fi
+  if [ "$t" = room-away ]; then "$ROOT/tools/test/fresh.sh" "${M[@]}" --var ROOM_MINUTE_MS:1000 >/dev/null 2>&1
+  elif [ "$t" = queues-soon ]; then NO_QUEUES=1 "$ROOT/tools/test/fresh.sh" "${M[@]}" >/dev/null 2>&1
+  elif [ "$t" = auto-end ]; then "$ROOT/tools/test/fresh.sh" "${M[@]}" --var EXP_IDLE_MS:20000 >/dev/null 2>&1
+  else "$ROOT/tools/test/fresh.sh" "${M[@]}" >/dev/null 2>&1; fi
   case $t in
     flow) r=$(run flow "$(code --admin)" "$(code --uses 20)");;
     queues-soon) r=$(run "$t");;

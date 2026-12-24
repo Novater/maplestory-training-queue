@@ -190,11 +190,16 @@ export interface ExpTrack {
   held?: number;
 }
 
-const MIN_MS = 60_000;
+/**
+ * How long "a minute" is. Always 60 seconds, except on a test server (EXP_MINUTE_MS), where the
+ * whole clock (minutes, slots, windows, idle times) runs faster so the tests don't wait real minutes.
+ * Rates are still per real hour.
+ */
+let MIN_MS = 60_000;
 /** The graph's finest step: 30 seconds (2 to a minute, 120 to the hour kept). */
-export const SLOT_MS = 30_000;
+export let SLOT_MS = 30_000;
 const SLOTS = 120;
-const PER_MIN = MIN_MS / SLOT_MS;
+const PER_MIN = 2;
 /** Close any finished 30-second slots up to `now`. */
 function rollSlots(t: ExpTrack, now: number) {
   if (t.slAt === undefined || t.slMs !== SLOT_MS) { t.slAt = now; t.slG = 0; t.slSeen = false; t.sl = []; t.slMs = SLOT_MS; return; }
@@ -250,18 +255,28 @@ export function expResume(t: ExpTrack, now: number) {
 }
 
 /** "Peak" is the best rate over any 5 minutes. */
-export const EXP_WINDOW_MS = 5 * 60_000;
+export let EXP_WINDOW_MS = 5 * 60_000;
 /** The steady rate weighs recent EXP most: EXP from 2 minutes ago counts about a third as much. */
-export const EXP_STEADY_TAU_MS = 2 * 60_000;
+export let EXP_STEADY_TAU_MS = 2 * 60_000;
 /** "now": EXP over the last minute. */
-export const EXP_NOW_MS = 60_000;
+export let EXP_NOW_MS = 60_000;
 /** No EXP for this long while sharing: the row says so (AFK, stuck, dead). */
-export const EXP_QUIET_MS = 3 * 60_000;
+export let EXP_QUIET_MS = 3 * 60_000;
 /** No EXP for this long while sharing: shown as Idle. */
-export const EXP_IDLE_MS = 60_000;
-export const SPARK_STEP_MS = 15_000;
-export const EXP_PAUSE_MS = 60_000;
-const HIST_KEEP_MS = 30 * 60_000;
+export let EXP_IDLE_MS = 60_000;
+export let SPARK_STEP_MS = 15_000;
+export let EXP_PAUSE_MS = 60_000;
+let HIST_KEEP_MS = 30 * 60_000;
+
+/** Run the clock with a shorter minute (test servers only; see MIN_MS). */
+export function setExpMinute(ms: number) {
+  if (!(ms > 0) || ms === MIN_MS) return;
+  MIN_MS = ms;
+  SLOT_MS = ms / 2;
+  EXP_WINDOW_MS = 5 * ms; EXP_STEADY_TAU_MS = 2 * ms; EXP_NOW_MS = ms; EXP_QUIET_MS = 3 * ms; EXP_IDLE_MS = ms;
+  SPARK_STEP_MS = ms / 4; EXP_PAUSE_MS = ms; HIST_KEEP_MS = 30 * ms; PARSE_MIN_MS = 10 * ms;
+}
+export const expMinute = () => MIN_MS;
 
 export function newTrack(now: number): ExpTrack {
   return { cur: null, pending: null, hist: [], g: 0, first: null, lastMsg: now, lost: false, best: 0, spark: [], sparkAt: now, levelUpAt: null, death: null };
@@ -457,7 +472,7 @@ function push(t: ExpTrack, now: number, gained: number) {
 
 /** EXP per hour over the last `ms` (or since the start, after the first minute). */
 export function windowRate(t: ExpTrack, now: number, ms: number): number | null {
-  if (!t.hist.length || !t.first || now - t.first.at < 60_000) return null;
+  if (!t.hist.length || !t.first || now - t.first.at < MIN_MS) return null;
   const from = now - ms;
   let base = t.hist[0];
   for (const p of t.hist) { if (p.at <= from) base = p; else break; }
@@ -470,7 +485,7 @@ export function windowRate(t: ExpTrack, now: number, ms: number): number | null 
  * Early in a session it's scaled up for the short time there's been.
  */
 export function expRate(t: ExpTrack, now: number): number | null {
-  if (!t.hist.length || !t.first || now - t.first.at < 60_000) return null;
+  if (!t.hist.length || !t.first || now - t.first.at < MIN_MS) return null;
   let sum = 0;
   for (let i = t.hist.length - 1; i > 0; i--) {
     const d = t.hist[i].g - t.hist[i - 1].g;
@@ -510,7 +525,7 @@ export function sessionStats(t: ExpTrack, now: number): SessionStats | null {
   const g15 = Math.round(vals.reduce((a, b) => a + b / 60, 0) + partial);
   const act = t.act ?? 0;
   return {
-    g: Math.round(t.g), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null, gainedPct: gainedPct(t), since: t.first.at,
+    g: Math.round(t.g), avg: act >= MIN_MS ? Math.round((t.g / act) * 3_600_000) : null, gainedPct: gainedPct(t), since: t.first.at,
     g15, r15: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
     d: t.deaths ?? 0, dl: t.lostPct ?? 0, d15: marks.filter(([i, k]) => k === 'd' && i >= bars.length - 15).length,
     fromLv: t.first.lv, fromPct: shownPct(t.first.exp, t.first.lv),
@@ -570,21 +585,21 @@ export function expView(t: ExpTrack, now: number, owner: boolean, room = false):
   const rn = windowRate(t, now, EXP_NOW_MS);
   if (rn !== null) v.now = Math.round(rn);
   const still = now - lastGainAt(t);
-  if (v.st === 'live' && still >= EXP_QUIET_MS) v.quiet = Math.floor(still / 60_000);
+  if (v.st === 'live' && still >= EXP_QUIET_MS) v.quiet = Math.floor(still / MIN_MS);
   if (v.st === 'live' && still >= EXP_IDLE_MS) {
-    v.idle = Math.floor(still / 60_000);
+    v.idle = Math.floor(still / MIN_MS);
     if (t.pace) v.lastEta = Math.ceil((left / t.pace) * 60);
   }
   if (v.st !== 'live' && !t.held) v.awayAt = v.st === 'paused' ? t.lastMsg : lastGainAt(t);
-  if (t.levelUpAt && now - t.levelUpAt < 10 * 60_000) v.up = t.levelUpAt;
+  if (t.levelUpAt && now - t.levelUpAt < 10 * MIN_MS) v.up = t.levelUpAt;
   const ses = sessionStats(t, now);
   if (ses) v.ses = ses;
   if (room && !owner) v.graph = barsView(t, now);
-  if (t.death && now - t.death.at < 10 * 60_000) v.died = t.death;
+  if (t.death && now - t.death.at < 10 * MIN_MS) v.died = t.death;
   if (owner) {
     const ms = (c.at ?? now) - (t.first?.at ?? now);
     const act = t.act ?? ms;
-    v.me = { g: Math.round(t.g), gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, ...barsView(t, now), avg: act >= 60_000 ? Math.round((t.g / act) * 3_600_000) : null };
+    v.me = { g: Math.round(t.g), gainedPct: gainedPct(t), since: t.first?.at ?? now, best: t.best ? Math.round(t.best) : null, ...barsView(t, now), avg: act >= MIN_MS ? Math.round((t.g / act) * 3_600_000) : null };
   }
   return v;
 }
@@ -638,7 +653,7 @@ export function barsView(t: ExpTrack, now: number): GraphData {
 export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
   if (!t.cur || !t.first) return null;
   const ms = (t.cur.at ?? now) - t.first.at;
-  if (ms < 60_000) return null;
+  if (ms < MIN_MS) return null;
   return { fromLv: t.first.lv, toLv: t.cur.lv, g: Math.round(t.g), gainedPct: gainedPct(t), ms, avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000), best: t.best ? Math.round(t.best) : null, act: Math.round(t.act ?? ms), deaths: t.deaths ?? 0, since: t.first.at };
 }
 
@@ -672,7 +687,7 @@ export function roomPresence(o: { open: boolean; track?: ExpTrack; now: number; 
 /** Parses compare with every session on the map; "your level" parses with players in the same 5 levels (70–74). */
 export const lvBucket = (lv: number) => Math.floor(lv / 5) * 5;
 /** Shortest session that counts, and fewest sessions before a parse is shown. */
-export const PARSE_MIN_MS = 10 * MIN_MS;
+export let PARSE_MIN_MS = 10 * MIN_MS;
 export const PARSE_MIN_N = 5;
 /**
  * The parse: the share of sessions this rate beats, 0–99, and 100 for the fastest (or faster).
@@ -731,7 +746,7 @@ export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
       let sum = 0, ok = true;
       for (let k = s; k < s + PARSE_WINDOW_MIN; k++) { const v = mn[k]; if (v === null || v === undefined) { ok = false; break; } sum += v; }
       if (!ok) continue;
-      const rate = (sum / PARSE_WINDOW_MIN) * 60;
+      const rate = (sum / (PARSE_WINDOW_MIN * MIN_MS)) * 3_600_000; // per real hour, whatever a minute is
       if (r.best === null || rate > r.best) { r.best = Math.round(rate); r.bestAt = s; }
     }
     byMap.set(map, r);

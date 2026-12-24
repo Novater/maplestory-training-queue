@@ -29,8 +29,15 @@ export const mapSeen = signal<MapSeen>({ st: 'off' });
 /** True while you've picked a map by hand: detection waits until you move to another map. */
 export const mapManual = signal(false);
 
-export const MAP_EVERY_MS = 4000;
-export const MAP_SETTLE_MS = 20_000;
+export let MAP_EVERY_MS = 4000;
+export let MAP_SETTLE_MS = 20_000;
+/** Tests only: localStorage "tq.test.mapClock" = "every,settle" in ms, so a test doesn't wait 20 s per map. */
+function testClock() {
+  try {
+    const v = localStorage.getItem('tq.test.mapClock')?.split(',').map(Number);
+    if (v?.length === 2 && v[0] > 0 && v[1] > 0) { MAP_EVERY_MS = v[0]; MAP_SETTLE_MS = v[1]; }
+  } catch { /* no storage */ }
+}
 
 type Key = string; // 'map:<id>' | 'town:<name>' | 'unsure:<name>'
 let committed: Key | null = null;
@@ -135,6 +142,7 @@ async function tick(video: HTMLVideoElement) {
 /** Start reading the minimap of the shared window. `apply` gets each map change (id, or '' in town). */
 export function startMapWatch(getVideo: () => HTMLVideoElement | null, isPaused: () => boolean, apply: (id: string | null) => void) {
   stopMapWatch();
+  testClock();
   onMap = apply;
   committed = null; pending = null; hint = null; lastHash = ''; lastSeen = null; misses = 0;
   mapManual.value = false; manualAt = null;

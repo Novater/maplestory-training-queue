@@ -3,6 +3,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { type ClientMsg, EXP_END_IDLE_MS, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expMap, expPlace, mapById, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
+import { setExpMinute } from '@tq/protocol';
 import { saveSession } from './sessions';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
@@ -35,6 +36,7 @@ export class InboxObject extends DurableObject<Env> {
   private savedAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
+    if (env.EXP_MINUTE_MS) setExpMinute(Number(env.EXP_MINUTE_MS)); // test servers only
     super(ctx, env);
     // Heartbeats are answered without waking the object (WebSocket hibernation).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));

@@ -11,6 +11,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const [HC, AC] = process.argv.slice(2); // and a third code for the room member
 const SHOT = process.env.EXP_SHOT ?? new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
 const BASE = 'http://localhost:8787';
+// A test server's EXP "minute" (tools/test/run.sh runs it 4× fast); long waits scale to it.
+const MIN = Number(process.env.EXP_MINUTE_MS) || 60_000;
 let fails = 0;
 const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -90,7 +92,7 @@ const A = await ov(await newCtx(), AC, 'Alicat');
 await game(A, 150);
 await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'tracking');
-await A.waitForTimeout(70_000); // over a minute, so the session is kept
+await A.waitForTimeout(MIN + 10_000); // over a minute, so the session is kept
 await A.evaluate(() => window.__stop());
 check(await until(async () => await A.locator('.xp-last').isVisible(), 45000), 'the game closes, nobody presses Finish: the session saves itself and says so', await A.locator('.ov').innerText().catch(() => ''));
 check(/Last session saved/.test(await A.locator('.xp-last').innerText()) && /\+[\d.]+k EXP/.test(await A.locator('.xp-last').innerText()), 'with what it was', await A.locator('.xp-last').innerText());
@@ -116,7 +118,7 @@ await B.locator('.here-fold').waitFor({ timeout: 8000 });
 await game(B, 150);
 await B.getByRole('button', { name: /Share my EXP|Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await B.locator('.xp-mine').innerText()), 30000), 'tracking in a room');
-await B.waitForTimeout(70_000);
+await B.waitForTimeout(MIN + 10_000);
 await B.evaluate(() => window.__stop());
 check(await until(async () => await B.locator('.xp-last').isVisible(), 60000), 'in a room too, a quiet session saves itself and says so', await B.locator('.ov').innerText().catch(() => ''));
 await b.close();

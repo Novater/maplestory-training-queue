@@ -12,6 +12,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const [HC, AC] = process.argv.slice(2);
 const SHOT = process.env.EXP_SHOT ?? new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
 const BASE = 'http://localhost:8787';
+// A test server's EXP "minute" (tools/test/run.sh runs it 4× fast); long waits scale to it.
+const MIN = Number(process.env.EXP_MINUTE_MS) || 60_000;
 let fails = 0;
 const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -110,6 +112,7 @@ const ctxA = await newCtx();
 const reqs = [];
 ctxA.on('request', (r) => reqs.push(r.url()));
 
+await ctxA.addInitScript(() => localStorage.setItem('tq.test.mapClock', '1000,2500')); // look every second, switch after 2.5 s
 const A = await ov(ctxA, AC, 'Kirra');
 await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
 await game(A, 150);
@@ -122,15 +125,15 @@ check(reqs.some((u) => /\/ocr\/eng\.traineddata/.test(u)) && !reqs.some((u) => /
 
 // Walking through a map doesn't count; staying 20 seconds does.
 await A.evaluate(() => { window.__mm = ['Shallow Passage', 'The End of Fleeting Light']; });
-await A.waitForTimeout(9000);
+await A.waitForTimeout(1000);
 check(/Perilous Descent III/.test(await at()), 'a new map isn’t taken straight away', await at());
-check(await until(async () => /The End of Fleeting Light/.test(await at()), 30000), 'after 20 seconds there, it is', await at());
-await A.waitForTimeout(70_000); // the report keeps maps per whole minute: stay a while
+check(await until(async () => /The End of Fleeting Light/.test(await at()), 30000), 'after a while there (20 seconds; a few in this test), it is', await at());
+await A.waitForTimeout(MIN + 10_000); // the report keeps maps per whole minute: stay a while
 
 // Town: not a training map.
 await A.evaluate(() => { window.__mm = ['Victoria Road', 'Henesys Market']; });
 check(await until(async () => /In town · Henesys Market/.test(await at()), 35000), 'in town, the card says so', await at());
-await A.waitForTimeout(65_000);
+await A.waitForTimeout(MIN + 8000);
 
 // Minimap closed: we say how to fix it.
 await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
@@ -150,12 +153,12 @@ await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III'];
 // Picking by hand turns it off until you move; "auto" turns it back on.
 await A.locator('.xm__chg').click();
 await A.getByLabel('Training at').selectOption('perilous-descent-ii');
-await A.waitForTimeout(9000);
+await A.waitForTimeout(4000);
 check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-ii', 'a map picked by hand stays, even though the minimap says otherwise');
 await A.getByRole('button', { name: 'auto' }).click();
 check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 8000), '“auto” goes back to the minimap', await at());
 await A.screenshot({ path: '/tmp/shots/map-detect.png' });
-await A.waitForTimeout(65_000);
+await A.waitForTimeout(MIN + 8000);
 
 // Finish: the report has a row for each map, and town time.
 await A.getByRole('button', { name: /Finish$/ }).click();

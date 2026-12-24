@@ -3,6 +3,7 @@
 
 import { releaseIgn } from './ign';
 import { IGN_RE, LIMITS, mapById, type MapPreset, makeInviteCode, normalizeInvite } from '@tq/protocol';
+import { setExpMinute } from '@tq/protocol';
 import { COMMANDS, interactions, pinMessage } from './bot';
 import { botReady, botSettings, discord, post } from './discord';
 import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
@@ -44,6 +45,7 @@ function withCors(req: Request, res: Response): Response {
 
 export default {
   async fetch(req: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
+    if (rawEnv.EXP_MINUTE_MS) setExpMinute(Number(rawEnv.EXP_MINUTE_MS)); // test servers only
     const url = new URL(req.url);
     // Without a configured APP_URL, the app lives wherever it was reached (e.g. workers.dev).
     const env: Env = rawEnv.APP_URL ? rawEnv : { ...rawEnv, APP_URL: url.origin };

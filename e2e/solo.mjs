@@ -10,6 +10,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const [HC, AC] = process.argv.slice(2);
 const SHOT = process.env.EXP_SHOT ?? new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
 const BASE = 'http://localhost:8787';
+// A test server's EXP "minute" (tools/test/run.sh runs it 4× fast); long waits scale to it.
+const MIN = Number(process.env.EXP_MINUTE_MS) || 60_000;
 let fails = 0;
 const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -100,7 +102,7 @@ check(await A.getByRole('button', { name: /Track my EXP/ }).isVisible() && !(awa
 await game(A, 150);
 await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'your card shows your level, on your own', await A.locator('.ov').innerText().catch(() => ''));
-await A.waitForTimeout(70_000); // a minute for EXP/hr and a session total
+await A.waitForTimeout(MIN + 10_000); // a minute for EXP/hr and a session total
 const g1 = await A.locator('.xm__sess b').first().innerText();
 check(/\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()) && /\/hr/.test(await A.locator('.xh').innerText()), 'and your EXP/hr, big', await A.locator('.xh').innerText().catch(() => ''));
 check(/^\+[\d.]+k$/.test(g1), 'and the session total', g1);

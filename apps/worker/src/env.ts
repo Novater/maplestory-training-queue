@@ -14,6 +14,8 @@ export interface Env {
   ROOM_MINUTE_MS?: string;
   /** Tests only: how long without readings before a session ends by itself (ms). */
   EXP_IDLE_MS?: string;
+  /** Tests only: how long an EXP "minute" is (ms), so tests don't wait real minutes. */
+  EXP_MINUTE_MS?: string;
   /** '1' lets players open training queues. Off for now (coming soon): only rooms can be opened. */
   QUEUES?: string;
   /** A code you choose that makes its first user an admin, while there is no admin yet. */

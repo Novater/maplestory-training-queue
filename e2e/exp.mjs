@@ -12,6 +12,8 @@ const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const [LC, AC] = process.argv.slice(2);
 const SHOT = process.env.EXP_SHOT ?? new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
 const BASE = 'http://localhost:8787';
+// A test server's EXP "minute" (tools/test/run.sh runs it 4× fast); long waits scale to it.
+const MIN = Number(process.env.EXP_MINUTE_MS) || 60_000;
 let fails = 0;
 const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -117,7 +119,7 @@ await row.locator('.lvb').waitFor({ timeout: 15000 }).catch(() => {});
 check(/Lv 72/.test(await row.innerText()), 'the leader sees TofuDew’s level on their row', await row.innerText());
 check(/measuring/.test(await row.innerText()) || /\/hr/.test(await row.innerText()), 'and the EXP line under it');
 // After a minute the rate shows: 150 EXP every 2 s = 270k/hr.
-await L.waitForTimeout(70_000);
+await L.waitForTimeout(MIN + 10_000);
 const t = await row.innerText();
 const m = t.match(/([\d.]+)k\/hr/);
 check(m && Math.abs(Number(m[1]) - 270) <= 30, 'after a minute the leader sees about 270k EXP/hr', t);
@@ -178,11 +180,11 @@ await A.locator('.xp-mine').waitFor({ timeout: 10000 }).catch(() => {});
 check(/just started/.test(await A.locator('.xm__sess').innerText().catch(() => '')), 'and the card starts over at once', await A.locator('.xm__sess').innerText().catch(() => ''));
 await A.screenshot({ path: '/tmp/shots/x3c-reset.png' });
 await A.locator('.xp-recap').getByRole('button', { name: 'Close' }).click();
-await L.waitForTimeout(65_000); // the new session measures its rate after a minute
+await L.waitForTimeout(MIN + 5000); // the new session measures its rate after a minute
 // Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
 await A.evaluate(() => { window.__freeze = true; });
 const before = await row.locator('.xp__rate').innerText();
-await L.waitForTimeout(35_000);
+await L.waitForTimeout(Math.max(8000, MIN * 0.6));
 const after = await row.locator('.xp__rate').innerText();
 check(before !== after && /\/hr/.test(after), 'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)', `${before} → ${after}`);
 await A.evaluate(() => { window.__freeze = false; });
