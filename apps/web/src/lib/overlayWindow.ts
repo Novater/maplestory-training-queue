@@ -1,6 +1,15 @@
 // Opening the overlay: an always-on-top mini window (Document Picture-in-Picture) with the
 // overlay page inside it. Browsers without it get a small popup window.
 import { signal } from '@preact/signals';
+import { me } from './store';
+
+/** The size the overlay last rested at, in a room or not (whichever you are now), else the last one. */
+function savedSize(): { w: number; h: number } | null {
+  for (const k of [me.value?.currentQueueId ? 'tq.ovSize.room' : 'tq.ovSize.solo', 'tq.ovSize']) {
+    try { const v = JSON.parse(localStorage.getItem(k)!); if (v.w >= 200 && v.h >= 40) return v; } catch { /* none yet */ }
+  }
+  return null;
+}
 
 type DPiP = { window: Window | null; requestWindow: (o: { width: number; height: number; preferInitialWindowPlacement?: boolean }) => Promise<Window> };
 const dpip = () => (window as unknown as { documentPictureInPicture?: DPiP }).documentPictureInPicture;
@@ -13,8 +22,7 @@ export const keepOnTop = () => { try { return JSON.parse(localStorage.getItem('t
 
 /** An ordinary window with the overlay in it. Must be called from a click. */
 export function openPlainWindow(size?: { w: number; h: number }): boolean {
-  let s = size ?? { w: 380, h: 520 };
-  if (!size) try { const v = JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'); if (v?.w >= 200 && v?.h >= 40) s = v; } catch { /* first time */ }
+  const s = size ?? savedSize() ?? { w: 380, h: 520 };
   const w = window.open('/overlay.html?win=1', 'tq-overlay', `popup,width=${s.w},height=${s.h}`);
   if (w) overlayOpen.value = true;
   return !!w;
@@ -29,8 +37,7 @@ export const overlayOpen = signal(false);
  */
 export async function openOverlayWindow(): Promise<boolean> {
   const d = dpip();
-  let size = { w: 380, h: 520 };
-  try { const v = JSON.parse(localStorage.getItem('tq.ovSize') ?? 'null'); if (v?.w >= 200 && v?.h >= 40) size = v; } catch { /* first time */ }
+  const size = savedSize() ?? { w: 380, h: 520 };
   // No always-on-top window here, or the player turned "Keep on top of the game" off: an
   // ordinary popup window, which Alt+Tab can switch to and from.
   if (!d || !keepOnTop()) return openPlainWindow(size);
