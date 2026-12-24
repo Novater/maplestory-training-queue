@@ -53,8 +53,26 @@ export function splitRead(text: string): { street: string; name: string } {
   return { street: '', name: one };
 }
 
-/** Our map (or town) for a minimap read, or what we couldn't place. */
-export function matchMapRead(text: string): MapMatch {
+/**
+ * A minimap read boiled down, for learned corrections: the same misread gives the same key.
+ * Empty when there's too little to go on.
+ */
+export function readKey(text: string): string {
+  const { street, name } = splitRead(text);
+  const n = norm(name);
+  return n.length < 3 ? '' : `${norm(street)}|${n}`.slice(0, 120);
+}
+
+/**
+ * Our map (or town) for a minimap read, or what we couldn't place. `learned`: corrections players
+ * made (read key → map id), which win over the guess for exactly that read.
+ */
+export function matchMapRead(text: string, learned?: Record<string, string> | null): MapMatch {
+  if (learned) {
+    const id = learned[readKey(text)];
+    const m = id ? MAPS.find((x) => x.id === id) : undefined;
+    if (m) return { kind: 'map', id: m.id, name: m.name, score: 1 };
+  }
   const { street, name } = splitRead(text);
   const n = norm(name), s = norm(street);
   if (n.length < 3) return { kind: 'unread', text };

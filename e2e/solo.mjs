@@ -109,7 +109,7 @@ check(/^\+[\d.]+k$/.test(g1), 'and the session total', g1);
 // This fake game has no minimap: the card says so, and you can pick the map by hand.
 check(await until(async () => /Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()), 15000), 'no minimap in the game: the card says to open it', await A.locator('.xp-mine').innerText().catch(() => ''));
 await A.getByLabel('Training at').selectOption('perilous-descent-iii');
-check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'you can say where you’re training');
+check(await until(async () => /Perilous Descent III/.test(await A.locator('.xm__at').innerText()) && !(await A.getByLabel('Training at').count()), 4000), 'you can say where you’re training (then the list closes)', await A.locator('.xm__at').innerText().catch(() => ''));
 check(!(await A.locator('.xm__why, .xp-mine .pq').count()), 'no parse talk on the card');
 
 // 2. A room opens; joining it brings the session.
@@ -131,7 +131,7 @@ check(kOf(await ar.innerText()) >= kOf(g1), 'with the session you trained before
 await H.getByRole('button', { name: /Room settings/ }).click();
 await H.getByLabel('Room map').selectOption('drake-hunting-ground');
 await A.waitForTimeout(3000);
-check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-iii', 'your own map stays on your card when the room sets one', await A.locator('.xm__at').innerText().catch(() => ''));
+check(/Perilous Descent III/.test(await A.locator('.xm__at').innerText()), 'your own map stays on your card when the room sets one', await A.locator('.xm__at').innerText().catch(() => ''));
 await A.screenshot({ path: '/tmp/shots/solo-room.png' });
 
 // 3. Leaving: the session carries on, on your own.
@@ -170,7 +170,8 @@ await tab.locator('.rq__h1').waitFor({ timeout: 8000 });
 check(/Alicat’s session/.test(await tab.locator('.rq__h1').innerText()), 'showing this session');
 check(!(await A.locator('.xp-summary').count()), 'no overview card in the overlay first');
 check(!(await A.locator('.xp-mine').count()), 'and tracking stopped');
-check(await A.locator('.xp-ended').isVisible() && /still shared/.test(await A.locator('.xp-ended').innerText()), 'the game window stays shared after End', await A.locator('.ov').innerText().catch(() => ''));
+check(await until(async () => await A.locator('.xp-done').isVisible() && await A.getByRole('button', { name: 'Start a new session' }).isVisible(), 5000), 'the game window stays shared after End (Start a new session right there)', await A.locator('.ov').innerText().catch(() => ''));
+check(/Last session/.test(await A.locator('.xp-done').innerText()) && /\+[\d,]+/.test(await A.locator('.xp-done').innerText()) && await A.locator('.xp-done__clock').isVisible(), 'showing the result, with a bar counting down', await A.locator('.xp-done').innerText().catch(() => ''));
 await tab.getByRole('button', { name: 'Copy link' }).click();
 check(await until(async () => /\/s\//.test(await tab.evaluate(() => navigator.clipboard.readText())), 3000), 'Copy link on the report copies it');
 await A.screenshot({ path: '/tmp/shots/solo-end.png' });

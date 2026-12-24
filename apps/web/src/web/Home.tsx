@@ -18,7 +18,7 @@ export function Home() {
   const rooms = [...lobby.value.values()].filter((x) => x.status === 'open').sort((a, b) => (b.room ? 1 : 0) - (a.room ? 1 : 0)).slice(0, 4);
   const roomList = (
     <section class="list home__list" aria-label="Open rooms">
-      <div class="list__head"><b>Open now</b><span class="grow" /><a href="/queues">See all →</a></div>
+      <div class="list__head"><b>Open now</b><span class="grow" /><span class="muted small">join from the overlay</span></div>
       {rooms.length === 0 && <div class="list__empty">Nothing open right now. Start a room from the overlay.</div>}
       {rooms.map((x) => (
         <a class="prow" key={x.id} href={`/q/${x.id}`} onClick={(e) => { e.preventDefault(); go(`/q/${x.id}`); }}>

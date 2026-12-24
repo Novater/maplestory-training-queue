@@ -58,7 +58,7 @@ function partyEntry() {
 export const trainAt = signal<string>((() => { try { return localStorage.getItem('tq.trainAt') ?? ''; } catch { return ''; } })());
 /** Set the map: `auto` when the minimap reader found it; otherwise you picked it (detection waits until you move). */
 export function setTrainAt(id: string, auto = false) {
-  if (!auto) pickedByHand();
+  if (!auto) pickedByHand(id);
   trainAt.value = id;
   lastSent = ''; // the next reading goes out at once, with the map
   const ign = me.value?.profile?.ign;

@@ -27,20 +27,10 @@ check(await W.getByRole('heading', { name: 'Your overlay is ready.' }).isVisible
 const r = await W.evaluate(async () => { const x = await fetch('/api/queues', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mapId: 'x', channel: 3 }) }); return [x.status, (await x.json()).error]; });
 check(r[0] === 403 && r[1] === 'queues_soon', 'the server says queues are coming soon', JSON.stringify(r));
 
-// Find a party: New queue is marked Soon and only explains; the dialog's Queue choice can't be picked.
+// The website's Find a party page is gone: its old address lands on the home page.
 await W.goto(BASE + '/queues');
-const soon = W.getByRole('button', { name: /New queue\s*Soon/i });
-check(await soon.getAttribute('aria-disabled') === 'true', 'New queue is marked Soon');
-await soon.click({ force: true });
-check(await W.getByText('Training queues are coming soon. Start a room to train together.').first().isVisible(), 'and tapping it says so');
-await W.getByRole('button', { name: /New room/ }).click();
-const qOpt = W.getByRole('radio', { name: /Queue/ });
-check(await qOpt.getAttribute('aria-disabled') === 'true' && await W.getByRole('radio', { name: /Room/ }).getAttribute('aria-checked') === 'true', 'the dialog starts on Room; Queue is marked Soon');
-await qOpt.click({ force: true });
-check(await W.getByRole('radio', { name: /Room/ }).getAttribute('aria-checked') === 'true', 'and Queue can’t be picked');
-await W.getByRole('button', { name: 'Open room' }).click();
-await W.waitForURL(/\/q\//, { timeout: 8000 });
-check(/\/q\//.test(W.url()), 'opening a room still works');
+await W.waitForTimeout(1500);
+check(!/\/queues/.test(W.url()), 'the old Find a party address goes to the home page', W.url());
 
 // The overlay: New queue marked Soon too (leave the room first so the lobby shows).
 const O = await c.newPage();

@@ -29,36 +29,33 @@ async function player(name, invite, ign, job, level, guild, viewport = { width: 
   if (guild) await page.getByLabel('Guild (optional)').fill(guild);
   await page.getByRole('button', { name: 'Save and continue' }).click();
   await page.getByRole('heading', { name: 'Your overlay is ready.' }).waitFor(); // home is the overlay launcher
-  // On a phone the header's links are in the menu (☰).
-  if (await page.locator('.nav__menu').isVisible()) await page.locator('.nav__menu').click();
-  await page.getByRole('link', { name: 'Find a party' }).first().click();
-  await page.getByRole('heading', { name: 'Find a party' }).waitFor();
   return { ctx, page };
 }
 
 const lead = await player('ashwind', adminCode, 'Ashwind', 'Bishop', 74, 'Brightvane');
 check('leader signs in with invite and sets up profile', true);
-await lead.page.getByRole('button', { name: 'New queue' }).click();
-await lead.page.getByLabel('Channel', { exact: true }).selectOption('7');
-await lead.page.getByLabel('Rules note (optional)').fill('Level 50+. No leech. Call grace 3 min.');
-await lead.page.getByLabel(/Call players automatically/).uncheck(); // this test calls players by hand
-await lead.page.getByRole('button', { name: 'Open queue' }).click();
-await lead.page.waitForURL(/\/q\/[a-z0-9]+$/);
-const qid = lead.page.url().split('/q/')[1];
+// Find a party is gone from the website: queues open from the overlay. Here, through the same API.
+const qid = await lead.page.evaluate(async () => {
+  const maps = await (await fetch('/api/maps')).json();
+  const mapId = (Array.isArray(maps) ? maps : maps.maps)[0].id;
+  const r = await fetch('/api/queues', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mapId, channel: 7, note: 'Level 50+. No leech. Call grace 3 min.', autoCall: false }) });
+  return (await r.json()).id;
+});
+await lead.page.goto(`${BASE}/q/${qid}`);
 await lead.page.getByText('Party · 1 in').first().waitFor();
 check('leader opens a queue from a map preset', true, qid);
 
 const m1 = await player('tidewren', code, 'Tidewren', 'Cleric', 58, 'Oakhollow');
 await m1.page.getByText('Perilous Descent').first().waitFor();
 await m1.page.screenshot({ path: `${SHOTS}/1-lobby.png` });
-await m1.page.locator('.qrow', { hasText: `Ashwind${RUN}` }).getByRole('button', { name: 'Join', exact: true }).click();
+await m1.page.goto(`${BASE}/q/${qid}?join=1`);
 { const jl = m1.page.getByRole('button', { name: 'Join the line' }); if (await jl.isVisible({ timeout: 1500 }).catch(() => false)) await jl.click({ timeout: 4000 }).catch(() => {}); } // a spot-type step only when the spots are named
 await m1.page.getByText('Your place in line').first().waitFor();
 const pos1 = await m1.page.locator('.bigpos').textContent();
 check('member joins in one tap and sees only their position', pos1 === '#1', pos1);
 
 const m2 = await player('quillon', code, 'Quillon', 'Fighter', 55, null, { width: 390, height: 844 });
-await m2.page.locator('.qrow', { hasText: `Ashwind${RUN}` }).getByRole('button', { name: 'Join', exact: true }).click();
+await m2.page.goto(`${BASE}/q/${qid}?join=1`);
 { const jl = m2.page.getByRole('button', { name: 'Join the line' }); if (await jl.isVisible({ timeout: 1500 }).catch(() => false)) await jl.click({ timeout: 4000 }).catch(() => {}); }
 await m2.page.getByText('Your place in line').first().waitFor();
 check('second member is #2', (await m2.page.locator('.bigpos').textContent()) === '#2');
@@ -108,7 +105,8 @@ check('no-show takes the called player out of the line and calls the next', !(aw
 
 // Fill ping to a subscriber who isn't in the line.
 const sub = await player('saltmarsh', code, 'Saltmarsh', 'Hermit', 61, 'Lanternfall');
-await sub.page.locator('.qrow', { hasText: `Ashwind${RUN}` }).getByRole('button', { name: /Subscribe to/ }).click();
+await sub.page.goto(`${BASE}/q/${qid}`);
+await sub.page.getByRole('button', { name: /Subscribe instead/ }).click();
 await sub.page.getByText('Subscribed. You’ll get a ping').first().waitFor();
 await lead.page.getByText('1 subscribed').first().waitFor();
 await lead.page.getByRole('button', { name: 'Ping for fill' }).first().click();
@@ -116,7 +114,7 @@ await lead.page.locator('label.radio-row', { hasText: /^Subscribers/ }).click();
 await lead.page.getByRole('button', { name: 'Send ping' }).click();
 await sub.page.getByText('Fill needed').first().waitFor();
 await sub.page.screenshot({ path: `${SHOTS}/7-fill-ping.png` });
-await sub.page.getByRole('button', { name: 'Accept' }).click();
+await sub.page.getByRole('button', { name: 'Accept' }).first().click();
 await sub.page.waitForURL(/\/q\//);
 await sub.page.getByText('You’re up').first().waitFor();
 check('subscriber accepts a fill ping and is called', true);

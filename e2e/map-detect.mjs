@@ -159,13 +159,34 @@ check(rep.status() === 200 && sent.kind === 'map' && /^data:image\/png/.test(sen
 check(await until(async () => /Report sent/.test(await A.locator('body').innerText()), 5000), 'and says it was sent');
 await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
 
-// Picking by hand turns it off until you move; "auto" turns it back on.
+// Picking by hand is a one-time fix: the list closes, auto stays on, and the pick holds on this map.
+await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 10000);
 await A.locator('.xm__chg').click();
+const fix = A.waitForRequest((r) => r.url().endsWith('/api/map-fix'), { timeout: 10000 }).catch(() => null);
 await A.getByLabel('Training at').selectOption('perilous-descent-ii');
+check(await until(async () => !(await A.getByLabel('Training at').count()), 3000), 'after picking, the list closes', await at());
 await A.waitForTimeout(3000);
-check((await A.getByLabel('Training at').inputValue()) === 'perilous-descent-ii', 'a map picked by hand stays, even though the minimap says otherwise');
-await A.getByRole('button', { name: 'auto' }).click();
-check(await until(async () => /Perilous Descent III/.test(await at()) && /auto/.test(await at()), 8000), '“auto” goes back to the minimap', await at());
+check(/Perilous Descent II\b/.test(await at()) && !/Perilous Descent III/.test(await at()) && /auto/.test(await at()), 'the pick shows as plain text with auto still on, even though the minimap says otherwise', await at());
+const sentFix = JSON.parse((await fix)?.postData() ?? '{}');
+check(sentFix.map === 'perilous-descent-ii' && sentFix.guess === 'perilous-descent-iii' && /Perilous Descent/.test(sentFix.read ?? ''), 'the correction goes to the server with what the minimap read', JSON.stringify(sentFix));
+// Moving to another map (the fade to black), the minimap takes over again.
+await A.evaluate(() => { window.__fade = true; });
+await A.waitForTimeout(900);
+await A.evaluate(() => { window.__mm = ['Shallow Passage', 'The End of Fleeting Light']; window.__fade = false; });
+check(await until(async () => /The End of Fleeting Light/.test(await at()) && /auto/.test(await at()), 10000), 'after changing maps, it reads the minimap again', await at());
+await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
+await until(async () => /Perilous Descent III/.test(await at()), 10000);
+// A second player makes the same fix: now it's a rule every overlay downloads.
+const B = await ov(await newCtx(), HC, 'Saltmarsh');
+const learned = await B.evaluate(async (read) => {
+  const r = await fetch('/api/map-fix', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ read, guess: 'perilous-descent-iii', map: 'perilous-descent-ii' }) });
+  const rules = await (await fetch('/api/map-rules', { cache: 'no-store' })).json();
+  return { rule: (await r.json()).rule, rules: rules.rules };
+}, sentFix.read);
+check(learned.rule === true && Object.values(learned.rules).includes('perilous-descent-ii'), 'two players making the same fix make it a rule for every overlay', JSON.stringify(learned));
+await B.goto(BASE + '/admin');
+check(await B.getByRole('heading', { name: 'Map corrections' }).waitFor({ timeout: 8000 }).then(() => true, () => false), 'the admin page lists map corrections', (await B.locator('body').innerText()).slice(0, 300));
+await B.close();
 await A.screenshot({ path: '/tmp/shots/map-detect.png' });
 await A.waitForTimeout(MIN + 8000);
 

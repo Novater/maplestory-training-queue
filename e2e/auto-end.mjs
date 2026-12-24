@@ -1,5 +1,5 @@
 // A session nobody finishes: the game closes, and after a quiet spell (shortened to 20 s for this
-// test: EXP_IDLE_MS) the session is saved by itself, and the overlay shows "Last session saved"
+// test: EXP_IDLE_MS) the session is saved by itself, and the overlay shows "Last session"
 // with its report, also after a reload. Uses the fake game from solo.mjs.
 // Needs a screenshot of the status bar at the game's normal size (EXP_SHOT); it shows
 // players' names, so it isn't kept in the repo.
@@ -94,18 +94,21 @@ await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'tracking');
 await A.waitForTimeout(MIN + 10_000); // over a minute, so the session is kept
 await A.evaluate(() => window.__stop());
-check(await until(async () => await A.locator('.xp-last').isVisible(), 45000), 'the game closes, nobody presses Finish: the session saves itself and says so', await A.locator('.ov').innerText().catch(() => ''));
-check(/Last session saved/.test(await A.locator('.xp-last').innerText()) && /\+[\d.]+k EXP/.test(await A.locator('.xp-last').innerText()), 'with what it was', await A.locator('.xp-last').innerText());
-const href = await A.locator('.xp-last').getByRole('link', { name: /Open report/ }).getAttribute('href');
+check(await until(async () => await A.locator('.xp-done').isVisible(), 45000), 'the game closes, nobody presses Finish: the session saves itself and says so', await A.locator('.ov').innerText().catch(() => ''));
+check(/Last session/.test(await A.locator('.xp-done').innerText()) && /\+[\d,]+/.test(await A.locator('.xp-done').innerText()), 'with what it was', await A.locator('.xp-done').innerText());
+const href = await A.locator('.xp-done').getByRole('link', { name: /Open report/ }).getAttribute('href');
 check(/\/s\/[a-z0-9]{10}$/.test(href), 'and a link to its report', href);
 await A.screenshot({ path: '/tmp/shots/auto-end.png' });
 // It's still there after closing and reopening the overlay.
 await A.reload(); await A.getByText(/Find a party/).waitFor();
-check(await until(async () => await A.locator('.xp-last').isVisible(), 8000), 'still shown after reopening the overlay');
-await A.locator('.xp-last').getByRole('button', { name: 'Dismiss' }).click();
-check(!(await A.locator('.xp-last').count()), 'dismissed, it goes');
+check(await until(async () => await A.locator('.xp-done').isVisible(), 8000), 'still shown after reopening the overlay');
+// In full for 2 minutes: Hide shrinks it to one line, whose × closes it for good.
+const hideBtn = A.locator('.xp-done').getByRole('button', { name: 'Hide' });
+if (await hideBtn.isVisible().catch(() => false)) await hideBtn.click();
+await A.locator('.xp-done').getByRole('button', { name: 'Dismiss' }).click();
+check(!(await A.locator('.xp-done').count()), 'dismissed, it goes');
 await A.reload(); await A.getByText(/Find a party/).waitFor(); await A.waitForTimeout(2000);
-check(!(await A.locator('.xp-last').count()), 'and stays gone');
+check(!(await A.locator('.xp-done').count()), 'and stays gone');
 // The same in a room: the room's server saves the session of someone who went quiet.
 const H = await ov(await newCtx(), HC, 'Mayahost');
 await H.getByRole('button', { name: 'New room' }).click();
@@ -120,7 +123,7 @@ await B.getByRole('button', { name: /Share my EXP|Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await B.locator('.xp-mine').innerText()), 30000), 'tracking in a room');
 await B.waitForTimeout(MIN + 10_000);
 await B.evaluate(() => window.__stop());
-check(await until(async () => await B.locator('.xp-last').isVisible(), 60000), 'in a room too, a quiet session saves itself and says so', await B.locator('.ov').innerText().catch(() => ''));
+check(await until(async () => await B.locator('.xp-done').isVisible(), 60000), 'in a room too, a quiet session saves itself and says so', await B.locator('.ov').innerText().catch(() => ''));
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

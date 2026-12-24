@@ -16,9 +16,9 @@ const GROUPS = (() => {
 })();
 
 /** A map dropdown. `none` is the label for no map. */
-export function MapSelect({ value, onChange, label, none = 'Not set', id, class: cls, only }: { value: string; onChange: (id: string) => void; label?: string; none?: string; id?: string; class?: string; /** Just these maps (named with their street), e.g. two maps that share a name. */ only?: string[] }) {
+export function MapSelect({ value, onChange, label, none = 'Not set', id, class: cls, only, onBlur, focus }: { value: string; onChange: (id: string) => void; label?: string; none?: string; id?: string; class?: string; /** Just these maps (named with their street), e.g. two maps that share a name. */ only?: string[]; onBlur?: () => void; /** Focus it when it appears. */ focus?: boolean }) {
   return (
-    <select id={id} class={cls ?? 'select'} aria-label={label ?? 'Map'} value={value} onChange={(e) => onChange((e.target as HTMLSelectElement).value)}>
+    <select id={id} class={cls ?? 'select'} aria-label={label ?? 'Map'} value={value} onChange={(e) => onChange((e.target as HTMLSelectElement).value)} onBlur={onBlur} ref={focus ? (el) => { if (el && document.activeElement !== el) el.focus(); } : undefined}>
       <option value="">{none}</option>
       {only ? only.map((i) => mapById(i)).map((m) => m && <option key={m.id} value={m.id}>{`${m.name} (${m.street})`}</option>)
         : GROUPS.map(([k, ms]) => <optgroup key={k} label={k}>{ms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}

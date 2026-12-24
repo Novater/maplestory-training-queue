@@ -28,6 +28,7 @@ export function Admin() {
     <div class="page">
       <OpenSignup />
       <ProblemReports />
+      <MapFixes />
       <div class="lobby-grid admin-two">
         <div class="card">
           <div class="card__head"><h2>Invite codes</h2></div>
@@ -342,6 +343,40 @@ function ProblemReports() {
             {devSet && <Button kind="text" onClick={() => void saveFp('')}>Turn off</Button>}
           </div>
         </details>
+      </div>
+    </div>
+  );
+}
+
+interface Fix { key: string; text: string; guess: string; guessName: string; map: string; mapName: string; n: number; at: number; rule: string | null; how: string | null }
+
+/**
+ * Map corrections from players: what the minimap read, what we guessed, the map they picked. Once 2
+ * players agree it's a rule every overlay uses; approve one here sooner, or take a bad rule away.
+ */
+function MapFixes() {
+  const [rows, setRows] = useState<Fix[] | null>(null);
+  const load = () => void api<{ fixes: Fix[] }>('/api/admin/map-fixes').then((r) => setRows(r.fixes)).catch(() => setRows([]));
+  useEffect(load, []);
+  const rule = async (key: string, map: string | null) => {
+    try { await api('/api/admin/map-rules', { method: 'POST', json: { key, map } }); toast(map ? 'Every overlay will use this now.' : 'Rule removed.'); load(); }
+    catch (e) { toast(errText(e)); }
+  };
+  if (!rows || !rows.length) return null;
+  return (
+    <div class="card" style={{ marginBottom: '24px' }}>
+      <div class="card__head"><h2>Map corrections</h2><span class="small muted">{`${rows.length} read${rows.length === 1 ? '' : 's'} corrected`}</span></div>
+      <div class="card__pad stack" style={{ gap: '8px', paddingTop: 0 }}>
+        <p class="small muted">When players pick another map than the one read off their minimap. Once 2 players fix a read the same way, every overlay uses it.</p>
+        {rows.map((f) => (
+          <div class="row" key={`${f.key}:${f.map}`} style={{ gap: '10px', borderTop: '1px solid rgba(0,0,0,.08)', paddingTop: '8px', alignItems: 'center' }}>
+            <div class="grow small">
+              <b>{`“${f.text.replace(/\s+/g, ' ')}”`}</b>
+              <div class="muted">{`Read as ${f.guessName || 'town / unknown'} → picked ${f.mapName} · ${f.n} player${f.n === 1 ? '' : 's'} · ${clockTime(f.at)}`}{f.rule ? ` · rule: ${f.rule === f.map ? 'this map' : 'another map'} (${f.how === 'admin' ? 'you' : 'players'})` : ''}</div>
+            </div>
+            {f.rule === f.map ? <Button kind="outlined" onClick={() => void rule(f.key, null)}>Remove rule</Button> : <Button kind="outlined" onClick={() => void rule(f.key, f.map)}>Use this</Button>}
+          </div>
+        ))}
       </div>
     </div>
   );

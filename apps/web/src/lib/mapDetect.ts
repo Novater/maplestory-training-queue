@@ -16,6 +16,7 @@ import { matchMapRead, mapById } from '@tq/protocol';
 import type { MapCut } from './mapFind';
 import { frameBrightness, readMapCut } from './expReader';
 import { readCut } from './mapOcr';
+import { api } from './api';
 
 export type MapSeen =
   | { st: 'off' }
@@ -66,6 +67,14 @@ let searchedAt = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let busy = false;
 let onMap: (id: string | null) => void = () => undefined;
+/** Corrections players made, learned by the server (read key → map id). */
+let learned: Record<string, string> | null = null;
+let learnedAt = 0;
+function loadLearned() {
+  if (Date.now() - learnedAt < 10 * 60_000) return;
+  learnedAt = Date.now();
+  void api<{ rules: Record<string, string> }>('/api/map-rules').then((r) => { learned = r.rules; lastHash = ''; }, () => undefined);
+}
 /** What the map reader did lately, for problem reports (stays on this computer unless a report is sent). */
 export const mapDebug = { tries: 0, found: 0, reads: 0, lastText: '' as string | null, lastKind: '', lastAt: null as MapCut['at'] | null, lastSeen: '' };
 
@@ -81,11 +90,18 @@ export function detectedMap(): string | null {
   return committed.startsWith('map:') ? committed.slice(4) : committed.startsWith('town:') ? '' : null;
 }
 
-/** You picked a map by hand: stop detecting until the minimap shows another map. */
-export function pickedByHand() {
-  if (mapSeen.value.st === 'off') return;
+/**
+ * You picked a map by hand: it holds until the minimap shows another map, then detection carries on.
+ * If the minimap had been read as something else, the server learns from it (see mapFixes.ts).
+ */
+export function pickedByHand(id?: string) {
+  const seen = mapSeen.value;
+  if (seen.st === 'off') return;
   mapManual.value = true;
   manualAt = committed;
+  const guess = seen.st === 'map' ? seen.id : seen.st === 'town' || seen.st === 'unsure' ? '' : null;
+  const read = mapDebug.lastText;
+  if (id && guess !== null && id !== guess && read) void api('/api/map-fix', { method: 'POST', json: { read, guess, map: id } }).catch(() => undefined);
 }
 
 /** Turn detection back on ("auto" again). */
@@ -153,7 +169,7 @@ async function tick(video: HTMLVideoElement): Promise<boolean> {
     // The title bar of an open minimap just says "mini map": the folded one says "Street : Map".
     else if (cut.kind === 'title' && !text.includes(':')) seen = { st: 'hidden', why: 'nopanel' };
     else {
-      const m = matchMapRead(text);
+      const m = matchMapRead(text, learned);
       seen = m.kind === 'map' ? { st: 'map', id: m.id }
         : m.kind === 'town' ? { st: 'town', name: m.name }
         : m.kind === 'unknown' ? { st: 'town', name: 'Not a training map' }
@@ -172,6 +188,7 @@ async function tick(video: HTMLVideoElement): Promise<boolean> {
 export function startMapWatch(getVideo: () => HTMLVideoElement | null, isPaused: () => boolean, apply: (id: string | null) => void) {
   stopMapWatch();
   testClock();
+  loadLearned();
   onMap = apply;
   committed = null; pending = null; hint = null; lastHash = ''; lastSeen = null; misses = 0; reads = 0; darkAt = 0; brightAt = 0; searchedAt = 0;
   mapManual.value = false; manualAt = null;

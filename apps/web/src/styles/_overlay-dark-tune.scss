@@ -73,3 +73,7 @@ html[data-theme="dark"] .xm__party { background: rgba(255, 212, 0, 0.08); border
 html[data-theme="dark"] .mt-map { color: $txt; border-bottom-color: $line; }
 html[data-theme="dark"] .mt-map__n, html[data-theme="dark"] .mt-map--soft { color: $mut; }
 html[data-theme="dark"] .ov__site { color: $gold; border-color: rgba(255, 212, 0, 0.55); }
+html[data-theme="dark"] .xp-done__big { color: $mut; }
+html[data-theme="dark"] .xp-done__big b { color: $txt; }
+html[data-theme="dark"] .xp-done__clock { background: rgba(255, 255, 255, 0.06); }
+html[data-theme="dark"] .xp-done--line { border-color: $line; color: $mut; }

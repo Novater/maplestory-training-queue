@@ -246,6 +246,14 @@ export function dismissLastSession() {
   lastSessionDismissed.value = id;
   try { localStorage.setItem(DISMISSED, id); } catch { /* private mode */ }
 }
+const GONE = 'tq.lastSessionGone';
+/** The one-line "Last session" was closed (×): it stays closed for that session. */
+export const lastSessionGone = signal<string>((() => { try { return localStorage.getItem(GONE) ?? ''; } catch { return ''; } })());
+export function closeLastSession() {
+  const id = lastSession.value?.id ?? '';
+  lastSessionGone.value = id;
+  try { localStorage.setItem(GONE, id); } catch { /* private mode */ }
+}
 /** On opening the overlay: a session that ended while it was closed (within 12 hours) is waiting for you. */
 export async function loadLastSession() {
   try {

@@ -805,3 +805,13 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 
 // The overlay view on a phone: a way to the website, always in the top bar.
 .ov__site { flex: none; margin-right: 4px; padding: 2px 8px; border: 1px solid #c9a600; border-radius: 2px; font: 600 11px/1.4 Inter, sans-serif; color: #8a6d00; text-decoration: none; white-space: nowrap; }
+
+// ---------- a finished session: in full for 2 minutes (a bar counts down), then one line ----------
+.xp-done { position: relative; overflow: hidden; }
+.xp-done__hide { margin-left: auto; font-size: 12px; }
+.xp-done__big { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 6px; font-size: 12px; color: $ink2; }
+.xp-done__big b { font: 700 20px 'Space Grotesk', Inter, sans-serif; color: $ink; font-variant-numeric: tabular-nums; }
+.xp-done__big a, .xp-done--line a { font-size: 12px; }
+.xp-done__clock { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, 0.08); }
+.xp-done__clock i { display: block; height: 3px; background: #ffd400; transition: width 1s linear; }
+.xp-done--line { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 6px 10px; border: 1px solid #c9d2de; border-radius: 3px; font: 12px Inter, sans-serif; color: $ink2; }

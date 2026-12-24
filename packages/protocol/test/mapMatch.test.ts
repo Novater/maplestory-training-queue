@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchMapRead } from '../src';
+import { matchMapRead, readKey } from '../src';
 
 // Reads taken from real minimap screenshots (the misreads are what the reader really produced).
 describe('matchMapRead', () => {
@@ -33,4 +33,17 @@ describe('matchMapRead', () => {
   it('reads the folded one-line title', () => {
     expect(matchMapRead('Deep Passage : Perilous Descent III')).toMatchObject({ kind: 'map', name: 'Perilous Descent III' });
   });
+});
+
+describe('learned corrections', () => {
+  it('a learned rule wins for exactly that read; other reads are matched as before', () => {
+    const read = 'Deep Passage\nPerilous Descent Il';
+    const key = readKey(read);
+    expect(key).toBe(readKey('Deep  Passage\nPerilous Descent Il'));
+    expect(matchMapRead(read, { [key]: 'perilous-descent-ii' })).toMatchObject({ kind: 'map', id: 'perilous-descent-ii' });
+    expect(matchMapRead('Shallow Passage\nThe End of Fleeting Light', { [key]: 'perilous-descent-ii' })).toMatchObject({ kind: 'map', id: 'the-end-of-fleeting-light' });
+    // A rule naming no real map is ignored.
+    expect(matchMapRead(read, { [key]: 'nowhere' }).kind).toBe('map');
+  });
+  it('too little read: no key', () => { expect(readKey('ab')).toBe(''); });
 });

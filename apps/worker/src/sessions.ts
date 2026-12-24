@@ -139,13 +139,15 @@ interface Row { slug: string; ign: string | null; best: number; avg: number; min
  * A map's page: rankings (each player's best 10 minutes there) and statistics. All levels unless
  * `lv` picks a 5-level range; parses are against the same set.
  */
-export async function mapPage(env: Env, map: string, lv: number | null, size = 1) {
+/** `days`: only runs that ended in the last so many days (0: all time). `me`: an IGN to find in the ranking. */
+export async function mapPage(env: Env, map: string, lv: number | null, size = 1, days = 0, me = '') {
   const m = mapById(map);
   if (!m) return null;
   await ensureRuns(env);
   const psize = size >= 4 ? 4 : size >= 2 ? 2 : 1;
-  const all = await env.DB.prepare('SELECT slug, ign, best, avg, mins, g, lv, ended_at AS at, user_id AS uid FROM exp_runs WHERE map_id = ? AND best IS NOT NULL AND COALESCE(psize, 1) = ? ORDER BY best DESC LIMIT 5000')
-    .bind(map, psize).all<Row>();
+  const since = days > 0 ? Date.now() - days * 86_400_000 : 0;
+  const all = await env.DB.prepare('SELECT slug, ign, best, avg, mins, g, lv, ended_at AS at, user_id AS uid FROM exp_runs WHERE map_id = ? AND best IS NOT NULL AND COALESCE(psize, 1) = ? AND ended_at >= ? ORDER BY best DESC LIMIT 5000')
+    .bind(map, psize, since).all<Row>();
   const rows = all.results ?? [];
   const q = (xs: number[], f: number) => xs[Math.min(xs.length - 1, Math.floor(f * xs.length))];
   const stat = (b: number | null, xs: Row[]) => {
@@ -159,9 +161,13 @@ export async function mapPage(env: Env, map: string, lv: number | null, size = 1
   const inSet = pick === null ? rows : byB.get(pick) ?? [];
   const pl = inSet.map((x) => x.best);
   const seen = new Set<string>();
-  const top = inSet.filter((r) => (seen.has(r.uid) ? false : (seen.add(r.uid), true))).slice(0, 100)
-    .map((r) => ({ id: r.slug, ign: r.ign, best: r.best, avg: r.avg, mins: r.mins, g: r.g, lv: r.lv, at: r.at, parse: parseOf(r.best, without(pl, r.best)) }));
-  return { map: m, lv: pick, size: psize, sessions: rows.length, overall: rows.length ? stat(null, rows) : null, buckets, top };
+  const each = inSet.filter((r) => (seen.has(r.uid) ? false : (seen.add(r.uid), true)));
+  const view = (r: Row) => ({ id: r.slug, ign: r.ign, best: r.best, avg: r.avg, mins: r.mins, g: r.g, lv: r.lv, at: r.at, parse: parseOf(r.best, without(pl, r.best)) });
+  const top = each.slice(0, 100).map(view);
+  // Where a player stands (their best here), for "You" above the table.
+  const at = me ? each.findIndex((r) => (r.ign ?? '').toLowerCase() === me.toLowerCase()) : -1;
+  const you = at >= 0 ? { ...view(each[at]), rank: at + 1 } : null;
+  return { map: m, lv: pick, size: psize, days, sessions: rows.length, players: each.length, overall: rows.length ? stat(null, rows) : null, buckets, top, you };
 }
 
 /** The pool without one run (itself). */
@@ -217,9 +223,41 @@ export async function playerPage(env: Env, ign: string) {
 }
 
 /** Maps with sessions, most first, for the maps page. */
-export async function mapIndex(env: Env) {
+/**
+ * Every map people trained on (10 minutes or more in a row), like a raid tier's boss list: players,
+ * the median and fastest best 10 minutes, who's fastest, and the levels they trained at there.
+ * `size`: party size (1 solo, 2 for 2–3, 4 for 4–6). `days`: only the last so many days (0: all time).
+ */
+export async function mapIndex(env: Env, size = 1, days = 0) {
   await ensureRuns(env);
-  const r = await env.DB.prepare('SELECT map_id AS map, COUNT(*) AS n, COUNT(DISTINCT user_id) AS players, MAX(best) AS best, MAX(ended_at) AS last FROM exp_runs WHERE best IS NOT NULL GROUP BY map_id ORDER BY n DESC LIMIT 200')
-    .all<{ map: string; n: number; players: number; best: number; last: number }>();
-  return { maps: (r.results ?? []).filter((x) => mapById(x.map)).map((x) => ({ ...x, name: mapById(x.map)!.name, street: mapById(x.map)!.street })) };
+  const psize = size >= 4 ? 4 : size >= 2 ? 2 : 1;
+  const since = days > 0 ? Date.now() - days * 86_400_000 : 0;
+  const r = await env.DB.prepare('SELECT map_id AS map, user_id AS uid, ign, lv, best, ended_at AS at FROM exp_runs WHERE best IS NOT NULL AND COALESCE(psize, 1) = ? AND ended_at >= ? ORDER BY best DESC LIMIT 20000')
+    .bind(psize, since).all<{ map: string; uid: string; ign: string | null; lv: number; best: number; at: number }>();
+  // Each player's best on each map.
+  const by = new Map<string, Map<string, { ign: string | null; lv: number; best: number; at: number }>>();
+  for (const x of r.results ?? []) {
+    if (!mapById(x.map)) continue;
+    const m = by.get(x.map) ?? new Map();
+    by.set(x.map, m);
+    if (!m.has(x.uid)) m.set(x.uid, x);
+  }
+  const maps = [...by.entries()].map(([id, ps]) => {
+    const v = [...ps.values()];
+    const bests = v.map((x) => x.best).sort((a, b) => a - b);
+    const lvs = v.map((x) => x.lv).sort((a, b) => a - b);
+    const top = v.reduce((a, b) => (b.best > a.best ? b : a));
+    const g = mapById(id)!;
+    return { map: id, name: g.name, street: g.street, region: g.region, players: v.length, median: bests[Math.floor(bests.length / 2)], best: top.best, top: top.ign,
+      lvMin: lvs[0], lvMax: lvs[lvs.length - 1], lvMid: lvs[Math.floor(lvs.length / 2)], last: Math.max(...v.map((x) => x.at)) };
+  }).sort((a, b) => b.players - a.players);
+  return { size: psize, days, maps };
+}
+
+/** Players whose IGN starts with `q`, for the site's search box. */
+export async function findPlayers(env: Env, q: string) {
+  if (q.length < 2) return [];
+  const r = await env.DB.prepare("SELECT ign, MAX(lv_to) AS lv, COUNT(*) AS n FROM exp_sessions WHERE slug IS NOT NULL AND ign LIKE ? ESCAPE '\\' COLLATE NOCASE GROUP BY ign COLLATE NOCASE ORDER BY n DESC LIMIT 6")
+    .bind(`${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`).all<{ ign: string; lv: number; n: number }>();
+  return r.results ?? [];
 }

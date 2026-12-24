@@ -10,7 +10,8 @@ import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, s
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
 import { ogImage, ogParty, partyHtml, reportPage } from './og';
-import { mapBench, mapIndex, mapPage, playerPage, sessionReport, setSessionMap } from './sessions';
+import { addMapFix, mapFixList, mapRules, setMapRule } from './mapFixes';
+import { findPlayers, mapBench, mapIndex, mapPage, playerPage, sessionReport, setSessionMap } from './sessions';
 import { partyPage } from './party';
 
 export { QueueObject } from './queue';
@@ -165,13 +166,19 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
   }
 
   // Map pages, parse pools and player pages: public, like the reports.
-  if (path === '/api/maps/played' && req.method === 'GET') return json(await mapIndex(env), 200, { 'cache-control': 'public, max-age=120' });
+  const sizeQ = () => ([1, 2, 4].includes(Number(url.searchParams.get('size'))) ? Number(url.searchParams.get('size')) : 1); // party size: 1 solo, 2 for 2–3, 4 for 4–6
+  const daysQ = () => Math.max(0, Math.min(3650, Math.floor(Number(url.searchParams.get('days')) || 0))); // 0: all time
+  if (path === '/api/maps/played' && req.method === 'GET') return json(await mapIndex(env, sizeQ(), daysQ()), 200, { 'cache-control': 'public, max-age=120' });
+  if (path === '/api/search' && req.method === 'GET') {
+    const q = (url.searchParams.get('q') ?? '').trim().slice(0, 20);
+    return json({ players: await findPlayers(env, q) }, 200, { 'cache-control': 'public, max-age=60' });
+  }
   const mb = path.match(/^\/api\/maps\/([a-z0-9-]{2,80})\/(bench|page)$/);
   if (mb && req.method === 'GET') {
     const lvq = url.searchParams.get('lv');
     const lv = lvq && /^\d{1,3}$/.test(lvq) ? Number(lvq) : null;
-    const size = [1, 2, 4].includes(Number(url.searchParams.get('size'))) ? Number(url.searchParams.get('size')) : 1; // party size: 1 solo, 2 for 2–3, 4 for 4–6
-    const r = mb[2] === 'bench' ? (lv === null ? null : await mapBench(env, mb[1], lv)) : await mapPage(env, mb[1], lv, size);
+    const meQ = (url.searchParams.get('me') ?? '').slice(0, 20);
+    const r = mb[2] === 'bench' ? (lv === null ? null : await mapBench(env, mb[1], lv)) : await mapPage(env, mb[1], lv, sizeQ(), daysQ(), meQ);
     return r ? json(r, 200, { 'cache-control': 'public, max-age=120' }) : errorJson(404, 'not_found');
   }
   const pp = path.match(/^\/api\/players\/([^/]{2,20})$/);
@@ -180,8 +187,20 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return r ? json(r, 200, { 'cache-control': 'public, max-age=60' }) : errorJson(404, 'not_found');
   }
 
+  // Learned map corrections, for every overlay.
+  if (path === '/api/map-rules' && req.method === 'GET') return json({ rules: await mapRules(env) }, 200, { 'cache-control': 'public, max-age=300' });
+
   const me = await currentUser(env, req);
   if (!me) return errorJson(401, 'signed_out');
+
+  // A player picked another map than the one read off their minimap: the server learns from it.
+  if (path === '/api/map-fix' && req.method === 'POST') {
+    const b = await body<{ read?: string; guess?: string; map?: string }>(req);
+    if (!b || typeof b.read !== 'string' || typeof b.map !== 'string' || b.read.length > 300) return errorJson(400, 'bad_input');
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM map_fixes WHERE user_id = ? AND at > ?').bind(me.id, Date.now() - 86_400_000).first<{ n: number }>();
+    if ((n?.n ?? 0) >= 30) return errorJson(429, 'rate_limited');
+    return json({ ok: true, rule: await addMapFix(env, me.id, b.read, String(b.guess ?? ''), b.map) });
+  }
 
   // The owner names the map of a finished session.
   const sx = path.match(/^\/api\/s\/([A-Za-z0-9_-]{6,20})\/map$/);
@@ -507,6 +526,14 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
          FROM users u WHERE u.world = ? ORDER BY u.ign_lower IS NULL, u.ign_lower, u.created_at`,
       ).bind(me.world).all();
       return json(rows.results);
+    }
+    if (path === '/api/admin/map-fixes' && req.method === 'GET') return json({ fixes: await mapFixList(env) });
+    if (path === '/api/admin/map-rules' && req.method === 'POST') {
+      const b = await body<{ key?: string; map?: string | null }>(req);
+      if (!b || typeof b.key !== 'string' || b.key.length > 120) return errorJson(400, 'bad_input');
+      const ok = await setMapRule(env, b.key, typeof b.map === 'string' ? b.map : null);
+      if (ok) await env.DB.prepare('INSERT INTO admin_log (user_id, action, detail, at) VALUES (?, ?, ?, ?)').bind(me.id, b.map ? 'map_rule' : 'map_rule_off', JSON.stringify({ key: b.key, map: b.map ?? null }), Date.now()).run();
+      return ok ? json({ ok: true }) : errorJson(400, 'bad_map');
     }
     const delMap = path.match(/^\/api\/admin\/maps\/([a-z0-9-]{1,40})$/);
     if (delMap && req.method === 'DELETE') {

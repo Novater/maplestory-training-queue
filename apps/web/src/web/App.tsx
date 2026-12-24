@@ -5,7 +5,6 @@ import { AccountPicker, Button, Countdown, Dialog, LangToggle } from '../ui/kit'
 import { lang, setLang } from '../lib/i18n';
 import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
-import { Lobby } from './Lobby';
 import { Home } from './Home';
 import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
@@ -16,6 +15,7 @@ import { ReportPage } from './Report';
 import { PartyPage } from './Party';
 import { MapPage, MapsIndex } from './Maps';
 import { PlayerPage } from './Player';
+import { SiteSearch } from './Search';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 
 // Phones open what they ask for: party.quest is the website, /overlay the overlay view (the two link
@@ -58,7 +58,7 @@ export function App() {
   if (q) page = <QueuePage id={q[1]} />;
   else if (p === '/profile') page = <><TopBar /><ProfileForm /></>;
   else if (p === '/admin' && m.admin) page = <><TopBar /><Admin /></>;
-  else if (p === '/queues') page = <><TopBar /><Lobby /></>;
+  else if (p === '/queues') { go('/'); return null; } // Find a party is gone: rooms are on the home page and in the overlay
   else page = <><TopBar /><Home /></>;
   return <>{page}<Alerts /><Snack /></>;
 }
@@ -86,7 +86,7 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
         <button type="button" class={`nav__menu${menu ? ' is-open' : ''}`} aria-label={menu ? 'Close the menu' : 'Menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}><span /></button>
       </span>
       <nav class="nav__links">
-        {m?.profile && <a href="/queues" class={path.value === '/queues' ? 'on' : ''}>Find a party</a>}
+        <SiteSearch />
         {m?.admin && <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>Admin</a>}
         <a href="/m" class={path.value.startsWith('/m') ? 'on' : ''}>Maps</a>
         {m?.profile && <a href={`/p/${encodeURIComponent(m.profile.ign)}`} class={path.value.toLowerCase() === `/p/${m.profile.ign.toLowerCase()}` ? 'on' : ''}>My sessions</a>}
@@ -105,12 +105,12 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
       <>
         <div class="nav__dim" onClick={() => setMenu(false)} />
         <nav class="nav__sheet" aria-label="Menu">
+          <SiteSearch class="srch--sheet" />
           {m?.profile && <button type="button" class="nav__item nav__item--gold" onClick={() => { setMenu(false); if (isPhone()) setFullSite(false); else if (m.overlayDownloadUrl) setChoose(true); else void openOverlayWindow(); }}>
             {isPhone() ? 'Overlay view' : overlayOpen.value ? 'Overlay open' : 'Open overlay'}<small>{isPhone() ? 'made for a phone' : 'on top of the game'}</small></button>}
           {m?.profile && <hr />}
           <a class={`nav__item${p.startsWith('/m') ? ' on' : ''}`} href="/m">Maps</a>
           {m?.profile && <a class={`nav__item${p.toLowerCase() === mine.toLowerCase() ? ' on' : ''}`} href={mine}>My sessions</a>}
-          {m?.profile && <a class={`nav__item${p === '/queues' ? ' on' : ''}`} href="/queues">Find a party</a>}
           {m?.admin && <a class={`nav__item${p === '/admin' ? ' on' : ''}`} href="/admin">Admin</a>}
           <hr />
           {m?.profile && <a class={`nav__item nav__item--me${p === '/profile' ? ' on' : ''}`} href="/profile"><span class="avatar">{m.profile.ign[0]}</span><span>{m.profile.ign}<small>Your profile</small></span></a>}
