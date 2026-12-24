@@ -815,3 +815,10 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .xp-done__clock { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, 0.08); }
 .xp-done__clock i { display: block; height: 3px; background: #ffd400; transition: width 1s linear; }
 .xp-done--line { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 6px 10px; border: 1px solid #c9d2de; border-radius: 3px; font: 12px Inter, sans-serif; color: $ink2; }
+
+// ---------- before the first reading: a dim dash that breathes, and a countdown ----------
+.xh__wait { color: #9aa3ae; animation: xhBreathe 1.6s ease-in-out infinite; }
+.xh__in { align-self: flex-end; margin: 0 0 8px 8px; font: 500 14px Inter, sans-serif; color: $ink2; font-variant-numeric: tabular-nums; }
+.xdim, .xh__small b.xdim { color: #9aa3ae; }
+@keyframes xhBreathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .xh__wait { animation: none; opacity: 0.6; } }

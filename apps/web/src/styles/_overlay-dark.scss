@@ -1943,6 +1943,18 @@ html[data-theme="dark"] .xp-done--line {
   border: 1px solid #2a313b;
   color: #c9ced5;
 }
+html[data-theme="dark"] .xh__wait {
+  color: #9aa3ae;
+}
+html[data-theme="dark"] .xh__in {
+  color: #c9ced5;
+}
+html[data-theme="dark"] .xdim {
+  color: #9aa3ae;
+}
+html[data-theme="dark"] .xh__small b.xdim {
+  color: #9aa3ae;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="dark"] .r--due {
     outline: 2px solid #e35a74;

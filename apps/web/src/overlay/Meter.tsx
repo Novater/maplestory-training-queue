@@ -86,7 +86,7 @@ function rateText(r: ExpView) {
   if (r.held) return 'paused';
   if (r.st !== 'live') return 'away';
   if (r.idle) return `idle ${r.idle}m`;
-  return r.now == null ? 'measuring…' : fmtRate(r.now);
+  return r.now == null ? '—' : fmtRate(r.now);
 }
 
 /** One short line for game chat, ranked by EXP/hr whatever the sort (chat sends one line and cuts long ones). */

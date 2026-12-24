@@ -77,3 +77,6 @@ html[data-theme="dark"] .xp-done__big { color: $mut; }
 html[data-theme="dark"] .xp-done__big b { color: $txt; }
 html[data-theme="dark"] .xp-done__clock { background: rgba(255, 255, 255, 0.06); }
 html[data-theme="dark"] .xp-done--line { border-color: $line; color: $mut; }
+html[data-theme="dark"] .xh__wait, html[data-theme="dark"] .xdim { color: #5b6470; }
+html[data-theme="dark"] .xh__in { color: $mut; }
+html[data-theme="dark"] .xh__small b.xdim { color: #5b6470; }

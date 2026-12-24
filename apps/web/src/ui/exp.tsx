@@ -64,7 +64,7 @@ export function ttlText(r: ExpView): { txt: string; faint: boolean; title: strin
   const next = `Lv ${r.lv + 1}`;
   if (r.st !== 'live') return { txt: '—', faint: true, title: 'Not training right now' };
   if (r.idle) return r.lastEta ? { txt: `~${fmtMin(r.lastEta)}`, faint: true, title: `${next} in about ${fmtMin(r.lastEta)} at their pace before they stopped` } : { txt: '—', faint: true, title: 'Not training right now' };
-  return r.eta ? { txt: fmtMin(r.eta), faint: false, title: `${next} in ${fmtMin(r.eta)} at the current pace` } : { txt: '…', faint: true, title: 'Measuring (about a minute)' };
+  return r.eta ? { txt: fmtMin(r.eta), faint: false, title: `${next} in ${fmtMin(r.eta)} at the current pace` } : { txt: '—', faint: true, title: 'The first reading comes after about a minute' };
 }
 
 /** The status chip and "Lv 73 in 41m" chip on a party row's name line. */
@@ -99,7 +99,7 @@ export function ExpLine({ eid }: { eid?: string }) {
       <span class="xp__bar"><i style={{ width: `${Math.min(100, r.pct / 100)}%` }} /></span>
       <span class="xp__pct">{pctText(r.pct)}</span>
       <span class="xp__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">
-        {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.now == null ? 'measuring… (about a minute)' : <>{fmtRate(r.now)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
+        {r.st === 'lost' ? 'Paused · game not visible' : r.st === 'paused' ? 'Paused' : r.now == null ? '—' : <>{fmtRate(r.now)}{r.eta ? <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span> : null}</>}
       </span>
       {r.died && now - r.died.at < 5 * 60_000 && <span class="xp__died" title="EXP lost to a death isn't counted in the rate">{`−${r.died.lostPct}% died`}</span>}
       {r.up && now - r.up < 5 * 60_000 && !r.died && <span class="xp__up">★ Lv up</span>}
@@ -134,7 +134,7 @@ export function ExpGauge({ eid, gz }: { eid?: string; gz?: string }) {
         </span>
         <span class="xg__right">
           <span class="xp__rate" title="EXP/hr over about the last 3 minutes (recent kills count most)">
-            {r.held ? (r.me?.avg ? `paused · avg ${fmtExp(r.me.avg)}/hr` : 'paused') : r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.now == null ? 'measuring…' : r.idle ? '0/hr now' : fmtRate(r.now)}
+            {r.held ? (r.me?.avg ? `paused · avg ${fmtExp(r.me.avg)}/hr` : 'paused') : r.st === 'lost' ? 'game not visible' : r.st === 'paused' ? 'not sharing' : r.now == null ? '—' : r.idle ? '0/hr now' : fmtRate(r.now)}
           </span>
           <TtlChip r={r} />
         </span>
@@ -510,18 +510,34 @@ function paceOf(r: ExpView) {
 }
 
 /** The big number: EXP/hr over the last minute, coloured against your average, with a pace bar. */
+/**
+ * Before the first minute's reading: a dim dash that breathes, and how long until the number shows
+ * (a minute from the start of the session).
+ */
+function FirstReading({ since }: { since?: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
+  const left = since ? Math.ceil((since + 60_000 - serverNow()) / 1000) : null;
+  return (
+    <>
+      <span class="xh__big xh__wait" aria-label="EXP per hour: first reading coming">—</span>
+      {left !== null && left > 0 && <span class="xh__in">{`in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>}
+    </>
+  );
+}
+
 function PaceHero({ r }: { r: ExpView }) {
   const p = paceOf(r);
   const top = Math.max((p.avg ?? 0) * 1.6, (p.now ?? 0) * 1.05, 1);
   return (
     <span class="xh" title="EXP/hr over the last minute. Green: faster than your session average; red: slower.">
       <span class="xh__row">
-        <span class="xh__l"><span class="xh__lab">Last minute</span><span class={`xh__big xh--${p.tone}`}>{r.held ? 'paused' : p.now === null ? (r.st === 'live' ? 'measuring…' : '—') : <Roll v={p.now} fmt={fmtExp} />}</span>{p.now !== null && <span class="xh__u">/hr</span>}</span>
+        <span class="xh__l"><span class="xh__lab">Last minute</span>{!r.held && p.now === null && r.st === 'live' ? <FirstReading since={r.me?.since} /> : <span class={`xh__big xh--${p.tone}`}>{r.held ? 'paused' : p.now === null ? '—' : <Roll v={p.now} fmt={fmtExp} />}</span>}{p.now !== null && <span class="xh__u">/hr</span>}</span>
         {p.diff !== null && <span class="xh__vs"><b class={`xh--${p.tone}`}>{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b><span>{`vs avg ${fmtExp(p.avg!)}`}</span></span>}
       </span>
       {p.avg && <span class="xpace" aria-hidden="true"><i class={`xh--${p.tone}`} style={{ width: `${Math.min(100, ((p.now ?? 0) / top) * 100)}%` }} /><u style={{ left: `${(p.avg / top) * 100}%` }} /></span>}
       <span class="xh__small">
-        <span>{'avg '}<b>{p.avg ? fmtExp(p.avg) : '…'}</b></span>
+        <span>{'avg '}<b class={p.avg ? '' : 'xdim'}>{p.avg ? fmtExp(p.avg) : '—'}</b></span>
         {r.me?.best ? <span>{'peak '}<b>{fmtExp(r.me.best)}</b></span> : null}
       </span>
     </span>
@@ -549,7 +565,7 @@ function SessionLine({ r }: { r: ExpView }) {
 function NextLevel({ r }: { r: ExpView }) {
   return (
     <span class="xm__next" title="At your pace over the last few minutes">
-      <span class="xm__nrow"><i>Next level</i><b>{r.held ? `Lv ${r.lv + 1} (paused)` : r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : `Lv ${r.lv + 1} · measuring…`}</b><span>{pctText(r.pct)}</span></span>
+      <span class="xm__nrow"><i>Next level</i><b>{r.held ? `Lv ${r.lv + 1} (paused)` : r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : `Lv ${r.lv + 1}`}</b><span>{pctText(r.pct)}</span></span>
       <span class="xm__ngauge"><i style={{ width: `${Math.min(100, Math.max(0, r.pct / 100))}%` }} /></span>
     </span>
   );
@@ -607,11 +623,11 @@ function Session({ r }: { r: ExpView }) {
       </div>
       <div class="xp-stats xp-stats--3">
         
-        <div><b>{r.now == null ? '…' : fmtRate(r.now)}</b><span>last minute</span></div>
-        <div><b>{m?.avg ? fmtRate(m.avg) : '…'}</b><span>average</span></div>
-        <div><b>{m?.best ? fmtRate(m.best) : '…'}</b><span>best 5 min</span></div>
-        <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '…'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
-        <div><b>{r.eta ? fmtMin(r.eta) : '…'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
+        <div><b>{r.now == null ? '—' : fmtRate(r.now)}</b><span>last minute</span></div>
+        <div><b>{m?.avg ? fmtRate(m.avg) : '—'}</b><span>average</span></div>
+        <div><b>{m?.best ? fmtRate(m.best) : '—'}</b><span>best 5 min</span></div>
+        <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '—'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
+        <div><b>{r.eta ? fmtMin(r.eta) : '—'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
       </div>
       {m && <BarGraph m={m} h={88} span={span} labels />}
       <PastSessions />
@@ -718,9 +734,9 @@ function StatTiles({ r, small }: { r: ExpView; small?: boolean }) {
   }, [m?.best]);
   return (
     <span class={`tiles${small ? ' tiles--sm' : ''}`}>
-      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last minute"><span class="tile__k"><i class="sw sw--now" />last min</span><b>{!live ? '—' : r.now == null ? '…' : <Roll v={r.now} fmt={fmtExp} />}</b></span>
-      <span class="tile" title="EXP/hr over this whole session (paused time left out)"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? <Roll v={m.avg} fmt={fmtExp} /> : '…'}</b></span>
-      <span class={`tile${peaked ? ' tile--peak' : ''}`} title="EXP/hr in your best 5 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? <Roll v={m.best} fmt={fmtExp} /> : '…'}</b>{peaked && !small && <span class="peakpill">New peak!</span>}</span>
+      <span class={`tile${r.quiet ? ' tile--dn' : ''}`} title="EXP/hr over the last minute"><span class="tile__k"><i class="sw sw--now" />last min</span><b>{!live ? '—' : r.now == null ? '—' : <Roll v={r.now} fmt={fmtExp} />}</b></span>
+      <span class="tile" title="EXP/hr over this whole session (paused time left out)"><span class="tile__k"><i class="sw sw--avg" />{small ? 'avg' : 'average'}</span><b>{m?.avg ? <Roll v={m.avg} fmt={fmtExp} /> : '—'}</b></span>
+      <span class={`tile${peaked ? ' tile--peak' : ''}`} title="EXP/hr in your best 5 minutes this session"><span class="tile__k"><i class="sw sw--pk" />peak</span><b>{m?.best ? <Roll v={m.best} fmt={fmtExp} /> : '—'}</b>{peaked && !small && <span class="peakpill">New peak!</span>}</span>
     </span>
   );
 }
@@ -737,7 +753,7 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
         {(() => {
           const p = paceOf(r);
           return <>
-            <b class={`mini-xp__big xh--${p.tone}`}>{r.st !== 'live' || r.held ? 'paused' : p.now === null ? 'measuring…' : <Roll v={p.now} fmt={fmtExp} />}</b>
+            <b class={`mini-xp__big xh--${p.tone}`}>{r.st !== 'live' || r.held ? 'paused' : p.now === null ? '—' : <Roll v={p.now} fmt={fmtExp} />}</b>
             {p.now !== null && <span class="mini-xp__u">/hr<br />last min</span>}
             <span class="grow" />
             <span class="mini-xp__side">{p.diff !== null && <><b class={`xh--${p.tone}`}>{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b>{' vs avg'}<br /></>}{r.quiet ? `no EXP ${r.quiet}m` : r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : m ? `+${fmtExp(m.g)} this session` : ''}</span>

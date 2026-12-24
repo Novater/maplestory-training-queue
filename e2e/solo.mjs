@@ -102,6 +102,7 @@ check(await A.getByRole('button', { name: /Track my EXP/ }).isVisible() && !(awa
 await game(A, 150);
 await A.getByRole('button', { name: /Track my EXP/ }).click();
 check(await until(async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()), 30000), 'your card shows your level, on your own', await A.locator('.ov').innerText().catch(() => ''));
+check(await A.locator('.xh__wait').isVisible() && /in \d:\d\d/.test(await A.locator('.xh').innerText()) && !/measuring/i.test(await A.locator('.xp-mine').innerText()), 'before the first reading: a quiet dash with a countdown (no “measuring”)', await A.locator('.xp-mine').innerText().catch(() => ''));
 await A.waitForTimeout(MIN + 10_000); // a minute for EXP/hr and a session total
 const g1 = await A.locator('.xm__sess b').first().innerText();
 check(/\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()) && /\/hr/.test(await A.locator('.xh').innerText()), 'and your EXP/hr, big', await A.locator('.xh').innerText().catch(() => ''));

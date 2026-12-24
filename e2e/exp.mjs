@@ -117,7 +117,7 @@ await A.screenshot({ path: '/tmp/shots/x1-found.png' });
 const row = L.locator('.r', { hasText: 'TofuDew' }).first();
 await row.locator('.lvb').waitFor({ timeout: 15000 }).catch(() => {});
 check(/Lv 72/.test(await row.innerText()), 'the leader sees TofuDew’s level on their row', await row.innerText());
-check(/measuring/.test(await row.innerText()) || /\/hr/.test(await row.innerText()), 'and the EXP line under it');
+check(/—/.test(await row.innerText()) || /\/hr/.test(await row.innerText()), 'and the EXP line under it');
 // After a minute the rate shows: 150 EXP every 2 s = 270k/hr.
 await L.waitForTimeout(MIN + 10_000);
 const t = await row.innerText();
@@ -194,7 +194,7 @@ await A.screenshot({ path: '/tmp/shots/x3-session.png' });
 check(await A.locator('.r', { hasText: 'Leaddo' }).locator('.ovdot--dot').count() > 0, 'a player sees the leader’s status dot');
 await A.getByRole('button', { name: 'Collapse overlay' }).click();
 await A.waitForTimeout(800);
-check(/\/hr|measuring|paused/.test(await A.locator('.mini-xp').innerText().catch(() => '')), 'the collapsed bar keeps your EXP/hr', await A.locator('.ov').innerText());
+check(/\/hr|—|paused/.test(await A.locator('.mini-xp').innerText().catch(() => '')), 'the collapsed bar keeps your EXP/hr', await A.locator('.ov').innerText());
 check(!(await A.locator('.mini-xp').getByRole('button', { name: 'Pause' }).count()), 'and no Pause button');
 // The leader, collapsed, sees each person's EXP bar filling their row (option B).
 await L.getByRole('button', { name: 'Collapse overlay' }).click();
