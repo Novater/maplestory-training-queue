@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { acceptFill, accounts, alerts, choosing, dismissAlert, loadMe, me, queueId, reconnecting, snack, switchCharacter, toast, type Alert } from '../lib/store';
 import { AccountPicker, Button, Countdown, Dialog, LangToggle } from '../ui/kit';
+import { lang, setLang } from '../lib/i18n';
 import { JoinWithLink, ProfileForm, SignIn } from './Account';
 import { Admin } from './Admin';
 import { Lobby } from './Lobby';
@@ -58,15 +59,28 @@ export function App() {
   return <>{page}<Alerts /><Snack /></>;
 }
 
-/** The site's top bar: the name on the left, a few quiet links on the right. Signed out, just Maps and language. */
+/**
+ * The site's top bar: the name on the left, a few quiet links on the right. Signed out, just Maps
+ * and language. On a phone the links move into a menu (☰), so the bar always fits the screen.
+ */
 export function SiteNav({ home }: { home?: boolean } = {}) {
   const m = me.value;
   const [choose, setChoose] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const p = path.value;
+  // Close the menu when the page changes.
+  useEffect(() => setMenu(false), [p]);
+  const mine = m?.profile ? `/p/${encodeURIComponent(m.profile.ign)}` : '';
+  const vi = lang.value === 'vi';
   return (
     <>
     <header class="nav">
       <a href="/" class="nav__brand" aria-label="party.quest home"><MushroomHouse size={26} /><Wordmark /></a>
       <span class="grow" />
+      <span class="nav__mob">
+        {m?.profile && <a class="nav__me" href="/profile" title="Your profile" aria-label="Your profile"><span class="avatar">{m.profile.ign[0]}</span></a>}
+        <button type="button" class={`nav__menu${menu ? ' is-open' : ''}`} aria-label={menu ? 'Close the menu' : 'Menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}><span /></button>
+      </span>
       <nav class="nav__links">
         {m?.profile && <a href="/queues" class={path.value === '/queues' ? 'on' : ''}>Find a party</a>}
         {m?.admin && <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>Admin</a>}
@@ -83,6 +97,24 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
         )}
       </nav>
     </header>
+    {menu && (
+      <>
+        <div class="nav__dim" onClick={() => setMenu(false)} />
+        <nav class="nav__sheet" aria-label="Menu">
+          {m?.profile && <button type="button" class="nav__item nav__item--gold" onClick={() => { setMenu(false); if (isPhone()) setFullSite(false); else if (m.overlayDownloadUrl) setChoose(true); else void openOverlayWindow(); }}>
+            {isPhone() ? 'Overlay view' : overlayOpen.value ? 'Overlay open' : 'Open overlay'}<small>{isPhone() ? 'made for a phone' : 'on top of the game'}</small></button>}
+          {m?.profile && <hr />}
+          <a class={`nav__item${p.startsWith('/m') ? ' on' : ''}`} href="/m">Maps</a>
+          {m?.profile && <a class={`nav__item${p.toLowerCase() === mine.toLowerCase() ? ' on' : ''}`} href={mine}>My sessions</a>}
+          {m?.profile && <a class={`nav__item${p === '/queues' ? ' on' : ''}`} href="/queues">Find a party</a>}
+          {m?.admin && <a class={`nav__item${p === '/admin' ? ' on' : ''}`} href="/admin">Admin</a>}
+          <hr />
+          {m?.profile && <a class={`nav__item nav__item--me${p === '/profile' ? ' on' : ''}`} href="/profile"><span class="avatar">{m.profile.ign[0]}</span><span>{m.profile.ign}<small>Your profile</small></span></a>}
+          {accounts.value.length > 1 && <button type="button" class="nav__item" onClick={() => { setMenu(false); switchCharacter(); }}>Switch character</button>}
+          <button type="button" class="nav__item" data-notranslate onClick={() => setLang(vi ? 'en' : 'vi')}>{vi ? 'Language' : 'Language'}<small>{vi ? 'Tiếng Việt' : 'English'}</small></button>
+        </nav>
+      </>
+    )}
     {updateReady.value && <div class="upd upd--web" role="status"><span class="grow"><b>New version of party.quest</b> · reload to get it</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload now</button></div>}
     {choose && <OverlayChoice onClose={() => setChoose(false)} />}
     </>

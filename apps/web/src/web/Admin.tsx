@@ -28,7 +28,7 @@ export function Admin() {
     <div class="page">
       <OpenSignup />
       <ProblemReports />
-      <div class="lobby-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+      <div class="lobby-grid admin-two">
         <div class="card">
           <div class="card__head"><h2>Invite codes</h2></div>
           <form class="card__pad stack" style={{ paddingTop: 0 }} onSubmit={(e) => { e.preventDefault(); void make(); }}>
@@ -321,7 +321,7 @@ function ProblemReports() {
           try { i = JSON.parse(r.info); } catch { /* old */ }
           const d = (i.diag ?? {}) as { read?: { lv?: string[]; exp?: string[]; pct?: string[] } };
           return (
-            <div class="row" style={{ alignItems: 'flex-start', gap: '10px', borderTop: '1px solid rgba(0,0,0,.08)', paddingTop: '8px' }}>
+            <div class="row admin-rep" style={{ alignItems: 'flex-start', gap: '10px', borderTop: '1px solid rgba(0,0,0,.08)', paddingTop: '8px' }}>
               {r.hasImage ? <a href={`/api/admin/bugs/${r.id}/image`} target="_blank" rel="noopener"><img src={`/api/admin/bugs/${r.id}/image`} alt="What the reader saw" style={{ width: '220px', maxHeight: '90px', objectFit: 'cover', objectPosition: r.kind === 'map' ? 'top left' : 'bottom', border: '1px solid #ccc', borderRadius: '4px' }} /></a> : null}
               <div class="grow small">
                 <b>{r.ign ?? 'someone'}</b> · {r.kind === 'map' ? 'map' : 'EXP'} · {clockTime(r.createdAt)} · {String(i.frame ?? (i.finder as { frame?: string } | null)?.frame ?? '')} · {String(i.state ?? '')}

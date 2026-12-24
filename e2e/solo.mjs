@@ -187,10 +187,15 @@ await R.goto(BASE + '/p/Alicat');
 check(await until(async () => /Sessions[\s\S]*(Perilous Descent III|Drake Hunting Ground)/.test(await R.locator('.pl').innerText()), 6000), 'the player page lists the session', await R.locator('body').innerText().catch(() => ''));
 await R.goto(BASE + '/m/drake-hunting-ground');
 check(await until(async () => /Drake Hunting Ground/.test(await R.locator('.mp').innerText()) && /No one has trained 10 minutes in a row here yet/.test(await R.locator('.mp').innerText()), 6000), 'the map page opens (a session under 10 minutes doesn’t rank)', await R.locator('body').innerText().catch(() => ''));
-// Signed in, the top bar links to your own page.
+// Signed in, the top bar links to your own page (on a phone, from the ☰ menu).
 const W = await A.context().newPage();
-await W.goto(BASE + '/');
-check(await until(async () => (await W.getByRole('link', { name: 'My sessions' }).getAttribute('href')) === '/p/Alicat', 6000), 'the website’s top bar has My sessions', await W.locator('header').innerText().catch(() => ''));
+await W.goto(BASE + '/m');
+check(!(await W.locator('.nav__links').isVisible()) && await W.locator('.nav__menu').isVisible(), 'on a phone the top bar is the name and a menu button (it fits the screen)');
+check((await W.evaluate(() => document.documentElement.scrollWidth)) <= 380, 'and the page doesn’t slide sideways', String(await W.evaluate(() => document.documentElement.scrollWidth)));
+await W.locator('.nav__menu').click();
+check(await until(async () => (await W.getByRole('link', { name: 'My sessions' }).getAttribute('href')) === '/p/Alicat', 6000), 'the menu has My sessions', await W.locator('.nav__sheet').innerText().catch(() => ''));
+await W.getByRole('link', { name: 'My sessions' }).click();
+check(await until(async () => W.url().endsWith('/p/Alicat') && !(await W.locator('.nav__sheet').count()), 6000), 'which opens your page and closes the menu', W.url());
 await W.close();
 await R.goto(BASE + '/s/nothinghere1');
 check(await until(async () => /Report not found/.test(await R.locator('body').innerText()), 6000), 'a wrong link says so');

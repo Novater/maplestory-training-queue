@@ -51,16 +51,16 @@ export function PlayerPage({ ign }: { ign: string }) {
       )}
       <div class="rp__box">
         <h2 class="rp__h2">Sessions</h2>
-        <table class="lb lb--plain"><thead><tr><th>Parse</th><th>When</th><th>Where</th><th class="n">EXP/hr</th><th class="n hide">EXP</th><th class="n hide">Time</th><th class="n">Level</th></tr></thead>
+        <table class="lb lb--plain"><thead><tr><th>Parse</th><th>When</th><th>Where</th><th class="n">EXP/hr</th><th class="n hide">EXP</th><th class="n hide">Time</th><th class="n hide">Level</th></tr></thead>
           <tbody>{s.map((x) => (
             <tr key={x.id} onClick={() => go(`/s/${x.id}`)}>
               <td>{x.parse !== null ? <ParseNum p={x.parse} /> : <span class="muted">–</span>}</td>
-              <td><a href={`/s/${x.id}`} onClick={(e) => e.stopPropagation()}>{new Date(x.at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</a></td>
+              <td><a href={`/s/${x.id}`} onClick={(e) => e.stopPropagation()}>{new Date(x.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</a></td>
               <td>{x.maps?.length ? x.maps.map((m, i) => <span key={m.map}>{i ? ', ' : ''}{m.name}{x.maps!.length > 1 && m.parse !== null && <> <ParseNum p={m.parse} /></>}</span>) : x.mapName ?? (x.place || 'On your own')}{x.parse === null && x.why && <span class="pl__why">{` · no parse: ${NO_PARSE_WHY[x.why]}`}</span>}</td>
               <td class="n">{x.avg ? fmtExp(x.avg) : '—'}</td>
               <td class="n hide">{`+${fmtExp(x.g)}`}</td>
               <td class="n hide">{fmtMin(Math.max(1, Math.round(x.act / 60_000)))}</td>
-              <td class="n">{x.fromLv === x.toLv ? x.toLv : `${x.fromLv}→${x.toLv}`}</td>
+              <td class="n hide">{x.fromLv === x.toLv ? x.toLv : `${x.fromLv}→${x.toLv}`}</td>
             </tr>
           ))}</tbody>
         </table>
