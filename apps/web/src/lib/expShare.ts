@@ -9,6 +9,7 @@ import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, t
 import { api } from './api';
 import { detectedMap, mapDebug, mapManual, mapSeen, pickedByHand, startMapWatch, stopMapWatch } from './mapDetect';
 import { findMinimapDebug } from './mapFind';
+import { partyRoster, startPartyWatch, stopPartyWatch } from './partyDetect';
 import { expNote, expRows, inboxSend, me, queueConn, serverNow, shown, soloExp } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
@@ -77,7 +78,9 @@ effect(() => {
 const send = (m: { r?: RawRead; lost?: true; off?: true; fix?: true; hold?: true; resume?: true; reset?: true; end?: true }) => {
   // The map read off the minimap ('' in town), else the one picked by hand.
   const map = detectedMap() ?? (trainAt.value || null);
-  const msg = { t: 'exp' as const, ...m, ...(m.r && map !== null ? { map } : {}) };
+  // Who's in the in-game party, read off its HP bars ('' for none seen).
+  const party = partyRoster();
+  const msg = { t: 'exp' as const, ...m, ...(m.r && map !== null ? { map } : {}), ...(m.r && party !== null ? { party } : {}) };
   return partyEntry() ? queueConn.value?.send(msg) : inboxSend(msg);
 };
 
@@ -136,6 +139,7 @@ export async function startExpShare(fresh = true) {
   readOnce();
   timer = setInterval(readOnce, READ_MS);
   startMapWatch(() => video, () => expPaused.value, (id) => { if (id !== null) setTrainAt(id, true); });
+  startPartyWatch(() => video, () => expPaused.value);
 }
 
 /** Pick the window again (after an issue): stops this share and opens the browser's box. From a click. */
@@ -180,6 +184,7 @@ export function endExpShare() {
 
 function stopReading() {
   stopMapWatch();
+  stopPartyWatch();
   if (timer) clearInterval(timer);
   timer = null;
   stream?.getTracks().forEach((t) => t.stop());

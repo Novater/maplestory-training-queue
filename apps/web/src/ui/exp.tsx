@@ -11,6 +11,7 @@ import { MapSelect, mapName } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { backToAuto, detectedMap, mapManual, mapSeen } from '../lib/mapDetect';
+import { partySeen, partySeenAt } from '../lib/partyDetect';
 import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, sendMapReport, startExpShare, stopExpShare, endExp, expEnded, newSession, setTrainAt, trainAt } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
 import { copyText, playerLink, reportLink } from '../lib/copy';
@@ -391,12 +392,37 @@ export function MyExp({ eid }: { eid: string }) {
         <NextLevel r={r} />
         {r.me && <SessionLine r={r} />}
         <TrainingAt />
+        <PartyHint eid={eid} />
         {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
         <span class="xm__foot"><button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide details ▴' : 'Session details ▾'}</button></span>
       </div>
       {open && <Session r={r} />}
     </>
+  );
+}
+
+/** "Not in a party" was pressed: don't ask again this session. */
+const notPartied = signal(false);
+let shareStart = 0;
+
+/**
+ * Someone else in your room is tracking too, but no party HP bars show: the game's Display HP is
+ * probably off, so we can't tell who you're partied with. Ask (once you've been tracking a little).
+ */
+function PartyHint({ eid }: { eid: string }) {
+  const [, tick] = useState(0);
+  useEffect(() => { shareStart = Date.now(); notPartied.value = false; const t = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(t); }, []);
+  const others = Object.keys(expRows.value).some((k) => k !== eid);
+  if (!shown.value?.state.settings.room || !others || partySeen.value || notPartied.value) return null;
+  // Seen a moment ago (a fade between maps), or only just started: wait.
+  if (Date.now() - Math.max(shareStart, partySeenAt.value) < 30_000) return null;
+  return (
+    <span class="xm__party" onClick={(e) => e.stopPropagation()}>
+      <b>Can’t see your party</b>
+      <span>Partied in the game? Turn on <b>Display HP</b> so your party log knows who’s with you.</span>
+      <button class="linkish" type="button" onClick={() => { notPartied.value = true; }}>Not in a party</button>
+    </span>
   );
 }
 

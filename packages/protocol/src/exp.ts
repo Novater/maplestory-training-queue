@@ -175,6 +175,8 @@ export interface ExpTrack {
   mp?: Array<[number, string]>;
   /** The overlay said "in town" (not a training map) at some point: a map found later doesn't count for earlier minutes. */
   mpTown?: true;
+  /** Who was in your in-game party, by minute (read off the game's party HP bars): see expParty. */
+  py?: Array<[number, string]>;
   /** Deaths this session, and the EXP % they cost. */
   deaths?: number;
   lostPct?: number;
@@ -437,9 +439,30 @@ export function mainOf(pl: Array<[number, string]>, n: number): string {
 }
 
 /** A finished session as its report keeps it. */
-export interface ExpRecord { mn: Array<number | null>; sm: Array<[number, 'd' | 'l']>; pl: Array<[number, string]>; mp?: Array<[number, string]> }
+export interface ExpRecord { mn: Array<number | null>; sm: Array<[number, 'd' | 'l']>; pl: Array<[number, string]>; mp?: Array<[number, string]>; py?: Array<[number, string]> }
 export function expRecord(t: ExpTrack): ExpRecord {
-  return { mn: t.mn ?? [], sm: t.sm ?? [], pl: t.pl ?? [], mp: t.mp ?? [] };
+  return { mn: t.mn ?? [], sm: t.sm ?? [], pl: t.pl ?? [], mp: t.mp ?? [], ...(t.py?.length ? { py: t.py } : {}) };
+}
+
+/**
+ * A party roster as sent by the overlay: names read off the game's party HP bars, "|" between
+ * them, "*" before the leader's ("*TofuDew|violently"); '' when no party bars are showing.
+ * Cleaned up here: at most 6 names of game-name characters.
+ */
+export function partyRoster(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  const names = v.split('|').slice(0, 6).map((n) => (n.startsWith('*') ? '*' : '') + n.replace(/[^A-Za-z0-9]/g, '').slice(0, 13)).filter((n) => n.replace('*', '').length >= 2);
+  return names.length >= 2 ? names.join('|') : '';
+}
+/** The names in a roster (without the leader's "*"), and which one leads (-1: not known). */
+export function rosterNames(v: string): { names: string[]; lead: number } {
+  const parts = v ? v.split('|') : [];
+  return { names: parts.map((n) => n.replace(/^\*/, '')), lead: parts.findIndex((n) => n.startsWith('*')) };
+}
+
+/** Who's in the party from now on (a roster, or '' for no party seen). */
+export function expParty(t: ExpTrack, now: number, roster: unknown) {
+  stretchSet((t.py ??= []), t, now, partyRoster(roster));
 }
 
 function push(t: ExpTrack, now: number, gained: number) {
@@ -722,6 +745,8 @@ export interface MapRun {
   bestAt: number | null;
   /** The level at its first minute. */
   lv: number;
+  /** Party size at the best 10 minutes, as a range: 1 solo, 2 for 2–3, 4 for 4–6 (from the party HP bars). */
+  psize: number;
 }
 
 /**
@@ -737,7 +762,7 @@ export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
   mp.forEach(([a, map], i) => {
     const b = Math.min(n, i + 1 < mp.length ? mp[i + 1][0] : n);
     if (!map || b <= a) return;
-    const r = byMap.get(map) ?? { map, parts: [], mins: 0, g: 0, avg: 0, best: null, bestAt: null, lv: fromLv };
+    const r = byMap.get(map) ?? { map, parts: [], mins: 0, g: 0, avg: 0, best: null, bestAt: null, lv: fromLv, psize: 1 };
     if (!r.parts.length) r.lv = fromLv + rec.sm.filter(([k, kind]) => kind === 'l' && k < a).length;
     r.parts.push([a, b]);
     for (let k = a; k < b; k++) if (mn[k] !== null && mn[k] !== undefined) { r.mins++; r.g += mn[k] as number; }
@@ -751,5 +776,12 @@ export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
     }
     byMap.set(map, r);
   });
+  // Party size at the best stretch: the most names in the party bars during it.
+  const sizeAt = (i: number) => { let v = ''; for (const [a, x] of rec.py ?? []) { if (a <= i) v = x; else break; } return v ? v.split('|').length : 1; };
+  for (const r of byMap.values()) if (r.bestAt !== null) {
+    let n = 1;
+    for (let k = r.bestAt; k < r.bestAt + PARSE_WINDOW_MIN; k++) n = Math.max(n, sizeAt(k));
+    r.psize = n >= 4 ? 4 : n >= 2 ? 2 : 1;
+  }
   return [...byMap.values()].map((r) => ({ ...r, g: Math.round(r.g), avg: r.mins ? Math.round((r.g / (r.mins * MIN_MS)) * 3_600_000) : 0 })).sort((x, y) => y.mins - x.mins);
 }

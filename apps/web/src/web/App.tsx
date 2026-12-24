@@ -13,6 +13,7 @@ import { MushroomHouse, Wordmark } from '../ui/brand';
 import { updateReady } from '../lib/version';
 import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
 import { ReportPage } from './Report';
+import { PartyPage } from './Party';
 import { MapPage, MapsIndex } from './Maps';
 import { PlayerPage } from './Player';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
@@ -35,6 +36,9 @@ export function App() {
   // A session's report is open to anyone with the link.
   const rep = path.value.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/)?.[1];
   if (rep) return <><TopBar /><ReportPage id={rep} /><Snack /></>;
+  // A party log, open to anyone with the link too.
+  const pty = path.value.match(/^\/party\/([A-Za-z0-9_-]{6,20})$/)?.[1];
+  if (pty) return <><TopBar /><PartyPage id={pty} /><Snack /></>;
   // Maps and players: open to everyone too.
   if (path.value === '/m') return <><TopBar /><MapsIndex /><Snack /></>;
   const mp = path.value.match(/^\/m\/([a-z0-9-]{2,80})$/)?.[1];

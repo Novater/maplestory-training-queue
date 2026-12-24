@@ -86,3 +86,28 @@ export function numeral(word: TWord, c: Pick<MapCut, 'bin' | 'w' | 'h'>): string
   }
   return strokes >= 1 && strokes <= 4 ? 'I'.repeat(strokes) : word.text;
 }
+
+/**
+ * The names on the party panel's rows, read in one go (the rows stacked into one picture, a line
+ * each). Null if the reader isn't available or the lines didn't come out one per row.
+ */
+export async function readNames(rows: Array<Pick<MapCut, 'bin' | 'w' | 'h'>>): Promise<string[] | null> {
+  const w = await reader();
+  if (!w || !rows.length) return null;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(...rows.map((r) => r.w)); cv.height = rows.reduce((s, r) => s + r.h, 0);
+  const ctx = cv.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  let y = 0;
+  for (const r of rows) {
+    const img = ctx.createImageData(r.w, r.h);
+    for (let i = 0; i < r.bin.length; i++) { const v = r.bin[i]; img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
+    ctx.putImageData(img, 0, y);
+    y += r.h;
+  }
+  try {
+    const lines = (await w.recognize(cv)).data.text.split('\n').map((l) => l.replace(/[^A-Za-z0-9]/g, '')).filter((l) => l.length >= 2);
+    return lines.length === rows.length ? lines : null;
+  } catch { return null; }
+}

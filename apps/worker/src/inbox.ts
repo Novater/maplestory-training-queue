@@ -3,7 +3,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { type ClientMsg, EXP_END_IDLE_MS, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expMap, expPlace, mapById, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
-import { setExpMinute } from '@tq/protocol';
+import { expParty, setExpMinute } from '@tq/protocol';
 import { saveSession } from './sessions';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
@@ -151,6 +151,7 @@ export class InboxObject extends DurableObject<Env> {
     if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
     else changed = trackRead(t, msg.r ?? null, now);
     if (t.first) expMap(t, now, mapById(msg.map)?.id ?? '', msg.map === '');
+    if (t.first && msg.party !== undefined) expParty(t, now, msg.party);
     await this.armIdleEnd(t.lastMsg);
     if (changed) this.mark();
     const why = t.cur && !t.why?.startsWith('the EXP number') ? '' : t.why ?? '';

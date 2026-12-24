@@ -1680,6 +1680,13 @@ html[data-theme="dark"] .xm__chg {
 html[data-theme="dark"] .xm__auto {
   color: #c9ced5;
 }
+html[data-theme="dark"] .xm__party {
+  border-left: 3px solid #ffbf00;
+  background: #171c23;
+}
+html[data-theme="dark"] .xm__party .linkish {
+  color: #c9ced5;
+}
 html[data-theme="dark"] .xm__rep {
   color: #c9ced5;
 }

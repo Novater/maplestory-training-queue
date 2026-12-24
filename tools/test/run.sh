@@ -10,7 +10,7 @@ run() { n=$1; shift; out=$(cd "$ROOT" && timeout 500 node "e2e/$n.mjs" "$@" 2>&1
 export EXP_MINUTE_MS=${EXP_MINUTE_MS:-15000}
 M=(--var EXP_MINUTE_MS:$EXP_MINUTE_MS)
 fails=0
-for t in ${TESTS:-flow rooms room-away exp meter overlay-polish queues-soon solo auto-end map-detect}; do
+for t in ${TESTS:-flow rooms room-away exp meter overlay-polish queues-soon solo auto-end map-detect party}; do
   # room-away runs the away timers with a one-second "minute".
   if [ "$t" = room-away ]; then "$ROOT/tools/test/fresh.sh" "${M[@]}" --var ROOM_MINUTE_MS:1000 >/dev/null 2>&1
   elif [ "$t" = queues-soon ]; then NO_QUEUES=1 "$ROOT/tools/test/fresh.sh" "${M[@]}" >/dev/null 2>&1

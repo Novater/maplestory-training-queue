@@ -6,6 +6,7 @@
 import type { RawRead } from '@tq/protocol';
 import * as R from './expRead';
 import { findMinimap, type MapCut } from './mapFind';
+import type { PartyCut } from './partyFind';
 
 type Stats = { bright: number; hash: string };
 type Extras = { share: Array<{ digit: string; shape: string[] }>; wrong: Array<{ digit: string; shape: string[] }>; digits: number };
@@ -17,7 +18,8 @@ export type ReaderRequest =
   | { t: 'teach'; id: number; lv: number }
   | { t: 'strip'; id: number }
   | { t: 'read'; id: number; bmp: ImageBitmap; hint: R.BarSpot | null }
-  | { t: 'map'; id: number; bmp: ImageBitmap; hint: MapCut['at'] | null };
+  | { t: 'map'; id: number; bmp: ImageBitmap; hint: MapCut['at'] | null }
+  | { t: 'party'; id: number; bmp: ImageBitmap; hint: PartyCut['at'] | null };
 export type ReaderReply =
   | { t: 'ready' }
   | { t: 'store'; k: string; v: string }
@@ -25,6 +27,7 @@ export type ReaderReply =
   | ({ t: 'teach'; id: number; ok: boolean } & Extras)
   | { t: 'strip'; id: number; bmp: ImageBitmap | null }
   | { t: 'map'; id: number; cut: MapCut | null }
+  | { t: 'party'; id: number; cut: PartyCut | null }
   | ({ t: 'read'; id: number; r: { read: RawRead; spot: R.BarSpot } | null; why: string; info: typeof R.lastInfo; stats: Stats } & Extras);
 
 export interface ReadResult { r: { read: RawRead; spot: R.BarSpot } | null; why: string; stats: Stats }
@@ -138,6 +141,17 @@ export async function readMapCut(video: HTMLVideoElement, hint: MapCut['at'] | n
   if (!ctx) return null;
   ctx.drawImage(video, x, y, w, h, 0, 0, w, h);
   return rel(findMinimap(ctx.getImageData(0, 0, w, h), local));
+}
+
+/**
+ * The party panel's names cut out of the whole window (see partyFind.ts), or null if it isn't
+ * showing. Only on the background thread: party logs are a nice extra, not worth slowing the page.
+ */
+export async function readPartyCut(video: HTMLVideoElement, hint: PartyCut['at'] | null): Promise<PartyCut | null> {
+  if (!video.videoWidth || !video.videoHeight || !thread()) return null;
+  const bmp = await createImageBitmap(video);
+  const m = await ask({ t: 'party', id: ++seq, bmp, hint }, [bmp]);
+  return m.t === 'party' && m.id !== -1 ? m.cut : null;
 }
 
 let lumCanvas: HTMLCanvasElement | null = null;

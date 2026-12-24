@@ -479,3 +479,44 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
 .rq__gw svg .rq__gmk { font-size: 10px; }
 .rq__tip { position: absolute; top: 6px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; background: #000; border: 1px solid #444; padding: 5px 8px; font-size: 12px; line-height: 1.5; }
 .rq__foot { color: #6b7480; font-size: 12.5px; margin-top: 16px; max-width: 780px; }
+
+// ---------- Party log (/party/<id>): the report's square style, plus the party bits ----------
+.pq__roster { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; font-size: 12.5px; color: $mut; }
+.pq__who { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: #12161c; border: 1px solid var(--rq-line); border-radius: 2px; font-weight: 600; text-decoration: none; }
+.pq__who small { font-weight: 400; color: $mut; }
+.pq__who--off { border-style: dashed; color: $mut; font-weight: 500; }
+.pq__src { margin-left: auto; font-size: 12px; }
+.pq__plus { font-size: 15px; color: $mut; }
+.pq__h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 22px; }
+.pq__groups .rq__rh, .pq__groups .rq__r { grid-template-columns: 48px minmax(190px, 1.5fr) minmax(200px, 1.6fr) 104px 80px; }
+.pq__tag { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; background: #e8e2d6; color: #0f1318; font: 700 11px Inter, sans-serif; border-radius: 2px; }
+.pq__names { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.pq__names small { font-size: 11.5px; font-weight: 600; }
+.pq__ppl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pq__ppl b { font-weight: 600; }
+.pq__plus2 { color: $mut; }
+.pq__groups .rq__r { height: 42px; }
+.pq__who-where .pq__lane-row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 10px; height: 24px; cursor: pointer; }
+.pq__lane-n { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pq__lane { position: relative; height: 14px; background: #0b0e12; border: 1px solid rgba(255, 255, 255, 0.05); }
+.pq__lane u { position: absolute; top: 0; bottom: 0; text-decoration: none; }
+.pq__lane u span { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); font: 700 10px/1 Inter, sans-serif; color: #0f1318; }
+.pq__lane u.alone { opacity: 0.45; }
+.pq__lane u.dim { opacity: 0.15; }
+.pq__lane u.off { background: repeating-linear-gradient(135deg, #2b323b 0 4px, #3a424d 4px 8px); }
+.pq__lane u.ext { background: repeating-linear-gradient(135deg, #59616c 0 3px, #3b424c 3px 7px); }
+.pq__legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0 130px; color: $mut; font-size: 12px; }
+.pq__legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.pq__legend i.alone { opacity: 0.45; }
+.pq__legend i.off { background: repeating-linear-gradient(135deg, #2b323b 0 3px, #3a424d 3px 6px); }
+.pq__players .rq__rh, .pq__players .rq__r { grid-template-columns: 48px minmax(150px, 1.1fr) minmax(220px, 2fr) 104px 80px; }
+.rq__tip div { white-space: nowrap; }
+@media (max-width: 640px) {
+  .pq__src { margin-left: 0; flex-basis: 100%; }
+  .pq__who-where .pq__lane-row { grid-template-columns: 80px 1fr; }
+  .pq__legend { margin-left: 0; }
+  .pq__groups .rq__r, .pq__players .rq__r { height: auto; }
+  .pq__names small { display: block; } // the group's map stays on phones
+}
+.rq__acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.rq__btn--ghost { background: transparent; color: $gold; text-decoration: none; display: inline-flex; align-items: center; }

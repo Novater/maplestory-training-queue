@@ -41,15 +41,23 @@ interface MapData { map: { id: string; name: string; street: string; region: str
 export function MapPage({ id }: { id: string }) {
   const lvq = new URLSearchParams(location.search).get('lv');
   const [lv, setLv] = useState<number | null>(lvq && /^\d+$/.test(lvq) ? Number(lvq) : null);
+  const szq = Number(new URLSearchParams(location.search).get('size'));
+  const [size, setSize] = useState<number>([2, 4].includes(szq) ? szq : 1);
   const [tab, setTab] = useState<'rank' | 'stats'>('rank');
   const [d, setD] = useState<MapData | null | undefined>(undefined);
   useEffect(() => {
-    api<MapData>(`/api/maps/${id}/page${lv !== null ? `?lv=${lv}` : ''}`).then(setD, () => setD(null));
-  }, [id, lv]);
+    const q = new URLSearchParams();
+    if (lv !== null) q.set('lv', String(lv));
+    if (size !== 1) q.set('size', String(size));
+    setD(undefined);
+    api<MapData>(`/api/maps/${id}/page${String(q) ? `?${q}` : ''}`).then(setD, () => setD(null));
+  }, [id, lv, size]);
   const m = mapById(id);
   useEffect(() => { document.title = `${m?.name ?? 'Map'} · party.quest`; }, [id]);
   if (!m || d === null) return <div class="page page--site"><h1 class="ph__h1">Map not found</h1><p class="ph__lead"><a href="/m">See all maps</a></p></div>;
-  const pickLv = (b: number | null) => { setLv(b); history.replaceState(null, '', b === null ? `/m/${id}` : `/m/${id}?lv=${b}`); };
+  const url = (b: number | null, z: number) => { const q = new URLSearchParams(); if (b !== null) q.set('lv', String(b)); if (z !== 1) q.set('size', String(z)); return `/m/${id}${String(q) ? `?${q}` : ''}`; };
+  const pickLv = (b: number | null) => { setLv(b); history.replaceState(null, '', url(b, size)); };
+  const pickSize = (z: number) => { setSize(z); setLv(null); history.replaceState(null, '', url(null, z)); };
   const cur = d ? (d.lv === null ? d.overall : d.buckets.find((b) => b.lv === d.lv)) : undefined;
   const range = d?.lv == null ? 'all levels' : `Lv ${d.lv}–${d.lv + 4}`;
   return (
@@ -63,8 +71,11 @@ export function MapPage({ id }: { id: string }) {
         <button type="button" role="tab" aria-selected={tab === 'rank'} class={tab === 'rank' ? 'on' : ''} onClick={() => setTab('rank')}>Rankings</button>
         <button type="button" role="tab" aria-selected={tab === 'stats'} class={tab === 'stats' ? 'on' : ''} onClick={() => setTab('stats')}>Statistics</button>
       </nav>
+      <div class="mp__filt mp__size" role="radiogroup" aria-label="Party size">
+        {([[1, 'Solo'], [2, 'Party of 2–3'], [4, 'Party of 4–6']] as const).map(([z, t]) => <button key={z} type="button" role="radio" aria-checked={size === z} class={`chip${size === z ? ' on' : ''}`} onClick={() => pickSize(z)}>{t}</button>)}
+      </div>
       {d === undefined ? <p class="muted">Loading…</p> : !d.buckets.length ? (
-        <div class="list"><div class="list__empty">No one has trained 10 minutes in a row here yet. Track your EXP here: the overlay finds the map by itself.</div></div>
+        <div class="list"><div class="list__empty">{size === 1 ? 'No one has trained 10 minutes in a row here yet. Track your EXP here: the overlay finds the map by itself.' : `No party of ${size === 2 ? '2–3' : '4–6'} has trained 10 minutes in a row here yet.`}</div></div>
       ) : tab === 'rank' ? (
         <>
           <LvChips d={d} pick={pickLv} />
@@ -85,7 +96,7 @@ export function MapPage({ id }: { id: string }) {
               ))}
             </tbody>
           </table>
-          <p class="rp__foot">{d.lv === null ? 'Each player’s best 10 minutes in a row here, in EXP/hr. The parse is how it ranks against everyone’s best 10 minutes on this map (100 is the fastest). Pick a level range to compare only players near that level.' : `Each player’s best 10 minutes here at ${range}. The parse here compares only players at ${range}.`}</p>
+          <p class="rp__foot">{size !== 1 ? `Each player’s best 10 minutes here while in a party of ${size === 2 ? '2–3' : '4–6'} (from the game’s party HP bars), compared only with players in parties that size. ` : ''}{d.lv === null ? 'Each player’s best 10 minutes in a row here, in EXP/hr. The parse is how it ranks against everyone’s best 10 minutes on this map (100 is the fastest). Pick a level range to compare only players near that level.' : `Each player’s best 10 minutes here at ${range}. The parse here compares only players at ${range}.`}</p>
         </>
       ) : (
         <>

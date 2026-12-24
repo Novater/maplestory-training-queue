@@ -3,6 +3,7 @@
 // Drawn here pixel by pixel (no browser in a Worker) with fonts baked by tools/og/make-font.py,
 // and encoded as a PNG. Report pages get the matching <meta> tags so the link unfurls.
 
+import { partyPage } from './party';
 import { parseTier } from '@tq/protocol';
 import type { Env } from './env';
 import { FONT_DATA, FONT_META } from './og-font';
@@ -267,6 +268,101 @@ export async function reportPage(env: Env, req: Request, id: string): Promise<Re
   const tags = [
     ['og:site_name', 'party.quest'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],
     ['og:url', `${origin}/s/${id}`], ['og:image', img], ['og:image:width', String(W)], ['og:image:height', String(H)],
+  ].map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join('')
+    + `<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffd400"><meta name="description" content="${esc(desc)}">`;
+  return new HTMLRewriter()
+    .on('head', { element(e) { e.append(tags, { html: true }); } })
+    .on('title', { element(e) { e.setInnerContent(`${title} · party.quest`); } })
+    .transform(page);
+}
+
+// ---------- Party logs: /party/<id> and its Discord card ----------
+
+type Party = NonNullable<Awaited<ReturnType<typeof partyPage>>>;
+
+function partyFacts(d: Party) {
+  const M = d.minute;
+  const mins = Math.max(1, Math.floor(d.to / M) - Math.floor(d.from / M));
+  const lead = d.lead ? d.sessions.find((s) => s.ign.toLowerCase() === d.lead!.toLowerCase())?.ign ?? d.lead : d.sessions[0]?.ign ?? 'A';
+  const dt = new Date(d.from);
+  const date = `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[dt.getUTCMonth()]} ${dt.getUTCDate()}`;
+  const ign = new Map(d.sessions.map((s) => [s.slug, s.ign]));
+  const total = d.players.reduce((a, p) => a + p.g, 0);
+  const grouped = new Set<number>();
+  d.groups.forEach((g) => g.parts.forEach(([a, b]) => { for (let m = a; m < b; m++) grouped.add(m); }));
+  return { mins, lead, date, ign, total, grouped: grouped.size, size: d.sessions.length + d.others.length };
+}
+
+export async function drawPartyCard(d: Party, id: string) {
+  await loadFonts();
+  const c = new Canvas();
+  c.backdrop();
+  const f = partyFacts(d);
+  const L = 64, colW = 660;
+  let x = c.text('t', 'party', L, 92, C.txt);
+  c.text('t', '.quest', x, 92, C.gold);
+  c.text('h', c.fit('h', `${f.lead}’s party`, colW), L, 180, C.txt);
+  const names = d.sessions.map((s) => s.ign).concat(d.others).join(', ');
+  c.text('num', c.fit('num', names, colW), L, 248, C.gold);
+  c.text('s', `${f.size} in the party · ${mm(f.mins)} · ${f.date}`, L, 296, C.mut);
+  const top = d.groups.reduce<Party['groups'][number] | null>((b, g) => (g.parse !== null && (!b || g.parse > (b.parse ?? -1)) ? g : b), null);
+  const tiles: Array<[string, string]> = [
+    ['Party EXP', `+${fmtExp(f.total)}`],
+    ['Groups', String(d.groups.length)],
+    ['Grouped up', mm(f.grouped)],
+    ['Best group', top ? String(top.parse) : '–'],
+  ];
+  tiles.forEach(([k, v], i) => {
+    const tx = TILE_X + (i % 2) * 336, ty = TILE_Y + Math.floor(i / 2) * 118;
+    c.text('s', k, tx + 20, ty + 36, C.mut);
+    c.text('num', v, tx + 20, ty + 86, i === 3 && top ? PARSE[parseTier(top.parse!)] : C.txt);
+  });
+  // Right: each group with its parse (up to 4), then the link.
+  const RX = 800, RW = 1200 - 64 - RX;
+  const list = [...d.groups].sort((a, b) => (b.parse ?? -1) - (a.parse ?? -1)).slice(0, 4);
+  list.forEach((g, i) => {
+    const y = 140 + i * 98;
+    const v = g.parse;
+    const num = v === null ? '–' : String(v);
+    const wn = c.width('num', num);
+    c.text('num', num, RX + RW - wn, y + 30, v === null ? C.mut : PARSE[parseTier(v)]);
+    const who = g.who.map((s) => f.ign.get(s) ?? '?').join(' + ');
+    c.text('s', c.fit('s', who, RW - wn - 16), RX, y, C.txt);
+    c.text('s', c.fit('s', g.name, RW - wn - 16), RX, y + 32, C.gold);
+  });
+  if (!list.length) c.text('s', 'Never on one map together', RX, 160, C.mut);
+  const more = d.groups.length - list.length;
+  if (more > 0) c.text('s', `+${more} more group${more === 1 ? '' : 's'}`, RX, 140 + list.length * 98, C.mut);
+  const url = `party.quest/party/${id}`;
+  c.text('s', url, RX + RW - c.width('s', url), 600, C.mut);
+  return c.png();
+}
+
+/** GET /og/party/<id>.png */
+export async function ogParty(env: Env, req: Request, id: string, wait: (p: Promise<unknown>) => void): Promise<Response> {
+  const cache = (globalThis as unknown as { caches?: { default: Cache } }).caches?.default;
+  const hit = cache ? await cache.match(req) : undefined;
+  if (hit) return hit;
+  const d = await partyPage(env, id);
+  if (!d) return new Response('not found', { status: 404 });
+  const res = new Response(await drawPartyCard(d, id), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' } });
+  if (cache) wait(cache.put(req, res.clone()));
+  return res;
+}
+
+/** A party log page: the web app, with the link-preview tags. */
+export async function partyHtml(env: Env, req: Request, id: string): Promise<Response> {
+  const page = await env.ASSETS!.fetch(new Request(new URL('/', req.url), req));
+  const d = await partyPage(env, id).catch(() => null);
+  if (!d) return page;
+  const f = partyFacts(d);
+  const origin = new URL(req.url).origin;
+  const title = `${f.lead}’s party · ${f.size} players`;
+  const gs = [...d.groups].filter((g) => g.parse !== null).sort((a, b) => b.parse! - a.parse!).slice(0, 3).map((g) => `${g.name} ${g.parse}`);
+  const desc = [`+${fmtExp(f.total)} EXP in ${mm(f.mins)}`, `${d.groups.length} group${d.groups.length === 1 ? '' : 's'}`, gs.length ? `parse: ${gs.join(', ')}` : ''].filter(Boolean).join(' · ');
+  const tags = [
+    ['og:site_name', 'party.quest'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],
+    ['og:url', `${origin}/party/${id}`], ['og:image', `${origin}/og/party/${id}.png`], ['og:image:width', String(W)], ['og:image:height', String(H)],
   ].map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join('')
     + `<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffd400"><meta name="description" content="${esc(desc)}">`;
   return new HTMLRewriter()

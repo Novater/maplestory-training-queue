@@ -21,6 +21,7 @@ export interface Report {
   fromLv: number; toLv: number; deaths: number; place: string; avg: number | null; best: number | null; rec: ExpRecord;
   map: string | null; mapName: string | null; mine?: boolean; why: 'map' | 'short' | 'few' | null;
   parse: RunParse | null; maps?: MapRow[];
+  parties?: Array<{ id: string; from: number; to: number; lead: string | null; n: number }>;
 }
 
 /** Map colours, in order of time spent (never purple or red). */
@@ -90,7 +91,10 @@ function ReportBody({ r, id, reload }: { r: Report; id: string; reload: () => vo
           <h1 class="rq__h1">{r.ign ? `${r.ign}’s session` : 'Session report'}</h1>
           <div class="rq__meta">{`${date}, ${time} · ${dur(mins)} · ${lv}${maps.length ? ` · ${maps.length} map${maps.length === 1 ? '' : 's'}` : ''}`}</div>
         </div>
-        <button class="rq__btn" type="button" onClick={copy}>Copy link</button>
+        <div class="rq__acts">
+          {(r.parties ?? []).map((p) => <a key={p.id} class="rq__btn rq__btn--ghost" href={`/party/${p.id}`} title={`Trained in a party of ${p.n} on party.quest`}>{`${p.lead ? `${p.lead}’s party` : 'Party log'} ↗`}</a>)}
+          <button class="rq__btn" type="button" onClick={copy}>Copy link</button>
+        </div>
       </div>
 
       {!maps.length && (

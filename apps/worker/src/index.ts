@@ -9,8 +9,9 @@ import { botReady, botSettings, discord, post } from './discord';
 import { codeSignIn, currentUser, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
-import { ogImage, reportPage } from './og';
+import { ogImage, ogParty, partyHtml, reportPage } from './og';
 import { mapBench, mapIndex, mapPage, playerPage, sessionReport, setSessionMap } from './sessions';
+import { partyPage } from './party';
 
 export { QueueObject } from './queue';
 export { LobbyObject } from './lobby';
@@ -68,6 +69,10 @@ export default {
     if (og && req.method === 'GET') return ogImage(env, req, og[1], (p) => ctx.waitUntil(p)).catch((e) => { console.error(e); return new Response('error', { status: 500 }); });
     const rp = path.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/);
     if (rp && req.method === 'GET' && env.ASSETS) return reportPage(env, req, rp[1]).catch((e) => { console.error(e); return env.ASSETS!.fetch(req); });
+    const opg = path.match(/^\/og\/party\/([A-Za-z0-9_-]{6,20})\.png$/);
+    if (opg && req.method === 'GET') return ogParty(env, req, opg[1], (p) => ctx.waitUntil(p)).catch((e) => { console.error(e); return new Response('error', { status: 500 }); });
+    const pp = path.match(/^\/party\/([A-Za-z0-9_-]{6,20})$/);
+    if (pp && req.method === 'GET' && env.ASSETS) return partyHtml(env, req, pp[1]).catch((e) => { console.error(e); return env.ASSETS!.fetch(req); });
     if (path === '/discord/interactions' && req.method === 'POST') return interactions(env, req, ctx).catch((e) => { console.error(e); return new Response('error', { status: 500 }); });
     return withCors(req, await route(req, env, url, path));
   },
@@ -152,13 +157,21 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     return r ? json(r, 200, { 'cache-control': 'private, no-cache' }) : errorJson(404, 'not_found');
   }
 
+  // A party log: public to anyone with the link, like a report.
+  const pm = path.match(/^\/api\/party\/([A-Za-z0-9_-]{6,20})$/);
+  if (pm && req.method === 'GET') {
+    const r = await partyPage(env, pm[1]);
+    return r ? json(r, 200, { 'cache-control': 'private, no-cache' }) : errorJson(404, 'not_found');
+  }
+
   // Map pages, parse pools and player pages: public, like the reports.
   if (path === '/api/maps/played' && req.method === 'GET') return json(await mapIndex(env), 200, { 'cache-control': 'public, max-age=120' });
   const mb = path.match(/^\/api\/maps\/([a-z0-9-]{2,80})\/(bench|page)$/);
   if (mb && req.method === 'GET') {
     const lvq = url.searchParams.get('lv');
     const lv = lvq && /^\d{1,3}$/.test(lvq) ? Number(lvq) : null;
-    const r = mb[2] === 'bench' ? (lv === null ? null : await mapBench(env, mb[1], lv)) : await mapPage(env, mb[1], lv);
+    const size = [1, 2, 4].includes(Number(url.searchParams.get('size'))) ? Number(url.searchParams.get('size')) : 1; // party size: 1 solo, 2 for 2–3, 4 for 4–6
+    const r = mb[2] === 'bench' ? (lv === null ? null : await mapBench(env, mb[1], lv)) : await mapPage(env, mb[1], lv, size);
     return r ? json(r, 200, { 'cache-control': 'public, max-age=120' }) : errorJson(404, 'not_found');
   }
   const pp = path.match(/^\/api\/players\/([^/]{2,20})$/);

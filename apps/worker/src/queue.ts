@@ -45,7 +45,7 @@ import {
   awayLimit,
   ROOM_SELF,
 } from '@tq/protocol';
-import { setExpMinute } from '@tq/protocol';
+import { expParty, setExpMinute } from '@tq/protocol';
 import { roomRow } from './rooms';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
@@ -470,6 +470,7 @@ export class QueueObject extends DurableObject<Env> {
     if (!t.pl?.length && t.first) this.expHere(t, now);
     // The map: where the player's overlay says they are (read off their minimap, or picked), else the room's.
     if (t.first) expMap(t, now, msg.map !== undefined ? mapById(msg.map)?.id ?? '' : mapById(s.settings.mapId)?.id ?? '', msg.map === '');
+    if (t.first && msg.party !== undefined) expParty(t, now, msg.party);
     // Readings while paused (the overlay was reloaded, or shared again): that's a resume.
     if (t.held && msg.r) {
       if (now - t.held > EXP_HOLD_MAX_MS) { this.expRestart(e.id, att.userId, now); t = this.exp.get(e.id)!; }

@@ -688,6 +688,9 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .xm__atv--soft { font-weight: 600; color: $ink2; }
 .xm__live { flex: none; font-size: 10px; font-weight: 600; color: #1d9b0c; }
 .xm__chg, .xm__auto { flex: none; font-size: 10.5px; color: $ink2; text-decoration: underline; }
+.xm__party { display: grid; gap: 3px; margin-top: 6px; padding: 7px 9px; border-left: 3px solid #e0a800; background: #fff8e1; border-radius: 3px; font-size: 11px; line-height: 1.35; }
+.xm__party b { font-weight: 600; }
+.xm__party .linkish { justify-self: start; font-size: 10.5px; text-decoration: underline; color: $ink2; }
 .xm__rep { display: block; margin-top: 2px; font-size: 10.5px; color: $ink2; text-decoration: underline; }
 .xm__repbox { display: grid; gap: 5px; margin-top: 6px; padding: 8px; border: 1px solid #d4cec2; border-radius: 3px; font-size: 11px; }
 .xm__repnote { width: 100%; box-sizing: border-box; font: 12px Inter, system-ui, sans-serif; padding: 4px 6px; border: 1px solid #d4cec2; border-radius: 3px; resize: vertical; }
