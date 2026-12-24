@@ -43,6 +43,8 @@ let misses = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let busy = false;
 let onMap: (id: string | null) => void = () => undefined;
+/** What the map reader did lately, for problem reports (stays on this computer unless a report is sent). */
+export const mapDebug = { tries: 0, found: 0, reads: 0, lastText: '' as string | null, lastKind: '', lastAt: null as MapCut['at'] | null, lastSeen: '' };
 
 const keyOf = (s: MapSeen): Key | null => s.st === 'map' ? `map:${s.id}` : s.st === 'town' ? `town:${s.name}` : s.st === 'unsure' ? `unsure:${s.name}` : null;
 
@@ -97,6 +99,8 @@ export function seeMap(seen: MapSeen, now: number) {
 async function tick(video: HTMLVideoElement) {
   const cut = await readMapCut(video, hint);
   const now = Date.now();
+  mapDebug.tries++;
+  if (cut) { mapDebug.found++; mapDebug.lastKind = cut.kind; mapDebug.lastAt = cut.at; }
   if (!cut) {
     // Twice in a row: the minimap is closed or covered (one miss can be a loading screen).
     if (++misses >= 2) { hint = null; seeMap({ st: 'hidden', why: 'closed' }, now); }
@@ -108,6 +112,8 @@ async function tick(video: HTMLVideoElement) {
   if (cut.hash === lastHash && lastSeen) seen = lastSeen;
   else {
     const text = await readCut(cut);
+    mapDebug.reads++;
+    mapDebug.lastText = text;
     if (text === null) seen = { st: 'broken' };
     // The title bar of an open minimap just says "mini map": the folded one says "Street : Map".
     else if (cut.kind === 'title' && !text.includes(':')) seen = { st: 'hidden', why: 'nopanel' };
@@ -122,6 +128,7 @@ async function tick(video: HTMLVideoElement) {
     lastHash = cut.hash;
     lastSeen = seen;
   }
+  mapDebug.lastSeen = JSON.stringify(seen);
   seeMap(seen, now);
 }
 

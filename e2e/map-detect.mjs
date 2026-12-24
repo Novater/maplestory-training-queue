@@ -138,6 +138,13 @@ check(await until(async () => /Perilous Descent III/.test(await at()), 35000), '
 await A.evaluate(() => { window.__mm = null; });
 check(await until(async () => /Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()), 15000), 'minimap closed: the card says to open it', await A.locator('.xp-mine').innerText().catch(() => ''));
 check(/Perilous Descent III/.test(await at()), 'and keeps the last map', await at());
+// "Map wrong?" sends a report with a picture of the game window.
+await A.getByRole('button', { name: 'Map wrong?' }).click();
+await A.getByPlaceholder(/What’s wrong/).fill('minimap is open but it says it can’t see it');
+const [rep] = await Promise.all([A.waitForResponse((r) => r.url().endsWith('/api/bugs')), A.getByRole('button', { name: 'Send report' }).click()]);
+const sent = JSON.parse(rep.request().postData() ?? '{}');
+check(rep.status() === 200 && sent.kind === 'map' && /^data:image\/png/.test(sent.image ?? '') && sent.info?.finder?.frame === '800x600', '“Map wrong?” sends a report with the whole window and what the finder saw', `${rep.status()} ${sent.kind} ${JSON.stringify(sent.info?.finder ?? null).slice(0, 200)}`);
+check(await until(async () => /Report sent/.test(await A.locator('body').innerText()), 5000), 'and says it was sent');
 await A.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
 
 // Picking by hand turns it off until you move; "auto" turns it back on.

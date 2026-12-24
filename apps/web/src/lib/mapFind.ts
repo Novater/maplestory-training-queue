@@ -23,8 +23,9 @@ export interface MapCut {
 
 const near = (d: Px['data'], i: number, r: number, g: number, b: number, tol: number) =>
   Math.abs(d[i] - r) <= tol && Math.abs(d[i + 1] - g) <= tol && Math.abs(d[i + 2] - b) <= tol;
-const isOrange = (d: Px['data'], i: number) => near(d, i, 221, 153, 17, 26);
-const isPanel = (d: Px['data'], i: number) => near(d, i, 153, 187, 204, 16);
+// Shared windows come through a video encoder: colours drift a little and small things blur, so these are loose.
+const isOrange = (d: Px['data'], i: number) => d[i] >= 175 && d[i + 1] >= 110 && d[i + 1] <= 200 && d[i] - d[i + 1] >= 25 && d[i + 1] - d[i + 2] >= 45 && d[i] - d[i + 2] >= 110;
+const isPanel = (d: Px['data'], i: number) => near(d, i, 153, 187, 204, 24);
 const isLight = (d: Px['data'], i: number) => d[i] >= 195 && d[i + 1] >= 195 && d[i + 2] >= 195;
 
 interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -57,7 +58,7 @@ function worldButtons(p: Px, area?: Box): Box[] {
     }
     const bw = (x1 - x0 + 1) * S, bh = (y1 - y0 + 1) * S;
     const fill = n / ((x1 - x0 + 1) * (y1 - y0 + 1));
-    if (bh >= 6 && bh <= 60 && bw / bh >= 2.6 && bw / bh <= 7 && fill > 0.5) out.push({ x0: a.x0 + x0 * S, y0: a.y0 + y0 * S, x1: a.x0 + x1 * S + S - 1, y1: a.y0 + y1 * S + S - 1 });
+    if (bh >= 6 && bh <= 60 && bw / bh >= 2.6 && bw / bh <= 7 && fill > 0.4) out.push({ x0: a.x0 + x0 * S, y0: a.y0 + y0 * S, x1: a.x0 + x1 * S + S - 1, y1: a.y0 + y1 * S + S - 1 });
   }
   return out.sort((p1, p2) => (p2.x1 - p2.x0) * (p2.y1 - p2.y0) - (p1.x1 - p1.x0) * (p1.y1 - p1.y0));
 }
@@ -114,10 +115,65 @@ function cut(p: Px, box: Box, dark: boolean, lineH: number): { bin: Uint8Array; 
 }
 
 /**
+ * Some browsers hand over the shared window in "limited range" colour (black is 16, white 235),
+ * which dulls the game's colours. When nothing is near full black or full white, stretch it back
+ * (as the EXP reader does). Returns how it was stretched, for problem reports.
+ */
+export function fullRange(p: Px): { p: Px; lo: number; hi: number; stretched: boolean } {
+  const d = p.data;
+  let lo = 255, hi = 0;
+  for (let i = 0; i < d.length; i += 4 * 13) {
+    const a = Math.min(d[i], d[i + 1], d[i + 2]), b = Math.max(d[i], d[i + 1], d[i + 2]);
+    if (a < lo) lo = a;
+    if (b > hi) hi = b;
+  }
+  if (lo < 12 || hi > 240) return { p, lo, hi, stretched: false };
+  const out = new Uint8ClampedArray(d.length);
+  for (let i = 0; i < d.length; i += 4) {
+    out[i] = ((d[i] - 16) * 255) / 219; out[i + 1] = ((d[i + 1] - 16) * 255) / 219; out[i + 2] = ((d[i + 2] - 16) * 255) / 219; out[i + 3] = 255;
+  }
+  return { p: { width: p.width, height: p.height, data: out }, lo, hi, stretched: true };
+}
+
+/** What the finder saw, for a problem report: the picture's colour range and every orange blob it considered. */
+export function findMinimapDebug(p0: Px) {
+  const fr = fullRange(p0);
+  const p = fr.p, d = p.data, W = p.width;
+  const mean = (b: Box) => {
+    const s = [0, 0, 0]; let n = 0;
+    for (let y = b.y0; y <= b.y1; y += 2) for (let x = b.x0; x <= b.x1; x += 2) { const i = (y * W + x) * 4; s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; n++; }
+    return s.map((v) => Math.round(v / Math.max(1, n)));
+  };
+  // Anything orange-ish (looser than the finder), so a near miss shows up.
+  const loose: Box[] = [];
+  const seen = new Uint8Array(Math.ceil(W / 4) * Math.ceil(p.height / 4));
+  for (let y = 0; y < p.height; y += 4) for (let x = 0; x < W; x += 4) {
+    const i = (y * W + x) * 4;
+    if (!(d[i] > 150 && d[i] - d[i + 2] > 90 && d[i + 1] > 90 && d[i + 1] < 200)) continue;
+    const k = (y >> 2) * Math.ceil(W / 4) + (x >> 2);
+    if (seen[k]) continue;
+    seen[k] = 1;
+    let x1 = x, y1 = y;
+    while (x1 + 1 < W && d[(y * W + x1 + 1) * 4] > 150 && d[(y * W + x1 + 1) * 4] - d[(y * W + x1 + 1) * 4 + 2] > 90) x1++;
+    while (y1 + 1 < p.height && d[((y1 + 1) * W + x) * 4] > 150 && d[((y1 + 1) * W + x) * 4] - d[((y1 + 1) * W + x) * 4 + 2] > 90) y1++;
+    for (let yy = y; yy <= y1; yy += 4) for (let xx = x; xx <= x1; xx += 4) seen[(yy >> 2) * Math.ceil(W / 4) + (xx >> 2)] = 1;
+    if (x1 - x >= 12 && y1 - y >= 3) loose.push({ x0: x, y0: y, x1, y1 });
+  }
+  const strict = worldButtons(p);
+  return {
+    frame: `${p.width}x${p.height}`, range: [fr.lo, fr.hi], stretched: fr.stretched,
+    buttons: strict.slice(0, 6).map((b) => ({ box: [b.x0, b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1], rgb: mean(b), blue: hasBlueButtons(p, b) !== null })),
+    orangeish: loose.slice(0, 12).map((b) => ({ box: [b.x0, b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1], rgb: mean(b) })),
+    found: findMinimap(p0)?.kind ?? null,
+  };
+}
+
+/**
  * The minimap's title, cut out and ready to read, or null when there's no minimap in the picture
  * (closed, or covered by another window). `hint` is where the WORLD button was last time.
  */
-export function findMinimap(p: Px, hint?: MapCut['at'] | null): MapCut | null {
+export function findMinimap(p0: Px, hint?: MapCut['at'] | null): MapCut | null {
+  const p = fullRange(p0).p;
   const { data: d, width: W, height: H } = p;
   let buttons: Box[] = [];
   if (hint) {

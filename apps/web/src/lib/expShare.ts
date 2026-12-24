@@ -7,7 +7,8 @@ import { entryOfUser, type RawRead } from '@tq/protocol';
 import type { BarSpot } from './expRead';
 import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, takeGlyphsToShare, takeWrongToReport } from './expReader';
 import { api } from './api';
-import { detectedMap, pickedByHand, startMapWatch, stopMapWatch } from './mapDetect';
+import { detectedMap, mapDebug, mapManual, mapSeen, pickedByHand, startMapWatch, stopMapWatch } from './mapDetect';
+import { findMinimapDebug } from './mapFind';
 import { expNote, expRows, inboxSend, me, queueConn, serverNow, shown, soloExp } from './store';
 
 export type ShareState = 'off' | 'picking' | 'finding' | 'on' | 'lost' | 'closed' | 'denied';
@@ -385,6 +386,68 @@ export async function sendExpReport(note: string): Promise<boolean> {
   };
   try {
     await api('/api/bugs', { method: 'POST', json: { kind: 'exp', note, info, image } });
+    return true;
+  } catch { return false; }
+}
+
+/** The whole shared window, full size, as a canvas (for a map problem report). */
+function wholeFrame(): HTMLCanvasElement | null {
+  const v = video;
+  if (!v || !v.videoWidth) return null;
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d')?.drawImage(v, 0, 0);
+  return c;
+}
+
+/** Save the whole game window, full size and exact (PNG), to attach to a problem report by hand. */
+export function saveMapPicture() {
+  const c = wholeFrame();
+  if (!c) return;
+  c.toBlob((b) => {
+    if (!b) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = `game-window-${c.width}x${c.height}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, 'image/png');
+}
+
+/** A map problem report: a picture of the whole game window and what the map reader saw. */
+export async function sendMapReport(note: string): Promise<boolean> {
+  const c = wholeFrame();
+  let image: string | undefined;
+  let finder: unknown = null;
+  if (c) {
+    const g = c.getContext('2d', { willReadFrequently: true });
+    try { if (g) finder = findMinimapDebug(g.getImageData(0, 0, c.width, c.height)); } catch (e) { finder = String(e); }
+    // As exact as fits: PNG, else a sharp JPEG, else half size.
+    image = c.toDataURL('image/png');
+    for (const q of [0.95, 0.88]) if (image.length > 1_500_000) image = c.toDataURL('image/jpeg', q);
+    if (image.length > 1_500_000) {
+      const d = document.createElement('canvas');
+      d.width = Math.round(c.width / 2); d.height = Math.round(c.height / 2);
+      d.getContext('2d')?.drawImage(c, 0, 0, d.width, d.height);
+      image = d.toDataURL('image/jpeg', 0.92);
+    }
+  }
+  const track = stream?.getVideoTracks()[0];
+  const info = {
+    state: expShare.value,
+    seen: mapSeen.value, manual: mapManual.value, detected: detectedMap(), trainAt: trainAt.value,
+    reader: { ...mapDebug },
+    finder,
+    picture: image ? `the whole shared window${image.startsWith('data:image/png') ? ' (PNG, exact)' : ' (JPEG)'}` : 'none',
+    track: track?.getSettings ? track.getSettings() : null,
+    browser: navigator.userAgent,
+    dpr: devicePixelRatio,
+    screen: `${screen.width}x${screen.height}`,
+    app: (document.querySelector('script[type=module][src]') as HTMLScriptElement | null)?.src.split('/').pop() ?? '',
+    at: new Date().toISOString(),
+  };
+  try {
+    await api('/api/bugs', { method: 'POST', json: { kind: 'map', note, info, image } });
     return true;
   } catch { return false; }
 }

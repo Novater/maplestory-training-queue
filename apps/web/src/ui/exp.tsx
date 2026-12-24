@@ -11,7 +11,7 @@ import { MapSelect, mapName } from './maps';
 import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/expReader';
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { backToAuto, detectedMap, mapManual, mapSeen } from '../lib/mapDetect';
-import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp, expEnded, newSession, setTrainAt, trainAt } from '../lib/expShare';
+import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, resetExp, reshareExp, resumeExp, saveExpPicture, saveMapPicture, sendExpReport, sendMapReport, startExpShare, stopExpShare, endExp, expEnded, newSession, setTrainAt, trainAt } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
 import { copyText, playerLink, reportLink } from '../lib/copy';
 
@@ -445,7 +445,34 @@ function TrainingAt() {
       </span>
       {s.st === 'hidden' && !manual && <span class="xm__athint small" onClick={(e) => e.stopPropagation()}>{HIDDEN_HINT[s.why]}</span>}
       {s.st === 'broken' && <span class="xm__athint small">Your map can’t be found by itself in this browser: pick it here.</span>}
+      {s.st !== 'off' && <MapReport />}
     </>
+  );
+}
+
+/** "Map wrong?": send the developer a picture of the game window and what the map reader saw. */
+function MapReport() {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const stop = (e: Event) => e.stopPropagation();
+  if (!open) return <button class="linkish xm__rep" type="button" onClick={(e) => { stop(e); setOpen(true); }}>Map wrong?</button>;
+  const send = async () => {
+    setBusy(true);
+    const ok = await sendMapReport(note.trim());
+    setBusy(false);
+    if (ok) { setOpen(false); setNote(''); toast('Report sent. Thanks!'); } else toast('Couldn’t send it. Try “Save picture” instead.');
+  };
+  return (
+    <span class="xm__repbox" onClick={stop}>
+      <textarea class="xm__repnote" rows={2} maxLength={1000} placeholder="What’s wrong? (optional) e.g. my minimap is open but it says it can’t see it" value={note} onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)} />
+      <span class="small muted">Sends a picture of your whole game window (it can show names and chat) and what the map reader saw. Only the party.quest developer sees it.</span>
+      <span class="brow">
+        <button class="b b--acc" type="button" disabled={busy} onClick={() => { void send(); }}>{busy ? 'Sending…' : 'Send report'}</button>
+        <button class="b b--out" type="button" onClick={saveMapPicture} title="Saves the picture to your computer instead, full size">Save picture</button>
+        <button class="linkish" type="button" onClick={() => setOpen(false)}>Cancel</button>
+      </span>
+    </span>
   );
 }
 

@@ -322,11 +322,12 @@ function ProblemReports() {
           const d = (i.diag ?? {}) as { read?: { lv?: string[]; exp?: string[]; pct?: string[] } };
           return (
             <div class="row" style={{ alignItems: 'flex-start', gap: '10px', borderTop: '1px solid rgba(0,0,0,.08)', paddingTop: '8px' }}>
-              {r.hasImage ? <a href={`/api/admin/bugs/${r.id}/image`} target="_blank" rel="noopener"><img src={`/api/admin/bugs/${r.id}/image`} alt="What the reader saw" style={{ width: '220px', maxHeight: '90px', objectFit: 'cover', objectPosition: 'bottom', border: '1px solid #ccc', borderRadius: '4px' }} /></a> : null}
+              {r.hasImage ? <a href={`/api/admin/bugs/${r.id}/image`} target="_blank" rel="noopener"><img src={`/api/admin/bugs/${r.id}/image`} alt="What the reader saw" style={{ width: '220px', maxHeight: '90px', objectFit: 'cover', objectPosition: r.kind === 'map' ? 'top left' : 'bottom', border: '1px solid #ccc', borderRadius: '4px' }} /></a> : null}
               <div class="grow small">
-                <b>{r.ign ?? 'someone'}</b> · {clockTime(r.createdAt)} · {String(i.frame ?? '')} · {String(i.state ?? '')}
+                <b>{r.ign ?? 'someone'}</b> · {r.kind === 'map' ? 'map' : 'EXP'} · {clockTime(r.createdAt)} · {String(i.frame ?? (i.finder as { frame?: string } | null)?.frame ?? '')} · {String(i.state ?? '')}
                 {r.note && <div>“{r.note}”</div>}
-                <div class="muted">{`Read: Lv ${d.read?.lv?.[0] ?? '?'} · ${d.read?.exp?.[0] ?? '(no number)'} · ${d.read?.pct?.[0] ?? '?'}%`}{i.why ? ` · ${String(i.why)}` : ''}{i.serverNote ? ` · server: ${String(i.serverNote)}` : ''}</div>
+                {r.kind === 'map' ? <div class="muted">{`Saw: ${JSON.stringify(i.seen ?? '')} · minimap found ${String((i.reader as { found?: number } | undefined)?.found ?? 0)} of ${String((i.reader as { tries?: number } | undefined)?.tries ?? 0)} looks · last read: ${JSON.stringify((i.reader as { lastText?: string } | undefined)?.lastText ?? '')}`}</div>
+                : <div class="muted">{`Read: Lv ${d.read?.lv?.[0] ?? '?'} · ${d.read?.exp?.[0] ?? '(no number)'} · ${d.read?.pct?.[0] ?? '?'}%`}{i.why ? ` · ${String(i.why)}` : ''}{i.serverNote ? ` · server: ${String(i.serverNote)}` : ''}</div>}
               </div>
               <IconButton icon="close" label="Delete this report" small onClick={() => void del(r.id)} />
             </div>

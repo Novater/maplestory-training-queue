@@ -44,8 +44,9 @@ const cands = (): Cand[] => (CANDS ??= [
 
 /** The street and the map name from a read: two lines (open minimap) or "Street : Name" (folded). */
 export function splitRead(text: string): { street: string; name: string } {
-  const lines = text.split(/\n+/).map((l) => l.trim()).filter((l) => /[a-z]{2}/i.test(l));
-  if (lines.length >= 2) return { street: lines[0], name: lines.slice(1).join(' ') };
+  // Junk read above the title (a stray mark) is dropped: the street and the name are the last two lines.
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter((l) => /[a-z]{3}/i.test(l));
+  if (lines.length >= 2) return { street: lines[lines.length - 2], name: lines[lines.length - 1] };
   const one = lines[0] ?? '';
   const i = one.indexOf(':');
   if (i > 0) return { street: one.slice(0, i), name: one.slice(i + 1) };
@@ -57,8 +58,8 @@ export function matchMapRead(text: string): MapMatch {
   const { street, name } = splitRead(text);
   const n = norm(name), s = norm(street);
   if (n.length < 3) return { kind: 'unread', text };
-  // Junk read after the name (a channel number with its "<" misread) is forgiven, a little less than a clean match.
-  const nameLike = (c: Cand) => Math.max(likeness(n, c.ns), n.length > c.ns.length + 2 ? likeness(n.slice(0, c.ns.length), c.ns) - 0.05 : 0);
+  // Junk read before or after the name (a stray mark, a misread channel number) is forgiven, a little less than a clean match.
+  const nameLike = (c: Cand) => Math.max(likeness(n, c.ns), n.length > c.ns.length + 2 ? Math.max(likeness(n.slice(0, c.ns.length), c.ns), likeness(n.slice(-c.ns.length), c.ns)) - 0.05 : 0);
   const scored = cands().map((c) => ({ c, nl: nameLike(c), sl: s ? likeness(s, c.ss) : 0 }))
     .map((x) => ({ ...x, score: x.nl + 0.3 * x.sl }))
     .sort((a, b) => b.score - a.score);
