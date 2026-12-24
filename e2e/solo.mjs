@@ -173,7 +173,7 @@ const rt = await R.locator('.rq').innerText();
 check(/Alicat’s session/.test(rt), 'the report opens for someone signed out', rt.slice(0, 200));
 check(/Perilous Descent III/.test(await R.locator('.rq__table').innerText()) && !/Drake Hunting Ground/.test(rt), 'the report’s map table has your map (not the room’s)', rt.slice(0, 400));
 check((await R.locator('.rq__r').first().locator('.rq__pqn').count()) === 1 && /Each map’s parse compares your best 10 minutes/.test(rt), 'a short session has no parse yet, and the page says how parses work', rt);
-check(/EXP gained\s*\+[\d.]+k/.test(rt) && /Best 10 minutes/.test(rt), 'with the totals', rt);
+check(/EXP gained\s*\+\d{1,3}(,\d{3})+\b/.test(rt) && /Best 10 minutes/.test(rt) && !/\d+(\.\d+)?k\b/.test(await R.locator('.rq__tiles').innerText()), 'with the totals, as full numbers (not “270k”)', await R.locator('.rq__tiles').innerText());
 check(await R.locator('.rq__gw svg path').count() >= 1, 'and the EXP/hr graph', String(await R.locator('.rq__gw svg path').count()));
 check(!(await R.getByRole('button', { name: /Copy for chat/ }).count()) && await R.getByRole('button', { name: 'Copy link' }).isVisible(), 'one button: Copy link');
 await R.screenshot({ path: '/tmp/shots/report.png', fullPage: true });

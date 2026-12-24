@@ -4,7 +4,7 @@
 import { MAPS, mapById, parseTier } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
-import { fmtExp, fmtMin } from '../ui/exp';
+import { fmtExp, fmtFull, fmtMin } from '../ui/exp';
 import { MapSelect, ParseNum } from '../ui/maps';
 import { go } from './router';
 
@@ -25,7 +25,7 @@ export function MapsIndex() {
             <a class="prow" href={`/m/${m.map}`} key={m.map}>
               <span class="prow__name">{m.name}</span><span class="prow__host">{m.street}</span><span class="grow" />
               <span class="prow__n">{`${m.n} session${m.n === 1 ? '' : 's'} · ${m.players} player${m.players === 1 ? '' : 's'}`}</span>
-              <span class="prow__n">{`best ${fmtExp(m.best)}/hr`}</span>
+              <span class="prow__n">{`best ${fmtFull(m.best)}/hr`}</span>
               <span class="prow__go">Rankings →</span>
             </a>
           ))}
@@ -76,8 +76,8 @@ export function MapPage({ id }: { id: string }) {
                   <td class="lb__r">{i + 1}</td>
                   <td>{t.parse !== null ? <ParseNum p={t.parse} /> : <span class="muted">–</span>}</td>
                   <td>{t.ign ? <a href={`/p/${encodeURIComponent(t.ign)}`} class={`lb__name pq--${t.parse !== null ? parseTier(t.parse) : 'grey'}`} onClick={(e) => e.stopPropagation()}>{t.ign}</a> : '—'}</td>
-                  <td class="n"><a href={`/s/${t.id}`} onClick={(e) => e.stopPropagation()}>{fmtExp(t.best)}</a></td>
-                  <td class="n hide">{fmtExp(t.avg)}</td>
+                  <td class="n"><a href={`/s/${t.id}`} onClick={(e) => e.stopPropagation()}>{fmtFull(t.best)}</a></td>
+                  <td class="n hide">{fmtFull(t.avg)}</td>
                   <td class="n hide">{fmtMin(t.mins)}</td>
                   <td class="n">{t.lv}</td>
                   <td class="n hide">{new Date(t.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</td>
@@ -91,16 +91,16 @@ export function MapPage({ id }: { id: string }) {
         <>
           <LvChips d={d} pick={pickLv} />
           <div class="rp__tiles mp__tiles">
-            <div class="rp__k"><i>Median</i><b>{cur ? fmtExp(cur.median) : '—'}</b><s>{`EXP/hr, ${range}`}</s></div>
-            <div class="rp__k"><i>Top 25%</i><b>{cur ? fmtExp(cur.p75) : '—'}</b><s>EXP/hr or faster</s></div>
-            <div class="rp__k"><i>Fastest</i><b>{cur ? fmtExp(cur.best) : '—'}</b><s>EXP/hr</s></div>
+            <div class="rp__k"><i>Median</i><b>{cur ? fmtFull(cur.median) : '—'}</b><s>{`EXP/hr, ${range}`}</s></div>
+            <div class="rp__k"><i>Top 25%</i><b>{cur ? fmtFull(cur.p75) : '—'}</b><s>EXP/hr or faster</s></div>
+            <div class="rp__k"><i>Fastest</i><b>{cur ? fmtFull(cur.best) : '—'}</b><s>EXP/hr</s></div>
             <div class="rp__k"><i>Sessions</i><b>{cur?.n ?? 0}</b><s>{`${cur?.players ?? 0} player${cur?.players === 1 ? '' : 's'}`}</s></div>
           </div>
           {cur && <div class="rp__box"><h2 class="rp__h2">How fast people go here</h2><span class="rp__sub">{`Best 10 minutes in EXP/hr, ${range}`}</span><Hist h={cur.hist} /></div>}
           <div class="rp__box">
             <h2 class="rp__h2">By level</h2>
             <table class="lb lb--plain"><thead><tr><th>Levels</th><th class="n">Sessions</th><th class="n">Players</th><th class="n">Median EXP/hr</th><th class="n">Top 25%</th><th class="n">Fastest</th></tr></thead>
-              <tbody>{d.buckets.map((b) => <tr key={b.lv} class={b.lv === d.lv ? 'on' : ''} onClick={() => pickLv(b.lv)}><td>{`${b.lv}–${(b.lv ?? 0) + 4}`}</td><td class="n">{b.n}</td><td class="n">{b.players}</td><td class="n">{fmtExp(b.median)}</td><td class="n">{fmtExp(b.p75)}</td><td class="n">{fmtExp(b.best)}</td></tr>)}</tbody>
+              <tbody>{d.buckets.map((b) => <tr key={b.lv} class={b.lv === d.lv ? 'on' : ''} onClick={() => pickLv(b.lv)}><td>{`${b.lv}–${(b.lv ?? 0) + 4}`}</td><td class="n">{b.n}</td><td class="n">{b.players}</td><td class="n">{fmtFull(b.median)}</td><td class="n">{fmtFull(b.p75)}</td><td class="n">{fmtFull(b.best)}</td></tr>)}</tbody>
             </table>
           </div>
         </>

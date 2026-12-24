@@ -751,5 +751,5 @@ export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
     }
     byMap.set(map, r);
   });
-  return [...byMap.values()].map((r) => ({ ...r, g: Math.round(r.g), avg: r.mins ? Math.round((r.g / r.mins) * 60) : 0 })).sort((x, y) => y.mins - x.mins);
+  return [...byMap.values()].map((r) => ({ ...r, g: Math.round(r.g), avg: r.mins ? Math.round((r.g / (r.mins * MIN_MS)) * 3_600_000) : 0 })).sort((x, y) => y.mins - x.mins);
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/api';
-import { fmtExp, fmtMin } from '../ui/exp';
+import { fmtFull, fmtMin } from '../ui/exp';
 import { NO_PARSE_WHY, ParseNum } from '../ui/maps';
 import { go } from './router';
 
@@ -34,9 +34,9 @@ export function PlayerPage({ ign }: { ign: string }) {
         </div>
       </div>
       <div class="rp__tiles mp__tiles">
-        <div class="rp__k"><i>EXP gained</i><b>{`+${fmtExp(total)}`}</b><s>in saved sessions</s></div>
+        <div class="rp__k"><i>EXP gained</i><b>{`+${fmtFull(total)}`}</b><s>in saved sessions</s></div>
         <div class="rp__k"><i>Time</i><b>{fmtMin(Math.round(mins))}</b><s>training, pauses left out</s></div>
-        <div class="rp__k"><i>Average</i><b>{mins >= 1 ? fmtExp((total / mins) * 60) : '—'}</b><s>EXP/hr overall</s></div>
+        <div class="rp__k"><i>Average</i><b>{mins >= 1 ? fmtFull((total / mins) * 60) : '—'}</b><s>EXP/hr overall</s></div>
         <div class="rp__k"><i>Maps</i><b>{best.size}</b><s>with a parse</s></div>
       </div>
       {best.size > 0 && (
@@ -44,7 +44,7 @@ export function PlayerPage({ ign }: { ign: string }) {
           <h2 class="rp__h2">Best on each map</h2>
           <table class="lb lb--plain"><thead><tr><th>Parse</th><th>Map</th><th class="n">Best 10 min</th><th class="n hide">Level</th><th class="n hide">Date</th></tr></thead>
             <tbody>{[...best.values()].sort((a, b) => (b.parse ?? -1) - (a.parse ?? -1)).map((x) => (
-              <tr key={x.id} onClick={() => go(`/s/${x.id}`)}><td>{x.parse !== null ? <ParseNum p={x.parse} /> : <span class="muted">–</span>}</td><td><a href={`/m/${x.map}`} onClick={(e) => e.stopPropagation()}>{x.name}</a></td><td class="n">{fmtExp(x.best!)}</td><td class="n hide">{x.lv}</td><td class="n hide">{new Date(x.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</td></tr>
+              <tr key={x.id} onClick={() => go(`/s/${x.id}`)}><td>{x.parse !== null ? <ParseNum p={x.parse} /> : <span class="muted">–</span>}</td><td><a href={`/m/${x.map}`} onClick={(e) => e.stopPropagation()}>{x.name}</a></td><td class="n">{fmtFull(x.best!)}</td><td class="n hide">{x.lv}</td><td class="n hide">{new Date(x.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</td></tr>
             ))}</tbody>
           </table>
         </div>
@@ -57,8 +57,8 @@ export function PlayerPage({ ign }: { ign: string }) {
               <td>{x.parse !== null ? <ParseNum p={x.parse} /> : <span class="muted">–</span>}</td>
               <td><a href={`/s/${x.id}`} onClick={(e) => e.stopPropagation()}>{new Date(x.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</a></td>
               <td>{x.maps?.length ? x.maps.map((m, i) => <span key={m.map}>{i ? ', ' : ''}{m.name}{x.maps!.length > 1 && m.parse !== null && <> <ParseNum p={m.parse} /></>}</span>) : x.mapName ?? (x.place || 'On your own')}{x.parse === null && x.why && <span class="pl__why">{` · no parse: ${NO_PARSE_WHY[x.why]}`}</span>}</td>
-              <td class="n">{x.avg ? fmtExp(x.avg) : '—'}</td>
-              <td class="n hide">{`+${fmtExp(x.g)}`}</td>
+              <td class="n">{x.avg ? fmtFull(x.avg) : '—'}</td>
+              <td class="n hide">{`+${fmtFull(x.g)}`}</td>
               <td class="n hide">{fmtMin(Math.max(1, Math.round(x.act / 60_000)))}</td>
               <td class="n hide">{x.fromLv === x.toLv ? x.toLv : `${x.fromLv}→${x.toLv}`}</td>
             </tr>

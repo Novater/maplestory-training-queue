@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { api } from '../lib/api';
 import { toast } from '../lib/store';
 import { copyText, reportLink } from '../lib/copy';
-import { fmtExp } from '../ui/exp';
+import { fmtFull as fmtExp } from '../ui/exp';
 import { MapSelect, NO_PARSE_WHY } from '../ui/maps';
 
 interface RunParse { p: number | null; n: number; lvP: number | null; lvN: number; lv: number }

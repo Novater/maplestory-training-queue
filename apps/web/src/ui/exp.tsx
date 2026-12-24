@@ -19,6 +19,9 @@ import { copyText, playerLink, reportLink } from '../lib/copy';
 export const myPage = () => playerLink(me.value?.profile?.ign ?? '');
 const plusExp = (x: number) => `+${fmtExp(x)} EXP`;
 
+/** A whole number with thousands separators (270,412): for reports and rankings, where exact matters. */
+export const fmtFull = (n: number) => Math.round(n).toLocaleString('en-US');
+
 export function fmtExp(n: number): string {
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
   if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}M`;
