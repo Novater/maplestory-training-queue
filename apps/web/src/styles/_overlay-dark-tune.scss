@@ -62,10 +62,7 @@ html[data-theme="dark"] {
   .upd__go.b--mini { background: #14181f; color: $gold; }
 }
 html[data-theme="dark"] .xm__nrow b { color: $gold; }
-html[data-theme="dark"] .lr--me {
-  background: linear-gradient($cell, $cell) padding-box,
-    conic-gradient(from var(--ang), #ff6b6b, #ffd43b, #69db7c, #4dabf7, #b197fc, #ff6b6b) border-box;
-}
+html[data-theme="dark"] .lr--me { background: $cell; border: 1px solid rgba(255, 212, 0, 0.45); }
 html[data-theme="dark"] .ov__bar .ib.ib--bar, html[data-theme="dark"] .ov__bar .ib.ib--bar:first-of-type { background: $sub; border-color: $line; color: $txt; }
 html[data-theme="dark"] .ov__bar .ib.ib--bar:hover, html[data-theme="dark"] .ov__bar .ib.ib--bar:focus-visible { background: #2a313b; border-color: $gold; color: $gold; }
 html[data-theme="dark"] .xm__athint { color: $gold; }
@@ -73,3 +70,6 @@ html[data-theme="dark"] .xm__live { color: #7ee06a; }
 html[data-theme="dark"] .xm__repbox { border-color: $line; background: $sub; }
 html[data-theme="dark"] .xm__repnote { background: $bg; border-color: $line; color: $txt; }
 html[data-theme="dark"] .xm__party { background: rgba(255, 212, 0, 0.08); border-left-color: $gold; color: $txt; }
+html[data-theme="dark"] .mt-map { color: $txt; border-bottom-color: $line; }
+html[data-theme="dark"] .mt-map__n, html[data-theme="dark"] .mt-map--soft { color: $mut; }
+html[data-theme="dark"] .ov__site { color: $gold; border-color: rgba(255, 212, 0, 0.55); }

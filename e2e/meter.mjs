@@ -127,7 +127,7 @@ await H.waitForTimeout(9000);
 check((await ar.locator('.lvbar__pct').innerText()) !== p0, 'rows update by themselves', `${p0} → ${await ar.locator('.lvbar__pct').innerText()}`);
 // Optional sort: Joined puts you first, then who joined first.
 await H.locator('.mt-mode').selectOption('joined');
-check(/Mayahost \(you\)/.test(await rows.nth(0).innerText()) && /Alicat/.test(await rows.nth(1).innerText()) && /Bobcat/.test(await rows.nth(2).innerText()), 'Sort: Joined puts you first, then who joined first', await txt());
+check(/Alicat/.test(await rows.nth(0).innerText()) && /Bobcat/.test(await rows.nth(1).innerText()) && /Mayahost \(you\)/.test(await rows.nth(2).innerText()) && /Not sharing EXP/.test(await H.locator('.mt').innerText()), 'Sort: Joined goes by who joined first within each map; you (not sharing) under “Not sharing EXP”', await txt());
 // Copy for chat: one click copies
 await H.evaluate(() => navigator.clipboard.writeText(''));
 await H.getByRole('button', { name: '⧉ Copy top 3' }).click();

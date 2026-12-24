@@ -11,16 +11,16 @@ import { QueuePage } from './Queue';
 import { go, onLink, path } from './router';
 import { MushroomHouse, Wordmark } from '../ui/brand';
 import { updateReady } from '../lib/version';
-import { isPhone, setFullSite, wantsFullSite } from '../lib/platform';
+import { isPhone, setFullSite } from '../lib/platform';
 import { ReportPage } from './Report';
 import { PartyPage } from './Party';
 import { MapPage, MapsIndex } from './Maps';
 import { PlayerPage } from './Player';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 
-// On a phone, the lobby and home open the overlay's view (it's made for a small screen),
-// unless the player picked the full website.
-if (isPhone() && !wantsFullSite() && (location.pathname === '/' || location.pathname === '/queues') && !location.search.includes('open=overlay')) location.replace('/overlay');
+// Phones open what they ask for: party.quest is the website, /overlay the overlay view (the two link
+// to each other). The old "full website" choice isn't needed any more.
+try { localStorage.removeItem('tq.fullSite'); } catch { /* private mode */ }
 
 export function App() {
   useEffect(() => {

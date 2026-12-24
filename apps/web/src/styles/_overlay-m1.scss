@@ -782,17 +782,9 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .xm__t { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 3px 7px; border-radius: 3px; background: #fff; border: 1px solid #c9d2de; }
 .xm__t b { font: 500 16px/1.2 Inter, sans-serif; color: $ink; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-// ---------- your row: a slow rainbow border, and a quick shimmer on a level-up or new peak ----------
-@property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.lr--me {
-  border: 2px solid transparent; box-shadow: none;
-  background: linear-gradient($cell, $cell) padding-box,
-    conic-gradient(from var(--ang), #ff6b6b, #ffd43b, #69db7c, #4dabf7, #b197fc, #ff6b6b) border-box;
-  animation: youSpin 8s linear infinite;
-}
-.lr--me.lr--cheer { animation-duration: 1.2s; box-shadow: 0 0 10px rgba(255, 212, 59, 0.5); }
-@keyframes youSpin { to { --ang: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .lr--me, .lr--me.lr--cheer { animation: none; } }
+// ---------- your row: a quiet gold outline, and a short glow on a level-up or new peak ----------
+.lr--me { border: 1px solid #c9a600; box-shadow: none; transition: box-shadow 0.4s ease; }
+.lr--me.lr--cheer { box-shadow: 0 0 0 1px #ffd43b, 0 0 12px rgba(255, 212, 59, 0.45); }
 
 // ---------- Share / Track my EXP: a map and one big button ----------
 .xp-ask2 { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 6px; }
@@ -804,3 +796,12 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .ov__bar .ib.ib--bar, .ov__bar .ib.ib--bar:first-of-type { background: linear-gradient(#fff, #e4e9ef); border: 1px solid #8a9ab0; color: #2b3a52; box-shadow: none; }
 .ov__bar .ib.ib--bar:hover, .ov__bar .ib.ib--bar:focus-visible { background: #fff; border-color: #2b3a52; filter: none; }
 .ov__bar .ib.ib--bar .icon { width: 12px; height: 12px; stroke-width: 2.4; }
+
+// ---------- room: people under a heading per map ----------
+.mt-map { display: flex; align-items: baseline; gap: 8px; margin: 8px 2px 3px; padding-bottom: 3px; border-bottom: 1px solid #c9d2de; font: 600 12px Inter, sans-serif; color: $ink; }
+.mt-map__nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-map__n { margin-left: auto; flex: none; font-weight: 400; color: $ink2; }
+.mt-map--soft { color: $ink2; }
+
+// The overlay view on a phone: a way to the website, always in the top bar.
+.ov__site { flex: none; margin-right: 4px; padding: 2px 8px; border: 1px solid #c9a600; border-radius: 2px; font: 600 11px/1.4 Inter, sans-serif; color: #8a6d00; text-decoration: none; white-space: nowrap; }

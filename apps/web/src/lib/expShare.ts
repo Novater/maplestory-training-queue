@@ -7,6 +7,7 @@ import { entryOfUser, type RawRead } from '@tq/protocol';
 import type { BarSpot } from './expRead';
 import { addSharedGlyphs, lastInfo, lastStrip, onThread, readFrame, readerWhy, takeGlyphsToShare, takeWrongToReport } from './expReader';
 import { api } from './api';
+import { isPhone } from './platform';
 import { detectedMap, mapDebug, mapManual, mapSeen, pickedByHand, startMapWatch, stopMapWatch } from './mapDetect';
 import { findMinimapDebug } from './mapFind';
 import { partyRoster, startPartyWatch, stopPartyWatch } from './partyDetect';
@@ -100,7 +101,8 @@ function recentSession() {
   return !!r.awayAt && serverNow() - r.awayAt < 30 * 60_000;
 }
 
-export const canShareScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
+/** Can this browser read the game window? Never on a phone, which can't show the game anyway. */
+export const canShareScreen = () => !isPhone() && !!navigator.mediaDevices?.getDisplayMedia;
 
 /** Ask the browser to share the game window, then start reading. Call from a click. */
 /** Start sharing. `fresh`: a new session (nothing carries over); Share again keeps the session. */

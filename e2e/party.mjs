@@ -155,6 +155,8 @@ for (const P of [B, C]) {
 }
 const t0 = Date.now();
 check(await until(async () => (await A.locator('.lr').count()) >= 3 || /Alicat/.test(await A.locator('.ov').innerText()), 15000), 'all three are in the room', await A.locator('.ov').innerText().catch(() => ''));
+check(await until(async () => /Perilous Descent III\s*3 here/.test(await A.locator('.mt-map').first().innerText()), 15000), 'the room groups people under the map they’re on', await A.locator('.mt').innerText().catch(() => ''));
+check(!(await A.getByText('YOU’RE HERE').count()), 'with no “you’re here” tag');
 
 // No party bars for Alicat: after a little while, the overlay asks to turn on Display HP. Not for the others.
 const hint = (P) => P.locator('.xm__party');

@@ -16,7 +16,8 @@ export function onLink(e: MouseEvent) {
   const a = (e.target as HTMLElement).closest('a');
   if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey) return;
   const href = a.getAttribute('href');
-  if (!href || !href.startsWith('/') || href.startsWith('/auth/')) return;
+  // /auth and the overlay view are their own pages, not this app's.
+  if (!href || !href.startsWith('/') || href.startsWith('/auth/') || /^\/overlay(\?|$)/.test(href)) return;
   e.preventDefault();
   go(href);
 }

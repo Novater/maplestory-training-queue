@@ -1,4 +1,5 @@
-// On a phone: the site opens the overlay's view full-screen, with Full website / Overlay view to switch.
+// On a phone: party.quest is the website (no redirect), with an Overlay view card; the overlay view
+// fills the screen, has a Website button in its top bar, and doesn't offer to track EXP (no game here).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('/opt/npm-tools/node_modules/playwright');
@@ -27,13 +28,22 @@ await d.locator('.dlg__actions button').last().click();
 await d.getByText('Waiting line', { exact: true }).first().waitFor();
 
 await P.goto(BASE + '/');
-await P.waitForURL(/\/overlay/, { timeout: 8000 }).catch(() => {});
-check(/\/overlay/.test(P.url()), 'on a phone, the site opens the overlay’s view', P.url());
-await P.getByLabel('IGN', { exact: true }).fill('Phoney');
+await P.waitForTimeout(2000);
+check(!/\/overlay/.test(P.url()), 'on a phone, party.quest opens the website (no redirect to the overlay)', P.url());
+await P.getByRole('textbox').first().fill('Phoney');
 await P.getByRole('button', { name: 'Start', exact: true }).click();
+const card = P.locator('.home__ovcard');
+check(await card.waitFor({ timeout: 8000 }).then(() => true, () => false), 'the phone home leads with an Overlay view card', await P.locator('main').innerText().catch(() => ''));
+check(!(await P.getByText('put it over the game').count()) && !(await P.locator('.hero__art').count()), 'and no “put it over the game” pitch or desktop overlay picture');
+check(await P.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'it fits the phone (no sideways scroll)', String(await P.evaluate(() => document.documentElement.scrollWidth)));
+await P.screenshot({ path: '/tmp/shots/p0-phone-home.png' });
+await card.click();
+await P.waitForURL(/\/overlay/, { timeout: 8000 }).catch(() => {});
+check(/\/overlay/.test(P.url()) && await P.locator('.ov').waitFor({ timeout: 8000 }).then(() => true, () => false), 'the card opens the overlay view', P.url());
 await P.getByText(/Find a party/).waitFor({ timeout: 8000 }).catch(() => {});
+check(!(await P.getByRole('button', { name: /Track my EXP/ }).count()) && !(await P.getByText('Your EXP', { exact: true }).count()), 'the overlay view on a phone doesn’t offer to track EXP');
 await P.getByRole('button', { name: 'Search', exact: true }).click();
-  await P.getByLabel('Search map, channel, room or leader').fill('7');
+await P.getByLabel('Search map, channel, room or leader').fill('7');
 await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
 const any = P.getByRole('button', { name: 'Any spot', exact: true });
 if (await any.isVisible({ timeout: 1500 }).catch(() => false)) await any.click();
@@ -41,11 +51,10 @@ await P.waitForTimeout(1500);
 const ov = await P.evaluate(() => [Math.round(document.querySelector('.ov').getBoundingClientRect().width), window.innerWidth, Math.round(document.querySelector('.ov').getBoundingClientRect().height) >= window.innerHeight - 2, !!document.querySelector('.ov__browserbar')]);
 check(Math.abs(ov[0] - ov[1]) <= 2 && ov[2] && !ov[3], 'it fills the phone screen, without the “keep on top of the game” tip', JSON.stringify(ov));
 await P.screenshot({ path: '/tmp/shots/p1-phone.png' });
-await P.getByRole('button', { name: 'Full website' }).click();
+const site = P.getByRole('link', { name: 'Website' });
+check(await site.isVisible(), 'a Website button in the overlay view’s top bar');
+await site.click();
 await P.waitForTimeout(1500);
-check(!/\/overlay/.test(P.url()) && await P.getByRole('button', { name: 'Overlay view' }).isVisible(), 'Full website shows the website (and stays there), with Overlay view to switch back', P.url());
-await P.getByRole('button', { name: 'Overlay view' }).click();
-await P.waitForURL(/\/overlay/, { timeout: 8000 }).catch(() => {});
-check(/\/overlay/.test(P.url()), 'Overlay view goes back to it');
+check(!/\/overlay/.test(P.url()) && await P.locator('.home__ovcard').isVisible(), 'Website goes to the website, with the Overlay view card to go back', P.url());
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

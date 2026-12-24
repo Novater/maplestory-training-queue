@@ -5,6 +5,7 @@ import type { ExpView } from '@tq/protocol';
 import { expRows, toast } from '../lib/store';
 import { BarGraph, expStatus, fmtExp, fmtMin, fmtRate, pctText } from '../ui/exp';
 import { Roll, useSlide } from '../ui/live';
+import { mapName } from '../ui/maps';
 
 // A room's people, each with their own EXP bar: how far into the level they are, with what
 // they gained this session shown brighter from a tick where they started. Sorting is optional.
@@ -50,6 +51,23 @@ export function roomRows(people: RoomPerson[], sort = roomSort.value): RoomRow[]
   if (sort === 'joined') return out.sort(youFirst);
   const key = (x: RoomRow) => !x.r ? -Infinity : sort === 'rate' ? x.r.now ?? 0 : sort === 'avg' ? x.r.ses?.avg ?? 0 : sort === 'gain' ? x.r.ses?.g ?? 0 : x.r.eta === null ? -Infinity : -x.r.eta;
   return out.sort((a, b) => key(b) - key(a));
+}
+
+/**
+ * The rows under a heading per map: yours first, then the busiest; town (or no map) and people not
+ * sharing last. Each map keeps the chosen sort inside it.
+ */
+export function byMap(rows: RoomRow[]): Array<{ key: string; name: string; rows: RoomRow[] }> {
+  const groups = new Map<string, RoomRow[]>();
+  for (const x of rows) {
+    const k = !x.r ? '~off' : x.r.map ?? '';
+    groups.set(k, [...(groups.get(k) ?? []), x]);
+  }
+  const mine = rows.find((x) => x.you)?.r?.map ?? null;
+  const rank = (k: string) => (k === '~off' ? 3 : k === '' ? 2 : k === mine ? 0 : 1);
+  return [...groups.entries()]
+    .sort(([a, ra], [b, rb]) => rank(a) - rank(b) || rb.length - ra.length)
+    .map(([k, rs]) => ({ key: k, name: k === '~off' ? 'Not sharing EXP' : k === '' ? 'Town or no map' : mapName(k) || k, rows: rs }));
 }
 
 /** A level's EXP bar: dull gold up to where the session started, bright gold for what's been earned since. */
@@ -210,13 +228,16 @@ export function RoomPeople({ place, size, people, folded, onFold, chips, menu, u
         </select>
         <CopyForChat rows={rows} place={place} />
       </div>
-      {folded ? chips : rows.map((x) => (
-        <div key={x.eid} data-k={x.eid}>
-          <Row x={x} open={open === x.eid} onOpen={() => setOpen(open === x.eid ? null : x.eid)} menu={menu?.(x.eid)} passed={(fx.current[x.eid]?.pass ?? 0) > t} burst={(fx.current[x.eid]?.burst ?? 0) > t} />
-          {under?.(x.eid)}
-          {open === x.eid && <PlayerCard row={x} />}
-        </div>
-      ))}
+      {folded ? chips : byMap(rows).flatMap((g) => [
+        <div key={`map:${g.key}`} data-k={`map:${g.key}`} class={`mt-map${g.key === '' || g.key === '~off' ? ' mt-map--soft' : ''}`}><span class="mt-map__nm">{g.name}</span><span class="mt-map__n">{`${g.rows.length} here`}</span></div>,
+        ...g.rows.map((x) => (
+          <div key={x.eid} data-k={x.eid}>
+            <Row x={x} open={open === x.eid} onOpen={() => setOpen(open === x.eid ? null : x.eid)} menu={menu?.(x.eid)} passed={(fx.current[x.eid]?.pass ?? 0) > t} burst={(fx.current[x.eid]?.burst ?? 0) > t} />
+            {under?.(x.eid)}
+            {open === x.eid && <PlayerCard row={x} />}
+          </div>
+        )),
+      ])}
     </div>
   );
 }

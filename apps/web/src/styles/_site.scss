@@ -520,3 +520,15 @@ textarea, input[type='checkbox'] { accent-color: $gold; }
 }
 .rq__acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .rq__btn--ghost { background: transparent; color: $gold; text-decoration: none; display: inline-flex; align-items: center; }
+
+// ---------- home on a phone: the overlay view one tap away ----------
+.hero--phone .hero__text { max-width: none; }
+.hero--phone .hero__text > * { min-width: 0; }
+.home__ovcard .grow { min-width: 0; }
+@media (max-width: 520px) { .hero--phone .prow__host { display: none; } }
+.home__ovcard { display: flex; align-items: center; gap: 12px; margin: 18px 0; padding: 14px; background: $surf; border: 1px solid $gold; border-radius: 2px; color: $txt; text-decoration: none; }
+.home__ovcard b { display: block; font: 700 16px $head; }
+.home__ovcard span span { color: $mut; font-size: 13px; }
+.home__ovgo { flex: none; color: $gold; font-weight: 700; }
+.home__links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.home__links a { padding: 14px; background: $surf; border: 1px solid $line; border-radius: 2px; color: $txt; font-weight: 600; text-decoration: none; }

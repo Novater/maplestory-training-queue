@@ -577,6 +577,8 @@ export interface ExpView {
   /** Paused by the player since then (server time): "Paused 4m". */
   held?: number;
   st: 'live' | 'paused' | 'lost';
+  /** The map they're on now (a map id; missing: town or not known), for grouping the room. */
+  map?: string;
   up?: number;
   died?: { at: number; lostPct: number };
   /** This session, for the party meter (everyone sees it). */
@@ -615,6 +617,8 @@ export function expView(t: ExpTrack, now: number, owner: boolean, room = false):
   }
   if (v.st !== 'live' && !t.held) v.awayAt = v.st === 'paused' ? t.lastMsg : lastGainAt(t);
   if (t.levelUpAt && now - t.levelUpAt < 10 * MIN_MS) v.up = t.levelUpAt;
+  const map = expMapNow(t);
+  if (map) v.map = map;
   const ses = sessionStats(t, now);
   if (ses) v.ses = ses;
   if (room && !owner) v.graph = barsView(t, now);

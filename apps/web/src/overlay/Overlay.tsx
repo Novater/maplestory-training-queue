@@ -8,7 +8,7 @@ import { signal } from '@preact/signals';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { callAlarm, chime, grabFocus, hideOverlay, isPhone, isTauri, setFullSite, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setOnTop, setToken, tauri, applyTheme } from '../lib/platform';
+import { callAlarm, chime, grabFocus, hideOverlay, isPhone, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setOnTop, setToken, tauri, applyTheme } from '../lib/platform';
 import { openOverlayWindow, openPlainWindow } from '../lib/overlayWindow';
 import {
   type Alert, expRows, acceptFill, act, actUndoable, callNextAndCopy, copyMode, copyName, setCopyMode, alerts, closeQueue, dismissAlert, errText, loadMe, lobby, me, openQueue, queueConn, queueId,
@@ -194,6 +194,7 @@ export function Overlay() {
         {(!tv || tv.state.settings.room) && <MushroomHouse size={14} />}
         <span class="ov__title" data-tauri-drag-region>{tv ? title : m !== null ? <Wordmark /> : <><Wordmark />{' · sign in'}</>}</span>
         {leader && leader.state.leaderId === m?.userId && leader.state.status !== 'closed' && m?.currentQueueId && <CloseBtn room={!!leader.state.settings.room} />}
+        {phone && <a class="ov__site" href="/" title="The party.quest website: maps, sessions, rankings">Website</a>}
         <button class="ib ib--bar" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
         {m && <button class="ib ib--bar" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand: show the whole overlay' : 'Collapse to a small bar (just your EXP/hr)'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'expand' : 'collapse'} small /></button>}
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
@@ -207,7 +208,7 @@ export function Overlay() {
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
       </div>
       {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
-        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span>{phone ? <button class="linkish ov__foot-link" type="button" onClick={() => setFullSite(true)}>Full website</button> : <span class="ov__foot-tag"><Wordmark /></span>}</div>
+        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span><span class="ov__foot-tag"><Wordmark /></span></div>
         : null}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}

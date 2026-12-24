@@ -1560,6 +1560,11 @@ html[data-theme="dark"] .lr {
   background: #171c23;
   border: 1px solid #2a313b;
 }
+html[data-theme="dark"] .lr--me {
+  border-color: #d2508c;
+  border: 1px solid #ffd300;
+  box-shadow: none;
+}
 html[data-theme="dark"] .lr__nm {
   border: 0;
   background: none;
@@ -1885,13 +1890,8 @@ html[data-theme="dark"] .xm__t {
 html[data-theme="dark"] .xm__t b {
   color: #f4efe6;
 }
-html[data-theme="dark"] .lr--me {
-  border: 2px solid transparent;
-  box-shadow: none;
-  background: linear-gradient(#ebe7df, #ebe7df) padding-box, conic-gradient(from var(--ang), #ff6b6b, #ffd43b, #69db7c, #4dabf7, #b197fc, #ff6b6b) border-box;
-}
 html[data-theme="dark"] .lr--me.lr--cheer {
-  box-shadow: 0 0 10px rgba(255, 212, 59, 0.5);
+  box-shadow: 0 0 0 1px #ffd43b, 0 0 12px rgba(255, 212, 59, 0.45);
 }
 html[data-theme="dark"] .ov__bar .ib.ib--bar {
   background: linear-gradient(#171c23, #171c23);
@@ -1912,6 +1912,20 @@ html[data-theme="dark"] .ov__bar .ib.ib--bar:hover {
 html[data-theme="dark"] .ov__bar .ib.ib--bar:focus-visible {
   background: #171c23;
   border-color: #3a4250;
+}
+html[data-theme="dark"] .mt-map {
+  border-bottom: 1px solid #2a313b;
+  color: #f4efe6;
+}
+html[data-theme="dark"] .mt-map__n {
+  color: #c9ced5;
+}
+html[data-theme="dark"] .mt-map--soft {
+  color: #c9ced5;
+}
+html[data-theme="dark"] .ov__site {
+  border: 1px solid #ffd300;
+  color: #ffdd5c;
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="dark"] .r--due {
