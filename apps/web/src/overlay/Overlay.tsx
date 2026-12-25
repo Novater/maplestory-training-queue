@@ -19,7 +19,7 @@ import { AccountPicker, ClaimIgn, CopyName, StatusDot, WhisperInvite, Icon, Over
 import { canShareScreen, expShare, myExpRowId } from '../lib/expShare';
 import { fitHeight } from '../lib/fit';
 import { earningExp, ExpChips, expStatus, ttlText, fmtExp, fmtMin, fmtRate, MiniExpLine, LevelUpBanners, ExpGauge, LastSessionCard, LvBadge, MyExp, ExpMirror, PartyRate, PhoneCodeLazy, useLevelUps } from '../ui/exp';
-import { RoomHost, RoomMember, broughtNote } from './Room';
+import { RoomHost, RoomMember, RoomMenu, broughtNote } from './Room';
 import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
 import { playerLink } from '../lib/copy';
 import { updateReady } from '../lib/version';
@@ -31,6 +31,13 @@ const hostWin = signal<Window>(window);
 let lastFit = 0;
 let fitTimer = 0;
 let setW = 0; // the width we last set (so our own resizes aren't taken as the player's)
+let setH = 0; // and the height
+/**
+ * "Keep my size": once the player drags the window's height, the window stays as they left it and
+ * the overlay scrolls inside it (your card stays put). "Fit to content" goes back to auto size.
+ */
+const keepSize = signal((() => { try { return localStorage.getItem('tq.ovKeep') === '1'; } catch { return false; } })());
+function setKeep(on: boolean) { keepSize.value = on; try { localStorage.setItem('tq.ovKeep', on ? '1' : '0'); } catch { /* private mode */ } }
 const MIN_W = 300, MAX_W = 560, MINI_W = 250;
 /** The overlay's width: what the player chose (or 380), or the small bar's. */
 function wantWidth(): number {
@@ -46,9 +53,16 @@ const TRANSIENT = '.xp-found, .xp-peek, .xp-card:not(.xp-ask), .xp-warn-row, .sn
  * The size for the next window: the overlay as it is now minus the temporary parts. Saved when
  * the window closes, so a window that grew while sharing EXP doesn't reopen too tall.
  */
-function saveRestingSize(el: HTMLElement | null) {
+function saveRestingSize(el: HTMLElement | null, host: Window = window) {
   if (!el) return;
   try {
+    if (keepSize.value) {
+      // Your size: open at it again.
+      const size = JSON.stringify({ w: host.innerWidth, h: host.innerHeight });
+      localStorage.setItem('tq.ovSize', size);
+      localStorage.setItem(me.value?.currentQueueId ? 'tq.ovSize.room' : 'tq.ovSize.solo', size);
+      return;
+    }
     const w = wantWidth();
     const mh = el.style.minHeight, ow = el.style.width;
     el.style.minHeight = '0px'; el.style.width = `${w}px`;
@@ -66,7 +80,7 @@ function saveRestingSize(el: HTMLElement | null) {
 }
 /** Resize the window to the overlay: width and height together, in one call. */
 function fitWindow(el: HTMLElement | null, host: Window) {
-  if (!el) return;
+  if (!el || keepSize.value) return;
   try {
     const w = wantWidth();
     const mh = el.style.minHeight, ow = el.style.width;
@@ -76,7 +90,7 @@ function fitWindow(el: HTMLElement | null, host: Window) {
     const wantH = fitHeight({ content: h, now: host.innerHeight, nowW: host.innerWidth, w, avail: host.screen.availHeight, mini: el.classList.contains('ov--mini') });
     if (wantH === null) return;
     lastFit = Date.now();
-    setW = w;
+    setW = w; setH = wantH;
     host.resizeTo(w + (host.outerWidth - host.innerWidth), wantH + (host.outerHeight - host.innerHeight));
   } catch { /* a normal tab can't be resized */ }
 }
@@ -126,8 +140,15 @@ export function Overlay() {
     const host = inPip ? window.parent : window;
     const fit = () => { if (fitTimer) clearTimeout(fitTimer); fitTimer = window.setTimeout(() => fitWindow(panel.current, host), 60); };
     // A width the player drags to (not one we set) becomes their width.
+    const opened = Date.now();
     const onResize = () => {
       const w = host.innerWidth;
+      // A height the player drags to: keep it (once the window has opened, and not one of ours).
+      const t = Date.now();
+      if (!keepSize.value && t - opened > 2500 && t - lastFit > 1000 && Math.abs(host.innerHeight - setH) > 12 && !loadSettings().collapsed && expShare.value !== 'picking') {
+        setKeep(true);
+        toast('Keeping this size', { label: 'Fit to content', run: () => { setKeep(false); fitWindow(panel.current, host); } }, 6000);
+      }
       if (Math.abs(w - setW) <= 4 || loadSettings().collapsed || expShare.value === 'picking') return; // ours, or the browser's share box
       if (w >= MIN_W && w <= MAX_W) try { localStorage.setItem('tq.ovWidth', String(w)); } catch { /* private mode */ }
     };
@@ -136,7 +157,7 @@ export function Overlay() {
     for (const e of EV) document.addEventListener(e, fit, true);
     host.addEventListener('resize', onResize);
     // Closing the window: remember the size to open at next time.
-    const onHide = () => saveRestingSize(panel.current);
+    const onHide = () => saveRestingSize(panel.current, host);
     window.addEventListener('pagehide', onHide);
     host.addEventListener('pagehide', onHide);
     // Also now and then while open, in case the close isn't seen.
@@ -170,12 +191,23 @@ export function Overlay() {
   // Fit the native window to the panel.
   useEffect(() => {
     if (!isTauri || !panel.current) return;
+    let ours = 0, wantT = 0;
+    const opened = Date.now();
     const ro = new ResizeObserver(() => {
+      if (keepSize.value) return;
       const r = panel.current!.getBoundingClientRect();
-      void tauri!.core.invoke('fit_height', { height: Math.ceil(r.height) + 2 }).catch(() => undefined);
+      ours = Date.now(); wantT = Math.ceil(r.height) + 2;
+      void tauri!.core.invoke('fit_height', { height: wantT }).catch(() => undefined);
     });
     ro.observe(panel.current);
-    return () => ro.disconnect();
+    const onResize = () => {
+      const t = Date.now();
+      if (keepSize.value || t - opened < 2500 || t - ours < 1000 || Math.abs(window.innerHeight - wantT) <= 12 || loadSettings().collapsed) return;
+      setKeep(true);
+      toast('Keeping this size', { label: 'Fit to content', run: () => { setKeep(false); if (panel.current) void tauri!.core.invoke('fit_height', { height: Math.ceil(panel.current.scrollHeight) + 2 }).catch(() => undefined); } }, 6000);
+    };
+    window.addEventListener('resize', onResize);
+    return () => { ro.disconnect(); window.removeEventListener('resize', onResize); };
   }, []);
 
   // Stop rendering work while hidden; reconnect quickly when shown.
@@ -195,12 +227,13 @@ export function Overlay() {
   const tv = m?.currentQueueId ? v : null; // not a queue we've left
   const title = tv?.state.settings.room ? tv.state.settings.room.name : tv ? `${tv.state.settings.mapName} · Ch ${tv.state.settings.channel}${leader ? (leader.state.leaderId === m?.userId ? ' · leader' : ' · co-leader') : ''}` : m !== null ? 'party.quest' : 'party.quest · sign in';
   return (
-    <div ref={panel} class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}`} style={{ '--alpha': String(settings.opacity) }}>
+    <div ref={panel} class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}${keepSize.value && !mini && (isTauri || inPip || inPlainWin) ? ' ov--fill' : ''}`} style={{ '--alpha': String(settings.opacity) }}>
       <div class="ov__bar" data-tauri-drag-region>
         <Icon name="grip" small />
         {(!tv || tv.state.settings.room) && <MushroomHouse size={14} />}
         <span class="ov__title" data-tauri-drag-region>{tv ? title : m !== null ? <Wordmark /> : <><Wordmark />{' · sign in'}</>}</span>
-        {leader && leader.state.leaderId === m?.userId && leader.state.status !== 'closed' && m?.currentQueueId && <CloseBtn room={!!leader.state.settings.room} />}
+        {leader && leader.state.leaderId === m?.userId && leader.state.status !== 'closed' && m?.currentQueueId && !leader.state.settings.room && <CloseBtn room={false} />}
+        {tv?.state.settings.room && <RoomMenu />}
         {phone && <a class="ov__site" href="/" title="The party.quest website: maps, sessions, rankings">Website</a>}
         <button class="ib ib--bar" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
         {m && <button class="ib ib--bar" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand: show the whole overlay' : 'Collapse to a small bar (just your EXP/hr)'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'expand' : 'collapse'} small /></button>}
@@ -209,14 +242,13 @@ export function Overlay() {
       <Stale />
       {!mini && !isTauri && !inPip && !inPlainWin && !phone && m && hostWin.value === window && settings.onTop !== false && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
-      <div class="ov__body">
+      <div class="ov__body" onScroll={keepSize.value ? moreBelow : undefined}>
         {updateReady.value && <UpdateBar />}
         {m && m.profile && <ExpToasts mini={mini} />}
         {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} expanded setDlg={setDlg} quiet={!!settings.leadQuiet} setQuiet={(q) => update({ leadQuiet: q })} />}
       </div>
-      {mini ? null : isTauri ? <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>
-        : m?.profile ? <div class="ov__foot"><span class="ov__coin" aria-hidden="true" /><span class="ov__me">{m.profile.ign}{m.profile.guild ? ` · ${m.profile.guild}` : ''}</span><span class="ov__foot-tag"><Wordmark /></span></div>
-        : null}
+      {keepSize.value && !mini && <MoreBelow />}
+      {!mini && isTauri && <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>}
       {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
       {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}
     </div>
@@ -391,6 +423,20 @@ function Body({ m, expanded, setDlg, quiet, setQuiet }: { m: MeInfo | null | und
       )}
     </>
   );
+}
+
+/** When the window is kept small: how many people are below, with a fade (tap to scroll down). */
+const below = signal(0);
+function moreBelow(e?: Event) {
+  const b = (e?.currentTarget as HTMLElement | undefined) ?? document.querySelector<HTMLElement>('.ov--fill .ov__body');
+  if (!b) { below.value = 0; return; }
+  const bottom = b.getBoundingClientRect().bottom;
+  below.value = Array.from(b.querySelectorAll('.lr, .r')).filter((x) => x.getBoundingClientRect().top > bottom - 8).length;
+}
+function MoreBelow() {
+  useEffect(() => { const t = window.setInterval(() => moreBelow(), 1000); moreBelow(); return () => clearInterval(t); }, []);
+  if (!below.value) return null;
+  return <button class="ov__more" type="button" onClick={() => { const b = document.querySelector<HTMLElement>('.ov--fill .ov__body'); b?.scrollBy({ top: b.clientHeight * 0.8, behavior: 'smooth' }); }}>{`${below.value} more ↓`}</button>;
 }
 
 /** Close the queue or room from the title bar: one tap arms it, a second tap within 4 s closes it for everyone. */
@@ -1343,6 +1389,14 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
               <input type="checkbox" checked={settings.onTop !== false} onChange={() => switchOnTop(settings.onTop === false, update)} />
               <span><span style={{ display: 'block' }}>Keep on top of the game</span><span class="small muted">{settings.onTop === false ? 'Off: an ordinary window. Alt+Tab to it, and it goes behind the game.' : 'Turn off to make it an ordinary window you can Alt+Tab to.'}</span></span>
             </label>
+          )}
+          {(isTauri || inPip || inPlainWin) && (
+            <div class="row" style={{ gap: '8px' }}><span class="small">Window size</span>
+              <span class="seg" role="radiogroup" aria-label="Window size">
+                <button type="button" role="radio" aria-checked={!keepSize.value} class={keepSize.value ? '' : 'on'} onClick={() => setKeep(false)}>Fit to content</button>
+                <button type="button" role="radio" aria-checked={keepSize.value} class={keepSize.value ? 'on' : ''} onClick={() => setKeep(true)}>Keep my size</button>
+              </span>
+            </div>
           )}
           <div class="row set-theme" style={{ gap: '8px' }}><span class="small">Appearance</span>
             <span class="seg" role="radiogroup" aria-label="Appearance">

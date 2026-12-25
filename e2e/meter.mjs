@@ -113,39 +113,33 @@ const txt = async () => (await rows.allInnerTexts()).join(' | ');
 check((await H.locator('.mt-mode').inputValue()) === 'rate', 'sorted by EXP/hr unless you pick another sort');
 check(/Alicat/.test(await rows.nth(0).innerText()) && /Bobcat/.test(await rows.nth(1).innerText()) && /Mayahost/.test(await rows.nth(2).innerText()), 'the fastest first (you, not sharing, last)', await txt());
 const ar = rows.filter({ hasText: 'Alicat' });
-check(await ar.locator('.lvbar').count() === 1 && /0\.\d\d%/.test(await ar.locator('.lvbar__pct').innerText()), 'each row has their own EXP bar with their %', await ar.innerText());
+check(await ar.locator('.lvbar').count() === 1 && /0\.\d\d%/.test(await ar.locator('.lvbar').getAttribute('aria-label')), 'each row has their own EXP bar (their % for screen readers)', await ar.innerText());
 const neu = parseFloat(await ar.locator('.lvbar__new').evaluate((e) => e.style.width));
 check(neu > 0, 'what they gained this session is the brighter part', String(neu));
-check(/Lv 72/.test(await ar.innerText()) && /k\/hr/.test(await ar.innerText()) && /Lv 73 in/.test(await ar.innerText()), 'with level, EXP/hr and time to level', await ar.innerText());
-check(/\+[\d.]+k this session · from 0\.\d%/.test(await ar.innerText()), 'and “+N this session · from X%”', await ar.innerText());
+check(/Lv 72/.test(await ar.innerText()) && /k\/hr/.test(await ar.innerText()) && /→ 73 in \d/.test(await ar.innerText()), 'one line: level, time to the next level (→ 73 in …) and EXP/hr', await ar.innerText());
+check((await ar.boundingBox()).height < 32, 'all on one line', String((await ar.boundingBox()).height));
 check(/not sharing EXP/.test(await rows.nth(2).innerText()), 'not sharing says so', await rows.nth(2).innerText());
 check(!(await H.locator('.mt-tabs').count()) && !(await H.locator('.mt-row').count()), 'no meter modes or time ranges any more');
 await H.screenshot({ path: '/tmp/shots/m1-meter.png' });
 // It refreshes by itself: the bar keeps growing with no clicks.
-const p0 = await ar.locator('.lvbar__pct').innerText();
+const p0 = await ar.locator('.lvbar').getAttribute('aria-label');
 await H.waitForTimeout(9000);
 check((await ar.locator('.lvbar__pct').innerText()) !== p0, 'rows update by themselves', `${p0} → ${await ar.locator('.lvbar__pct').innerText()}`);
 // Optional sort: Joined puts you first, then who joined first.
 await H.locator('.mt-mode').selectOption('joined');
 check(/Alicat/.test(await rows.nth(0).innerText()) && /Bobcat/.test(await rows.nth(1).innerText()) && /Mayahost \(you\)/.test(await rows.nth(2).innerText()) && /Not sharing EXP/.test(await H.locator('.mt').innerText()), 'Sort: Joined goes by who joined first within each map; you (not sharing) under “Not sharing EXP”', await txt());
-// Copy for chat: one click copies
-await H.evaluate(() => navigator.clipboard.writeText(''));
-await H.getByRole('button', { name: '⧉ Copy top 3' }).click();
-check(await until(async () => /Copied\. In game: Enter, Ctrl\+V, Enter/.test(await H.locator('body').innerText()), 4000), 'one click copies and tells you how to paste it in game');
-const line = await H.evaluate(() => navigator.clipboard.readText());
-check(/^\[party.quest\] Bishop leech EXP\/hr: 1\. Alicat \d+k 2\. Bobcat \d+k$/.test(line), 'the line is ranked by EXP/hr, whatever the sort', line);
-check(line.length <= 100, 'short enough for one chat line', String(line.length));
-await H.getByRole('button', { name: 'Choose what to copy' }).click();
-check(!(await H.getByRole('menuitem', { name: 'Just me' }).count()), '"Just me" isn’t offered when you aren’t sharing EXP');
-await H.screenshot({ path: '/tmp/shots/m2-copy.png' });
-await H.getByRole('menuitem', { name: 'Everyone' }).click();
-check(await until(async () => (await H.getByRole('button', { name: '⧉ Copy everyone' }).count()) === 1, 3000), 'picking from ▾ copies and becomes the default');
-await H.getByRole('button', { name: '⧉ Copy everyone' }).click();
+// No Copy for chat any more; Details | Names only switches the list.
+check(!(await H.locator('.mt-copy').count()), 'no Copy top 3 button');
+await H.getByRole('radio', { name: 'Names only' }).click();
+check(await until(async () => (await H.locator('.nchips .nchip').count()) === 3 && !(await H.locator('.lr').count()), 3000), 'Names only folds the list to names');
+await H.getByRole('radio', { name: 'Details' }).click();
+check(await until(async () => (await H.locator('.lr').count()) === 3, 3000), 'Details brings the rows back');
 
 // A player's card
 await ar.locator('.lr__nm').click();
 check(await until(async () => (await H.locator('.mt-card .xgraph').count()) === 1, 6000), 'tapping a name shows their card with their per-minute graph');
 check(/this session/.test(await H.locator('.mt-card').innerText()) && /no deaths/.test(await H.locator('.mt-card').innerText()), 'and their session numbers and deaths', await H.locator('.mt-card').innerText());
+check(/Alicat’s sessions and parses/.test(await H.locator('.mt-card').innerText()), 'and a link to their page', await H.locator('.mt-card').innerText());
 await H.screenshot({ path: '/tmp/shots/m3-card.png' });
 await ar.locator('.lr__nm').click();
 
@@ -172,14 +166,10 @@ await game(A, 150);
 await A.getByRole('button', { name: /Share my EXP/ }).click();
 await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
 check(await until(async () => /\+[\d.]+k/.test(await A.locator('.xm__sess b').first().innerText()), 15000) && !/^\+0$/.test(await A.locator('.xm__sess b').first().innerText()), 'sharing again after a reload keeps the session', `${sesBefore} → ${await A.locator('.xm__sess b').first().innerText().catch(() => '')}`);
-check(!(await A.locator('.xm__t', { hasText: 'just started' }).count()), 'and its time (not "just started")', await A.locator('.xm__sess').innerText().catch(() => ''));
-await A.getByRole('button', { name: 'Choose what to copy' }).click();
-await A.getByRole('menuitem', { name: 'Just me' }).click();
-const mine = await until(async () => /^Alicat: /.test(await A.evaluate(() => navigator.clipboard.readText())), 4000) ? await A.evaluate(() => navigator.clipboard.readText()) : '';
-check(/^Alicat: \d+k\/hr · Lv 73 in .* · \+[\d.]+k this session$/.test(mine), '"Just me" is a one-line brag about you', mine);
+check(!/just started/.test(await A.locator('.xm__sess').innerText()), 'and its time (not "just started")', await A.locator('.xm__sess').innerText().catch(() => ''));
 await A.locator('.xm__ctl').getByRole('button', { name: /Reset/ }).click();
 await A.getByRole('button', { name: 'Start new' }).click();
-await A.getByRole('button', { name: /Session details/ }).click();
+await A.getByRole('button', { name: /Details ▾/ }).click();
 await A.getByRole('button', { name: 'Past sessions' }).click();
 check(await until(async () => (await A.locator('.xp-past__li').count()) === 1, 6000), 'a finished session shows in Past sessions', await A.locator('.xp-past').innerText().catch(() => ''));
 check(/Today[\s\S]*Bishop leech[\s\S]*\+[\d.]+k/.test(await A.locator('.xp-past__li').first().innerText()), 'with when, where and how much', await A.locator('.xp-past__li').first().innerText().catch(() => ''));

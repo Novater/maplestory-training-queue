@@ -844,3 +844,52 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .phc__x { margin-left: auto; }
 .phc__mut { color: #8a8f98; }
 .phc__mut b { color: $ink; }
+
+// ---------- your card, streamlined: level bar on top, EXP/hr beside time to next level ----------
+.xm__lvbar { flex: 1; min-width: 30px; height: 6px; border-radius: 3px; background: #c9d2de; position: relative; overflow: hidden; align-self: center; }
+.xm__lvbar i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 2px; background: linear-gradient(90deg, #e6a800, #ffd400); transition: width 0.6s ease; }
+.xm__pct { font: 600 11px Inter, sans-serif; color: $ink2; font-variant-numeric: tabular-nums; }
+.xh__ttl { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.xh__ttl b { font: 700 30px/1 'Space Grotesk', Inter, sans-serif; color: #9a6d00; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.xh__ttl b.xdim { color: #9aa3ae; }
+.xh__ttl span { font: 600 11px Inter, sans-serif; color: #8a6a1a; margin-top: 3px; }
+.xh__under { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; color: $ink2; white-space: nowrap; }
+.xh__under .xh__vs { margin: 0; padding: 0; text-align: left; font-size: 11.5px; line-height: inherit; }
+.xh__under .xh__vs b { display: inline; font: 700 12px Inter, sans-serif; }
+.xh__under .xm__sess { margin-left: auto; display: inline; padding: 0; background: none; border: 0; gap: 0; }
+.xh__under .xm__sess b { font: 700 12px Inter, sans-serif; color: $ink; }
+.xm__atr { margin-left: auto; flex: none; }
+.xm__atr .xm__more { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .xm__lvbar i { transition: none; } }
+
+// ---------- room rows on one line: name, level bar, level, time to next level, EXP/hr ----------
+.lr { padding: 4px 8px; }
+.lr__top { gap: 6px; }
+.lr__top .lvbar { flex: none; width: 40px; height: 8px; }
+.lr__top .lvbar__pct { display: none; }
+.lr__ttl { width: auto; min-width: 0; flex: none; text-align: right; font: 600 11px Inter, sans-serif; color: #6b4e00; }
+.lr__ttl i { font-style: normal; font-weight: 500; color: $ink2; }
+.lr__off { margin-left: auto; font-size: 10.5px; color: $ink2; }
+.mt-here { font: 700 10.5px Inter, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: $ink2; margin-right: 4px; }
+.mt-view button { padding: 2px 8px; font-size: 11px; }
+.mt-card__pg { display: block; margin: 2px 0; font-size: 10.5px; color: $link; }
+
+// ---------- the title bar's Room menu ----------
+.rmenu { position: relative; margin-left: auto; flex: none; }
+.rmenu + .ib, .rmenu ~ .ib--bar { margin-left: 0; }
+.rmenu__b { color: #6b4e00; background: transparent; }
+.rmenu__list { position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; min-width: 180px; display: flex; flex-direction: column; padding: 4px 0; background: #fff; border: 1px solid #9aa7b8; border-radius: 4px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+.rmenu__list button { display: block; padding: 6px 12px; border: 0; background: none; color: $ink; font: 500 12px Inter, sans-serif; text-align: left; cursor: pointer; white-space: nowrap; }
+.rmenu__list button:hover { background: rgba(0, 0, 0, 0.06); }
+.rmenu__list small { display: block; margin-top: 1px; font-size: 10.5px; color: $ink2; }
+.rmenu__sep { height: 1px; margin: 3px 0; background: #d6dbe3; }
+.rmenu__close { color: #a3473b !important; }
+.room-set__h { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 4px; font-size: 12px; }
+
+// ---------- "Keep my size": the overlay fills the window and scrolls; your card stays put ----------
+.ov--fill { height: 100vh; display: flex; flex-direction: column; }
+.ov--fill .ov__body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.ov--fill .xp-mine { position: sticky; top: 0; z-index: 5; }
+.ov__more { position: absolute; left: 2px; right: 2px; bottom: 2px; z-index: 6; height: 30px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; border: 0; background: linear-gradient(to bottom, transparent, $frame-lo 70%); color: #8a6a1a; font: 600 11px Inter, sans-serif; cursor: pointer; }
+.lr__top .mt-more { width: 20px; height: 18px; min-height: 0; padding: 0; line-height: 14px; }
+.here-fold.mt-here { width: auto; margin: 0 4px 0 0; padding: 0; border: 0; background: none; }

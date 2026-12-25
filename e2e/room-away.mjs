@@ -35,8 +35,10 @@ for (let i = 0; i < 4; i++) await H.getByRole('button', { name: 'Smaller room' }
 await H.getByRole('button', { name: 'Open room' }).click();
 await H.locator('.here-fold').waitFor({ timeout: 8000 });
 check(!(await H.getByText('Inside', { exact: true }).count()), 'no "Inside" heading over the people who are here');
-check(await H.locator('.host-fold').getAttribute('aria-expanded') === 'false' && !(await H.getByRole('group', { name: /away for/i }).count()) && /2 people · away 20 min/.test(await H.locator('.host-fold').innerText()), 'host settings start folded, with a summary', await H.locator('.host-fold').innerText());
-await H.locator('.host-fold').click();
+check(!(await H.getByRole('group', { name: /away for/i }).count()), 'host settings are out of the way');
+await H.getByRole('button', { name: 'Room ▾' }).click();
+check(/2 people · away 20 min/.test(await H.getByRole('menuitem', { name: /Room settings/ }).innerText()), 'the Room menu shows them in short', await H.locator('.rmenu__list').innerText().catch(() => ''));
+await H.getByRole('menuitem', { name: /Room settings/ }).click();
 check(await H.getByRole('group', { name: /away for/i }).getByRole('button', { name: '20 min', pressed: true }).count() === 1, 'the host’s away setting starts at 20 min');
 
 const A = await ov(AC, 'Alicat');
@@ -71,6 +73,8 @@ check(await until(async () => /1\/2 here · 1 away/.test(await brow.innerText())
 check(await brow.getByRole('button', { name: 'Join' }).isEnabled(), 'an away person doesn’t make the room full');
 
 // The host picks 10 "minutes" (10 s here): Alicat is moved out.
+await H.getByRole('button', { name: 'Room ▾' }).click();
+await H.getByRole('menuitem', { name: /Room settings/ }).click();
 await H.getByRole('group', { name: /away for/i }).getByRole('button', { name: '10 min' }).click();
 check(await until(async () => /out after 10 min/.test(await H.locator('.away-sec').innerText())), 'the host can shorten it');
 check(await until(async () => !(await H.locator('.away-sec').count()) && /1\/2 here/i.test(await H.locator('.here-fold').innerText()), 20000), 'after the limit, the away person is moved out', await H.locator('.here-fold').innerText());
@@ -86,7 +90,7 @@ if (A3) {
   await shot(A3, 'away-rejoin');
   await rj.getByRole('button', { name: 'Rejoin' }).click();
   await A3.locator('.here-fold').waitFor({ timeout: 8000 }).catch(() => {});
-  check(await A3.getByRole('button', { name: 'Leave room' }).isVisible().catch(() => false), 'Rejoin walks back in');
+  check(await A3.getByRole('button', { name: 'Room ▾' }).isVisible().catch(() => false), 'Rejoin walks back in');
 }
 
 await b.close();

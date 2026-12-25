@@ -42,6 +42,9 @@ const strip = `${await H.locator('.ov__title').innerText()} ${await H.locator('.
 check(/Chill KPQ/i.test(strip) && /1\/3 here/i.test(strip), 'the host is inside a 3-person room', strip);
 check(!(await H.getByText('Waiting line', { exact: true }).count()), 'a room has no waiting line');
 
+// The title bar's Room menu holds Room settings, Leave room and Close room.
+const roomMenu = async (P, item) => { await P.getByRole('button', { name: 'Room ▾' }).click(); if (item) await P.getByRole('menuitem', { name: item }).click(); };
+const hasItem = async (P, item) => { await P.getByRole('button', { name: 'Room ▾' }).click({ timeout: 3000 }).catch(() => {}); const on = await P.getByRole('menuitem', { name: item }).isVisible().catch(() => false); await P.keyboard.press('Escape'); await P.locator('.ov__title').click().catch(() => {}); return on; };
 const A = await ov(AC, 'Alicat');
 const row = A.locator('.r--room', { hasText: 'Chill KPQ' });
 await row.waitFor({ timeout: 8000 }).catch(() => {});
@@ -55,7 +58,8 @@ await A.locator('.here-fold').waitFor({ timeout: 8000 });
 await A.waitForTimeout(800);
 check(/2\/3 here/i.test(await A.locator('.here-fold').innerText()), 'Join walks straight in, no line', await A.locator('.here-fold').innerText());
 check(await A.locator('.lr', { hasText: 'Mayahost' }).locator('.mt-host').count() === 1 && !(await A.locator('.r__k--n').count()), 'the member sees who hosts (a star), and rooms show no spot numbers');
-check(await A.getByRole('button', { name: 'Leave room' }).isVisible(), 'and has Leave room');
+check(await hasItem(A, 'Leave room'), 'and has Leave room in the Room menu');
+check(!(await hasItem(A, /Room settings/)), 'but not Room settings (that’s the host’s)');
 await shot(A, 'room-member');
 
 const B = await ov(BC, 'Bobcat');
@@ -70,7 +74,8 @@ check(await C.locator('.r--room', { hasText: 'Chill KPQ' }).getByRole('button', 
 
 // The host can't shrink below who's inside, can grow it, and C walks in.
 await H.waitForTimeout(500);
-if (await H.locator('.host-fold').getAttribute('aria-expanded') === 'false') await H.locator('.host-fold').click();
+await roomMenu(H, /Room settings/);
+check(await H.getByText('Room settings', { exact: true }).isVisible(), 'the host opens Room settings from the Room menu');
 check(await H.getByRole('button', { name: 'Smaller room' }).isDisabled(), 'the host can’t shrink the room below who’s inside');
 await H.getByRole('button', { name: 'Bigger room' }).click();
 await C.waitForTimeout(1200);
@@ -83,10 +88,10 @@ await shot(H, 'room-host');
 // Remove, then the host leaves: the longest inside (Alicat) becomes host.
 await H.getByRole('button', { name: 'More for Cocat' }).click();
 await H.getByRole('button', { name: 'Remove from room' }).click();
-await C.getByText(/removed from the room/).first().waitFor({ timeout: 6000 }).catch(() => {}); const cb = await C.locator('body').innerText(); check(!(await C.getByRole('button', { name: 'Leave room' }).count()), 'a removed player is out of the room', cb); check(/removed from the room “Chill KPQ”/.test(cb), 'and told which room', cb.slice(-200));
-await H.getByRole('button', { name: 'Leave room' }).click();
-await A.getByRole('button', { name: 'Close room' }).waitFor({ timeout: 8000 }).catch(() => {});
-check(await A.getByRole('button', { name: 'Close room' }).isVisible(), 'when the host leaves, the longest inside becomes host');
+await C.getByText(/removed from the room/).first().waitFor({ timeout: 6000 }).catch(() => {}); const cb = await C.locator('body').innerText(); check(!(await C.getByRole('button', { name: 'Room ▾' }).count()), 'a removed player is out of the room', cb); check(/removed from the room “Chill KPQ”/.test(cb), 'and told which room', cb.slice(-200));
+await roomMenu(H, 'Leave room');
+await A.waitForTimeout(1500);
+check(await hasItem(A, /Close room/), 'when the host leaves, the longest inside becomes host');
 
 // The web: lobby row and room page.
 const w = await C.context().newPage();
@@ -106,9 +111,9 @@ await shot(w, 'room-web');
 await w.getByRole('button', { name: 'Leave room' }).click();
 
 // Close: everyone is told.
-check(await A.locator('.ov__bar').getByRole('button', { name: 'Close room' }).isVisible(), 'the host has Close room right in the title bar');
-await A.getByRole('button', { name: 'Close room' }).click();
-await A.getByRole('button', { name: 'Close for everyone?' }).click();
+check(!(await A.locator('.ov__bar .b--close').count()) && !(await A.getByRole('button', { name: 'Leave room' }).count()), 'no red Close room or Leave room button: they’re in the Room menu');
+await roomMenu(A, /Close room/);
+await A.getByRole('menuitem', { name: /Close for everyone\?/ }).click();
 await B.getByText(/The room “Chill KPQ” was closed by the host/).first().waitFor({ timeout: 6000 }).catch(() => {});
 check(/was closed by the host/.test(await B.locator('body').innerText()), 'closing tells the others', await B.locator('body').innerText());
 check(/party.quest/i.test(await B.locator('.ov__title').innerText()), 'and their title bar goes back to party.quest', await B.locator('.ov__title').innerText());

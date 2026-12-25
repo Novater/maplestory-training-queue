@@ -2,7 +2,6 @@
 // Every number here is the server's checked value.
 
 import { SLOT_MS } from '@tq/protocol';
-import { api } from '../lib/api';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { ExpView } from '@tq/protocol';
@@ -12,7 +11,7 @@ import { correctLevel, learnLevel, levelDigitCount, teachLevel } from '../lib/ex
 import { fanfare, grabFocus, loadSettings } from '../lib/platform';
 import { detectedMap, mapManual, mapSeen } from '../lib/mapDetect';
 import { partySeen, partySeenAt } from '../lib/partyDetect';
-import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, sendMapReport, startExpShare, stopExpShare, endExp, expEnded, newSession, setTrainAt, trainAt } from '../lib/expShare';
+import { canShareScreen, fixLevel, setLevelHint, expBlank, expDiag, expPaused, expPeek, expPeekOn, expShare, resetExp, reshareExp, resumeExp, saveExpPicture, sendExpReport, startExpShare, stopExpShare, endExp, expEnded, newSession, setTrainAt, trainAt } from '../lib/expShare';
 import { Beat, Gains, Roll, still } from './live';
 import { copyText, playerLink, reportLink } from '../lib/copy';
 
@@ -241,7 +240,7 @@ function GoldLeaf() {
 }
 
 /** "Wrong level?": the player types the right one; the overlay relearns the digits and the session starts over. */
-function FixLevel({ lv, startOpen, onDone }: { lv: number; startOpen?: boolean; onDone?: () => void }) {
+export function FixLevel({ lv, startOpen, onDone }: { lv: number; startOpen?: boolean; onDone?: () => void }) {
   const [open, setOpen] = useState(!!startOpen);
   const [v, setV] = useState('');
   const [msg, setMsg] = useState('');
@@ -381,7 +380,7 @@ function MyExpHere({ eid }: { eid: string }) {
         </div>
       )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}${paceOf(r).tone ? ` xp-mine--${paceOf(r).tone}` : ''}`} onClick={() => setOpen(!open)}>
-        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><b><Roll v={r.pct} fmt={pctText} /></b><span class="grow" />{!r.held && expShare.value === 'on' && <Beat />}
+        <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><span class="xm__lvbar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, r.pct / 100))}%` }} /></span><b class="xm__pct"><Roll v={r.pct} fmt={pctText} /></b>{!r.held && expShare.value === 'on' && <Beat />}
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held && <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>}
             <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => { setConfirmEnd(false); setConfirmReset(!confirmReset); }}>↺</button>
@@ -389,15 +388,12 @@ function MyExpHere({ eid }: { eid: string }) {
           </span></span>
         <Gains g={r.me?.g} fmt={fmtExp} />
         <PaceHero r={r} />
-        <NextLevel r={r} />
-        {r.me && <SessionLine r={r} />}
-        <TrainingAt />
+        <TrainingAt right={<button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide ▴' : 'Details ▾'}</button>} />
         <PartyHint eid={eid} />
         {r.quiet ? <span class="xm__sub" onClick={(e) => e.stopPropagation()}><span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span></span> : null}
         {fixing && <span class="xm__fix" onClick={(e) => e.stopPropagation()}><span class="small">Wrong level? Type the one next to LV. in your game:</span><FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} /></span>}
-        <span class="xm__foot"><button class="xm__more" type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Hide details ▴' : 'Session details ▾'}</button></span>
       </div>
-      {open && <Session r={r} />}
+      {open && <SessionLazy r={r} />}
       {r.st === 'live' && <PhoneTip />}
     </>
   );
@@ -444,7 +440,7 @@ const HIDDEN_HINT = {
  * "Training at": the map read off your minimap ("auto"), in town, or one you pick by hand.
  * Picking by hand turns the minimap reader off until you move to another map.
  */
-function TrainingAt() {
+function TrainingAt({ right }: { right?: preact.ComponentChildren }) {
   const [changing, setChanging] = useState(false);
   const s = mapSeen.value;
   const manual = mapManual.value;
@@ -472,38 +468,13 @@ function TrainingAt() {
   return (
     <>
       <span class="xm__at" onClick={(e) => e.stopPropagation()}>
-        <span class="xm__atl">{s.st === 'town' && !trainAt.value ? 'Now' : 'Training at'}</span>
+        {s.st === 'town' && !trainAt.value && <span class="xm__atl">Now</span>}
         {body}
+        {right && <span class="xm__atr">{right}</span>}
       </span>
       {s.st === 'hidden' && !manual && <span class="xm__athint small" onClick={(e) => e.stopPropagation()}>{HIDDEN_HINT[s.why]}</span>}
       {s.st === 'broken' && <span class="xm__athint small">Your map can’t be found by itself in this browser: pick it here.</span>}
-      {s.st !== 'off' && <MapReport />}
     </>
-  );
-}
-
-/** "Map wrong?": send the developer a picture of the game window and what the map reader saw. */
-function MapReport() {
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const stop = (e: Event) => e.stopPropagation();
-  if (!open) return <button class="linkish xm__rep" type="button" onClick={(e) => { stop(e); setOpen(true); }}>Map wrong?</button>;
-  const send = async () => {
-    setBusy(true);
-    const ok = await sendMapReport(note.trim());
-    setBusy(false);
-    if (ok) { setOpen(false); setNote(''); toast('Report sent. Thanks!'); } else toast('Couldn’t send it. Try again in a moment.');
-  };
-  return (
-    <span class="xm__repbox" onClick={stop}>
-      <textarea class="xm__repnote" rows={2} maxLength={1000} placeholder="What’s wrong? (optional) e.g. my minimap is open but it says it can’t see it" value={note} onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)} />
-      <span class="small muted">Sends a picture of your whole game window (it can show names and chat) and what the map reader saw. Only the party.quest developer sees it.</span>
-      <span class="brow">
-        <button class="b b--acc" type="button" disabled={busy} onClick={() => { void send(); }}>{busy ? 'Sending…' : 'Send report'}</button>
-        <button class="linkish" type="button" onClick={() => setOpen(false)}>Cancel</button>
-      </span>
-    </span>
   );
 }
 
@@ -518,6 +489,13 @@ function paceOf(r: ExpView) {
 
 /** The big number: EXP/hr over the last minute, coloured against your average, with a pace bar. */
 /** The phone panel (QR code), loaded only when it's opened. */
+/** Session details (graph, past sessions, Map wrong?): loaded when first opened. */
+function SessionLazy({ r }: { r: ExpView }) {
+  const [C, setC] = useState<null | ((p: { r: ExpView }) => preact.JSX.Element)>(null);
+  useEffect(() => { void import('./sessionDetails').then((m) => setC(() => m.Session)); }, []);
+  return C ? <C r={r} /> : null;
+}
+
 export function PhoneCodeLazy({ onClose }: { onClose?: () => void }) {
   const [C, setC] = useState<null | ((p: { onClose?: () => void }) => preact.JSX.Element)>(null);
   useEffect(() => { void import('./phoneCode').then((m) => setC(() => m.PhoneCode)); }, []);
@@ -552,12 +530,10 @@ export function ExpMirror({ eid = 'solo' }: { eid?: string }) {
   const away = r.st === 'lost' || (r.st === 'paused' && !r.held);
   return (
     <div class={`xp-mine xp-mine--mirror${r.held ? ' xp-mine--held' : ''}`}>
-      <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><b>{pctText(r.pct)}</b><span class="grow" /></span>
+      <span class="xm__top"><span class="lvb">{`Lv ${r.lv}`}</span><span class="xm__lvbar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, r.pct / 100))}%` }} /></span><b class="xm__pct">{pctText(r.pct)}</b></span>
       <Gains g={r.me?.g} fmt={fmtExp} />
       <PaceHero r={r} />
-      <NextLevel r={r} />
-      {r.me && <SessionLine r={r} />}
-      {r.map && <span class="xm__at"><span class="xm__atl">Training at</span><span class="xm__atv">{mapName(r.map)}</span></span>}
+      {r.map && <span class="xm__at"><span class="xm__atv">{mapName(r.map)}</span></span>}
       <span class={`xm__mirror${away ? ' xm__mirror--away' : ''}`}><i aria-hidden="true" />{r.held ? 'Paused on your computer' : away ? 'Your computer stopped sending readings' : 'Tracking on your computer · updates live'}</span>
     </div>
   );
@@ -583,15 +559,15 @@ function PaceHero({ r }: { r: ExpView }) {
   const p = paceOf(r);
   const top = Math.max((p.avg ?? 0) * 1.6, (p.now ?? 0) * 1.05, 1);
   return (
-    <span class="xh" title="EXP/hr over the last minute. Green: faster than your session average; red: slower.">
+    <span class="xh">
       <span class="xh__row">
-        <span class="xh__l"><span class="xh__lab">Last minute</span>{!r.held && p.now === null && r.st === 'live' ? <FirstReading since={r.me?.since} /> : <span class={`xh__big xh--${p.tone}`}>{r.held ? 'paused' : p.now === null ? '—' : <Roll v={p.now} fmt={fmtExp} />}</span>}{p.now !== null && <span class="xh__u">/hr</span>}</span>
-        {p.diff !== null && <span class="xh__vs"><b class={`xh--${p.tone}`}>{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b><span>{`vs avg ${fmtExp(p.avg!)}`}</span></span>}
+        <span class="xh__l" title="EXP/hr over the last minute. Green: faster than your session average; red: slower.">{!r.held && p.now === null && r.st === 'live' ? <FirstReading since={r.me?.since} /> : <span class={`xh__big xh--${p.tone}`}>{r.held ? 'paused' : p.now === null ? '—' : <Roll v={p.now} fmt={fmtExp} />}</span>}{p.now !== null && <span class="xh__u">/hr</span>}</span>
+        <span class="xh__ttl" title="Time to your next level, at your pace over the last few minutes"><b class={!r.held && r.eta ? '' : 'xdim'}>{!r.held && r.eta ? fmtMin(r.eta) : '—'}</b><span>{`to Lv ${r.lv + 1}`}</span></span>
       </span>
       {p.avg && <span class="xpace" aria-hidden="true"><i class={`xh--${p.tone}`} style={{ width: `${Math.min(100, ((p.now ?? 0) / top) * 100)}%` }} /><u style={{ left: `${(p.avg / top) * 100}%` }} /></span>}
-      <span class="xh__small">
-        <span>{'avg '}<b class={p.avg ? '' : 'xdim'}>{p.avg ? fmtExp(p.avg) : '—'}</b></span>
-        {r.me?.best ? <span>{'peak '}<b>{fmtExp(r.me.best)}</b></span> : null}
+      <span class="xh__under">
+        <span class="xh__vs">{p.diff !== null ? <><b class={`xh--${p.tone}`}>{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b>{` vs avg ${fmtExp(p.avg!)}`}</> : p.avg ? `avg ${fmtExp(p.avg)}` : null}</span>
+        {r.me && <SessionLine r={r} />}
       </span>
     </span>
   );
@@ -601,25 +577,13 @@ function PaceHero({ r }: { r: ExpView }) {
 const sessionMin = (r: ExpView) => (r.me ? Math.max(0, Math.round(((r.held ?? serverNow()) - r.me.since) / 60_000)) : 0);
 
 const plusK = (n: number) => `+${fmtExp(n)}`;
-/** This session as three equal numbers: EXP gained, % of a level gained, and time. */
+/** This session in one line: EXP gained, % of a level gained, and time. */
 function SessionLine({ r }: { r: ExpView }) {
   const m = r.me!;
   const mins = sessionMin(r);
   return (
-    <span class="xm__sess xm__trio" title="This session (since you started, or since Reset). Deaths aren’t taken off.">
-      <span class="xm__t"><i>EXP gained</i><b><Roll v={m.g} fmt={plusK} /></b></span>
-      <span class="xm__t"><i>Level gained</i><b>{`+${m.gainedPct.toFixed(1)}%`}</b></span>
-      <span class="xm__t"><i>Session time</i><b>{mins < 1 ? 'just started' : fmtMin(mins)}</b></span>
-    </span>
-  );
-}
-
-/** Time to the next level, with your level bar: as important as the rate. */
-function NextLevel({ r }: { r: ExpView }) {
-  return (
-    <span class="xm__next" title="At your pace over the last few minutes">
-      <span class="xm__nrow"><i>Next level</i><b>{r.held ? `Lv ${r.lv + 1} (paused)` : r.eta ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}` : `Lv ${r.lv + 1}`}</b><span>{pctText(r.pct)}</span></span>
-      <span class="xm__ngauge"><i style={{ width: `${Math.min(100, Math.max(0, r.pct / 100))}%` }} /></span>
+    <span class="xm__sess" title="This session (since you started, or since Reset). Deaths aren’t taken off.">
+      <b><Roll v={m.g} fmt={plusK} /></b>{' EXP · '}<b>{`+${m.gainedPct.toFixed(1)}%`}</b>{' · '}<b>{mins < 1 ? 'just started' : fmtMin(mins)}</b>
     </span>
   );
 }
@@ -631,61 +595,6 @@ function ResetRecap() {
     <div class="xp-recap" role="status">
       <span class="grow">{'Last session: '}<b>{`+${fmtExp(s.g ?? 0)} EXP`}</b>{` · +${s.gainedPct.toFixed(1)}% · ${fmtMin(Math.round(s.ms / 60_000))}${s.avg ? ` · avg ${fmtExp(s.avg)}/hr` : ''}`}</span>
       <button class="ib" type="button" aria-label="Close" onClick={() => { expDone.value = null; }}>×</button>
-    </div>
-  );
-}
-
-interface PastSession { startedAt: number; endedAt: number; act: number; g: number; gainedPct: number; fromLv: number; toLv: number; deaths: number; place: string; id?: string | null }
-/** Your finished sessions, newest first; each opens its report, newest first; fetched when opened. */
-function PastSessions() {
-  const [open, setOpen] = useState(false);
-  const [list, setList] = useState<PastSession[] | null>(null);
-  useEffect(() => { if (open && !list) api<{ sessions: PastSession[] }>('/api/exp/sessions').then((r) => setList(r.sessions), () => setList([])); }, [open]);
-  const day = (t: number) => {
-    const d = new Date(t), now = new Date();
-    const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    if (d.toDateString() === now.toDateString()) return `Today ${time}`;
-    return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} ${time}`;
-  };
-  return (
-    <div class="xp-past">
-      <button class="linkish" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide past sessions' : 'Past sessions'}</button>
-      {open && (list === null ? <span class="small muted">Loading…</span> : !list.length ? <span class="small muted">No finished sessions yet. They’re kept for a year, each with its own report.</span> : (
-        <div class="xp-past__list">
-          {list.slice(0, 12).map((x) => (
-            <a class="xp-past__li" key={x.endedAt} href={x.id ? reportLink(x.id) : undefined} target="_blank" rel="noopener">
-              <b>{day(x.startedAt)}</b><span class="xp-past__pl">{x.place}</span>
-              <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(x.act / 60_000)))} · +${fmtExp(x.g)}${x.act >= 60_000 ? ` · ${fmtExp(Math.round((x.g / x.act) * 3_600_000))}/hr` : ''}`}</span>{x.id && <span class="xp-past__go" aria-hidden="true">↗</span>}
-            </a>
-          ))}
-          <a class="xp-past__all" href={myPage()} target="_blank" rel="noopener">All my sessions and parses ↗</a>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Session({ r }: { r: ExpView }) {
-  const m = r.me;
-  const [span, setSpan] = useState<15 | 60>(60);
-  return (
-    <div class="xp-card">
-      <div class="xs__bar">
-        <span class="xs__seg" role="group" aria-label="Graph range">{([15, 60] as const).map((n) => <button type="button" class={span === n ? 'on' : ''} aria-pressed={span === n} onClick={() => setSpan(n)}>{n === 15 ? '15m' : '1h'}</button>)}</span>
-        <span class="xs__key"><i class="k-up" />better than avg <i class="k-mid" />worse <i class="k-low" />under half</span>
-      </div>
-      <div class="xp-stats xp-stats--3">
-        
-        <div><b>{r.now == null ? '—' : fmtRate(r.now)}</b><span>last minute</span></div>
-        <div><b>{m?.avg ? fmtRate(m.avg) : '—'}</b><span>average</span></div>
-        <div><b>{m?.best ? fmtRate(m.best) : '—'}</b><span>best 5 min</span></div>
-        <div><b>{m ? `+${m.gainedPct.toFixed(1)}%` : '—'}</b><span>{m ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}` : 'gained'}</span></div>
-        <div><b>{r.eta ? fmtMin(r.eta) : '—'}</b><span>{`to Lv ${r.lv + 1}`}</span></div>
-      </div>
-      {m && <BarGraph m={m} h={88} span={span} labels />}
-      <PastSessions />
-      <div style={{ display: 'flex', gap: '12px' }}><button class="linkish" type="button" onClick={() => { void reshareExp(); }}>Share again</button><button class="linkish" type="button" onClick={stopExpShare}>Stop sharing</button><FixLevel lv={r.lv} /></div>
-      <ExpReport />
     </div>
   );
 }

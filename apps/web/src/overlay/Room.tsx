@@ -1,10 +1,10 @@
 // Rooms in the overlay: no spots and no waiting line. Anyone can walk in (up to the room's size),
 // and everyone inside sees everyone's EXP. Purple marks rooms; queues stay blue.
 
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { awayLimit, insideRoom, type MemberView, type QueueState, type RoomInfo } from '@tq/protocol';
-import { act, closeQueue, copyName, expRows, me, serverNow, soloExp, toast } from '../lib/store';
+import { act, closeQueue, copyName, expRows, me, serverNow, shown, soloExp, toast } from '../lib/store';
 import { ExpChips, ExpGauge, MyExp, expStatus, fmtExp, fmtMin } from '../ui/exp';
 import { expShare } from '../lib/expShare';
 
@@ -39,7 +39,7 @@ const remembered = (k: string, dflt: boolean) => { try { const v = localStorage.
 const foldHere = signal(remembered('tq.room.foldHere', false));
 const awayOpen = signal(remembered('tq.room.awayOpen', false));
 /** Host: size, away limit and invite, folded out of the way of the EXP (remembered). */
-const hostOpen = signal(remembered('tq.room.hostOpen', false));
+const hostOpen = signal(false);
 const flip = (sig: typeof foldHere, k: string) => { sig.value = !sig.value; try { localStorage.setItem(k, sig.value ? '1' : '0'); } catch { /* private mode */ } };
 
 const AWAY_LABEL: Array<[number | null, string]> = [[10, '10 min'], [20, '20 min'], [60, '1 hour'], [null, 'Never']];
@@ -125,10 +125,8 @@ export function RoomMember({ v }: { v: MemberView }) {
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((p) => ({ eid: p.eid, ign: p.ign, you: p.me, away: true }))} />}>
         {away.map((p) => <InsideRow key={p.eid} eid={p.eid} ign={p.ign} host={p.host} you={p.me} since={p.since} right={awayRight(room, p.away!)} />)}
       </AwaySection>
-      <div class="brow">
-        {meIn ? (
-          <button class="b b--out" type="button" onClick={leaveRoom}>Leave room</button>
-        ) : v.status === 'open' ? (
+      {!meIn && <div class="brow">
+        {v.status === 'open' ? (
           <>
             <button class="b b--room" type="button" disabled={full} title={full ? 'The room is full' : undefined} onClick={joinWithSession}>{full ? 'Room is full' : soloExp.value?.me?.g ? 'Join with my session' : 'Join room'}</button>
             <button class="b b--out" type="button" onClick={back}>Back</button>
@@ -136,7 +134,7 @@ export function RoomMember({ v }: { v: MemberView }) {
         ) : (
           <button class="b b--out" type="button" onClick={back}>This room closed · Back</button>
         )}
-      </div>
+      </div>}
     </>
   );
 }
@@ -160,11 +158,8 @@ export function RoomHost({ s }: { s: QueueState }) {
           <MapSelect class="xm__atsel xm__atsel--want" label="Set the room’s map" none="Pick map…" value="" onChange={(mapId) => mapId && act({ a: 'room_update', mapId })} />
         </div>
       )}
-      <button class="host-fold" type="button" aria-expanded={hostOpen.value} onClick={() => flip(hostOpen, 'tq.room.hostOpen')}>
-        <span class="away-sec__chev" aria-hidden="true">{hostOpen.value ? '▾' : '▸'}</span>⚙ Room settings
-        {!hostOpen.value && <span class="host-fold__sum">{`${room.size ? `${room.size} people` : 'No size limit'} · away ${(() => { const l = awayLimit(room); return l === null ? 'never' : l === 60 ? '1 h' : `${l} min`; })()}`}</span>}
-      </button>
       {hostOpen.value && <>
+      <div class="room-set__h"><b>Room settings</b><button class="linkish" type="button" onClick={() => { hostOpen.value = false; }}>Done</button></div>
       <div class="room-ctl">
         <span class="room-ctl__l">Map</span>
         <MapSelect class="xm__atsel room-ctl__map" label="Room map" none="No map" value={s.settings.mapId} onChange={(mapId) => act({ a: 'room_update', mapId })} />
@@ -190,9 +185,6 @@ export function RoomHost({ s }: { s: QueueState }) {
       <AwaySection room={room} n={away.length} chips={<NameChips people={away.map((e) => ({ eid: e.id, ign: e.ign, you: e.userId === uid, away: true }))} />}>
         {away.map((e) => row(e))}
       </AwaySection>
-      <div class="brow">
-        <button class="b b--out" type="button" title={inside.length > 1 ? 'Whoever has been inside longest (and is here) becomes the host' : 'You’re the only one inside: the room closes'} onClick={leaveRoom}>Leave room</button>
-      </div>
     </>
   );
   function menuFor(e: (typeof inside)[number] | undefined) {
@@ -220,4 +212,44 @@ export function RoomHost({ s }: { s: QueueState }) {
         </div>
     );
   }
+}
+
+/**
+ * The title bar's Room menu: the room's settings (host), its invite link, Leave, and Close for
+ * everyone (host; a second tap confirms). Only for someone inside the room.
+ */
+export function RoomMenu() {
+  const v = shown.value;
+  const [open, setOpen] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) { setArmed(false); return; }
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [open]);
+  if (!v?.state.settings.room || v.state.status === 'closed') return null;
+  const uid = me.value?.userId;
+  const host = v.role === 'leader' && v.state.leaderId === uid;
+  const inside = host || !!(v.state as MemberView).me;
+  if (!inside) return null;
+  const many = host ? insideRoom(v.state as QueueState).length > 1 : true;
+  const pick = (f: () => void) => () => { setOpen(false); f(); };
+  return (
+    <span class="rmenu" ref={box}>
+      <button class="b b--mini rmenu__b" type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>Room ▾</button>
+      {open && (
+        <span class="rmenu__list" role="menu">
+          {host && <button type="button" role="menuitem" onClick={pick(() => { hostOpen.value = true; })}>Room settings{(() => { const r = v.state.settings.room!; const l = awayLimit(r); return <small>{`${r.size ? `${r.size} people` : 'No size limit'} · away ${l === null ? 'never' : l === 60 ? '1 h' : `${l} min`}`}</small>; })()}</button>}
+          <button type="button" role="menuitem" onClick={pick(() => { void navigator.clipboard?.writeText(`${location.origin}/q/${v.state.id}`).then(() => toast('Room link copied')).catch(() => undefined); })}>Copy invite link</button>
+          <i class="rmenu__sep" />
+          <button type="button" role="menuitem" title={host ? (many ? 'Whoever has been inside longest (and is here) becomes the host' : 'You’re the only one inside: the room closes') : undefined} onClick={pick(leaveRoom)}>Leave room</button>
+          {host && (armed
+            ? <button type="button" role="menuitem" class="rmenu__close" aria-live="polite" onClick={pick(() => act({ a: 'set_status', status: 'closed' }))}>Close for everyone?<small>Tap again to close it</small></button>
+            : <button type="button" role="menuitem" class="rmenu__close" onClick={() => setArmed(true)}>Close room<small>for everyone</small></button>)}
+        </span>
+      )}
+    </span>
+  );
 }

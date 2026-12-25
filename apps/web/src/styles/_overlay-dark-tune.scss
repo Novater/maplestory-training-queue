@@ -88,3 +88,29 @@ html[data-theme="dark"] .phtip svg { color: $gold; }
 html[data-theme="dark"] .phc { background: $cell; border-color: #3a424d; color: #c9ced5; }
 html[data-theme="dark"] .phc__top b, html[data-theme="dark"] .phc__mut b { color: $txt; }
 html[data-theme="dark"] .phc__mut { color: $mut; }
+
+html[data-theme="dark"] {
+  .xm__lvbar { background: #2a2f37; }
+  .xm__pct { color: #c7ccd3; }
+  .xh__ttl b { color: $gold; }
+  .xh__ttl b.xdim { color: #5b6470; }
+  .xh__ttl span { color: #c9b26a; }
+  .xh__under { color: $mut; }
+  .xh__under .xm__sess b { color: $txt; }
+}
+html[data-theme="dark"] {
+  .lr__ttl { color: $gold; }
+  .lr__ttl i { color: #8d939c; }
+  .mt-here { color: $mut; }
+  .mt-card__pg { color: #7aa7e0; }
+}
+html[data-theme="dark"] {
+  .rmenu__b { color: #d9c07a; border-color: #5b616b; background: transparent; }
+  .rmenu__list { background: #1d2025; border-color: #474d56; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+  .rmenu__list button { color: #e0e3e7; }
+  .rmenu__list button:hover { background: rgba(255, 255, 255, 0.06); }
+  .rmenu__list small { color: #8d939c; }
+  .rmenu__sep { background: #33373e; }
+  .rmenu__close { color: #d9a0a0 !important; }
+}
+html[data-theme="dark"] .ov__more { background: linear-gradient(to bottom, transparent, $bg 70%); color: #c9b26a; }

@@ -149,9 +149,9 @@ const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now(
 // The big number: last minute's EXP/hr, with a pace bar against your average.
 check(await until(async () => /\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()), 80000), 'your card leads with last minute’s EXP/hr, big', await A.locator('.xp-mine').innerText().catch(() => ''));
 check(await until(async () => (await A.locator('.xpace u').count()) === 1, 20000), 'with a pace bar marking your average', await A.locator('.xp-mine').innerText().catch(() => ''));
-check(/avg/.test(await A.locator('.xh__small').innerText()) && !/3 min/.test(await A.locator('.xp-mine').innerText()) && !/…/.test(await A.locator('.xh__small').innerText()), 'with the average under it (peak once there is one), and no 3-minute rate');
+check(/avg \d/.test(await A.locator('.xh__under').innerText()) && !/3 min/.test(await A.locator('.xp-mine').innerText()) && !/…/.test(await A.locator('.xh__under').innerText()), 'with how you compare to your average under it, and no 3-minute rate', await A.locator('.xh__under').innerText().catch(() => ''));
 check(!(await A.locator('.xp-mine .pq').count()), 'no parse on the overlay');
-check(/Next level/i.test(await A.locator('.xm__next').innerText()) && /Lv 73 in/.test(await A.locator('.xm__next').innerText()), 'the time to the next level has its own block', await A.locator('.xm__next').innerText().catch(() => ''));
+check(/\d+m/.test(await A.locator('.xh__ttl b').innerText()) && /to Lv 73/.test(await A.locator('.xh__ttl').innerText()), 'the time to the next level sits beside EXP/hr, just as big', await A.locator('.xh__ttl').innerText().catch(() => ''));
 await A.screenshot({ path: '/tmp/shots/x3e-hero.png' });
 // The graph (in Your session): one bar per 30 s, in three colours, with a tooltip for each.
 await A.locator('.xm__sess').click();
@@ -169,7 +169,7 @@ await A.screenshot({ path: '/tmp/shots/x3d-bars.png' });
 await A.mouse.move(5, 5);
 await A.locator('.xm__sess').click(); // close Your session again
 // This session's total, and Reset.
-check(/EXP gained/i.test(await A.locator('.xm__sess').innerText().catch(() => '')) && /Level gained/i.test(await A.locator('.xm__sess').innerText()) && /Session time/i.test(await A.locator('.xm__sess').innerText()) && /\+[\d.]+[kM]?/.test(await A.locator('.xm__sess').innerText()), 'your card shows EXP gained, level gained and session time', await A.locator('.xm__sess').innerText().catch(() => ''));
+check(/^\+[\d.]+[kM]? EXP · \+[\d.]+% · \S/.test(await A.locator('.xm__sess').innerText().catch(() => '')), 'your card shows EXP gained, level gained and session time on one line', await A.locator('.xm__sess').innerText().catch(() => ''));
 check(!(await A.locator('.xm__ctl').getByRole('button', { name: /Pause/ }).count()), 'there’s no Pause button (taken out)');
 await A.locator('.xm__ctl').getByRole('button', { name: /Reset/ }).click();
 check(await A.getByRole('alertdialog', { name: 'Start a new session?' }).isVisible(), 'Reset asks first');
