@@ -376,7 +376,7 @@ function MyExpHere({ eid }: { eid: string }) {
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held && <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>}
             <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => setConfirmReset(!confirmReset)}>↺</button>
-            <button class="xctl xctl--finish" type="button" title="Finish this session and open its report" onClick={() => { setConfirmReset(false); awaitReport(window.open('', '_blank')); endExp(); }}>✓ Finish</button>
+            <button class="xctl xctl--finish" type="button" title="Finish this session and open its report" onClick={() => { setConfirmReset(false); awaitReport(); endExp(); }}>✓ Finish</button>
           </span></span>
         <Gains g={r.me?.g} fmt={fmtExp} />
         <PaceHero r={r} />
@@ -719,6 +719,7 @@ export function MiniExpLine({ eid }: { eid?: string | null }) {
   );
 }
 
+const PIP = new URLSearchParams(location.search).get('pip') === '1';
 /** How long a finished session's result shows in full before it shrinks to one line. */
 const DONE_FULL_MS = 120_000;
 
@@ -736,7 +737,16 @@ function SessionDone({ ended }: { ended?: boolean }) {
     return () => clearInterval(t);
   }, [left > 0]);
   const hide = () => { if (s) dismissLastSession(); };
-  const short = !s || left <= 0 || lastSessionDismissed.value === s.id;
+  // The always-on-top window can only get smaller just after a click, so there the result shrinks
+  // to one line at your next click after its 2 minutes (not by itself, leaving empty space).
+  const [poked, setPoked] = useState(!PIP);
+  useEffect(() => {
+    if (poked || left > 0) return;
+    const on = () => setPoked(true);
+    document.addEventListener('pointerdown', on, true);
+    return () => document.removeEventListener('pointerdown', on, true);
+  }, [poked, left > 0]);
+  const short = !s || (left <= 0 && poked) || lastSessionDismissed.value === s.id;
   const mins = s ? Math.max(1, Math.round(s.act / 60_000)) : 0;
   const start = ended ? <button class="linkish" type="button" onClick={newSession}>Start new</button> : null;
   if (!s) return (

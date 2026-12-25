@@ -36,8 +36,8 @@ let setH = 0; // and the height
  * "Keep my size": once the player drags the window's height, the window stays as they left it and
  * the overlay scrolls inside it (your card stays put). "Fit to content" goes back to auto size.
  */
-const keepSize = signal((() => { try { return localStorage.getItem('tq.ovKeep') === '1'; } catch { return false; } })());
-function setKeep(on: boolean) { keepSize.value = on; try { localStorage.setItem('tq.ovKeep', on ? '1' : '0'); } catch { /* private mode */ } }
+const keepSize = signal((() => { try { return localStorage.getItem('tq.ovKeep2') === '1'; } catch { return false; } })());
+function setKeep(on: boolean) { keepSize.value = on; try { localStorage.setItem('tq.ovKeep2', on ? '1' : '0'); } catch { /* private mode */ } }
 const MIN_W = 300, MAX_W = 560, MINI_W = 250;
 /** The overlay's width: what the player chose (or 380), or the small bar's. */
 function wantWidth(): number {
@@ -88,10 +88,13 @@ function fitWindow(el: HTMLElement | null, host: Window) {
     const h = Math.ceil(el.getBoundingClientRect().height) + 2;
     el.style.minHeight = mh; el.style.width = ow;
     const wantH = fitHeight({ content: h, now: host.innerHeight, nowW: host.innerWidth, w, avail: host.screen.availHeight, mini: el.classList.contains('ov--mini') });
-    if (wantH === null) return;
+    if (wantH === null) { setH = host.innerHeight; return; }
+    const was = [lastFit, setW, setH];
     lastFit = Date.now();
     setW = w; setH = wantH;
-    host.resizeTo(w + (host.outerWidth - host.innerWidth), wantH + (host.outerHeight - host.innerHeight));
+    try { host.resizeTo(w + (host.outerWidth - host.innerWidth), wantH + (host.outerHeight - host.innerHeight)); }
+    // Refused (the always-on-top window, with no click just before): the next click fits it.
+    catch { [lastFit, setW, setH] = was; }
   } catch { /* a normal tab can't be resized */ }
 }
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
@@ -138,14 +141,25 @@ export function Overlay() {
   useEffect(() => {
     if (isTauri) return;
     const host = inPip ? window.parent : window;
-    const fit = () => { if (fitTimer) clearTimeout(fitTimer); fitTimer = window.setTimeout(() => fitWindow(panel.current, host), 60); };
+    // Fit just after a click or key, and again a little later: what a click changes often arrives
+    // from the server a moment after it (a finished session, a room you joined), and the
+    // always-on-top window still lets us resize for a few seconds after the click.
+    let later: number[] = [];
+    const fit = (e?: Event) => {
+      if (fitTimer) clearTimeout(fitTimer);
+      fitTimer = window.setTimeout(() => fitWindow(panel.current, host), 60);
+      if (e?.type === 'pointerup' || e?.type === 'keyup') { later.forEach(clearTimeout); later = [1500, 4000].map((ms) => window.setTimeout(() => fitWindow(panel.current, host), ms)); }
+    };
+    setH = host.innerHeight;
     // A width the player drags to (not one we set) becomes their width.
     const opened = Date.now();
     const onResize = () => {
       const w = host.innerWidth;
       // A height the player drags to: keep it (once the window has opened, and not one of ours).
       const t = Date.now();
-      if (!keepSize.value && t - opened > 2500 && t - lastFit > 1000 && Math.abs(host.innerHeight - setH) > 12 && !loadSettings().collapsed && expShare.value !== 'picking') {
+      // Our own resizes (and the browser settling one) aren't the player's.
+      if (t - opened < 2500 || t - lastFit < 2000) { setH = host.innerHeight; return; }
+      if (!keepSize.value && Math.abs(host.innerHeight - setH) > 12 && !loadSettings().collapsed && expShare.value !== 'picking') {
         setKeep(true);
         toast('Keeping this size', { label: 'Fit to content', run: () => { setKeep(false); fitWindow(panel.current, host); } }, 6000);
       }
@@ -156,6 +170,9 @@ export function Overlay() {
     const EV = ['pointerdown', 'pointerup', 'keydown', 'keyup'];
     for (const e of EV) document.addEventListener(e, fit, true);
     host.addEventListener('resize', onResize);
+    // Fit right now (a finished session, just before its report opens).
+    const fitNow = () => fitWindow(panel.current, host);
+    window.addEventListener('tq-fit', fitNow);
     // Closing the window: remember the size to open at next time.
     const onHide = () => saveRestingSize(panel.current, host);
     window.addEventListener('pagehide', onHide);
@@ -173,7 +190,7 @@ export function Overlay() {
     // Right after opening, try to fit once the overlay has drawn (browsers that still count the
     // click that opened the window allow it; the others fit on the first click).
     const early = [window.setTimeout(() => fitWindow(panel.current, host), 900), window.setTimeout(() => fitWindow(panel.current, host), 2500)];
-    return () => { ro.disconnect(); mo.disconnect(); clearTimeout(roTimer); early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); for (const e of EV) document.removeEventListener(e, fit, true); host.removeEventListener('resize', onResize); };
+    return () => { ro.disconnect(); mo.disconnect(); clearTimeout(roTimer); early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); for (const e of EV) document.removeEventListener(e, fit, true); later.forEach(clearTimeout); window.removeEventListener('tq-fit', fitNow); host.removeEventListener('resize', onResize); };
   }, []);
   useEffect(() => { if (leading) showKeys.value = settings.hints ?? leadSessions() <= 5; }, [leading, settings.hints]);
 

@@ -263,28 +263,32 @@ export async function loadLastSession() {
   } catch { /* signed out or offline */ }
 }
 
-/** The tab opened by End (during the click, so it isn't blocked), waiting for the report's link. */
-let reportTab: { w: Window; at: number } | null = null;
-export function awaitReport(w: Window | null) {
-  if (!w) return;
-  try { w.document.title = 'Saving your session…'; w.document.body.style.cssText = 'background:#0f1318;color:#9aa3ae;font:15px Inter,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0'; w.document.body.textContent = 'Saving your session…'; } catch { /* another origin */ }
-  reportTab = { w, at: Date.now() };
-  // No summary (a session under a minute isn't saved): close it again.
-  setTimeout(() => { if (reportTab?.w === w) { reportTab = null; try { w.close(); } catch { /* gone */ } toast('Sessions under a minute aren’t saved.'); } }, 10_000);
+/**
+ * Finish was just tapped: when the session comes back saved, the overlay first fits its window to
+ * the result, then opens the report in a new tab. In that order because both need the tap (the
+ * always-on-top window can only resize, and a tab only opens, for a few seconds after it), and
+ * opening a tab uses the tap up.
+ */
+let finishAt = 0;
+export function awaitReport() {
+  const at = finishAt = Date.now();
+  // No summary (a session under a minute isn't saved).
+  setTimeout(() => { if (finishAt === at) { finishAt = 0; toast('Sessions under a minute aren’t saved.'); } }, 10_000);
 }
-/** A finished session: straight to its report if End opened a tab for it, otherwise the summary card. */
+/** A finished session: straight to its report if Finish was just tapped, otherwise the summary card. */
 function gotSummary(sum: ExpSummary, reset?: true) {
-  const t = reportTab;
-  if (!reset && t && sum.id && !t.w.closed) {
-    reportTab = null;
-    t.w.location.href = `${location.origin}/s/${sum.id}`;
-    expDone.value = null;
-    rememberSession(sum);
-    toast('Session saved: your report is open in a new tab');
-    return;
-  }
   expDone.value = reset ? { ...sum, reset: true } : null;
   rememberSession(sum);
+  if (reset || !finishAt) return;
+  const fresh = Date.now() - finishAt < 4500;
+  finishAt = 0;
+  if (!sum.id) { toast('Sessions under a minute aren’t saved.'); return; }
+  if (!fresh) return; // too late to open a tab: the result card has Open report
+  setTimeout(() => {
+    window.dispatchEvent(new Event('tq-fit'));
+    const w = window.open(`${location.origin}/s/${sum.id}`, '_blank');
+    if (w) w.opener = null;
+  }, 120);
 }
 function rememberSession(sum: ExpSummary) {
   if (!sum.id) return;
