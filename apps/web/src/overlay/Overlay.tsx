@@ -27,11 +27,28 @@ let fitTimer = 0;
 let setW = 0; // the width we last set (so our own resizes aren't taken as the player's)
 let setH = 0; // and the height
 /**
- * "Keep my size": once the player drags the window's height, the window stays as they left it and
- * the overlay scrolls inside it (your card stays put). "Fit to content" goes back to auto size.
+ * "Up to my height": once the player drags the window's height, that's the tallest it gets. It
+ * still shrinks when there's less to show (no empty space), and anything taller scrolls inside it
+ * (your card stays put). "Fit to content" grows it to fit everything again.
  */
 const keepSize = signal((() => { try { return localStorage.getItem('tq.ovKeep2') === '1'; } catch { return false; } })());
-function setKeep(on: boolean) { keepSize.value = on; try { localStorage.setItem('tq.ovKeep2', on ? '1' : '0'); } catch { /* private mode */ } }
+let maxH = (() => { try { return Number(localStorage.getItem('tq.ovMaxH')) || 0; } catch { return 0; } })();
+function setKeep(on: boolean, h?: number) {
+  keepSize.value = on;
+  if (h) maxH = Math.round(h);
+  try { localStorage.setItem('tq.ovKeep2', on ? '1' : '0'); if (h) localStorage.setItem('tq.ovMaxH', String(maxH)); } catch { /* private mode */ }
+}
+/** How tall the overlay is with nothing cut off (measured at width w, without the scrolling layout). */
+function contentHeight(el: HTMLElement, w?: number): number {
+  const fill = el.classList.contains('ov--fill');
+  const mh = el.style.minHeight, ow = el.style.width;
+  if (fill) el.classList.remove('ov--fill');
+  el.style.minHeight = '0px'; if (w) el.style.width = `${w}px`;
+  const h = Math.ceil(el.getBoundingClientRect().height) + 2;
+  el.style.minHeight = mh; el.style.width = ow;
+  if (fill) el.classList.add('ov--fill');
+  return h;
+}
 const MIN_W = 300, MAX_W = 560, MINI_W = 250;
 /** The overlay's width: what the player chose (or 380), or the small bar's. */
 function wantWidth(): number {
@@ -74,14 +91,13 @@ function saveRestingSize(el: HTMLElement | null, host: Window = window) {
 }
 /** Resize the window to the overlay: width and height together, in one call. */
 function fitWindow(el: HTMLElement | null, host: Window) {
-  if (!el || keepSize.value) return;
+  if (!el) return;
   try {
     const w = wantWidth();
-    const mh = el.style.minHeight, ow = el.style.width;
-    el.style.minHeight = '0px'; el.style.width = `${w}px`; // measure at the width it's about to have
-    const h = Math.ceil(el.getBoundingClientRect().height) + 2;
-    el.style.minHeight = mh; el.style.width = ow;
-    const wantH = fitHeight({ content: h, now: host.innerHeight, nowW: host.innerWidth, w, avail: host.screen.availHeight, mini: el.classList.contains('ov--mini') });
+    const h = contentHeight(el, w); // at the width it's about to have
+    // With a height of the player's, never taller than it.
+    const avail = keepSize.value && maxH ? Math.min(host.screen.availHeight, maxH + 40) : host.screen.availHeight;
+    const wantH = fitHeight({ content: h, now: host.innerHeight, nowW: host.innerWidth, w, avail, mini: el.classList.contains('ov--mini') });
     if (wantH === null) { setH = host.innerHeight; return; }
     const was = [lastFit, setW, setH];
     lastFit = Date.now();
@@ -117,7 +133,19 @@ export function Overlay() {
     // from the server a moment after it (a finished session, a room you joined), and the
     // always-on-top window still lets us resize for a few seconds after the click.
     let later: number[] = [];
+    // The always-on-top window allows ONE resize per click (or key), within ~5 s of it. So there we
+    // don't resize at once: we wait until what the click changed has settled (a panel that loads, an
+    // answer from the server), then resize once. Other windows resize as often as they like.
+    let actAt = 0, settleT = 0, capT = 0;
+    const settled = () => { clearTimeout(settleT); fitWindow(panel.current, host); }; // a no-op if it already fits, so a slower change can still use the click
+    const settle = () => { clearTimeout(settleT); settleT = window.setTimeout(settled, 300); };
     const fit = (e?: Event) => {
+      if (inPip) {
+        if (e?.type !== 'pointerup' && e?.type !== 'keyup') return;
+        actAt = Date.now(); settle();
+        clearTimeout(capT); capT = window.setTimeout(settled, 4300); // still changing: fit before the click runs out
+        return;
+      }
       if (fitTimer) clearTimeout(fitTimer);
       fitTimer = window.setTimeout(() => fitWindow(panel.current, host), 60);
       if (e?.type === 'pointerup' || e?.type === 'keyup') { later.forEach(clearTimeout); later = [1500, 4000].map((ms) => window.setTimeout(() => fitWindow(panel.current, host), ms)); }
@@ -130,10 +158,11 @@ export function Overlay() {
       // A height the player drags to: keep it (once the window has opened, and not one of ours).
       const t = Date.now();
       // Our own resizes (and the browser settling one) aren't the player's.
-      if (t - opened < 2500 || t - lastFit < 2000) { setH = host.innerHeight; return; }
-      if (!keepSize.value && Math.abs(host.innerHeight - setH) > 12 && !loadSettings().collapsed && expShare.value !== 'picking') {
-        setKeep(true);
-        toast('Keeping this size', { label: 'Fit to content', run: () => { setKeep(false); fitWindow(panel.current, host); } }, 6000);
+      if (t - opened < 2500 || t - lastFit < 700) { setH = host.innerHeight; return; }
+      if (Math.abs(host.innerHeight - setH) > 12 && !loadSettings().collapsed && expShare.value !== 'picking') {
+        const was = keepSize.value;
+        setKeep(true, host.innerHeight); setH = host.innerHeight;
+        if (!was) toast('It won’t grow past this height', { label: 'Fit to content', run: () => { setKeep(false); fitWindow(panel.current, host); } }, 6000);
       }
       if (Math.abs(w - setW) <= 4 || loadSettings().collapsed || expShare.value === 'picking') return; // ours, or the browser's share box
       if (w >= MIN_W && w <= MAX_W) try { localStorage.setItem('tq.ovWidth', String(w)); } catch { /* private mode */ }
@@ -143,7 +172,7 @@ export function Overlay() {
     for (const e of EV) document.addEventListener(e, fit, true);
     host.addEventListener('resize', onResize);
     // Fit right now (a finished session, just before its report opens).
-    const fitNow = () => fitWindow(panel.current, host);
+    const fitNow = () => { clearTimeout(settleT); clearTimeout(capT); actAt = 0; fitWindow(panel.current, host); };
     window.addEventListener('tq-fit', fitNow);
     // Closing the window: remember the size to open at next time.
     const onHide = () => saveRestingSize(panel.current, host);
@@ -154,7 +183,10 @@ export function Overlay() {
     // Whenever what's shown changes size, try to fit (pop-up windows and the desktop app allow it;
     // the always-on-top window only after a click, and then the next click does it).
     let roTimer = 0;
-    const ro = new ResizeObserver(() => { clearTimeout(roTimer); roTimer = window.setTimeout(() => fitWindow(panel.current, host), 250); });
+    const ro = new ResizeObserver(() => {
+      if (inPip) { if (actAt && Date.now() - actAt < 4300) settle(); return; } // a change after a click: wait for it to settle
+      clearTimeout(roTimer); roTimer = window.setTimeout(() => fitWindow(panel.current, host), 250);
+    });
     const body = panel.current?.querySelector('.ov__body');
     if (body) Array.from(body.children).forEach((c) => ro.observe(c));
     const mo = new MutationObserver(() => { ro.disconnect(); const b = panel.current?.querySelector('.ov__body'); if (b) Array.from(b.children).forEach((c) => ro.observe(c)); });
@@ -162,7 +194,7 @@ export function Overlay() {
     // Right after opening, try to fit once the overlay has drawn (browsers that still count the
     // click that opened the window allow it; the others fit on the first click).
     const early = [window.setTimeout(() => fitWindow(panel.current, host), 900), window.setTimeout(() => fitWindow(panel.current, host), 2500)];
-    return () => { ro.disconnect(); mo.disconnect(); clearTimeout(roTimer); early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); for (const e of EV) document.removeEventListener(e, fit, true); later.forEach(clearTimeout); window.removeEventListener('tq-fit', fitNow); host.removeEventListener('resize', onResize); };
+    return () => { ro.disconnect(); mo.disconnect(); clearTimeout(roTimer); early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); for (const e of EV) document.removeEventListener(e, fit, true); later.forEach(clearTimeout); clearTimeout(settleT); clearTimeout(capT); window.removeEventListener('tq-fit', fitNow); host.removeEventListener('resize', onResize); };
   }, []);
 
   // Follow "my queue": the overlay keeps at most two sockets, the inbox and this queue.
@@ -181,21 +213,30 @@ export function Overlay() {
     if (!isTauri || !panel.current) return;
     let ours = 0, wantT = 0;
     const opened = Date.now();
-    const ro = new ResizeObserver(() => {
-      if (keepSize.value) return;
-      const r = panel.current!.getBoundingClientRect();
-      ours = Date.now(); wantT = Math.ceil(r.height) + 2;
-      void tauri!.core.invoke('fit_height', { height: wantT }).catch(() => undefined);
-    });
+    const fitT = () => {
+      if (!panel.current) return;
+      const h = contentHeight(panel.current);
+      const want = keepSize.value && maxH ? Math.min(h, maxH) : h;
+      if (Math.abs(want - window.innerHeight) <= 1) return;
+      ours = Date.now(); wantT = want;
+      void tauri!.core.invoke('fit_height', { height: want }).catch(() => undefined);
+    };
+    const ro = new ResizeObserver(fitT);
     ro.observe(panel.current);
+    const watch = () => { const b = panel.current?.querySelector('.ov__body'); if (b) Array.from(b.children).forEach((c) => ro.observe(c)); };
+    watch();
+    const mo = new MutationObserver(watch);
+    mo.observe(panel.current, { childList: true, subtree: true });
     const onResize = () => {
       const t = Date.now();
-      if (keepSize.value || t - opened < 2500 || t - ours < 1000 || Math.abs(window.innerHeight - wantT) <= 12 || loadSettings().collapsed) return;
-      setKeep(true);
-      toast('Keeping this size', { label: 'Fit to content', run: () => { setKeep(false); if (panel.current) void tauri!.core.invoke('fit_height', { height: Math.ceil(panel.current.scrollHeight) + 2 }).catch(() => undefined); } }, 6000);
+      if (t - opened < 2500 || t - ours < 1000 || Math.abs(window.innerHeight - wantT) <= 12 || loadSettings().collapsed) return;
+      const was = keepSize.value;
+      setKeep(true, window.innerHeight); wantT = window.innerHeight;
+      if (!was) toast('It won’t grow past this height', { label: 'Fit to content', run: () => { setKeep(false); fitT(); } }, 6000);
     };
+    window.addEventListener('tq-fit', fitT);
     window.addEventListener('resize', onResize);
-    return () => { ro.disconnect(); window.removeEventListener('resize', onResize); };
+    return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener('resize', onResize); window.removeEventListener('tq-fit', fitT); };
   }, []);
 
   // Stop rendering work while hidden; reconnect quickly when shown.
@@ -680,8 +721,8 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
           {(isTauri || inPip || inPlainWin) && (
             <div class="row" style={{ gap: '8px' }}><span class="small">Window size</span>
               <span class="seg" role="radiogroup" aria-label="Window size">
-                <button type="button" role="radio" aria-checked={!keepSize.value} class={keepSize.value ? '' : 'on'} onClick={() => setKeep(false)}>Fit to content</button>
-                <button type="button" role="radio" aria-checked={keepSize.value} class={keepSize.value ? 'on' : ''} onClick={() => setKeep(true)}>Keep my size</button>
+                <button type="button" role="radio" aria-checked={!keepSize.value} class={keepSize.value ? '' : 'on'} onClick={() => { setKeep(false); window.dispatchEvent(new Event('tq-fit')); }}>Fit to content</button>
+                <button type="button" role="radio" aria-checked={keepSize.value} class={keepSize.value ? 'on' : ''} onClick={() => setKeep(true, window.parent.innerHeight || window.innerHeight)}>Up to my height</button>
               </span>
             </div>
           )}

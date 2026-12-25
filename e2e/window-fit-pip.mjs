@@ -124,6 +124,8 @@ await P.evaluate(({ FONT, LVF, png, STEP }) => {
 }
 const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 300)); } return false; };
 const ctx = await b.newContext({ viewport: null });
+// Parts that load on demand take a moment on the real site (the window must wait for them).
+await ctx.route(/sessionDetails[^/]*\.js$/, async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });
 await ctx.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); });
 const P = await ov(ctx, HC, 'Kirra');
 await P.goto(BASE + '/');
@@ -141,10 +143,42 @@ await game(F, 140);
 await F.evaluate(() => { window.__mm = ['Deep Passage', 'Perilous Descent III']; });
 await F.locator('button', { hasText: 'Track my EXP' }).click();
 await until(async () => /Lv 72/.test(await F.locator('.xp-mine').innerText()), 30000);
-await pw.waitForTimeout(6000);
-await F.locator('.xp-mine').click(); await F.locator('.xp-mine').click();
-await pw.waitForTimeout(1500);
-check(await fits(), 'tracking: after a click the window fits the card', JSON.stringify(await size()));
+// No clicks for a while: the card settles (first minute over) and the window can't follow yet.
+await pw.waitForTimeout(MIN + 4000);
+console.log('before the first click:', JSON.stringify(await size()));
+// Everything a click opens or closes: the window follows each time. Clicks are held like a real
+// mouse's (the window may resize only once per click, so it must wait for the change to settle).
+// A real mouse lets the always-on-top window resize once per click, at mousedown (the browser
+// doesn't count the mouseup). So each step presses the mouse on the target, then lets it act on a
+// mouseup the browser doesn't count, then waits for the permission to run out before the next.
+let down = false;
+const press = async (loc) => {
+  if (down) { await pw.mouse.move(150, 4); await pw.mouse.up(); down = false; }
+  await loc.scrollIntoViewIfNeeded();
+  const bb = await loc.boundingBox();
+  const fb = await pw.evaluate(() => { const f = document.querySelector('iframe'); const r = f.getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  await pw.mouse.move(fb.x + bb.x + bb.width / 2, fb.y + bb.y + bb.height / 2);
+  await pw.mouse.down(); down = true;
+  await pw.waitForTimeout(110); // a normal click's length
+  await loc.evaluate((el) => { el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); el.click(); });
+};
+const step = async (what, act, wait = 1800) => { await act(); await pw.waitForTimeout(wait); check(await until(fits, 2500), `${what}: the window fits`, JSON.stringify(await size())); await pw.waitForTimeout(5200); if (down) { await pw.mouse.move(150, 4); await pw.mouse.up(); down = false; } await pw.waitForTimeout(5200); };
+await step('Details opened', () => press(F.getByRole('button', { name: /Details ▾/ })), 2500);
+await step('Details hidden', () => press(F.getByRole('button', { name: /Hide ▴/ })));
+await step('Find a party folded', () => press(F.locator('.sec-fold')));
+await step('Find a party opened', () => press(F.locator('.sec-fold')));
+await step('Settings opened', () => press(F.getByRole('button', { name: /Settings/ }).first()));
+await step('Settings closed', () => press(F.locator('.dlg').getByRole('button', { name: /Close|Done|×/ }).first()));
+await step('collapsed to the bar', () => press(F.getByRole('button', { name: 'Collapse overlay' })));
+await step('opened again', () => press(F.getByRole('button', { name: 'Expand overlay' })));
+await step('room opened', async () => { await press(F.getByRole('button', { name: 'New room' })); await F.getByLabel('Room name').fill('Fit room'); await press(F.getByRole('button', { name: 'Open room' })); }, 2500);
+await step('Names only', () => press(F.getByRole('radio', { name: 'Names only' })));
+await step('Details again', () => press(F.getByRole('radio', { name: 'Details' })));
+await step('Room settings opened', async () => { await press(F.getByRole('button', { name: 'Room ▾' })); await press(F.getByRole('menuitem', { name: /Room settings/ })); });
+await step('Room settings closed', () => press(F.getByRole('button', { name: 'Done' })));
+await step('your card opened', () => press(F.locator('.lr__nm').first()));
+await step('your card closed', () => press(F.locator('.lr__nm').first()));
+await step('room left', async () => { await press(F.getByRole('button', { name: 'Room ▾' })); await press(F.getByRole('menuitem', { name: 'Leave room' })); }, 2500);
 await pw.waitForTimeout(MIN + 2000);
 const pages = ctx.pages().length;
 await F.locator('button', { hasText: 'Finish' }).first().click();
