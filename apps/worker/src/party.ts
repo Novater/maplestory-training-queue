@@ -1,6 +1,6 @@
 // Party logs on the server: built from saved sessions whenever one is saved (see
 // packages/protocol/src/party.ts for the rules), kept with a link id, and served for the party
-// log page (party.quest/party/<id>).
+// log page (partyquest.gg/party/<id>).
 
 import { type ExpRecord, type PartySession, lvBucket, mapById, mapRuns, parseOf, partyGroups, partyLogs, sizeBucket, expMinute } from '@tq/protocol';
 import type { Env } from './env';

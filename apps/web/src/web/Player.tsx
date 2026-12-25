@@ -12,7 +12,7 @@ interface S { id: string; at: number; act: number; g: number; gainedPct: number;
 export function PlayerPage({ ign }: { ign: string }) {
   const [d, setD] = useState<{ ign: string; sessions: S[] } | null | undefined>(undefined);
   useEffect(() => { api<{ ign: string; sessions: S[] }>(`/api/players/${encodeURIComponent(ign)}`).then(setD, () => setD(null)); }, [ign]);
-  useEffect(() => { document.title = `${d?.ign ?? ign} · party.quest`; }, [d]);
+  useEffect(() => { document.title = `${d?.ign ?? ign} · partyquest.gg`; }, [d]);
   if (d === undefined) return <div class="page page--site"><p class="muted">Loading…</p></div>;
   if (d === null) return <div class="page page--site"><h1 class="ph__h1">{ign}</h1><p class="ph__lead">No saved sessions yet.</p></div>;
   const s = d.sessions;
@@ -27,7 +27,7 @@ export function PlayerPage({ ign }: { ign: string }) {
   return (
     <div class="page page--site pl">
       <div class="rp__head">
-        <div class="rp__crumb">party.quest › Players</div>
+        <div class="rp__crumb">partyquest.gg › Players</div>
         <div class="rp__row">
           <div class="rp__titles"><h1 class="rp__h1">{d.ign}</h1><div class="rp__meta">{`Lv ${lv} · ${s.length} saved session${s.length === 1 ? '' : 's'}`}</div></div>
           {avgParse !== null && <div class="rp__parse"><ParseNum p={avgParse} /><span>average of the best parse<br />{`on each map (${parsed.length} map${parsed.length === 1 ? '' : 's'})`}</span></div>}

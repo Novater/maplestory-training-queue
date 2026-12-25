@@ -52,11 +52,11 @@ export async function openOverlayWindow(): Promise<boolean> {
     // Open at the size the overlay last fitted itself to (it can only resize after a click
     // inside it), not the browser's remembered size for this kind of window.
     const win = await d.requestWindow({ width: size.w, height: size.h, preferInitialWindowPlacement: true });
-    win.document.title = 'party.quest';
+    win.document.title = 'partyquest.gg';
     win.document.body.style.cssText = 'margin:0;background:#1e2026;overflow:hidden';
     const frame = win.document.createElement('iframe');
     frame.src = `${location.origin}/overlay.html?pip=1`;
-    frame.title = 'party.quest overlay';
+    frame.title = 'partyquest.gg overlay';
     frame.allow = 'clipboard-write; display-capture'; // copy names to whisper; share the game window for EXP
     frame.style.cssText = 'border:0;width:100vw;height:100vh;display:block';
     win.document.body.append(frame);

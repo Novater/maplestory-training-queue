@@ -1,4 +1,4 @@
-// The picture Discord (and others) show for a report link: party.quest/og/s/<id>.png, 800×420
+// The picture Discord (and others) show for a report link: partyquest.gg/og/s/<id>.png, 800×420
 // (laid out on a 1200×630 grid and scaled by S, so it's quick to draw and compress).
 // Drawn here pixel by pixel (no browser in a Worker) with fonts baked by tools/og/make-font.py,
 // and encoded as a PNG. Report pages get the matching <meta> tags so the link unfurls.
@@ -172,8 +172,8 @@ export async function drawCard(r: Report, id: string) {
   const f = facts(r);
   const L = 64, colW = 660;
   // Brand
-  let x = c.text('t', 'party', L, 92, C.txt);
-  c.text('t', '.quest', x, 92, C.gold);
+  let x = c.text('t', 'partyquest', L, 92, C.txt);
+  c.text('t', '.gg', x, 92, C.gold);
   // Title and where
   c.text('h', c.fit('h', `${f.ign}’s session`, colW), L, 180, C.txt);
   if (f.where) {
@@ -233,7 +233,7 @@ export async function drawCard(r: Report, id: string) {
     const x0 = Math.round(RX + i * step), x1 = Math.max(x0 + 1, Math.round(RX + (i + 1) * step - (step > 4 ? 1 : 0)));
     c.rect(x0, by - h, x1 - x0, h, col);
   });
-  const url = `party.quest/s/${id}`;
+  const url = `partyquest.gg/s/${id}`;
   c.text('s', url, RX + RW - c.width('s', url), 600, C.mut);
   return c.png();
 }
@@ -266,13 +266,13 @@ export async function reportPage(env: Env, req: Request, id: string): Promise<Re
   const desc = [`+${fmtExp(r.g)} EXP in ${mm(f.mins)}`, parses.length ? `parse: ${parses.join(', ')}` : '', f.lv].filter(Boolean).join(' · ');
   const img = `${origin}/og/s/${id}.png`;
   const tags = [
-    ['og:site_name', 'party.quest'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],
+    ['og:site_name', 'partyquest.gg'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],
     ['og:url', `${origin}/s/${id}`], ['og:image', img], ['og:image:width', String(W)], ['og:image:height', String(H)],
   ].map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join('')
     + `<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffd400"><meta name="description" content="${esc(desc)}">`;
   return new HTMLRewriter()
     .on('head', { element(e) { e.append(tags, { html: true }); } })
-    .on('title', { element(e) { e.setInnerContent(`${title} · party.quest`); } })
+    .on('title', { element(e) { e.setInnerContent(`${title} · partyquest.gg`); } })
     .transform(page);
 }
 
@@ -299,8 +299,8 @@ export async function drawPartyCard(d: Party, id: string) {
   c.backdrop();
   const f = partyFacts(d);
   const L = 64, colW = 660;
-  let x = c.text('t', 'party', L, 92, C.txt);
-  c.text('t', '.quest', x, 92, C.gold);
+  let x = c.text('t', 'partyquest', L, 92, C.txt);
+  c.text('t', '.gg', x, 92, C.gold);
   c.text('h', c.fit('h', `${f.lead}’s party`, colW), L, 180, C.txt);
   const names = d.sessions.map((s) => s.ign).concat(d.others).join(', ');
   c.text('num', c.fit('num', names, colW), L, 248, C.gold);
@@ -333,7 +333,7 @@ export async function drawPartyCard(d: Party, id: string) {
   if (!list.length) c.text('s', 'Never on one map together', RX, 160, C.mut);
   const more = d.groups.length - list.length;
   if (more > 0) c.text('s', `+${more} more group${more === 1 ? '' : 's'}`, RX, 140 + list.length * 98, C.mut);
-  const url = `party.quest/party/${id}`;
+  const url = `partyquest.gg/party/${id}`;
   c.text('s', url, RX + RW - c.width('s', url), 600, C.mut);
   return c.png();
 }
@@ -361,12 +361,12 @@ export async function partyHtml(env: Env, req: Request, id: string): Promise<Res
   const gs = [...d.groups].filter((g) => g.parse !== null).sort((a, b) => b.parse! - a.parse!).slice(0, 3).map((g) => `${g.name} ${g.parse}`);
   const desc = [`+${fmtExp(f.total)} EXP in ${mm(f.mins)}`, `${d.groups.length} group${d.groups.length === 1 ? '' : 's'}`, gs.length ? `parse: ${gs.join(', ')}` : ''].filter(Boolean).join(' · ');
   const tags = [
-    ['og:site_name', 'party.quest'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],
+    ['og:site_name', 'partyquest.gg'], ['og:type', 'website'], ['og:title', title], ['og:description', desc],
     ['og:url', `${origin}/party/${id}`], ['og:image', `${origin}/og/party/${id}.png`], ['og:image:width', String(W)], ['og:image:height', String(H)],
   ].map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join('')
     + `<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#ffd400"><meta name="description" content="${esc(desc)}">`;
   return new HTMLRewriter()
     .on('head', { element(e) { e.append(tags, { html: true }); } })
-    .on('title', { element(e) { e.setInnerContent(`${title} · party.quest`); } })
+    .on('title', { element(e) { e.setInnerContent(`${title} · partyquest.gg`); } })
     .transform(page);
 }

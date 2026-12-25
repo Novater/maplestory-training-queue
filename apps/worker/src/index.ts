@@ -441,7 +441,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
       if (!botReady(env)) return errorJson(400, 'bot_not_ready');
       const st = await botSettings(env);
       if (!st.channelId) return errorJson(400, 'no_channel');
-      const id = await post(env, st.channelId, { content: 'party.quest bot is set up ✓ Live queue boards and fill pings will appear in this channel.' });
+      const id = await post(env, st.channelId, { content: 'partyquest.gg bot is set up ✓ Open rooms will appear in this channel.' });
       return id ? json({ ok: true }) : errorJson(502, 'discord_error');
     }
     // ----- problem reports -----

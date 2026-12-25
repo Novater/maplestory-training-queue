@@ -116,7 +116,7 @@ export function SignIn({ note }: { note?: string } = {}) {
       <div class="card card__pad stack">
         <div>
           {note && <p class="small" style={{ marginBottom: '4px', color: '#1a73e8' }}>{note}</p>}
-          <h1 class="card__title">{quick ? 'Join party.quest' : providers?.discord ? 'Sign in' : 'Sign in with your code'}</h1>
+          <h1 class="card__title">{quick ? 'Join partyquest.gg' : providers?.discord ? 'Sign in' : 'Sign in with your code'}</h1>
           <p class="muted" style={{ marginTop: '4px' }}>{quick ? 'Just your IGN. Nothing to remember.' : providers?.discord ? 'Use Discord, or the code you were given.' : 'New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.'}</p>
         </div>
         {err && <div class="banner banner--warn" role="alert">{err}</div>}
@@ -252,7 +252,7 @@ export function JoinWithLink({ token }: { token: string }) {
     <div class="signin">
       <div class="card card__pad stack">
         <div>
-          <h1 class="card__title">You’re invited to party.quest</h1>
+          <h1 class="card__title">You’re invited to partyquest.gg</h1>
           <p class="muted" style={{ marginTop: '4px' }}>Join lines for training spots, see your place, and get called, all from a small overlay on top of the game.</p>
         </div>
         {err && <div class="banner banner--warn" role="alert">{err}</div>}

@@ -260,7 +260,7 @@ export function Overlay() {
         <MushroomHouse size={14} />
         <span class="ov__title" data-tauri-drag-region>{title ? title : m !== null ? <Wordmark /> : <><Wordmark />{' · sign in'}</>}</span>
         {tv?.state.settings.room && <RoomMenu />}
-        {phone && <a class="ov__site" href="/" title="The party.quest website: maps, sessions, rankings">Website</a>}
+        {phone && <a class="ov__site" href="/" title="The partyquest.gg website: maps, sessions, rankings">Website</a>}
         <button class="ib ib--bar" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
         {m && <button class="ib ib--bar" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand: show the whole overlay' : 'Collapse to a small bar (just your EXP/hr)'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'expand' : 'collapse'} small /></button>}
         {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
@@ -437,7 +437,7 @@ function UpdateBar() {
   return (
     <div class="upd" role="status">
       <span class="upd__ic" aria-hidden="true">★</span>
-      <span class="grow"><b>New version of party.quest</b>{sharing ? ' · reload when you’re ready (you’ll share EXP again)' : ' · reload to get it'}</span>
+      <span class="grow"><b>New version of partyquest.gg</b>{sharing ? ' · reload when you’re ready (you’ll share EXP again)' : ' · reload to get it'}</span>
       <button class="b b--mini upd__go" type="button" onClick={() => location.reload()}>Reload now</button>
     </div>
   );
@@ -548,7 +548,7 @@ function OverlaySignIn() {
     return (
       <div class="signin">
         <p class="small muted">Server address</p>
-        <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://party.quest" />
+        <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://partyquest.gg" />
         <button class="b b--acc" type="button" onClick={() => { saveSettings({ ...loadSettings(), apiBase: api }); setApi(api + ''); }}>Connect</button>
       </div>
     );
@@ -564,7 +564,7 @@ function OverlaySignIn() {
     const mine = qErr && qErr.ign === ign;
     return (
       <form class="signin" onSubmit={(e) => { e.preventDefault(); if (ok) void start(); }}>
-        <div class="ov__sec"><span>Join party.quest</span></div>
+        <div class="ov__sec"><span>Join partyquest.gg</span></div>
         <p class="small muted">Just your IGN. Nothing to remember.</p>
         <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} grabsFocus />
         {mine && qErr.code === 'ign_exists' ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void start(true)} />
@@ -826,7 +826,7 @@ async function popOut() {
     win.document.head.appendChild(copy);
   }
   win.document.body.classList.add('pip');
-  win.document.title = 'party.quest';
+  win.document.title = 'partyquest.gg';
   win.document.body.append(app);
   hostWin.value = win;
   const placeholder = document.getElementById('popped');

@@ -22,7 +22,7 @@ export interface PartyLogSpan {
   from: number; to: number;
   /** Who led the in-game party at the start (an IGN as read), or null. */
   lead: string | null;
-  /** Names seen in the party bars that aren't any tracked session (not on party.quest). */
+  /** Names seen in the party bars that aren't any tracked session (not on partyquest.gg). */
   others: string[];
 }
 
@@ -92,7 +92,7 @@ export function partyLogs(ss: PartySession[]): PartyLogSpan[] {
       }
       for (const i of set) if (!log.members.has(i)) { log.members.add(i); log.order.push(i); }
       log.last = m;
-      // Names in the bars that aren't a tracked session: party members not on party.quest.
+      // Names in the bars that aren't a tracked session: party members not on partyquest.gg.
       const here = new Set<string>();
       let any = false;
       for (const i of set) for (const n of rosterNames(atMinute(ss[i], ss[i].rec.py, m) ?? '').names) {

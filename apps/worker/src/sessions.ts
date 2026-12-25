@@ -1,4 +1,4 @@
-// Finished EXP sessions: saved with a short link id for their report (party.quest/s/<id>), from a
+// Finished EXP sessions: saved with a short link id for their report (partyquest.gg/s/<id>), from a
 // room or from your own inbox. Kept a year, so shared links keep working. Also the parses and the
 // map and player pages built from them.
 //

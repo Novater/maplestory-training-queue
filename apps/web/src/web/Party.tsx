@@ -1,4 +1,4 @@
-// A party log: party.quest/party/<id>. Players who trained in the same in-game party, laid out like
+// A party log: partyquest.gg/party/<id>. Players who trained in the same in-game party, laid out like
 // a Warcraft Logs report with several players: the groups (party members on the same map, each
 // with its parse), who was where, each player's numbers, and an EXP/hr graph. Clicking a group or
 // a player filters the page.
@@ -25,7 +25,7 @@ const sizeName = (n: number) => (n >= 4 ? '4–6' : n >= 2 ? '2–3' : 'solo');
 export function PartyPage({ id }: { id: string }) {
   const [d, setD] = useState<Log | null | undefined>(undefined);
   useEffect(() => { void api<Log>(`/api/party/${id}`).then(setD, () => setD(null)); }, [id]);
-  useEffect(() => { if (d) document.title = `${d.lead ?? d.players[0]?.ign ?? 'A'}’s party · party.quest`; }, [d]);
+  useEffect(() => { if (d) document.title = `${d.lead ?? d.players[0]?.ign ?? 'A'}’s party · partyquest.gg`; }, [d]);
   if (d === undefined) return <div class="page page--site"><p class="muted">Loading the party log…</p></div>;
   if (d === null) return <div class="page page--site rq"><h1 class="ph__h1">Party log not found</h1><p class="ph__lead">This link doesn’t match a saved party log.</p></div>;
   return <PartyBody d={d} id={id} />;
@@ -72,18 +72,18 @@ function PartyBody({ d, id }: { d: Log; id: string }) {
 
   return (
     <div class="page page--site rq">
-      <div class="rq__crumb"><a href="/">party.quest</a> › Party logs</div>
+      <div class="rq__crumb"><a href="/">partyquest.gg</a> › Party logs</div>
       <div class="rq__head">
         <div>
           <h1 class="rq__h1">{`${lead}’s party`}</h1>
-          <div class="rq__meta">{`${date}, ${time} · ${dur(n)} · ${ss.length + d.others.length} in the party${d.others.length ? ` · ${ss.length} on party.quest` : ''} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</div>
+          <div class="rq__meta">{`${date}, ${time} · ${dur(n)} · ${ss.length + d.others.length} in the party${d.others.length ? ` · ${ss.length} on partyquest.gg` : ''} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</div>
         </div>
         <button class="rq__btn" type="button" onClick={copy}>Copy link</button>
       </div>
       <div class="pq__roster">
         <span>In-game party:</span>
         {ss.map((s) => <a key={s.slug} class="pq__who" href={`/s/${s.slug}`} style={{ color: col.get(s.slug) }} title={`${s.ign}’s own report`}>{s.ign}</a>)}
-        {d.others.map((o) => <span key={o} class="pq__who pq__who--off">{o}<small>not on party.quest</small></span>)}
+        {d.others.map((o) => <span key={o} class="pq__who pq__who--off">{o}<small>not on partyquest.gg</small></span>)}
         <span class="pq__src">From the game’s party HP bars</span>
       </div>
 
@@ -91,7 +91,7 @@ function PartyBody({ d, id }: { d: Log; id: string }) {
         <div class="rq__k"><i>Party EXP</i><b>{`+${fmtFull(total)}`}</b><s>{`${d.players.reduce((a, p) => a + (p.toLv - p.lv), 0)} level-ups · ${d.players.reduce((a, p) => a + p.deaths, 0)} deaths`}</s></div>
         <div class="rq__k"><i>Best group</i>{topGroup ? <b class={`pq--${parseTier(topGroup.parse!)}`}>{topGroup.parse}</b> : <b>–</b>}<s>{topGroup ? `${topGroup.who.length} together at ${topGroup.name}` : 'no group parse yet'}</s></div>
         <div class="rq__k"><i>Grouped up</i><b>{dur(groupedMins.size)}</b><s>{`of ${dur(n)} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</s></div>
-        <div class="rq__k"><i>Players</i><b>{ss.length}{d.others.length ? <span class="pq__plus">{` +${d.others.length}`}</span> : null}</b><s>{d.others.length ? `${d.others.join(', ')} not on party.quest` : 'all on party.quest'}</s></div>
+        <div class="rq__k"><i>Players</i><b>{ss.length}{d.others.length ? <span class="pq__plus">{` +${d.others.length}`}</span> : null}</b><s>{d.others.length ? `${d.others.join(', ')} not on partyquest.gg` : 'all on partyquest.gg'}</s></div>
       </div>
 
       <div class="pq__h"><span class="rq__h2">Groups</span><span class="muted small">Any stretch where 2 or more of the party trained on the same map</span></div>
@@ -129,7 +129,7 @@ function PartyBody({ d, id }: { d: Log; id: string }) {
             </div>
           );
         })}
-        {d.others.map((o) => <div key={o} class="pq__lane-row"><span class="pq__lane-n muted">{o}</span><span class="pq__lane"><u class="ext" style={{ left: 0, width: '100%' }} title="In the party, not on party.quest (map unknown)" /></span></div>)}
+        {d.others.map((o) => <div key={o} class="pq__lane-row"><span class="pq__lane-n muted">{o}</span><span class="pq__lane"><u class="ext" style={{ left: 0, width: '100%' }} title="In the party, not on partyquest.gg (map unknown)" /></span></div>)}
         <div class="pq__legend">{[...mcol.entries()].map(([mp, c]) => <span key={mp}><i style={{ background: c }} />{mapById(mp)?.name ?? mp}</span>)}<span><i class="alone" style={{ background: '#7d9cff' }} />Paler: alone on that map</span><span><i class="off" />Town</span></div>
       </div>
 
@@ -145,7 +145,7 @@ function PartyBody({ d, id }: { d: Log; id: string }) {
             <span class="n rq__hide">{dur(p.mins)}</span>
           </div>
         ))}
-        {d.others.map((o) => <div key={o} class="rq__r rq__r--off"><span class="rq__pqn">–</span><span class="rq__nm">{o}<small>not on party.quest</small></span><span class="rq__amt"><span class="rq__v">not tracked</span></span><span /><span /></div>)}
+        {d.others.map((o) => <div key={o} class="rq__r rq__r--off"><span class="rq__pqn">–</span><span class="rq__nm">{o}<small>not on partyquest.gg</small></span><span class="rq__amt"><span class="rq__v">not tracked</span></span><span /><span /></div>)}
       </div>
 
       <div class="rq__graph">

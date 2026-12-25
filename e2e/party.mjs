@@ -1,5 +1,5 @@
 // Party logs: three players train together. Two have Display HP on (the fake game draws the party
-// panel's HP bars with everyone's names, plus Pebbleton, who isn't on party.quest); the third has it
+// panel's HP bars with everyone's names, plus Pebbleton, who isn't on partyquest.gg); the third has it
 // off, so their overlay asks to turn it on, but they still count because the others' bars show them.
 // They finish in any order (the one with no bars first); the reports link the party log, which has
 // the group, the players and Pebbleton, its Discord picture draws, and the map page lists them as a
@@ -213,7 +213,7 @@ const body = await RA.locator('.rq').innerText();
 check(/Kirra’s party/.test(body), 'the page is named after the leader', body.slice(0, 200));
 // Pebbleton isn't tracked, so their name is shown as read (small game text can be misspelt).
 const off = await RA.locator('.pq__roster .pq__who--off').allInnerTexts();
-check(off.length === 1 && /not on party\.quest/.test(off[0]), 'Pebbleton is in the party but not on party.quest (one outsider, no misread extras)', JSON.stringify(off));
+check(off.length === 1 && /not on party\.quest/.test(off[0]), 'Pebbleton is in the party but not on partyquest.gg (one outsider, no misread extras)', JSON.stringify(off));
 const g = await RA.locator('.pq__groups').innerText();
 check(/Kirra/.test(g) && /Maya/.test(g) && /Alicat/.test(g) && /Perilous Descent III/.test(g), 'one group: all three at Perilous Descent III', g);
 const pl = await RA.locator('.pq__players').innerText();

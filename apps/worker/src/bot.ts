@@ -303,7 +303,7 @@ async function ensureCommands(env: Env) {
 export function pinMessage(env: Env) {
   return {
     content: [
-      '## 🍄 party.quest',
+      '## 🍄 partyquest.gg',
       '**Train together**',
       '1. Tap **Open the overlay** below. The first time, it asks your IGN.',
       '2. Start a room, or join one: open rooms show up in this channel.',

@@ -1,4 +1,4 @@
-// A session's report: party.quest/s/<id>. Anyone with the link can open it, signed in or not.
+// A session's report: partyquest.gg/s/<id>. Anyone with the link can open it, signed in or not.
 // Laid out like a Warcraft Logs report: a timeline of the maps you trained on, a table with each
 // map's parse (its best 10 minutes against everyone's there), and an EXP/hr graph. Clicking a map
 // shows just that map.
@@ -39,7 +39,7 @@ export function ReportPage({ id }: { id: string }) {
   const [r, setR] = useState<Report | null | undefined>(undefined);
   const load = () => api<Report>(`/api/s/${id}`).then(setR, () => setR(null));
   useEffect(() => { void load(); }, [id]);
-  useEffect(() => { if (r) document.title = `${r.ign ?? 'A'}’s session · party.quest`; }, [r]);
+  useEffect(() => { if (r) document.title = `${r.ign ?? 'A'}’s session · partyquest.gg`; }, [r]);
   if (r === undefined) return <div class="page page--site"><p class="muted">Loading the report…</p></div>;
   if (r === null) return (
     <div class="page page--site rq">
@@ -85,14 +85,14 @@ function ReportBody({ r, id, reload }: { r: Report; id: string; reload: () => vo
 
   return (
     <div class="page page--site rq">
-      <div class="rq__crumb"><a href="/">party.quest</a> › {r.ign ? <a href={`/p/${encodeURIComponent(r.ign)}`}>{r.ign}</a> : 'Player'} › Sessions</div>
+      <div class="rq__crumb"><a href="/">partyquest.gg</a> › {r.ign ? <a href={`/p/${encodeURIComponent(r.ign)}`}>{r.ign}</a> : 'Player'} › Sessions</div>
       <div class="rq__head">
         <div>
           <h1 class="rq__h1">{r.ign ? `${r.ign}’s session` : 'Session report'}</h1>
           <div class="rq__meta">{`${date}, ${time} · ${dur(mins)} · ${lv}${maps.length ? ` · ${maps.length} map${maps.length === 1 ? '' : 's'}` : ''}`}</div>
         </div>
         <div class="rq__acts">
-          {(r.parties ?? []).map((p) => <a key={p.id} class="rq__btn rq__btn--ghost" href={`/party/${p.id}`} title={`Trained in a party of ${p.n} on party.quest`}>{`${p.lead ? `${p.lead}’s party` : 'Party log'} ↗`}</a>)}
+          {(r.parties ?? []).map((p) => <a key={p.id} class="rq__btn rq__btn--ghost" href={`/party/${p.id}`} title={`Trained in a party of ${p.n} on partyquest.gg`}>{`${p.lead ? `${p.lead}’s party` : 'Party log'} ↗`}</a>)}
           <button class="rq__btn" type="button" onClick={copy}>Copy link</button>
         </div>
       </div>
@@ -163,7 +163,7 @@ function ReportBody({ r, id, reload }: { r: Report; id: string; reload: () => vo
         <Graph mn={mn} n={n} st={st} maps={maps} col={col} sel={sel} marks={r.rec.sm} avg={cur ? cur.avg : trainMin ? (trainG / trainMin) * 60 : r.avg} />
       </div>
 
-      <p class="rq__foot">Tracked with the party.quest overlay, which reads your map off the game’s minimap. Each map’s parse compares your best 10 minutes in a row there with everyone’s best 10 minutes on that map (100 is the fastest). Visits to the same map are added together; town time and maps under 10 minutes in a row get no parse.</p>
+      <p class="rq__foot">Tracked with the partyquest.gg overlay, which reads your map off the game’s minimap. Each map’s parse compares your best 10 minutes in a row there with everyone’s best 10 minutes on that map (100 is the fastest). Visits to the same map are added together; town time and maps under 10 minutes in a row get no parse.</p>
     </div>
   );
 }

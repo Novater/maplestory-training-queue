@@ -25,7 +25,7 @@ function MapReport() {
   return (
     <span class="xm__repbox" onClick={stop}>
       <textarea class="xm__repnote" rows={2} maxLength={1000} placeholder="What’s wrong? (optional) e.g. my minimap is open but it says it can’t see it" value={note} onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)} />
-      <span class="small muted">Sends a picture of your whole game window (it can show names and chat) and what the map reader saw. Only the party.quest developer sees it.</span>
+      <span class="small muted">Sends a picture of your whole game window (it can show names and chat) and what the map reader saw. Only the partyquest.gg developer sees it.</span>
       <span class="brow">
         <button class="b b--acc" type="button" disabled={busy} onClick={() => { void send(); }}>{busy ? 'Sending…' : 'Send report'}</button>
         <button class="linkish" type="button" onClick={() => setOpen(false)}>Cancel</button>

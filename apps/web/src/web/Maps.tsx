@@ -24,7 +24,7 @@ export function MapsIndex() {
   const [size, setSize] = useState(qnum('size', [1, 2, 4], 1));
   const [days, setDays] = useState(qnum('days', [0, 28], 28));
   const [region, setRegion] = useState(new URLSearchParams(location.search).get('region') ?? '');
-  useEffect(() => { document.title = 'Maps · party.quest'; }, []);
+  useEffect(() => { document.title = 'Maps · partyquest.gg'; }, []);
   useEffect(() => {
     setList(null);
     api<{ maps: Played[] }>(`/api/maps/played?size=${size}&days=${days}`).then((r) => setList(r.maps), () => setList([]));
@@ -120,7 +120,7 @@ export function MapPage({ id }: { id: string }) {
     api<MapData>(`/api/maps/${id}/page?${q}`).then(setD, () => setD(null));
   }, [id, lv, size, days, mine]);
   const m = mapById(id);
-  useEffect(() => { document.title = `${m?.name ?? 'Map'} · party.quest`; }, [id]);
+  useEffect(() => { document.title = `${m?.name ?? 'Map'} · partyquest.gg`; }, [id]);
   if (!m || d === null) return <div class="page page--site"><h1 class="ph__h1">Map not found</h1><p class="ph__lead"><a href="/m">See all maps</a></p></div>;
   const url = (b: number | null, z: number, dd = days) => { const q = new URLSearchParams(); if (b !== null) q.set('lv', String(b)); if (z !== 1) q.set('size', String(z)); if (dd !== 28) q.set('days', String(dd)); return `/m/${id}${String(q) ? `?${q}` : ''}`; };
   const pickLv = (b: number | null) => { setLv(b); history.replaceState(null, '', url(b, size)); };

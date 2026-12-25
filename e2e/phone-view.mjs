@@ -1,4 +1,4 @@
-// On a phone: party.quest is the website (no redirect), with an Overlay view card; the overlay view
+// On a phone: partyquest.gg is the website (no redirect), with an Overlay view card; the overlay view
 // fills the screen, has a Website button in its top bar, and doesn't offer to track EXP (no game here).
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -30,7 +30,7 @@ await d.locator('.here-fold').waitFor({ timeout: 8000 });
 
 await P.goto(BASE + '/');
 await P.waitForTimeout(2000);
-check(!/\/overlay/.test(P.url()), 'on a phone, party.quest opens the website (no redirect to the overlay)', P.url());
+check(!/\/overlay/.test(P.url()), 'on a phone, partyquest.gg opens the website (no redirect to the overlay)', P.url());
 await P.getByRole('textbox').first().fill('Phoney');
 await P.getByRole('button', { name: 'Start', exact: true }).click();
 const card = P.locator('.home__ovcard');

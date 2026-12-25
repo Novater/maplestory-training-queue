@@ -18,7 +18,7 @@ import { PlayerPage } from './Player';
 import { SiteSearch } from './Search';
 import { openOverlayWindow, overlayOpen } from '../lib/overlayWindow';
 
-// Phones open what they ask for: party.quest is the website, /overlay the overlay view (the two link
+// Phones open what they ask for: partyquest.gg is the website, /overlay the overlay view (the two link
 // to each other). The old "full website" choice isn't needed any more.
 try { localStorage.removeItem('tq.fullSite'); } catch { /* private mode */ }
 
@@ -79,7 +79,7 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
   return (
     <>
     <header class="nav">
-      <a href="/" class="nav__brand" aria-label="party.quest home"><MushroomHouse size={26} /><Wordmark /></a>
+      <a href="/" class="nav__brand" aria-label="partyquest.gg home"><MushroomHouse size={26} /><Wordmark /></a>
       <span class="grow" />
       <span class="nav__mob">
         {m?.profile && <a class="nav__me" href="/profile" title="Your profile" aria-label="Your profile"><span class="avatar">{m.profile.ign[0]}</span></a>}
@@ -119,7 +119,7 @@ export function SiteNav({ home }: { home?: boolean } = {}) {
         </nav>
       </>
     )}
-    {updateReady.value && <div class="upd upd--web" role="status"><span class="grow"><b>New version of party.quest</b> · reload to get it</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload now</button></div>}
+    {updateReady.value && <div class="upd upd--web" role="status"><span class="grow"><b>New version of partyquest.gg</b> · reload to get it</span><button class="b b--mini" type="button" onClick={() => location.reload()}>Reload now</button></div>}
     {choose && <OverlayChoice onClose={() => setChoose(false)} />}
     </>
   );

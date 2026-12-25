@@ -26,7 +26,7 @@ async function ov(code, ign) {
 const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true }); };
 
 const H = await ov(HC, 'Mayahost');
-check(/party.quest/.test(await H.title()), 'the overlay window is called party.quest', await H.title());
+check(/partyquest.gg/.test(await H.title()), 'the overlay window is called partyquest.gg', await H.title());
 // Find a party starts folded to one line; opening it shows the rooms and New room (no queues).
 const fold = H.locator('.sec-fold');
 check(await fold.getAttribute('aria-expanded') === 'false' && !(await H.getByRole('button', { name: 'New room' }).count()), 'Find a party starts folded to one line', await H.locator('.ov').innerText());
@@ -108,7 +108,7 @@ await w.setViewportSize({ width: 1200, height: 800 });
 await w.goto(BASE + '/');
 check(await w.getByRole('heading', { name: /Your overlay is (ready|open)\./ }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'the website home leads with the overlay');
 check(await w.locator('.prow', { hasText: 'Chill KPQ' }).waitFor({ timeout: 6000 }).then(() => true, () => false), 'and lists the open room under it', await w.locator('.home__list').innerText().catch(() => ''));
-check(/party.quest/.test(await w.locator('.nav').innerText()), 'the website header says party.quest');
+check(/partyquest.gg/.test(await w.locator('.nav').innerText()), 'the website header says partyquest.gg');
 check(!(await w.locator('.nav').getByRole('link', { name: 'Find a party' }).count()), 'no Find a party in the menu any more');
 const roomHref = await w.locator('.prow', { hasText: 'Chill KPQ' }).getAttribute('href');
 await w.goto(BASE + roomHref + '?join=1');
@@ -124,7 +124,7 @@ await roomMenu(A, /Close room/);
 await A.getByRole('menuitem', { name: /Close for everyone\?/ }).click();
 await B.getByText(/The room “Chill KPQ” was closed by the host/).first().waitFor({ timeout: 6000 }).catch(() => {});
 check(/was closed by the host/.test(await B.locator('body').innerText()), 'closing tells the others', await B.locator('body').innerText());
-check(/party.quest/i.test(await B.locator('.ov__title').innerText()), 'and their title bar goes back to party.quest', await B.locator('.ov__title').innerText());
+check(/partyquest.gg/i.test(await B.locator('.ov__title').innerText()), 'and their title bar goes back to partyquest.gg', await B.locator('.ov__title').innerText());
 await A.waitForTimeout(500);
 check(/This room is closed/.test(await A.locator('body').innerText()), 'and the host sees it closed');
 await b.close();

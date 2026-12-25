@@ -640,7 +640,7 @@ function gainedPct(t: ExpTrack): number {
 }
 
 /** The "Nice session" card when someone finishes. */
-export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null; /** Time actually sharing, and deaths. */ act?: number; deaths?: number; since?: number; /** Its report's link id (party.quest/s/…), once saved. */ id?: string }
+export interface ExpSummary { fromLv: number; toLv: number; /** EXP earned. */ g?: number; gainedPct: number; ms: number; avg: number | null; best: number | null; /** Time actually sharing, and deaths. */ act?: number; deaths?: number; since?: number; /** Its report's link id (partyquest.gg/s/…), once saved. */ id?: string }
 /** The graph's data: finished 30-second slots (the last 15 minutes) and whole minutes (the last hour), as EXP/hr. */
 export interface GraphData {
   /** EXP/hr each minute, oldest first (up to 60); null: paused or away the whole minute. */ bars: Array<number | null>;

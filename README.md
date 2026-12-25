@@ -1,6 +1,6 @@
 # Training queue
 
-party.quest: train together in rooms and track your EXP, with a game overlay.
+partyquest.gg: train together in rooms and track your EXP, with a game overlay.
 
 > **Queues are gone (December 2026).** The app is rooms only: anyone walks into a room, and everyone inside sees everyone's EXP. The server refuses to open a queue (`queues_gone`), and the Discord bot posts open rooms instead of queue boards. Rooms still run on the queue engine and Durable Object described below (a room is a queue with `settings.room`), so the engine's queue rules stay in the code.
 

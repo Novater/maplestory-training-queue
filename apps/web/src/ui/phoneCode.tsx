@@ -39,7 +39,7 @@ export function PhoneCode({ onClose }: { onClose?: () => void }) {
         <span class="phc__top"><b>Your EXP on your phone</b>{onClose && <button class="ib phc__x" type="button" aria-label="Close" onClick={onClose}>×</button>}</span>
         <span>Scan with your phone camera.</span>
         {live && <span class="phc__mut">{`Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`}</span>}
-        <span class="phc__mut">Or open <b>party.quest/overlay</b></span>
+        <span class="phc__mut">Or open <b>partyquest.gg/overlay</b></span>
       </div>
     </div>
   );
