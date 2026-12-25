@@ -316,7 +316,6 @@ function MyExpHere({ eid }: { eid: string }) {
   const [found, setFound] = useState(false);
   const wasOn = useRef(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmEnd, setConfirmEnd] = useState(false);
   // Paused on the server (e.g. before a reload): stay paused here too until they resume.
   useEffect(() => { if (r?.held && !expPaused.value) expPaused.value = true; }, [!!r?.held]);
   // The first checked reading back from the server: "Found your EXP bar" for a few seconds.
@@ -372,19 +371,12 @@ function MyExpHere({ eid }: { eid: string }) {
           <span class="brow"><button class="b b--err" type="button" onClick={() => { setConfirmReset(false); resetExp(); }}>Start new</button><button class="b b--out" type="button" onClick={() => setConfirmReset(false)}>Cancel</button></span>
         </div>
       )}
-      {confirmEnd && (
-        <div class="xp-confirm" role="alertdialog" aria-label="Finish this session?">
-          <b>Finish this session?</b>
-          <span>{`It’s saved with a report you can open and share (${r.me ? `+${fmtExp(r.me.g)}` : 'so far'}${r.me && sessionMin(r) ? ` in ${fmtMin(sessionMin(r))}` : ''}). Your game window stays shared for the next one.`}</span>
-          <span class="brow"><button class="b b--acc" type="button" onClick={() => { setConfirmEnd(false); awaitReport(window.open('', '_blank')); endExp(); }}>Finish and open report</button><button class="b b--out" type="button" onClick={() => setConfirmEnd(false)}>Cancel</button></span>
-        </div>
-      )}
       <div class={`xp-mine${r.held ? ' xp-mine--held' : ''}${paceOf(r).tone ? ` xp-mine--${paceOf(r).tone}` : ''}`} onClick={() => setOpen(!open)}>
         <span class="xm__top"><button class="lvb lvb--edit" type="button" title="Wrong level? Tap to fix it" aria-label={`Lv ${r.lv}. Wrong level? Fix it`} onClick={(e) => { e.stopPropagation(); setFixing(!fixing); }}>{`Lv ${r.lv}`}<span class="lvb__pen" aria-hidden="true">✎</span></button><span class="xm__lvbar" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.max(0, r.pct / 100))}%` }} /></span><b class="xm__pct"><Roll v={r.pct} fmt={pctText} /></b>{!r.held && expShare.value === 'on' && <Beat />}
           <span class="xm__ctl" onClick={(e) => e.stopPropagation()}>
             {r.held && <button class="xctl xctl--on" type="button" title="Carry on with this session" onClick={resumeExp}>▶ Resume</button>}
-            <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => { setConfirmEnd(false); setConfirmReset(!confirmReset); }}>↺</button>
-            <button class={`xctl xctl--finish${confirmEnd ? ' xctl--on' : ''}`} type="button" title="Finish this session and open its report (sessions also finish by themselves after 30 quiet minutes)" onClick={() => { setConfirmReset(false); setConfirmEnd(!confirmEnd); }}>✓ Finish</button>
+            <button class={`xctl${confirmReset ? ' xctl--on' : ''}`} type="button" title="Reset: start a new session" aria-label="Reset" onClick={() => setConfirmReset(!confirmReset)}>↺</button>
+            <button class="xctl xctl--finish" type="button" title="Finish this session and open its report" onClick={() => { setConfirmReset(false); awaitReport(window.open('', '_blank')); endExp(); }}>✓ Finish</button>
           </span></span>
         <Gains g={r.me?.g} fmt={fmtExp} />
         <PaceHero r={r} />

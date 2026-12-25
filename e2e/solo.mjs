@@ -169,9 +169,8 @@ await A.waitForTimeout(4000);
 check(kOf(await A.locator('.xm__sess b').first().innerText()) >= own, 'still the same session', await A.locator('.xm__sess b').first().innerText());
 
 // 4. End session: saved with a report anyone can open from its link.
-await A.getByRole('button', { name: /Finish$/ }).click();
-check(await A.getByText('Finish this session?').isVisible(), 'Finish asks first');
-const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: 'Finish and open report' }).click()]);
+const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: /Finish$/ }).click()]);
+check(!(await A.getByText('Finish this session?').count()), 'Finish doesn’t ask');
 check(await until(async () => /\/s\/[a-z0-9]{10}$/.test(tab.url()), 8000), 'one click: the report opens in a new tab', tab.url());
 await tab.locator('.rq__h1').waitFor({ timeout: 8000 });
 check(/Alicat’s session/.test(await tab.locator('.rq__h1').innerText()), 'showing this session');

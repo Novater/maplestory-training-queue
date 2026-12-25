@@ -223,8 +223,7 @@ await A.screenshot({ path: '/tmp/shots/map-detect.png' });
 await A.waitForTimeout(MIN + 8000);
 
 // Finish: the report has a row for each map, and town time.
-await A.getByRole('button', { name: /Finish$/ }).click();
-const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: 'Finish and open report' }).click()]);
+const [tab] = await Promise.all([A.context().waitForEvent('page'), A.getByRole('button', { name: /Finish$/ }).click()]);
 await tab.locator('.rq__table').waitFor({ timeout: 10000 });
 await tab.setViewportSize({ width: 1100, height: 900 });
 await tab.screenshot({ path: '/tmp/shots/map-report-all.png', fullPage: true });

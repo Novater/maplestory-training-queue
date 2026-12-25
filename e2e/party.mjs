@@ -188,8 +188,7 @@ if (need > 0) await A.waitForTimeout(need);
 
 // Finish in any order: Alicat (no bars of their own) first.
 async function finish(P) {
-  await P.getByRole('button', { name: /Finish$/ }).first().click();
-  const [tab] = await Promise.all([P.context().waitForEvent('page'), P.getByRole('button', { name: 'Finish and open report' }).click()]);
+  const [tab] = await Promise.all([P.context().waitForEvent('page'), P.getByRole('button', { name: /Finish$/ }).first().click()]);
   await tab.locator('.rq__table').waitFor({ timeout: 15000 });
   return tab;
 }
