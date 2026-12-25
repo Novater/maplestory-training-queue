@@ -6,7 +6,7 @@ import { IGN_RE, LIMITS, mapById, type MapPreset, makeInviteCode, normalizeInvit
 import { setExpMinute } from '@tq/protocol';
 import { COMMANDS, interactions, pinMessage } from './bot';
 import { botReady, botSettings, discord, post } from './discord';
-import { codeSignIn, currentUser, phoneLink, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
+import { codeSignIn, currentUser, moveHome, phoneLink, useMagicLink, listAccounts, signedInCookies, switchAccount, groupJoin, devSignIn, inviteUsable, issueKey, sessionToken, finishOAuth, openSignup, quickStart, providers, signOutResponse, startOAuth, wsTicket } from './auth';
 import { type Env, type UserRow, type Viewer, errorJson, json, profileOf, randomId } from './env';
 import { logErr } from './log';
 import { ogImage, ogParty, partyHtml, reportPage } from './og';
@@ -53,6 +53,11 @@ export default {
     const env: Env = rawEnv.APP_URL ? rawEnv : { ...rawEnv, APP_URL: url.origin };
     const path = url.pathname;
     const origin = req.headers.get('origin');
+    // The old address (workers.dev) once the site has its own: pages ask to move (see moveHome), and
+    // shared report and party links go straight to the same page there.
+    if (path === '/auth/move' && req.method === 'GET') return moveHome(env, rawEnv.APP_URL, req);
+    const away = !!rawEnv.APP_URL && new URL(rawEnv.APP_URL).origin !== url.origin && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+    if (away && req.method === 'GET' && /^\/(s|party|og)\//.test(path)) return Response.redirect(`${env.APP_URL}${path}${url.search}`, 301);
     if (req.method === 'OPTIONS' && origin && APP_ORIGINS.has(origin)) {
       return new Response(null, {
         status: 204,

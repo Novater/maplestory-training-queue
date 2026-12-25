@@ -1,3 +1,4 @@
+import { movedHome } from './lib/home';
 import { watchVersion } from './lib/version';
 import { render } from 'preact';
 import '@fontsource/inter/400.css';
@@ -20,7 +21,7 @@ else if (!isTauri && isPhone()) document.body.classList.add('pip', 'phone');
 watchTheme();
 void loadMe();
 function Root() { return <Overlay key={lang.value} />; }
-render(<Root />, document.getElementById('app')!);
+if (!movedHome()) render(<Root />, document.getElementById('app')!);
 startTranslator();
 
 watchVersion();

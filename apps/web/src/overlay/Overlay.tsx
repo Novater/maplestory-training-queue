@@ -548,7 +548,7 @@ function OverlaySignIn() {
     return (
       <div class="signin">
         <p class="small muted">Server address</p>
-        <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://training-queue.example.workers.dev" />
+        <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://party.quest" />
         <button class="b b--acc" type="button" onClick={() => { saveSettings({ ...loadSettings(), apiBase: api }); setApi(api + ''); }}>Connect</button>
       </div>
     );

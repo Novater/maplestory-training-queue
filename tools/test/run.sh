@@ -10,9 +10,10 @@ run() { n=$1; shift; x=; [ -n "${XVFB:-}" ] && x="xvfb-run -a -s -screen\ 0\ 160
 export EXP_MINUTE_MS=${EXP_MINUTE_MS:-15000}
 M=(--var EXP_MINUTE_MS:$EXP_MINUTE_MS)
 fails=0
-for t in ${TESTS:-rooms room-away exp meter solo auto-end map-detect party phone-view window-fit window-fit-pip discord-rooms}; do
+for t in ${TESTS:-rooms room-away exp meter solo auto-end map-detect party phone-view window-fit window-fit-pip discord-rooms domain-move}; do
   # room-away runs the away timers with a one-second "minute".
   if [ "$t" = room-away ]; then "$ROOT/tools/test/fresh.sh" "${M[@]}" --var ROOM_MINUTE_MS:1000 >/dev/null 2>&1
+  elif [ "$t" = domain-move ]; then "$ROOT/tools/test/fresh.sh" "${M[@]}" --var APP_URL:http://127.0.0.1:8787 >/dev/null 2>&1
   elif [ "$t" = discord-rooms ]; then
     # A stand-in Discord: a fresh signing key, and the bot pointed at the local fake API.
     mkdir -p /tmp/dtest; node -e "const c=require('crypto');const {publicKey,privateKey}=c.generateKeyPairSync('ed25519');require('fs').writeFileSync('/tmp/dtest/priv.pem',privateKey.export({type:'pkcs8',format:'pem'}));process.stdout.write(publicKey.export({type:'spki',format:'der'}).subarray(12).toString('hex'))" > /tmp/dtest/pub.hex

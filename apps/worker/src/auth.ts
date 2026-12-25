@@ -359,10 +359,28 @@ function backToApp(env: Env, client: 'web' | 'overlay', port: number | null, q: 
 const MAGIC_MIN = 15;
 
 /** A link that signs this player in on the site once, within 15 minutes. */
-export async function magicLink(env: Env, u: { id: string }, openOverlay = false): Promise<string> {
+export async function magicLink(env: Env, u: { id: string }, openOverlay = false, ret?: string): Promise<string> {
   const row = await env.DB.prepare('SELECT session_gen FROM users WHERE id = ?').bind(u.id).first<{ session_gen: number }>();
-  const t = await sign(env, { k: 'magic', uid: u.id, gen: row?.session_gen ?? 0, n: randomId(12), exp: Date.now() + MAGIC_MIN * 60_000, ...(openOverlay ? { ov: 1 } : {}) });
+  const t = await sign(env, { k: 'magic', uid: u.id, gen: row?.session_gen ?? 0, n: randomId(12), exp: Date.now() + MAGIC_MIN * 60_000, ...(openOverlay ? { ov: 1 } : {}), ...(ret ? { r: ret } : {}) });
   return `${env.APP_URL}/auth/magic?t=${encodeURIComponent(t)}`;
+}
+
+/** A path on this site to send someone back to (not another site). */
+export const safePath = (r: string) => r.startsWith('/') && !r.startsWith('//') && !r.startsWith('/\\') && r.length < 600;
+
+/**
+ * GET /auth/move?r=…, on the old address once the site has its own (APP_URL): off to the same page
+ * there, still signed in (a one-time sign-in link carries the session across; cookies don't).
+ * Without an address of its own, or already on it, it goes back with ?stay=1 so the page stops asking.
+ */
+export async function moveHome(env: Env, rawAppUrl: string, req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const r = url.searchParams.get('r') ?? '/';
+  const path = safePath(r) ? r : '/';
+  const go = (location: string) => new Response(null, { status: 302, headers: { location, 'cache-control': 'no-store' } });
+  if (!rawAppUrl || new URL(rawAppUrl).origin === url.origin) return go(`${path}${path.includes('?') ? '&' : '?'}stay=1`);
+  const u = await currentUser(env, req).catch(() => null);
+  return go(u ? await magicLink(env, u, false, path) : `${env.APP_URL}${path}`);
 }
 
 /** How long a phone code (QR) works: a code on screen signs in whoever scans it, so it's short. */
@@ -379,7 +397,7 @@ export async function phoneLink(env: Env, u: { id: string }): Promise<{ url: str
 /** GET /auth/magic?t=…: sign in and go to the home page (with the Open overlay button). */
 export async function useMagicLink(env: Env, req: Request): Promise<Response> {
   const t = new URL(req.url).searchParams.get('t') ?? '';
-  const p = await verify<{ k: string; exp: number; uid: string; gen: number; n: string; ov?: number; ph?: number }>(env, t, 'magic');
+  const p = await verify<{ k: string; exp: number; uid: string; gen: number; n: string; ov?: number; ph?: number; r?: string }>(env, t, 'magic');
   const home = (q = '') => new Response(null, { status: 302, headers: { location: `${env.APP_URL}/${q}` } });
   if (!p) return home('?link=expired');
   // Each link works once.
@@ -388,7 +406,8 @@ export async function useMagicLink(env: Env, req: Request): Promise<Response> {
   const u = await env.DB.prepare('SELECT id, session_gen FROM users WHERE id = ?').bind(p.uid).first<{ id: string; session_gen: number }>();
   if (!u || u.session_gen !== p.gen) return home('?link=expired');
   // A phone code opens the overlay view (made for a phone); the bot's links open the home page.
-  const h = new Headers([['location', `${env.APP_URL}/${p.ph ? 'overlay' : p.ov ? '?open=overlay' : ''}`], ...(await signedInCookies(env, req, u))]);
+  const to = p.r && safePath(p.r) ? p.r : `/${p.ph ? 'overlay' : p.ov ? '?open=overlay' : ''}`;
+  const h = new Headers([['location', `${env.APP_URL}${to}`], ...(await signedInCookies(env, req, u))]);
   return new Response(null, { status: 302, headers: h });
 }
 
