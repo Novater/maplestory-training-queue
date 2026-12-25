@@ -128,15 +128,14 @@ function useCheer(r: ExpView | null | undefined, levelUp: boolean) {
 function Row({ x, open, onOpen, menu, passed, burst }: { x: RoomRow; open: boolean; onOpen: () => void; menu?: preact.ComponentChildren; passed?: boolean; burst?: boolean }) {
   const r = x.r;
   const st = r ? expStatus(r) : null;
-  const tag = !r ? null : r.idle && !r.held && r.st === 'live' ? <span class="lr__tag lr__tag--idle">Idle</span> : passed ? <span class="lr__tag lr__tag--pass">▲ passed you</span> : isHot(r) ? <span class="lr__tag lr__tag--hot">Hot</span> : null;
   const cheer = useCheer(x.you ? r : null, !!burst && !!x.you);
   return (
-    <div class={`lr${x.you ? ' lr--me' : ''}${cheer ? ' lr--cheer' : ''}${r ? '' : ' lr--off'}${r && isHot(r) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}`}>
+    <div class={`lr${x.you ? ' lr--me' : ''}${cheer ? ' lr--cheer' : ''}${r ? '' : ' lr--off'}${r && isHot(r) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}${passed ? ' lr--pass' : ''}`}>
       <span class="lr__top">
         <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} role="img" aria-label={st?.label ?? 'Not sharing EXP'} />
         {x.host && <span class="mt-host" aria-label="Host">★</span>}
         <button class="lr__nm" type="button" aria-expanded={open} title={`${x.ign}: tap for their card`} onClick={onOpen}>{x.ign}{x.you ? ' (you)' : ''}</button>
-        {tag}
+
         {r ? <>
           <LevelBar start={x.start} now={x.now} label={pctText(r.pct)} />
           <span class="lr__lv">{`Lv ${r.lv}`}</span>

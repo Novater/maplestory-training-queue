@@ -8,7 +8,7 @@ const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${wh
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 async function signIn(code) {
   const c = await b.newContext({ viewport: { width: 380, height: 700 } });
-  await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+  await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); });
   const o = await c.newPage(); o.on('dialog', (d) => d.accept());
   await o.goto(BASE + '/overlay?code');
   await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
@@ -21,15 +21,15 @@ async function signIn(code) {
 }
 const L = await signIn(LC);
 await L.getByLabel('IGN', { exact: true }).fill('BossAdmin');
-await L.getByRole('button', { name: 'Save and find a queue' }).click();
+await L.getByRole('button', { name: 'Save and start' }).click();
 await L.getByText(/Find a party/).waitFor();
 const A = await signIn(AC);
 await A.getByLabel('IGN', { exact: true }).fill('Mochi');
-await A.getByRole('button', { name: 'Save and find a queue' }).click();
+await A.getByRole('button', { name: 'Save and start' }).click();
 await A.getByText(/Find a party/).waitFor();
 const B = await signIn(BC);
 await B.getByLabel('IGN', { exact: true }).fill('mochi');
-await B.getByRole('button', { name: 'Save and find a queue' }).click();
+await B.getByRole('button', { name: 'Save and start' }).click();
 const yes = B.getByRole('button', { name: /Yes, that’s me/ });
 await yes.waitFor({ timeout: 5000 }).catch(() => {});
 check(await yes.isVisible(), 'a taken IGN offers “Yes, that’s me”');

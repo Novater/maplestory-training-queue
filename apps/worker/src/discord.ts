@@ -1,7 +1,7 @@
 // Talking to Discord: the bot's REST calls, the messages it posts, and its text in English and Vietnamese.
 // Everything here is a no-op until the bot is set up (DISCORD_BOT_TOKEN and friends).
 
-import { type Board, type QueueState, boardFor, entryOfUser, leaderIgnOf, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
+import { type Board, type QueueState, awayLimit, boardFor, entryOfUser, insideRoom, leaderIgnOf, sortedSlots, slotHolder, waitingLine } from '@tq/protocol';
 import type { Env } from './env';
 
 export type Lang = 'en' | 'vi';
@@ -159,6 +159,33 @@ export function fillPost(l: Lang, n: { queueId: string; pingId: string; mapName:
 }
 
 const mins = (ms: number) => Math.max(0, Math.round(ms / 60_000));
+
+/** An open room in the bot's channel: who's inside, and a link to join (updated live, greyed out when it closes). */
+export function roomMsg(s: QueueState, appUrl: string, now: number): Msg {
+  const room = s.settings.room!;
+  const title = `🍄 ${room.name}`;
+  if (s.status === 'closed') return { embeds: [{ title, description: 'This room is closed.', color: 0x9e9e9e }], components: [] };
+  const inside = insideRoom(s);
+  const here = inside.filter((e) => !e.awayAt);
+  const away = inside.filter((e) => e.awayAt);
+  const full = !!room.size && here.length >= room.size;
+  const host = leaderIgnOf(s);
+  const lim = awayLimit(room);
+  const desc = [
+    [s.settings.mapName || 'No map', `${here.length}${room.size ? `/${room.size}` : ''} here${away.length ? ` · ${away.length} away` : ''}`].join(' · '),
+    s.settings.note ? `*${s.settings.note.slice(0, 200)}*` : '',
+    '',
+    here.map((e) => `${e.userId === s.leaderId ? '★ ' : ''}${e.ign}`).join(' · ') || '*Nobody inside yet*',
+    away.length ? `-# Away: ${away.map((e) => e.ign).join(', ')}${lim ? ` (leave after ${lim === 60 ? '1 hour' : `${lim} min`})` : ''}` : '',
+  ].filter((x, i, a) => x || (i > 0 && a[i - 1])).join('\n').slice(0, 4000);
+  return {
+    embeds: [{ title, description: desc, color: 0xffd400, footer: { text: `Host: ${host} · Updates live` }, timestamp: new Date(now).toISOString() }],
+    components: [row(
+      { type: 2, style: 5, label: full ? 'Room is full' : 'Join room', url: `${appUrl.replace(/\/$/, '')}/q/${s.id}?join=1`, disabled: full },
+      btn('Open the overlay', 'ov', 2),
+    )],
+  };
+}
 
 /** The live board message for one queue. */
 export function boardMsg(s: QueueState, now: number): Msg {

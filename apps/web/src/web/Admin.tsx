@@ -1,8 +1,7 @@
-import type { MapPreset } from '@tq/protocol';
 import { useEffect, useState } from 'preact/hooks';
-import { api, getMaps } from '../lib/api';
-import { errText, maps, me, toast } from '../lib/store';
-import { Button, IconButton, Select, TextField, clockTime } from '../ui/kit';
+import { api } from '../lib/api';
+import { errText, me, toast } from '../lib/store';
+import { Button, IconButton, TextField, clockTime } from '../ui/kit';
 
 /** One-click invite: opening it signs the player in (and, for a one-use code, keeps working as their sign-in link). */
 const inviteLink = (code: string) => `${location.origin}/?invite=${code}`;
@@ -55,7 +54,6 @@ export function Admin() {
             </tbody>
           </table>
         </div>
-        <MapEditor />
       </div>
       <GroupLink />
       <DiscordBot />
@@ -64,58 +62,6 @@ export function Admin() {
   );
 }
 
-function MapEditor() {
-  const [sel, setSel] = useState<string>(maps.value[0]?.id ?? 'new');
-  const current = maps.value.find((m) => m.id === sel);
-  const [name, setName] = useState('');
-  const [tags, setTags] = useState<string[]>([]);
-  useEffect(() => {
-    setName(current?.name ?? '');
-    setTags(current ? current.slots.map((s) => s.tag) : ['Spot 1', 'Spot 2', 'Spot 3']);
-  }, [sel]);
-  const reload = async () => { maps.value = await getMaps(); };
-  const save = async () => {
-    try {
-      const r = await api<MapPreset>('/api/admin/maps', { method: 'PUT', json: { id: current?.id, name, slots: tags.map((t) => ({ tag: t.trim() })).filter((t) => t.tag) } });
-      await reload();
-      setSel(r.id);
-      toast(current ? 'Map saved.' : 'Map added.');
-    } catch (e) { toast(errText(e)); }
-  };
-  const remove = async () => {
-    if (!current || !confirm(`Delete ${current.name}? Open queues on it keep running; it just can’t be picked for new queues.`)) return;
-    try {
-      await api(`/api/admin/maps/${current.id}`, { method: 'DELETE' });
-      await reload();
-      setSel(maps.value[0]?.id ?? 'new');
-      toast('Map deleted.');
-    } catch (e) { toast(errText(e)); }
-  };
-  return (
-    <div class="card">
-      <div class="card__head"><h2>Maps and party presets</h2></div>
-      <form class="card__pad stack" style={{ paddingTop: 0 }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Select label="Map" value={sel} onChange={setSel} options={[...maps.value.map((m) => ({ value: m.id, label: m.name })), { value: 'new', label: '+ Add a new map' }]} />
-        <TextField label="Map name" value={name} onInput={setName} maxLength={40} />
-        <div class="stack" style={{ gap: '8px' }}>
-          <span class="select-label">Party spots in the preset ({tags.length} of 8)</span>
-          {tags.map((t, i) => (
-            <div class="row">
-              <div class="grow"><TextField label={`Spot ${i + 1}`} value={t} maxLength={24} onInput={(v) => setTags(tags.map((x, j) => (j === i ? v : x)))} /></div>
-              <IconButton small icon="close" label={`Remove spot ${i + 1}`} disabled={tags.length <= 1} onClick={() => setTags(tags.filter((_, j) => j !== i))} />
-            </div>
-          ))}
-          {tags.length < 8 && <Button kind="text" icon="plus" onClick={() => setTags([...tags, `Spot ${tags.length + 1}`])}>Add spot</Button>}
-        </div>
-        <div class="row">
-          <Button type="submit" disabled={!name.trim() || !tags.some((t) => t.trim())}>{current ? 'Save map' : 'Add map'}</Button>
-          {current && <Button kind="text" danger onClick={() => void remove()}>Delete map</Button>}
-        </div>
-        <p class="small muted">Leaders start from this preset and can still change the party spots for their own queue.</p>
-      </form>
-    </div>
-  );
-}
 
 interface PlayerRow { id: string; ign: string | null; guild: string | null; role: string; joinedAt: number; lastSeen: number | null; inQueue: string | null; queueId: string | null }
 
@@ -167,7 +113,7 @@ function Players() {
       )}
       <div style={{ overflowX: 'auto' }}>
         <table class="table">
-          <thead><tr><th>IGN</th><th>Guild</th><th>Joined</th><th>Last seen</th><th>In a queue</th><th /></tr></thead>
+          <thead><tr><th>IGN</th><th>Guild</th><th>Joined</th><th>Last seen</th><th>In a room</th><th /></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr>
@@ -253,7 +199,7 @@ function DiscordBot() {
     <div class="card" style={{ marginTop: '24px' }}>
       <div class="card__head"><h2>Discord bot</h2>{info && <span class={`small ${info.ready ? '' : 'muted'}`}>{info.ready ? 'Connected' : 'Not set up yet'}</span>}</div>
       <div class="card__pad stack" style={{ paddingTop: 0 }}>
-        <p class="small muted">Players can join queues with /join in your Discord server and get “you’re up” as a Discord DM. Live queue boards and fill pings post in the channel you choose.</p>
+        <p class="small muted">Open rooms post live in the channel you choose, with a Join button, and a pinned message opens the overlay. Players can link their characters with /character and /link.</p>
         {!info ? <p class="small muted">Loading…</p> : (
           <>
             <ol class="setup-steps">
@@ -261,7 +207,7 @@ function DiscordBot() {
               {step(info.ready, <>In the Developer Portal, set <b>Interactions Endpoint URL</b> to <span class="mono">{info.interactionsUrl}</span> <Button kind="text" onClick={() => copy(info.interactionsUrl)}>Copy</Button></>)}
               {step(info.signIn, <>For “Continue with Discord” and /link: add <b>DISCORD_CLIENT_SECRET</b> too, and under OAuth2 add the redirect <span class="mono">{info.redirectUrl}</span> <Button kind="text" onClick={() => copy(info.redirectUrl)}>Copy</Button></>)}
               {step(false, <>Invite the bot to your server: {info.inviteUrl ? <a href={info.inviteUrl} target="_blank" rel="noopener">Add to server</a> : <span class="muted">(after the first step)</span>}</>)}
-              {step(false, <>Register the commands: <Button kind="outlined" disabled={!info.ready} onClick={() => void call('/api/admin/discord/commands', 'Commands registered. They can take a minute to show up in Discord.')}>Register /join, /queues and more</Button></>)}
+              {step(false, <>Register the commands: <Button kind="outlined" disabled={!info.ready} onClick={() => void call('/api/admin/discord/commands', 'Commands registered. They can take a minute to show up in Discord.')}>Register /setup, /character and /link</Button></>)}
             </ol>
             <div class="row">
               <div class="grow"><TextField label="Channel ID for boards and fill pings" value={ch} onInput={setCh} /></div>

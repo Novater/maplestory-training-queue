@@ -2071,6 +2071,25 @@ html[data-theme="dark"] .here-fold.mt-here {
   border: 0;
   background: none;
 }
+html[data-theme="dark"] .sec-fold {
+  border: 0;
+  background: none;
+  color: inherit;
+}
+html[data-theme="dark"] .sec-fold__n {
+  border: 0;
+  background: none;
+  color: inherit;
+}
+html[data-theme="dark"] .sec-fold__chev {
+  color: #c9ced5;
+}
+html[data-theme="dark"] .sec-fold__n.is-some {
+  color: #ffd35c;
+}
+html[data-theme="dark"] .lr--pass .lr__nm::after {
+  color: #7fdc9a;
+}
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="dark"] .r--due {
     outline: 2px solid #e35a74;

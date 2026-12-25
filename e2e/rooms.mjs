@@ -19,7 +19,7 @@ async function ov(code, ign) {
   const s = o.getByRole('button', { name: 'I’ve saved it' });
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
-  await o.getByRole('button', { name: 'Save and find a queue' }).click();
+  await o.getByRole('button', { name: 'Save and start' }).click();
   await o.getByText(/Find a party/).waitFor();
   return o;
 }
@@ -27,9 +27,15 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/$
 
 const H = await ov(HC, 'Mayahost');
 check(/party.quest/.test(await H.title()), 'the overlay window is called party.quest', await H.title());
+// Find a party starts folded to one line; opening it shows the rooms and New room (no queues).
+const fold = H.locator('.sec-fold');
+check(await fold.getAttribute('aria-expanded') === 'false' && !(await H.getByRole('button', { name: 'New room' }).count()), 'Find a party starts folded to one line', await H.locator('.ov').innerText());
+check(/No rooms open/.test(await H.locator('.ov__sec--fold').innerText()), 'saying how many rooms are open', await H.locator('.ov__sec--fold').innerText());
+await fold.click();
+check(!(await H.getByRole('button', { name: /New queue/ }).count()) && !(await H.getByRole('tab').count()), 'opened: no New queue and no Queues tab: queues are gone');
 await H.getByRole('button', { name: 'New room' }).click();
-check(await H.getByRole('radio', { name: /Room/ }).getAttribute('aria-checked') === 'true', 'New room opens the dialog on Room');
-check(!(await H.locator('.dlg').getByLabel('Channel').count()) && (await H.locator('.dlg').getByLabel('Map', { exact: true }).inputValue()) === '', 'a room asks for no channel, and its map is optional');
+check(!(await H.getByRole('radio', { name: /Queue/ }).count()) && /Room name/.test(await H.locator('.dlg').innerText()), 'New room opens a room dialog, with no Queue choice', await H.locator('.dlg').innerText().catch(() => ''));
+check(!(await H.locator('.dlg').getByLabel('Channel').count()) && (await H.locator('.dlg').locator('#room-map').inputValue()) === '', 'a room asks for no channel, and its map is optional');
 await H.getByLabel('Room name').fill('Chill KPQ');
 await H.getByRole('button', { name: 'Smaller room' }).click();
 await H.getByRole('button', { name: 'Smaller room' }).click();
@@ -46,12 +52,12 @@ check(!(await H.getByText('Waiting line', { exact: true }).count()), 'a room has
 const roomMenu = async (P, item) => { await P.getByRole('button', { name: 'Room ▾' }).click(); if (item) await P.getByRole('menuitem', { name: item }).click(); };
 const hasItem = async (P, item) => { await P.getByRole('button', { name: 'Room ▾' }).click({ timeout: 3000 }).catch(() => {}); const on = await P.getByRole('menuitem', { name: item }).isVisible().catch(() => false); await P.keyboard.press('Escape'); await P.locator('.ov__title').click().catch(() => {}); return on; };
 const A = await ov(AC, 'Alicat');
+check(await A.locator('.ov__sec--fold', { hasText: '1 room open' }).waitFor({ timeout: 8000 }).then(() => true, () => false), 'others see “1 room open” on the folded line', await A.locator('.ov__sec--fold').innerText().catch(() => ''));
+await A.locator('.sec-fold').click();
 const row = A.locator('.r--room', { hasText: 'Chill KPQ' });
 await row.waitFor({ timeout: 8000 }).catch(() => {});
 check(await row.count() === 1, 'the room shows in the lobby with a ROOM tag');
 check(/1\/3 here/.test(await row.innerText()) && !/Ch \d/.test(await row.innerText()), 'with how many are inside, and no channel', await row.innerText());
-await A.getByRole('tab', { name: /Rooms/ }).click();
-check(await A.locator('.r--room').count() === 1 && !(await A.locator('.r:not(.r--room)').filter({ has: A.getByRole('button', { name: 'Join' }) }).count()), 'the Rooms tab shows only rooms');
 await shot(A, 'room-lobby');
 await row.getByRole('button', { name: 'Join' }).click();
 await A.locator('.here-fold').waitFor({ timeout: 8000 });
@@ -63,12 +69,14 @@ check(!(await hasItem(A, /Room settings/)), 'but not Room settings (that’s the
 await shot(A, 'room-member');
 
 const B = await ov(BC, 'Bobcat');
+await B.locator('.sec-fold').click();
 await B.locator('.r--room', { hasText: 'Chill KPQ' }).getByRole('button', { name: 'Join' }).click();
 await B.locator('.here-fold').waitFor({ timeout: 8000 });
 await B.waitForTimeout(800);
 check(/3\/3 here/i.test(await B.locator('.here-fold').innerText()), 'a third person fills it');
 
 const C = await ov(CC, 'Cocat');
+await C.locator('.sec-fold').click();
 await C.waitForTimeout(800);
 check(await C.locator('.r--room', { hasText: 'Chill KPQ' }).getByRole('button', { name: 'Full' }).isDisabled(), 'a full room can’t be joined from the lobby');
 

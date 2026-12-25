@@ -893,3 +893,12 @@ a.xp-past__li[href]:hover { background: #faf6ec; }
 .ov__more { position: absolute; left: 2px; right: 2px; bottom: 2px; z-index: 6; height: 30px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; border: 0; background: linear-gradient(to bottom, transparent, $frame-lo 70%); color: #8a6a1a; font: 600 11px Inter, sans-serif; cursor: pointer; }
 .lr__top .mt-more { width: 20px; height: 18px; min-height: 0; padding: 0; line-height: 14px; }
 .here-fold.mt-here { width: auto; margin: 0 4px 0 0; padding: 0; border: 0; background: none; }
+
+// ---------- Find a party: folded to one line until opened ----------
+.ov__sec--fold { cursor: pointer; }
+.sec-fold, .sec-fold__n { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.sec-fold__chev { display: inline-block; width: 12px; color: $ink2; }
+.sec-fold__n { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.sec-fold__n.is-some { color: #6b4e00; font-weight: 700; }
+// Someone just overtook you on EXP/hr: a small green arrow after their name for a moment.
+.lr--pass .lr__nm::after { content: ' ▲'; color: #2e9d4f; font-size: 10px; }

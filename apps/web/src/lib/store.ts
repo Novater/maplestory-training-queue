@@ -2,27 +2,7 @@
 // queue entry re-renders that entry's row and nothing else.
 
 import { batch, computed, effect, signal } from '@preact/signals';
-import {
-  type Action,
-  type ClientMsg,
-  type Entry,
-  ERROR_TEXT,
-  freeSlots,
-  nextToCall,
-  waitingLine,
-  wantsSlot,
-  type ErrorCode,
-  type ExpSummary,
-  type ExpView,
-  type InboxMsg,
-  type InboxNote,
-  type LobbyMsg,
-  type MapPreset,
-  type QueueSummary,
-  QueueSync,
-  type ServerMsg,
-  type Shown,
-} from '@tq/protocol';
+import { type Action, type ClientMsg, ERROR_TEXT, nextToCall, type ErrorCode, type ExpSummary, type ExpView, type InboxMsg, type InboxNote, type LobbyMsg, type MapPreset, type QueueSummary, QueueSync, type ServerMsg, type Shown } from '@tq/protocol';
 import { type Acct, ApiError, ERRORS, type MeInfo, api, getAccounts, getMaps, getMe, switchAccount } from './api';
 import { callAlarm, chime, flashTitle, isTauri, setToken, systemNotify } from './platform';
 import { Live } from './socket';
@@ -33,8 +13,6 @@ import { Live } from './socket';
 export const me = signal<MeInfo | null | undefined>(undefined);
 export const maps = signal<MapPreset[]>([]);
 /** Training queues are on hold (coming soon): only rooms can be opened, unless the server turns them on. */
-export const queuesOn = computed(() => !!me.value?.providers.queues);
-export const QUEUES_SOON = 'Training queues are coming soon. Start a room to train together.';
 
 /**
  * The website and its overlay window share one sign-in (the same cookie). When either one

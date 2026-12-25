@@ -30,11 +30,11 @@ async function ov(ctx, code, ign) {
   const s = o.getByRole('button', { name: 'I’ve saved it' });
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
-  await o.getByRole('button', { name: 'Save and find a queue' }).click();
+  await o.getByRole('button', { name: 'Save and start' }).click();
   await o.getByText(/Find a party/).waitFor();
   return o;
 }
-const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); return c; };
+const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); }); return c; };
 async function game(P, step) {
 await P.evaluate(({ FONT, LVF, png, STEP }) => {
   const TT = { 72: 2295216, 73: 2420993 }; // EXP for levels 72 and 73
@@ -124,7 +124,7 @@ await P.evaluate(({ FONT, LVF, png, STEP }) => {
 }
 const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 300)); } return false; };
 const ctx = await b.newContext({ viewport: null, permissions: ['clipboard-read', 'clipboard-write'] });
-await ctx.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+await ctx.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); });
 const P = await ov(ctx, HC, 'Kirra');
 const [W] = await Promise.all([ctx.waitForEvent('page'), P.evaluate(() => { window.open('/overlay.html?win=1', 'tqov', 'popup,width=380,height=700'); })]);
 await W.waitForLoadState();

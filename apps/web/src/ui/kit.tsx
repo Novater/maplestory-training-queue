@@ -243,7 +243,7 @@ import { appUsers, copyCmd, copyName, discordUsers, overlayUsers } from '../lib/
 export function StatusDot({ on, hand, dot }: { on?: OnStatus; hand?: boolean; dot?: boolean }) {
   if (hand) return <OverlayDot userId={null} hand dot={dot} />;
   if (!on) return null;
-  const [cls, title, word] = on === 'overlay' ? ['', 'Has the overlay open on this queue', 'overlay']
+  const [cls, title, word] = on === 'overlay' ? ['', 'Has the overlay open', 'overlay']
     : on === 'app' ? ['ovdot--app', 'Has the site open, so they get alerts, but not the overlay', 'app']
     : on === 'discord' ? ['ovdot--discord', "On Discord: the bot DMs them when they're called", 'discord']
     : ['ovdot--off', "Nothing open right now: they won't see alerts", 'offline'];
@@ -256,7 +256,7 @@ export function OverlayDot({ userId, hand, short, dot }: { userId: string | null
     ? <span class={`ovdot ovdot--dot ${cls}`} title={title} role="img" aria-label={word} />
     : <span class={`ovdot ${cls}`} title={title}>{word}</span>;
   if (!userId) return hand ? mk('ovdot--hand', 'Added by hand: not on the app, so no alerts. Whisper them in game.', short || dot ? 'no app' : 'not on app') : null;
-  if (overlayUsers.value.has(userId)) return mk('', 'Has the overlay open on this queue', 'overlay');
+  if (overlayUsers.value.has(userId)) return mk('', 'Has the overlay open', 'overlay');
   if (appUsers.value.has(userId)) return mk('ovdot--app', 'Has the site open, so they get alerts, but not the overlay', 'app');
   if (discordUsers.value.has(userId)) return mk('ovdot--discord', "On Discord: the bot DMs them when they're called", 'discord');
   return mk('ovdot--off', "Nothing open right now: they won't see alerts. Whisper them in game.", 'offline');

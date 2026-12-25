@@ -11,7 +11,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const c = await b.newContext({ ...devices['iPhone 13'], userAgent: devices['Pixel 7'].userAgent });
 await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); });
 const P = await c.newPage();
-// A leader opens a queue on a computer first, so the phone has something to look at.
+// A host opens a room on a computer first, so the phone has something to look at.
 const d = await (await b.newContext({ viewport: { width: 380, height: 800 } })).newPage();
 await d.goto(BASE + '/overlay?code');
 await d.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
@@ -20,12 +20,13 @@ await d.getByRole('button', { name: 'Sign in', exact: true }).click();
 const s = d.getByRole('button', { name: 'I’ve saved it' });
 if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
 await d.getByLabel('IGN', { exact: true }).fill('Leaddo');
-await d.getByRole('button', { name: 'Save and find a queue' }).click();
+await d.getByRole('button', { name: 'Save and start' }).click();
 await d.getByText(/Find a party/).waitFor();
-await d.getByRole('button', { name: 'New queue' }).click();
-await d.locator('.dlg select').nth(1).selectOption('7');
-await d.locator('.dlg__actions button').last().click();
-await d.getByText('Waiting line', { exact: true }).first().waitFor();
+if (!(await d.getByRole('button', { name: 'New room' }).isVisible())) await d.locator('.sec-fold').click();
+await d.getByRole('button', { name: 'New room' }).click();
+await d.getByLabel('Room name').fill('Phone room');
+await d.getByRole('button', { name: 'Open room' }).click();
+await d.locator('.here-fold').waitFor({ timeout: 8000 });
 
 await P.goto(BASE + '/');
 await P.waitForTimeout(2000);
@@ -42,11 +43,8 @@ await P.waitForURL(/\/overlay/, { timeout: 8000 }).catch(() => {});
 check(/\/overlay/.test(P.url()) && await P.locator('.ov').waitFor({ timeout: 8000 }).then(() => true, () => false), 'the card opens the overlay view', P.url());
 await P.getByText(/Find a party/).waitFor({ timeout: 8000 }).catch(() => {});
 check(!(await P.getByRole('button', { name: /Track my EXP/ }).count()) && !(await P.getByText('Your EXP', { exact: true }).count()), 'the overlay view on a phone doesn’t offer to track EXP');
-await P.getByRole('button', { name: 'Search', exact: true }).click();
-await P.getByLabel('Search map, channel, room or leader').fill('7');
-await P.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
-const any = P.getByRole('button', { name: 'Any spot', exact: true });
-if (await any.isVisible({ timeout: 1500 }).catch(() => false)) await any.click();
+if (await P.locator('.sec-fold').getAttribute('aria-expanded') === 'false') await P.locator('.sec-fold').click();
+await P.locator('.r--room', { hasText: 'Phone room' }).getByRole('button', { name: /^Join/ }).click();
 await P.waitForTimeout(1500);
 const ov = await P.evaluate(() => [Math.round(document.querySelector('.ov').getBoundingClientRect().width), window.innerWidth, Math.round(document.querySelector('.ov').getBoundingClientRect().height) >= window.innerHeight - 2, !!document.querySelector('.ov__browserbar')]);
 check(Math.abs(ov[0] - ov[1]) <= 2 && ov[2] && !ov[3], 'it fills the phone screen, without the “keep on top of the game” tip', JSON.stringify(ov));

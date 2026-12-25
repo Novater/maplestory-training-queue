@@ -17,7 +17,6 @@ export interface Env {
   /** Tests only: how long an EXP "minute" is (ms), so tests don't wait real minutes. */
   EXP_MINUTE_MS?: string;
   /** '1' lets players open training queues. Off for now (coming soon): only rooms can be opened. */
-  QUEUES?: string;
   /** A code you choose that makes its first user an admin, while there is no admin yet. */
   ADMIN_INVITE_CODE?: string;
   /** Where players download the desktop overlay installer, e.g. a GitHub release. */

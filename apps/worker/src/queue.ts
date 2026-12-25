@@ -49,7 +49,7 @@ import { expParty, setExpMinute } from '@tq/protocol';
 import { roomRow } from './rooms';
 import type { Env, Viewer } from './env';
 import { randomId } from './env';
-import { type Lang, boardMsg, botReady, botSettings, calledDm, discordLinks, discordLinksAll, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
+import { type Lang, boardMsg, roomMsg, botReady, botSettings, calledDm, discordLinks, discordLinksAll, dm, edit, fillPost, post, row, timeUpDm, tx } from './discord';
 import { logErr } from './log';
 import { saveSession } from './sessions';
 
@@ -769,7 +769,7 @@ export class QueueObject extends DurableObject<Env> {
     if (!s) return;
     const st = await botSettings(this.env);
     if (!st.channelId) return;
-    const msg = boardMsg(s, Date.now());
+    const msg = s.settings.room ? roomMsg(s, this.env.APP_URL, Date.now()) : boardMsg(s, Date.now());
     if (this.board && this.board.ch === st.channelId) {
       if (await edit(this.env, this.board.ch, this.board.msg, msg)) { if (s.status === 'closed') { this.board = null; this.putMeta('_board', null); } return; }
     }
@@ -850,11 +850,7 @@ export class QueueObject extends DurableObject<Env> {
       const cur = await this.ctx.storage.getAlarm();
       if (!cur) await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
     }
-    if (botReady(this.env) && !s.settings.room) { // rooms aren't on Discord yet
-      this.ctx.waitUntil(this.settleCallDms(prev, s).catch(logErr('discord call dms')));
-      await this.scheduleBoard();
-      await this.scheduleTimeUp();
-    }
+    if (botReady(this.env) && s.settings.room) await this.scheduleBoard(); // the room's post in the bot's channel
     this.lastBeat = Date.now();
     await this.armHeartbeat();
     await db.batch(stmts);

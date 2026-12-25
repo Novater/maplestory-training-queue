@@ -1,9 +1,10 @@
 # Training queue
 
-A fair, live waiting line for MapleStory Classic training spots, with a game overlay.
-It implements the PRD and engineering design in the "MapleStory Classic training queue PRD" Google Doc.
+party.quest: train together in rooms and track your EXP, with a game overlay.
 
-- **Web app**: sign in with a code (an invite code the first time, then the same code or a personal key on any device; Google or Discord optional), lobby, queue page for the leader and members, admin page. Works on a phone.
+> **Queues are gone (December 2026).** The app is rooms only: anyone walks into a room, and everyone inside sees everyone's EXP. The server refuses to open a queue (`queues_gone`), and the Discord bot posts open rooms instead of queue boards. Rooms still run on the queue engine and Durable Object described below (a room is a queue with `settings.room`), so the engine's queue rules stay in the code.
+
+- **Web app**: sign in with a code (an invite code the first time, then the same code or a personal key on any device; Google or Discord optional), rooms, EXP reports, maps and rankings, admin page. Works on a phone.
 - **Overlay**, two ways. Players choose from the **Overlay** button in the web app:
   - **In the browser, no install:** `/overlay.html` in a small window. In Chrome or Edge, **Pop out** keeps it on top of the game (Document Picture-in-Picture).
   - **Desktop app for Windows (Tauri 2):** see-through over the game, with global hotkeys, click-through, and alerts while hidden.

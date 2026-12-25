@@ -180,7 +180,7 @@ export function OverlayButton({ onChoose }: { onChoose?: () => void }) {
   if (isPhone()) return <Button kind="outlined" icon="expand" class="nav__overlay" onClick={() => setFullSite(false)} title="The overlay’s view, made for a phone screen">Overlay view</Button>;
   return (
     <Button kind="outlined" icon="expand" class="nav__overlay" onClick={() => (m?.overlayDownloadUrl && onChoose ? onChoose() : void openOverlayWindow())}
-      title="Join queues, see your place and get called in a small window on top of the game">{open ? 'Overlay open' : 'Open overlay'}</Button>
+      title="Track your EXP and train with others in a small window on top of the game">{open ? 'Overlay open' : 'Open overlay'}</Button>
   );
 }
 
@@ -192,7 +192,7 @@ function OverlayChoice({ onClose }: { onClose: () => void }) {
     onClose();
   };
   return (
-    <Dialog title="Show the queue over the game" onClose={onClose} actions={<Button kind="text" onClick={onClose}>Close</Button>}>
+    <Dialog title="Show the overlay over the game" onClose={onClose} actions={<Button kind="text" onClick={onClose}>Close</Button>}>
       <div class="choice">
         <div class="choice__head"><b>In your browser</b><span class="chip">No install</span></div>
         <p class="small muted">Opens a small window that stays on top of the game (Chrome and Edge; other browsers get a normal window). It’s solid, not see-through, and has no global hotkeys.</p>

@@ -306,7 +306,7 @@ async function apiRoutes(env: Env, req: Request, path: string, url: URL): Promis
     const profile = profileOf(me);
     if (!profile) return errorJson(400, 'no_profile');
     const b = await body<{ mapId?: string; channel?: number; note?: string; leaderTakesSpot?: boolean; leaderInParty?: boolean; autoCall?: boolean; namedSpots?: boolean; room?: { name?: string; size?: number | null } }>(req);
-    if (!b?.room && env.QUEUES !== '1') return errorJson(403, 'queues_soon');
+    if (!b?.room) return errorJson(403, 'queues_gone'); // rooms only: queues are gone
     const room = b?.room ? { name: clean(b.room.name ?? '', LIMITS.roomNameMax), size: b.room.size ?? null } : undefined;
     // Rooms don't need a map or channel (channel 0 = none); queues always do.
     const channel = room && !b?.channel ? 0 : Math.floor(Number(b?.channel));

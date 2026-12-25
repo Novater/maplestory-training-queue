@@ -145,7 +145,7 @@ export function SignIn({ note }: { note?: string } = {}) {
 export function HeroArt({ small }: { small?: boolean }) {
   return (
     <div class={`hero__art${small ? ' hero__art--sm' : ''}`} aria-hidden="true">
-      <img class="hero__shot" src="/img/overlay-room.png" width={380} height={598} alt="" />
+      <img class="hero__shot" src="/img/overlay-room.png" width={380} height={314} alt="" />
       {!small && <img class="hero__mini" src="/img/overlay-mini.png" width={380} height={129} alt="" />}
     </div>
   );
@@ -195,7 +195,7 @@ export function ProfileForm({ first }: { first?: boolean }) {
         <div>
           {first && <p class="small muted" style={{ marginBottom: '4px' }}>Welcome! Step 1 of 2</p>}
           <h1 class="card__title">{first ? 'Set up your profile' : 'Your profile'}</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>{first ? 'You only do this once. Use your in-game name so leaders can find you.' : 'Changes apply to queues you join from now on.'}</p>
+          <p class="muted" style={{ marginTop: '4px' }}>{first ? 'You only do this once. Use your in-game name so others can find you.' : 'Changes apply to rooms you join from now on.'}</p>
         </div>
         <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} help="As in game: 2–12 letters or digits" />
         <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Shown next to your name" />

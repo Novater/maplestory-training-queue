@@ -34,11 +34,11 @@ async function ov(ctx, code, ign) {
   const s = o.getByRole('button', { name: 'I’ve saved it' });
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
-  await o.getByRole('button', { name: 'Save and find a queue' }).click();
+  await o.getByRole('button', { name: 'Save and start' }).click();
   await o.getByText(/Find a party/).waitFor();
   return o;
 }
-const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); return c; };
+const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); }); return c; };
 async function game(P, step) {
 await P.evaluate(({ FONT, LVF, png, STEP }) => {
   const TT = { 72: 2295216, 73: 2420993 }; // EXP for levels 72 and 73
@@ -160,7 +160,7 @@ check(!(await A.getByText('YOU’RE HERE').count()), 'with no “you’re here�
 // Kirra's phone, while her computer tracks in the room: the same card, view only.
 {
   const pc = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await pc.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+  await pc.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); });
   const P = await pc.newPage();
   await P.goto(BASE + '/overlay?code');
   await P.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});

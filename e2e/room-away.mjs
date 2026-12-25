@@ -13,7 +13,7 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true }); };
 async function ov(code, ign) {
   const c = await b.newContext({ viewport: { width: 380, height: 900 } });
-  await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.settings', JSON.stringify({ shareExp: false, expanded: true, v: 2, sound: false, opacity: 0.5, apiBase: '' })); });
+  await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); localStorage.setItem('tq.settings', JSON.stringify({ shareExp: false, expanded: true, v: 2, sound: false, opacity: 0.5, apiBase: '' })); });
   const o = await c.newPage(); o.on('dialog', (d) => d.accept());
   await o.goto(BASE + '/overlay?code');
   await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
@@ -22,7 +22,7 @@ async function ov(code, ign) {
   const s = o.getByRole('button', { name: 'I’ve saved it' });
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
-  await o.getByRole('button', { name: 'Save and find a queue' }).click();
+  await o.getByRole('button', { name: 'Save and start' }).click();
   await o.getByText(/Find a party/).waitFor();
   return { o, c };
 }

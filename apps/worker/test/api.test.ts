@@ -62,8 +62,8 @@ async function socket<T = ServerMsg>(cookie: string, path: string) {
   return { ws, msgs, next, act, send: (o: object) => ws.send(JSON.stringify(o)) };
 }
 
-async function createQueue(cookie: string, channel = 7, mapId = 'perilous-descent-iii') {
-  const r = await api(cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId, channel, note: 'no leech', autoCall: false, namedSpots: true }) });
+async function createRoom(cookie: string, name = 'Chill room') {
+  const r = await api(cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ room: { name, size: 6 } }) });
   expect(r.status).toBe(200);
   return ((await r.json()) as { id: string }).id;
 }
@@ -278,97 +278,41 @@ describe('overlay app access', () => {
   });
 });
 
-describe('queue over WebSockets', () => {
-  it('runs the join, call, seat flow with per-viewer deltas and inbox alerts', async () => {
+describe('rooms over WebSockets', () => {
+  it('queues are gone: only rooms can be opened', async () => {
+    await invite('TESTCD23');
+    const lead = await player('oldlead');
+    const r = await api(lead.cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId: 'perilous-descent-iii', channel: 3 }) });
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as { error: string }).error).toBe('queues_gone');
+  });
+
+  it('a room shows in the lobby and anyone walks in', async () => {
     await invite('TESTCD23');
     const lead = await player('ashwind', 'Brightvane');
     const mem = await player('tidewren', 'Oakhollow');
-    const id = await createQueue(lead.cookie);
-
+    const id = await createRoom(lead.cookie, 'Bishop leech');
     const L = await socket(lead.cookie, `/ws/queue/${id}`);
-    const lsnap = (await L.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap' }>;
-    expect(lsnap.role).toBe('leader');
+    expect(((await L.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap' }>).role).toBe('leader');
     const lobby = await socket<LobbyMsg>(mem.cookie, '/ws/lobby');
     const list = (await lobby.next((m) => m.t === 'lobby')) as Extract<LobbyMsg, { t: 'lobby' }>;
-    expect(list.queues.map((q) => q.id)).toContain(id);
-
+    expect(list.queues.find((q) => q.id === id)?.room?.name).toBe('Bishop leech');
     const M = await socket(mem.cookie, `/ws/queue/${id}`);
-    const msnap = (await M.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap' }>;
-    expect(msnap.role).toBe('member');
-    const inbox = await socket<InboxMsg>(mem.cookie, '/ws/inbox');
-
-    expect((await M.act({ a: 'join', trainingMin: 60 })).t).toBe('ack');
-    const ld = (await L.next((m) => m.t === 'delta')) as Extract<ServerMsg, { t: 'delta' }>;
-    expect(JSON.stringify(ld.ops).length).toBeLessThan(1024);
-    const md = (await M.next((m) => m.t === 'delta')) as Extract<ServerMsg, { t: 'delta' }>;
-    expect(md.ops).toContainEqual({ p: ['state', 'myPos'], v: 1 });
-    // The lobby card shows the new waiting count.
-    const put = (await lobby.next((m) => m.t === 'put')) as Extract<LobbyMsg, { t: 'put' }>;
-    expect(put.q.waiting).toBe(1);
-
-    expect((await L.act({ a: 'call_next' })).t).toBe('ack');
-    const note = (await inbox.next((m) => m.t === 'note')) as Extract<InboxMsg, { t: 'note' }>;
-    expect(note.note).toMatchObject({ k: 'called', slotTag: 'Octo spot 2', queueId: id });
-
-    expect((await M.act({ a: 'ack' })).t).toBe('ack');
-    expect((await M.act({ a: 'call_next' }))).toMatchObject({ t: 'nack', error: 'not_leader' });
-    // Auto-seat is on by default: "On my way" already seated them, so Seat has nobody to seat.
-    expect((await L.act({ a: 'seat', entryId: `u:${mem.userId}` }))).toMatchObject({ t: 'nack', error: 'not_called' });
-
-    // The member's "my queue" is known to the API for the overlay's start.
-    const me = (await (await api(mem.cookie, '/api/me')).json()) as { currentQueueId: string };
-    expect(me.currentQueueId).toBe(id);
-  });
-
-  it('has no guild limit across queues on the same channel', async () => {
-    await invite('TESTCD23');
-    const a = await player('leada', 'Lanternfall');
-    const b = await player('leadb', 'Saltmarsh');
-    const m = await player('memb', 'Lanternfall');
-    const qa = await createQueue(a.cookie, 12);
-    const qb = await createQueue(b.cookie, 12);
-    void qa;
-    const B = await socket(b.cookie, `/ws/queue/${qb}`);
-    const M = await socket(m.cookie, `/ws/queue/${qb}`);
-    await M.act({ a: 'join' });
-    await B.act({ a: 'call_next' });
-    expect((await B.act({ a: 'seat', entryId: `u:${m.userId}` })).t).toBe('ack');
-  });
-
-  it('pings subscribers for a fill; first accept wins', async () => {
-    await invite('TESTCD23');
-    const lead = await player('pinger');
-    const s1 = await player('subone');
-    const s2 = await player('subtwo');
-    const id = await createQueue(lead.cookie, 3);
-    for (const s of [s1, s2]) expect((await api(s.cookie, `/api/queues/${id}/subscribe`, { method: 'PUT' })).status).toBe(200);
-    const L = await socket(lead.cookie, `/ws/queue/${id}`);
-    const snap = (await L.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap'; role: 'leader' }>;
-    expect(snap.subscribers).toBe(2);
-    const in1 = await socket<InboxMsg>(s1.cookie, '/ws/inbox');
-    const in2 = await socket<InboxMsg>(s2.cookie, '/ws/inbox');
-    expect((await L.act({ a: 'ping_fill', slotId: 's2', audience: 'subscribers' })).t).toBe('ack');
-    const p1 = (await in1.next((m) => m.t === 'note' && m.note.k === 'fill_ping')) as Extract<InboxMsg, { t: 'note' }>;
-    await in2.next((m) => m.t === 'note' && m.note.k === 'fill_ping');
-    const pingId = (p1.note as { pingId: string }).pingId;
-    const Q1 = await socket(s1.cookie, `/ws/queue/${id}`);
-    const Q2 = await socket(s2.cookie, `/ws/queue/${id}`);
-    const v2 = (await Q2.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap'; role: 'member' }>;
-    expect(v2.state.ping?.slotTag).toBe('Octo spot 2');
-    expect((await Q1.act({ a: 'accept_fill', pingId })).t).toBe('ack');
-    expect(await Q2.act({ a: 'accept_fill', pingId })).toMatchObject({ t: 'nack', error: 'no_ping' });
-    await in2.next((m) => m.t === 'note' && m.note.k === 'ping_over');
+    await M.next((m) => m.t === 'snap');
+    expect((await M.act({ a: 'join' })).t).toBe('ack');
+    const seen = await L.next((m) => m.t === 'snap' || m.t === 'delta' ? JSON.stringify(m).includes('Tidewren') : false);
+    expect(JSON.stringify(seen)).toContain('Tidewren');
   });
 
   it('survives the object being evicted (sleep and wake)', async () => {
     await invite('TESTCD23');
     const lead = await player('sleepy');
     const mem = await player('waker');
-    const id = await createQueue(lead.cookie, 5);
+    const id = await createRoom(lead.cookie);
     const M = await socket(mem.cookie, `/ws/queue/${id}`);
     await M.act({ a: 'join' });
     M.ws.close();
-    // Put just this queue's object to sleep; it must reload everything from its storage.
+    // Put just this room's object to sleep; it must reload everything from its storage.
     const ns = (env as unknown as { QUEUE: DurableObjectNamespace }).QUEUE;
     await evictDurableObject(ns.get(ns.idFromName(id)));
     const L = await socket(lead.cookie, `/ws/queue/${id}`);
@@ -383,48 +327,19 @@ describe('queue over WebSockets', () => {
   it('limits each socket to 30 actions a minute', async () => {
     await invite('TESTCD23');
     const lead = await player('spammer');
-    const id = await createQueue(lead.cookie, 9);
+    const id = await createRoom(lead.cookie);
     const L = await socket(lead.cookie, `/ws/queue/${id}`);
     let last: ServerMsg | null = null;
     for (let i = 0; i < 31; i++) last = await L.act({ a: 'update', note: `n${i}` });
     expect(last).toMatchObject({ t: 'nack', error: 'rate_limited' });
   });
 
-  it('a player the leader added by hand can claim their place after signing up', async () => {
-    await invite('TESTCD23');
-    const lead = await player('handlead');
-    const id = await createQueue(lead.cookie, 26);
-    const L = await socket(lead.cookie, `/ws/queue/${id}`);
-    expect((await L.act({ a: 'add_player', ign: 'Whisperer' })).t).toBe('ack');
-    const w = await player('whisperer');
-    const W = await socket(w.cookie, `/ws/queue/${id}`);
-    const snap = (await W.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap'; role: 'member' }>;
-    expect(snap.state.claim).toEqual({ state: 'waiting', pos: 1 });
-    expect((await W.act({ a: 'join' })).t).toBe('ack');
-    const d = (await W.next((m) => m.t === 'delta')) as Extract<ServerMsg, { t: 'delta' }>;
-    expect(d.ops).toContainEqual({ p: ['state', 'myPos'], v: 1 });
-  });
-
-  it('one open queue per leader', async () => {
+  it('one open room per host', async () => {
     await invite('TESTCD23');
     const lead = await player('greedy');
-    await createQueue(lead.cookie, 1);
-    const r = await api(lead.cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ mapId: 'perilous-descent-iii', channel: 2 }) });
+    await createRoom(lead.cookie);
+    const r = await api(lead.cookie, '/api/queues', { method: 'POST', body: JSON.stringify({ room: { name: 'Second', size: 6 } }) });
     expect(r.status).toBe(409);
-  });
-
-  it('member gets "Who\'s training" only when they open it', async () => {
-    await invite('TESTCD23');
-    const lead = await player('watcher', 'G1');
-    const mem = await player('looker');
-    const id = await createQueue(lead.cookie, 20);
-    const M = await socket(mem.cookie, `/ws/queue/${id}`);
-    const snap = (await M.next((m) => m.t === 'snap')) as Extract<ServerMsg, { t: 'snap'; role: 'member' }>;
-    expect(snap.state.party).toBeNull();
-    M.send({ t: 'watch_party', on: true });
-    const d = (await M.next((m) => m.t === 'delta')) as Extract<ServerMsg, { t: 'delta' }>;
-    const party = d.ops.find((o) => o.p.join('.') === 'state.party') as { v: Record<string, { ign: string; leader: boolean }> };
-    expect(Object.values(party.v)[0]).toMatchObject({ ign: 'Watcher', leader: true });
   });
 });
 

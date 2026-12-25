@@ -7,7 +7,7 @@ let fails = 0;
 const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const c = await b.newContext({ viewport: { width: 700, height: 800 } });
-await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.pickedAt', String(Date.now())); });
+await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); localStorage.setItem('tq.pickedAt', String(Date.now())); });
 const W = await c.newPage();
 const start = async (ign) => W.evaluate(async (ign) => (await fetch('/auth/quick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ign }) })).status, ign);
 await W.goto(BASE + '/');

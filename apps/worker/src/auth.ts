@@ -153,7 +153,6 @@ export function providers(env: Env) {
     google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
     discord: !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET),
     dev: env.DEV_LOGIN === '1',
-    queues: env.QUEUES === '1',
   };
 }
 

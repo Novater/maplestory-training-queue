@@ -6,7 +6,7 @@ const BASE = 'http://localhost:8787';
 let fails = 0;
 const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-const ctx = async (w = 520, h = 820) => { const c = await b.newContext({ viewport: { width: w, height: h } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); return c.newPage(); };
+const ctx = async (w = 520, h = 820) => { const c = await b.newContext({ viewport: { width: w, height: h } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); }); return c.newPage(); };
 const meOf = (p) => p.evaluate(async () => (await fetch('/api/me')).json());
 
 // admin with IGN

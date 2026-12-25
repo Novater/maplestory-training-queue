@@ -33,30 +33,25 @@ async function ov(ctx, code, ign) {
   const s = o.getByRole('button', { name: 'I’ve saved it' });
   if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
   await o.getByLabel('IGN', { exact: true }).fill(ign);
-  await o.getByRole('button', { name: 'Save and find a queue' }).click();
+  await o.getByRole('button', { name: 'Save and start' }).click();
   await o.getByText(/Find a party/).waitFor();
   return o;
 }
 // NO_THREAD=1: a browser without OffscreenCanvas, so the reader falls back to reading on the page.
 const NO_THREAD = !!process.env.NO_THREAD;
-const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); }); if (NO_THREAD) await c.addInitScript(() => { delete window.OffscreenCanvas; }); return c; };
+const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); }); if (NO_THREAD) await c.addInitScript(() => { delete window.OffscreenCanvas; }); return c; };
 
 const L = await ov(await newCtx(), LC, 'Leaddo');
-await L.getByRole('button', { name: 'New queue' }).click();
-await L.locator('.dlg select').nth(1).selectOption('7');
-await L.locator('.dlg__actions button').last().click();
-await L.getByText('Waiting line', { exact: true }).first().waitFor();
+await L.getByRole('button', { name: 'New room' }).click();
+await L.getByLabel('Room name').fill('Exp room');
+await L.getByRole('button', { name: 'Open room' }).click();
+await L.locator('.here-fold').waitFor({ timeout: 8000 });
 
 const actx = await newCtx();
 const A = await ov(actx, AC, 'TofuDew');
 const frames = []; A.on('websocket', (ws) => ws.on('framereceived', (f) => { if (/exp_done|"t":"exp"/.test(f.payload)) frames.push(String(f.payload).slice(0, 300)); }));
-await A.getByRole('button', { name: 'Search', exact: true }).click();
-  await A.getByLabel('Search map, channel, room or leader').fill('7');
-await A.locator('.r', { hasText: 'Ch 7' }).getByRole('button', { name: /^Join/ }).first().click();
-const any = A.getByRole('button', { name: 'Any spot', exact: true });
-if (await any.isVisible({ timeout: 1500 }).catch(() => false)) await any.click();
-await A.getByRole('button', { name: 'On my way' }).click({ timeout: 8000 });
-await A.getByRole('button', { name: 'I’m done' }).waitFor({ timeout: 8000 });
+await A.locator('.r--room', { hasText: 'Exp room' }).getByRole('button', { name: /^Join/ }).click({ timeout: 8000 });
+await A.locator('.here-fold').waitFor({ timeout: 8000 });
 
 // The "game": the real status bar along the bottom of an 800×600 picture, the EXP number and %
 // redrawn every 2 s. Only the browser's "choose a window" box is stood in for (it can't be driven
@@ -114,24 +109,22 @@ check(/Found your EXP bar · Lv 72/.test(await A.locator('body').innerText()), '
 check((await A.evaluate(() => performance.getEntriesByType('resource').some((e) => /expReadWorker/.test(e.name)))) === !NO_THREAD, NO_THREAD ? 'without OffscreenCanvas it reads on the page instead' : 'the reading runs on its own background thread');
 await A.screenshot({ path: '/tmp/shots/x1-found.png' });
 
-const row = L.locator('.r', { hasText: 'TofuDew' }).first();
-await row.locator('.lvb').waitFor({ timeout: 15000 }).catch(() => {});
+const row = L.locator('.lr', { hasText: 'TofuDew' }).first();
+await row.locator('.lr__lv').waitFor({ timeout: 15000 }).catch(() => {});
 check(/Lv 72/.test(await row.innerText()), 'the leader sees TofuDew’s level on their row', await row.innerText());
-check(/—/.test(await row.innerText()) || /\/hr/.test(await row.innerText()), 'and the EXP line under it');
+check(/—/.test(await row.innerText()) || /\/hr/.test(await row.innerText()), 'and their EXP/hr');
 // After a minute the rate shows: 150 EXP every 2 s = 270k/hr.
 await L.waitForTimeout(MIN + 10_000);
 const t = await row.innerText();
 const m = t.match(/([\d.]+)k\/hr/);
 check(m && Math.abs(Number(m[1]) - 270) <= 30, 'after a minute the leader sees about 270k EXP/hr', t);
-check(/Lv 73 in/.test(t), 'and the time to the next level', t);
-check(await row.locator('.xst--tr').isVisible() && /Training/.test(t), 'a Training chip on their row (worked out from their EXP)', t);
-check(await row.locator('.xttl').isVisible() && /Lv 73 in \d/.test(await row.locator('.xttl').innerText()), 'and a labelled time-to-level chip', await row.locator('.xttl').innerText().catch(() => ''));
-check(!/On the way/.test(t) && !(await row.getByRole('button', { name: 'No-show' }).count()), 'earning EXP shows they’ve arrived: no more “On the way” or No-show', t);
+check(/→ 73 in \d/.test(t), 'and the time to the next level', t);
+check(await row.locator('.mg__dot--tr').count() === 1, 'a training dot on their row (worked out from their EXP)', t);
 await L.screenshot({ path: '/tmp/shots/x2-leader.png' });
 // A friend on a phone, not in the queue, opens it on the website: they see the EXP too.
 const qid = (await L.evaluate(async () => (await fetch('/api/me')).json())).currentQueueId;
 const fctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-await fctx.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+await fctx.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); });
 const F = await fctx.newPage();
 await F.goto(BASE + '/');
 await F.getByLabel('IGN', { exact: true }).fill('Friendo');
@@ -183,15 +176,14 @@ await A.locator('.xp-recap').getByRole('button', { name: 'Close' }).click();
 await L.waitForTimeout(MIN + 5000); // the new session measures its rate after a minute
 // Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
 await A.evaluate(() => { window.__freeze = true; });
-const before = await row.locator('.xp__rate').innerText();
+const before = await row.locator('.lr__rate').innerText();
 await L.waitForTimeout(Math.max(8000, MIN * 0.6));
-const after = await row.locator('.xp__rate').innerText();
+const after = await row.locator('.lr__rate').innerText();
 check(before !== after && /\/hr/.test(after), 'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)', `${before} → ${after}`);
 await A.evaluate(() => { window.__freeze = false; });
 await A.locator('.xm__sess').click();
 check(/last minute/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
 await A.screenshot({ path: '/tmp/shots/x3-session.png' });
-check(await A.locator('.r', { hasText: 'Leaddo' }).locator('.ovdot--dot').count() > 0, 'a player sees the leader’s status dot');
 await A.getByRole('button', { name: 'Collapse overlay' }).click();
 await A.waitForTimeout(800);
 check(/\/hr|—|paused/.test(await A.locator('.mini-xp').innerText().catch(() => '')), 'the collapsed bar keeps your EXP/hr', await A.locator('.ov').innerText());
@@ -200,7 +192,7 @@ check(!(await A.locator('.mini-xp').getByRole('button', { name: 'Pause' }).count
 await L.getByRole('button', { name: 'Collapse overlay' }).click();
 await L.locator('.mg__r--bar', { hasText: 'TofuDew' }).waitFor({ timeout: 6000 }).catch(() => {});
 const lr = L.locator('.mg__r--bar', { hasText: 'TofuDew' });
-check(await lr.locator('.mg__fill').count() === 1 && /\d+\.\d%/.test(await lr.innerText()), 'collapsed, everyone’s EXP bar fills their row, with the %', await L.locator('.ov').innerText());
+check(await lr.locator('.mg__fill').count() >= 1 && /\d+\.\d%/.test(await lr.innerText()), 'collapsed, everyone’s EXP bar fills their row, with the %', await L.locator('.ov').innerText());
 check(/Lv 73 in/.test(await lr.getAttribute('title') ?? ''), 'and the time to level is in the tooltip', await lr.getAttribute('title'));
 await L.screenshot({ path: '/tmp/shots/x4-collapsed-group.png' });
 await L.getByRole('button', { name: 'Expand overlay' }).click();
@@ -258,16 +250,15 @@ await A.getByRole('button', { name: 'Share again' }).first().click();
 await A.waitForTimeout(8000);
 check(!(await A.getByText(/black or frozen/).count()) && /Lv 7\d/.test(await A.locator('.xp-mine').innerText().catch(() => '')), 'Share again picks the window again and reading carries on', (await A.locator('body').innerText()).slice(0, 300));
 
+await A.getByRole('button', { name: /Finish$/ }).first().click();
+await A.locator('.xp-done').waitFor({ timeout: 8000 }).catch(() => {});
+check(/Last session/.test(await A.locator('body').innerText()) && (await A.getByRole('link', { name: /Open report/ }).count()) > 0, 'Finish shows the last session with its report', frames.slice(-4).join('\n'));
+await A.screenshot({ path: '/tmp/shots/x4-summary.png' });
+
 // The game window closes: the row goes paused, the player can share again.
 await A.evaluate(() => (window.__stop?.()));
 await A.getByText('The game window closed.').waitFor({ timeout: 10000 }).catch(() => {});
 check(await A.getByText('The game window closed.').isVisible(), 'closing the game window says so, with Share it again');
 
-await A.getByRole('button', { name: 'I’m done' }).first().click();
-await A.locator('.xp-done').waitFor({ timeout: 8000 }).catch(() => {});
-check(/Last session/.test(await A.locator('body').innerText()) && (await A.getByRole('link', { name: /Open report/ }).count()) > 0, 'I’m done shows the last session with its report', frames.slice(-4).join('\n'));
-await A.screenshot({ path: '/tmp/shots/x4-summary.png' });
-await L.waitForTimeout(3500);
-check(!(await L.locator('.lvb').count()), 'and the EXP leaves the leader’s view with them');
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

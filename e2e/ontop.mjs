@@ -5,7 +5,7 @@ const [CODE] = process.argv.slice(2);
 let fails = 0; const check = (ok, w, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const c = await b.newContext({ viewport: { width: 1200, height: 800 } });
-await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); });
+await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); });
 const o = await c.newPage();
 await o.goto('http://localhost:8787/overlay?code');
 await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
@@ -13,7 +13,7 @@ await o.getByLabel('Your code').fill(CODE);
 await o.getByRole('button', { name: 'Sign in', exact: true }).click();
 const s = o.getByRole('button', { name: 'I’ve saved it' }); if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
 await o.getByLabel('IGN', { exact: true }).fill('Topper');
-await o.getByRole('button', { name: 'Save and find a queue' }).click();
+await o.getByRole('button', { name: 'Save and start' }).click();
 await o.getByText(/Find a party/).waitFor();
 // turn it off via the saved setting, then open the overlay from the website
 await o.evaluate(() => { const s = JSON.parse(localStorage.getItem('tq.settings') || '{}'); s.onTop = false; localStorage.setItem('tq.settings', JSON.stringify(s)); });

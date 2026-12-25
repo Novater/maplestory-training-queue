@@ -37,12 +37,12 @@ const B = {
     unfollowed: (ch: number) => `You stopped following Ch ${ch}.`,
     gotFill: (tag: string, ch: number) => `You got it! Head to Ch ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Whisper the leader in game:\n\`/w ${ign}\``,
-    setupNotAllowed: 'Only people who can manage this server can run /setup.', setupDone: (role: string | null) => `✅ Set up in this channel. Live queue boards and fill pings will post here${role ? `, mentioning ${role}` : ''}, and I’m pinning an **Open the overlay** message now. If nothing appears, give me **Send Messages** and **Manage Messages** in this channel and run /setup again.`,
+    setupNotAllowed: 'Only people who can manage this server can run /setup.', setupDone: (_role: string | null) => `✅ Set up in this channel. Open rooms will post here, and I’m pinning an **Open the overlay** message now. If nothing appears, give me **Send Messages** and **Manage Messages** in this channel and run /setup again.`,
     whichChar: 'Which character?', notInShort: 'not in a queue', tooMany: (n: number) => `You can link up to ${n} characters to one Discord. Remove one with /character remove first.`,
     charAdded: (ign: string) => `Added **${ign}** ✓ When you join, I’ll ask which character.`, charRemoved: (ign: string) => `Removed **${ign}** from this Discord.`, charNone: 'No characters linked yet. Add one with /character add.', charList: (list: string) => `Your characters: ${list}`, charNotFound: 'That character isn’t linked to this Discord.',
     overlayReady: (ign: string) => `Ready, **${ign}**. Tap below to open the overlay.`, overlayNew: 'Tap below to open the overlay. It asks your IGN the first time, and you’re linked to this Discord, so the bot DMs you when you’re called.', claimQ: (ign: string) => `**${ign}** is already on another account. If it’s yours (another device, or you signed up on the site), tap below to use it here.`, thatsMe: (ign: string) => `Yes, that’s me: use ${ign}`, ignProtected: 'That IGN belongs to an admin account. Ask an admin.', ignInQueue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue.',
     overlay: 'Open the overlay', overlayNote: 'The button signs you in on the site (it works once, for 15 minutes). Then tap Open overlay to keep the queue on top of the game.',
-    onTheWay: 'On your way ✓', noQueue: 'That queue isn’t open any more.', setupFirst: 'Create your character first with /join.',
+    onTheWay: 'On your way ✓', noQueue: 'That queue isn’t open any more.', setupFirst: 'Create your character first with /character add.', queuesGone: 'Queues are gone. Train together in a room: tap **Open the overlay** in the pinned message.',
     approx: (m: string) => ` · ${m}`, upNext: 'up next', inMin: (m: number) => (m < 60 ? `~in ${m}m` : `~in ${Math.floor(m / 60)}h ${m % 60}m`),
     leftMin: (m: number) => ` · ${m}m left`,
     err: (c: string) => ({
@@ -74,12 +74,12 @@ const B = {
     unfollowed: (ch: number) => `Bạn đã ngừng theo dõi Kênh ${ch}.`,
     gotFill: (tag: string, ch: number) => `Bạn đã nhận! Hãy tới Kênh ${ch} · **${tag}**.`,
     whisper: (ign: string) => `Nhắn mật đội trưởng trong game:\n\`/w ${ign}\``,
-    setupNotAllowed: 'Chỉ người quản lý server mới dùng được /setup.', setupDone: (role: string | null) => `✅ Đã cài đặt trong kênh này. Bảng hàng chờ và lời gọi lấp chỗ sẽ đăng ở đây${role ? `, nhắc ${role}` : ''}, và tôi đang ghim tin nhắn **Open the overlay**. Nếu không thấy gì, hãy cấp cho tôi quyền **Send Messages** và **Manage Messages** trong kênh này rồi chạy /setup lại.`,
+    setupNotAllowed: 'Chỉ người quản lý server mới dùng được /setup.', setupDone: (_role: string | null) => `✅ Đã cài đặt trong kênh này. Các phòng đang mở sẽ đăng ở đây, và tôi đang ghim tin nhắn **Open the overlay**. Nếu không thấy gì, hãy cấp cho tôi quyền **Send Messages** và **Manage Messages** trong kênh này rồi chạy /setup lại.`,
     whichChar: 'Nhân vật nào?', notInShort: 'không ở hàng chờ nào', tooMany: (n: number) => `Mỗi Discord liên kết tối đa ${n} nhân vật. Hãy xóa bớt bằng /character remove trước.`,
     charAdded: (ign: string) => `Đã thêm **${ign}** ✓ Khi vào hàng, tôi sẽ hỏi bạn dùng nhân vật nào.`, charRemoved: (ign: string) => `Đã gỡ **${ign}** khỏi Discord này.`, charNone: 'Chưa liên kết nhân vật nào. Thêm bằng /character add.', charList: (list: string) => `Nhân vật của bạn: ${list}`, charNotFound: 'Nhân vật đó không liên kết với Discord này.',
     overlayReady: (ign: string) => `Xong, **${ign}**. Bấm bên dưới để mở overlay.`, overlayNew: 'Bấm bên dưới để mở overlay. Lần đầu sẽ hỏi IGN của bạn, và bạn được liên kết với Discord này nên bot sẽ nhắn khi bạn được gọi.', claimQ: (ign: string) => `**${ign}** đã thuộc một tài khoản khác. Nếu là của bạn (thiết bị khác, hoặc bạn đã đăng ký trên web), bấm bên dưới để dùng nó ở đây.`, thatsMe: (ign: string) => `Đúng, là tôi: dùng ${ign}`, ignProtected: 'IGN này thuộc tài khoản quản trị. Hãy hỏi quản trị viên.', ignInQueue: 'IGN này đang ở trong một hàng chờ trên tài khoản khác. Thử lại khi nó rời hàng.',
     overlay: 'Mở overlay', overlayNote: 'Nút này đăng nhập cho bạn trên web (dùng được một lần, trong 15 phút). Sau đó bấm Mở overlay để giữ hàng chờ nằm trên game.',
-    onTheWay: 'Đang tới ✓', noQueue: 'Hàng chờ đó không còn mở.', setupFirst: 'Hãy tạo nhân vật trước bằng /join.',
+    onTheWay: 'Đang tới ✓', noQueue: 'Hàng chờ đó không còn mở.', setupFirst: 'Hãy tạo nhân vật trước bằng /character add.', queuesGone: 'Hàng chờ đã ngừng. Hãy luyện cùng nhau trong phòng: bấm **Open the overlay** ở tin nhắn đã ghim.',
     approx: (m: string) => ` · ${m}`, upNext: 'kế tiếp', inMin: (m: number) => (m < 60 ? `~sau ${m}m` : `~sau ${Math.floor(m / 60)}h ${m % 60}m`),
     leftMin: (m: number) => ` · còn ${m}m`,
     err: (c: string) => ({
@@ -98,15 +98,6 @@ export const COMMANDS = [
   {
     name: 'setup', description: 'Set the bot up in this channel (server managers only)', description_localizations: { vi: 'Cài đặt bot trong kênh này (chỉ quản lý server)' },
     default_member_permissions: '32', dm_permission: false,
-    options: [{ type: 8, name: 'ping_role', description: 'Role to mention when a spot needs filling (optional)', description_localizations: { vi: 'Vai trò được nhắc khi cần lấp chỗ (không bắt buộc)' }, required: false }],
-  },
-  { name: 'queues', description: 'See the open training queues', description_localizations: { vi: 'Xem các hàng chờ luyện cấp đang mở' } },
-  {
-    name: 'join', description: 'Join a training queue', description_localizations: { vi: 'Vào một hàng chờ luyện cấp' },
-    options: [
-      { type: 3, name: 'queue', description: 'Channel, map or leader', description_localizations: { vi: 'Kênh, bản đồ hoặc đội trưởng' }, required: true, autocomplete: true },
-      { type: 3, name: 'spot', description: 'The spot you want (or any)', description_localizations: { vi: 'Vị trí bạn muốn (hoặc bất kỳ)' }, required: false, autocomplete: true },
-    ],
   },
   {
     name: 'character', description: 'Your characters on this Discord', description_localizations: { vi: 'Các nhân vật của bạn trên Discord này' },
@@ -120,12 +111,6 @@ export const COMMANDS = [
       ] },
       { type: 1, name: 'list', description: 'List your characters', description_localizations: { vi: 'Xem các nhân vật của bạn' } },
     ],
-  },
-  { name: 'status', description: 'Your place in line', description_localizations: { vi: 'Thứ tự của bạn trong hàng' } },
-  { name: 'leave', description: 'Leave your queue', description_localizations: { vi: 'Rời hàng chờ' } },
-  {
-    name: 'follow', description: 'Get a DM when a queue needs someone to fill a spot', description_localizations: { vi: 'Nhận tin nhắn khi hàng chờ cần người lấp chỗ' },
-    options: [{ type: 3, name: 'queue', description: 'Channel, map or leader', description_localizations: { vi: 'Kênh, bản đồ hoặc đội trưởng' }, required: true, autocomplete: true }],
   },
   {
     name: 'link', description: 'Link this Discord to your character on the site', description_localizations: { vi: 'Liên kết Discord này với nhân vật trên web' },
@@ -154,8 +139,6 @@ async function verified(env: Env, req: Request, body: string): Promise<boolean> 
 
 const reply = (content: string, components: unknown[] = [], ephemeral = true) =>
   Response.json({ type: 4, data: { content, components, flags: ephemeral ? EPHEMERAL : 0, allowed_mentions: { parse: [] } } });
-const update = (content: string, components: unknown[] = []) =>
-  Response.json({ type: 7, data: { content, components, allowed_mentions: { parse: [] } } });
 const btn = (label: string, custom_id: string, style = 2) => ({ type: 2, style, label: label.slice(0, 80), custom_id });
 
 interface BotUser { id: string; ign: string | null; guild: string | null; world: string }
@@ -173,7 +156,6 @@ interface QRow { id: string; channel: number; map_name: string; leader_ign: stri
 const queueRow = (env: Env, id: string) => env.DB.prepare('SELECT id, channel, map_name, leader_ign, status, types, waiting, party, slots FROM queues WHERE id = ?').bind(id).first<QRow>();
 const openQueues = (env: Env) =>
   env.DB.prepare("SELECT id, channel, map_name, leader_ign, status, types, waiting, party, slots FROM queues WHERE world = ? AND status != 'closed' AND slots > 0 ORDER BY channel LIMIT 25").bind(env.WORLD).all<QRow>();
-const typesOf = (q: QRow): string[] => { try { return JSON.parse(q.types ?? '[]'); } catch { return []; } };
 const currentQueue = (env: Env, userId: string) =>
   env.DB.prepare("SELECT q.id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed' ORDER BY q.updated_at DESC LIMIT 1").bind(userId).first<{ id: string }>();
 
@@ -322,11 +304,11 @@ export function pinMessage(env: Env) {
   return {
     content: [
       '## 🍄 party.quest',
-      '**How to queue**',
-      '1. Tap **Join** on a queue’s board below (or **Open the overlay** here to keep it on top of the game). The first time, it asks your IGN.',
-      '2. When it’s your turn, I DM you. Tap **On my way** and go to the channel.',
-      '3. Done training? Tap **I’m done** so the next player gets your spot.',
-      '-# **Cách xếp hàng:** 1. Bấm **Join** trên bảng hàng chờ (hoặc **Open the overlay**). Lần đầu sẽ hỏi IGN. 2. Đến lượt, bot nhắn riêng: bấm **On my way** rồi vào kênh. 3. Luyện xong: bấm **I’m done** để nhường vị trí.',
+      '**Train together**',
+      '1. Tap **Open the overlay** below. The first time, it asks your IGN.',
+      '2. Start a room, or join one: open rooms show up in this channel.',
+      '3. Everyone in the room sees each other’s EXP live.',
+      '-# **Luyện cùng nhau:** 1. Bấm **Open the overlay**. Lần đầu sẽ hỏi IGN. 2. Mở phòng hoặc vào một phòng: các phòng đang mở hiện trong kênh này. 3. Mọi người trong phòng thấy EXP của nhau trực tiếp.',
     ].join('\n'),
     // The bot knows who tapped, so the account is linked to their Discord from the start.
     components: [row(btn('Open the overlay', 'ov', 1))],
@@ -344,34 +326,7 @@ async function runPending(env: Env, l: Lang, u: BotUser, pending: string[]): Pro
   return reply(B[l].linked(u.ign ?? ''));
 }
 
-async function statusReply(env: Env, l: Lang, chars: BotUser[]): Promise<Response> {
-  const t = B[l];
-  const named = chars.filter((c) => c.ign);
-  if (!named.length) return reply(t.notIn);
-  const lines: string[] = [];
-  const btns: any[] = [];
-  for (const u of named) {
-    const cur = await currentQueue(env, u.id);
-    const q = cur ? await queueRow(env, cur.id) : null;
-    if (!cur || !q) { lines.push(`**${u.ign}** · ${t.notInShort}`); continue; }
-    const r = await toQueue(env, cur.id, '/status', { userId: u.id, profile: profileOf(u) });
-    lines.push(describe(l, r.view, q, u.ign ?? ''));
-    if (r.view?.role !== 'leader') btns.push(btn(named.length > 1 ? `${t.leave} · ${u.ign}` : t.leave, `leave|${cur.id}|${u.id}`, 4));
-  }
-  const comps = [row(...btns.slice(0, 4), btn('↻', 'status'))];
-  if (named.length === 1) comps.push(row(await overlayBtn(env, l, named[0])));
-  return reply(lines.join('\n'), comps);
-}
 
-async function queueChoices(env: Env, typed: string) {
-  const rows = (await openQueues(env)).results;
-  const f = typed.toLowerCase().trim();
-  return rows
-    .map((q) => ({ name: `Ch ${q.channel} · ${q.map_name} · ${q.leader_ign} (${q.waiting} waiting)`.slice(0, 100), value: q.id, hay: `${q.channel} ch ${q.channel} ${q.map_name} ${q.leader_ign}`.toLowerCase() }))
-    .filter((c) => !f || c.hay.includes(f))
-    .slice(0, 25)
-    .map(({ name, value }) => ({ name, value }));
-}
 
 // ---------- the endpoint ----------
 
@@ -423,24 +378,10 @@ async function handleInteraction(env: Env, req: Request, ctx: ExecutionContext):
     return reply(t.whichChar, rows);
   };
   /** Which of their characters a queue button is about (named in the button, or the one in that queue). */
-  const charIn = async (queueId: string, uid?: string): Promise<BotUser | null> => {
-    if (uid) return named.find((c) => c.id === uid) ?? null;
-    if (named.length <= 1) return named[0] ?? null;
-    const r = await env.DB.prepare(`SELECT user_id FROM queue_members WHERE queue_id = ? AND user_id IN (${named.map(() => '?').join(',')}) LIMIT 1`).bind(queueId, ...named.map((c) => c.id)).first<{ user_id: string }>();
-    return named.find((c) => c.id === r?.user_id) ?? null;
-  };
 
-  // Autocomplete: queues, and the spot types of the chosen queue.
+  // Autocomplete: nothing to pick from any more.
   if (i.type === 4) {
-    const opts: any[] = i.data?.options ?? [];
-    const focused = opts.find((o) => o.focused);
-    if (focused?.name === 'spot') {
-      const qid = opts.find((o) => o.name === 'queue')?.value;
-      const q = qid ? await queueRow(env, String(qid)) : null;
-      const choices = [{ name: t.anySpot, value: 'any' }, ...(q ? typesOf(q).map((x) => ({ name: x, value: x })) : []), { name: t.asLeader, value: 'Leader' }];
-      return Response.json({ type: 8, data: { choices } });
-    }
-    return Response.json({ type: 8, data: { choices: await queueChoices(env, String(focused?.value ?? '')) } });
+    return Response.json({ type: 8, data: { choices: [] } });
   }
 
   // Slash commands
@@ -463,30 +404,7 @@ async function handleInteraction(env: Env, req: Request, ctx: ExecutionContext):
       })().catch(logErr('discord setup pin')));
       return reply(t.setupDone(role ? `<@&${role}>` : null));
     }
-    if (name === 'queues') {
-      const rows = (await openQueues(env)).results;
-      if (!rows.length) return reply(t.noQueues);
-      const lines = rows.map((q) => `• **Ch ${q.channel}** · ${q.map_name} · ${q.leader_ign} · ${q.party}/${q.slots} · ${q.waiting} waiting${q.status === 'paused' ? ' · ⏸' : ''}`);
-      const buttons = rows.filter((q) => q.status === 'open').slice(0, 5).map((q) => btn(t.joinBtn(q.channel), `join|${q.id}`, 1));
-      return reply(`**${t.openQueues}**\n${lines.join('\n')}`.slice(0, 1900), buttons.length ? [row(...buttons)] : []);
-    }
-    if (name === 'join') {
-      const qid = opt('queue') ?? '';
-      const want = opt('spot') ?? null;
-      return withChar(['j', qid, want ?? '']);
-    }
-    if (name === 'status') return statusReply(env, l, chars);
-    if (name === 'leave') {
-      const ins: Array<{ c: BotUser; q: string }> = [];
-      for (const c of named) { const cur = await currentQueue(env, c.id); if (cur) ins.push({ c, q: cur.id }); }
-      if (!ins.length) return reply(t.notIn);
-      if (ins.length === 1) return runPending(env, l, ins[0].c, ['l', ins[0].q]);
-      return reply(t.whichChar, [row(...ins.slice(0, 5).map((x) => btn(x.c.ign!, `as|${x.c.id}|l|${x.q}`, 4)))]);
-    }
-    if (name === 'follow') {
-      const qid = opt('queue') ?? '';
-      return withChar(['f', qid]);
-    }
+    if (name === 'queues' || name === 'join' || name === 'status' || name === 'leave' || name === 'follow') return reply(t.queuesGone);
     if (name === 'character') {
       const sub = i.data?.options?.[0];
       const so = (n: string) => (sub?.options ?? []).find((o: any) => o.name === n)?.value as string | undefined;
@@ -547,42 +465,8 @@ async function handleInteraction(env: Env, req: Request, ctx: ExecutionContext):
       const parts = String(i.data?.custom_id ?? '').split('|');
       return saveCharacter(env, l, u, discordId, parts[1] ?? '', parts[2] || null, parts.slice(3), true);
     }
-    if (kind === 'status') return statusReply(env, l, chars);
-    if (kind === 'lead') { const q = await queueRow(env, qid); return reply(t.whisper(q?.leader_ign ?? '')); }
-    if (kind === 'join') {
-      const q = await queueRow(env, qid);
-      if (!q || q.status === 'closed') return reply(t.noQueue);
-      const types = typesOf(q);
-      if (types.length > 1) return reply(t.pickSpot(q.channel), [row(...[...types.slice(0, 4).map((x) => btn(x, `jw|${qid}|${x}`, 1)), btn(t.anySpot, `jw|${qid}|any`)])]);
-      return withChar(['j', qid, '']);
-    }
-    if (kind === 'jw') return withChar(['j', qid, arg ?? '']);
-    if (kind === 'follow') return withChar(['f', qid]);
-    if (kind === 'fill') return withChar(['p', qid, arg]);
-    // Buttons about a queue they're in (DMs and the board): the character is named in the button, or found in that queue.
-    const uidArg = kind === 'ack' || kind === 'done' || kind === 'leave' || kind === 'ext' ? String(i.data?.custom_id ?? '').split('|')[2] || undefined : undefined;
-    const me = await charIn(qid, uidArg && uidArg.length > 6 ? uidArg : undefined);
-    if (!me) return reply(named.length ? t.notIn : t.setupFirst);
-    if (kind === 'ack') {
-      const r = await act(env, qid, me, { a: 'ack' });
-      if (!r.ok) return reply(t.err(r.error));
-      const comps = (i.message?.components ?? []).map((rw: any) => ({ ...rw, components: rw.components.map((c: any) => (c.custom_id?.startsWith('ack|') ? { ...c, label: t.onTheWay, custom_id: 'noop', disabled: true } : c)) }));
-      return inDm ? update(i.message?.content ?? '', comps) : reply(t.onTheWay);
-    }
-    if (kind === 'done' || kind === 'ext') {
-      // From the seated / time's-up DM: hand the spot on, or stay another hour.
-      const r = await act(env, qid, me, kind === 'done' ? { a: 'leave' } : { a: 'extend', minutes: 60 });
-      if (!r.ok) return reply(t.err(r.error));
-      const q = await queueRow(env, qid);
-      const text = kind === 'done' ? tx(l).doneThanks(q?.channel ?? 0) : tx(l).extended(q?.channel ?? 0);
-      return inDm && i.message ? update(text) : reply(text);
-    }
-    if (kind === 'leave') {
-      const r = await act(env, qid, me, { a: 'leave' });
-      if (!r.ok) return reply(t.err(r.error));
-      const msg = `**${me.ign}** · ${t.left}`;
-      return inDm && i.message ? update(msg) : reply(msg);
-    }
+    // Buttons from old queue boards and DMs.
+    if (['status', 'lead', 'join', 'jw', 'follow', 'fill', 'ack', 'done', 'ext', 'leave'].includes(kind)) return reply(t.queuesGone);
     return reply('?');
   }
 

@@ -16,8 +16,7 @@ if [ ! -d "$TPL" ]; then
 else
   mkdir -p .wrangler && cp -r "$TPL" .wrangler/state
 fi
-# Training queues are on hold in the app (coming soon); the tests still cover them. NO_QUEUES=1 tests the hold.
-QV=(--var QUEUES:1); [ "${NO_QUEUES:-}" = 1 ] && QV=()
+QV=()
 (nohup npx wrangler dev --port 8787 --ip 127.0.0.1 "${QV[@]}" "$@" > /tmp/devserver.log 2>&1 &)
 # Ready when both the API and the pages answer (the first page load also builds the asset index).
 for i in $(seq 90); do
