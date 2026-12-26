@@ -1,9 +1,9 @@
 // A WebSocket that reconnects quickly (the reconnect budget is 2 s), sends a heartbeat
 // every 30 s, and reports whether its data may be out of date.
-import { checkVersion } from './version';
+import {checkVersion} from './version';
 
-import { signal, type Signal } from '@preact/signals';
-import { socketUrl } from './api';
+import {signal, type Signal} from '@preact/signals';
+import {socketUrl} from './api';
 
 export type ConnState = 'connecting' | 'open' | 'down';
 
@@ -44,10 +44,14 @@ export class Live<In> {
       this.onOpen();
       // A deploy restarts the server, so connections reopen: a good moment to look for a new version.
       void checkVersion(true);
-      this.beat = window.setInterval(() => this.send({ t: 'ping' }), 30_000);
+      this.beat = window.setInterval(() => this.send({t: 'ping'}), 30_000);
     };
-    ws.onmessage = (ev) => {
-      try { this.onMessage(JSON.parse(ev.data as string) as In); } catch (e) { console.error(e); }
+    ws.onmessage = ev => {
+      try {
+        this.onMessage(JSON.parse(ev.data as string) as In);
+      } catch (e) {
+        console.error(e);
+      }
     };
     ws.onclose = () => {
       if (this.beat !== null) window.clearInterval(this.beat);

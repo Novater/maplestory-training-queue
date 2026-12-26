@@ -58,9 +58,9 @@ export interface Entry {
   /** When the leader last pinged them (one ping per 30 seconds). */
   nudgedAt?: number;
   /** Temporarily away: someone is covering their spot until `until`; they keep their place. */
-  away?: { slotId: string; until: number; coverId: string };
+  away?: {slotId: string; until: number; coverId: string};
   /** Covering a spot for someone who is away, until `until`. fromLine: came from the waiting line. */
-  covering?: { forId: string; until: number; fromLine?: true };
+  covering?: {forId: string; until: number; fromLine?: true};
   /** Seated automatically on "On my way" at this time (they may not be there yet). */
   onWayAt?: number;
 }
@@ -87,7 +87,8 @@ export interface RoomInfo {
   awayMin?: number | null;
 }
 /** How long someone can be away from a room before they're moved out (minutes, or null: never). */
-export const awayLimit = (r: RoomInfo): number | null => (r.awayMin === undefined ? 20 : r.awayMin);
+export const awayLimit = (r: RoomInfo): number | null =>
+  r.awayMin === undefined ? 20 : r.awayMin;
 
 export interface FillPing {
   id: string;
@@ -119,7 +120,7 @@ export interface QueueState {
   logSeq: number;
   ping: FillPing | null;
   /** Average real session length in this queue (rolling, last ~10), for wait estimates. */
-  sessions?: { n: number; avgMin: number };
+  sessions?: {n: number; avgMin: number};
   createdAt: number;
   updatedAt: number;
 }
@@ -142,7 +143,13 @@ export interface MemberView {
   settings: QueueSettings;
   leaderIgn: string;
   /** party: seated in a spot; extra: in the party without a spot (e.g. a leader who buffs). */
-  counts: { slots: number; party: number; called: number; waiting: number; extra: number };
+  counts: {
+    slots: number;
+    party: number;
+    called: number;
+    waiting: number;
+    extra: number;
+  };
   /** Spot types you can queue for. */
   types: string[];
   me: Entry | null;
@@ -153,9 +160,9 @@ export interface MemberView {
   /** Called-to slot tag, when the player is called. */
   myCalledTag: string | null;
   /** A hand-added entry with this viewer's IGN, which they can claim by joining. */
-  claim: { state: EntryState; pos: number | null } | null;
+  claim: {state: EntryState; pos: number | null} | null;
   /** An open fill ping this viewer may accept. */
-  ping: (FillPing & { slotTag: string }) | null;
+  ping: (FillPing & {slotTag: string}) | null;
   /** Only present while the viewer has "Who's training" open (V9). */
   party: Record<string, PartyMember> | null;
   /** The whole board, read-only: spots, the waiting line and leaders (names and times only). */
@@ -188,38 +195,75 @@ export interface QueueSummary {
 /** A read-only copy of the queue for members (no account ids). */
 /** What someone has open, so others know if they'll see alerts: the overlay, the site, Discord DMs, or nothing. */
 export type OnStatus = 'overlay' | 'app' | 'discord' | 'off';
-export interface BoardPerson { ign: string; guild: string | null; me?: true; /** Not for players added by hand. */ on?: OnStatus }
+export interface BoardPerson {
+  ign: string;
+  guild: string | null;
+  me?: true;
+  /** Not for players added by hand. */ on?: OnStatus;
+}
 export interface BoardSlot {
   id: string;
   tag: string;
   /** Guild that gets called first for this spot (reserved), if any. */
   guild?: string;
-  who: null | (BoardPerson & {
-    /** The entry id (EXP rows are keyed by it). */
-    eid: string;
-    state: 'party' | 'called';
-    /** Seated since (party) or called at (called). */
-    since: number | null;
-    leader?: true; colead?: true; fill?: true; hand?: true;
-    /** Covering for this player (who is away) until `until`. */
-    covering?: { forIgn: string; until: number };
-    /** Expected training time (minutes from `since`), if set. */
-    trainingMin?: number;
-  });
+  who:
+    | null
+    | (BoardPerson & {
+        /** The entry id (EXP rows are keyed by it). */
+        eid: string;
+        state: 'party' | 'called';
+        /** Seated since (party) or called at (called). */
+        since: number | null;
+        leader?: true;
+        colead?: true;
+        fill?: true;
+        hand?: true;
+        /** Covering for this player (who is away) until `until`. */
+        covering?: {forIgn: string; until: number};
+        /** Expected training time (minutes from `since`), if set. */
+        trainingMin?: number;
+      });
 }
-export interface BoardLine extends BoardPerson { joinedAt: number; want: string | null; hand?: true; eta?: Eta }
+export interface BoardLine extends BoardPerson {
+  joinedAt: number;
+  want: string | null;
+  hand?: true;
+  eta?: Eta;
+}
 /** Estimated time someone gets a spot. approx: based partly on assumed training times. */
-export interface Eta { at: number; approx: boolean }
-export interface BoardLeader extends BoardPerson { role: 'leader' | 'co-leader'; inParty: boolean; /** Entry id while in the party. */ eid?: string; /** Their spot, if they're training in one (also listed in the party). */ spot?: string }
+export interface Eta {
+  at: number;
+  approx: boolean;
+}
+export interface BoardLeader extends BoardPerson {
+  role: 'leader' | 'co-leader';
+  inParty: boolean;
+  /** Entry id while in the party. */ eid?: string;
+  /** Their spot, if they're training in one (also listed in the party). */ spot?: string;
+}
 /** Someone inside a room. */
-export interface BoardInside extends BoardPerson { eid: string; since: number | null; host?: true; /** When they went away (rooms move people out after a while). */ away?: number }
-export interface Board { slots: BoardSlot[]; line: BoardLine[]; leaders: BoardLeader[]; /** Rooms: everyone inside, longest first. */ inside?: BoardInside[] }
+export interface BoardInside extends BoardPerson {
+  eid: string;
+  since: number | null;
+  host?: true;
+  /** When they went away (rooms move people out after a while). */ away?: number;
+}
+export interface Board {
+  slots: BoardSlot[];
+  line: BoardLine[];
+  leaders: BoardLeader[];
+  /** Rooms: everyone inside, longest first. */ inside?: BoardInside[];
+}
 
 /** overlay/app: who can see alerts now; discord: who else the Discord bot can reach by DM. */
-export interface Presence { overlay: string[]; app: string[]; discord?: string[] }
+export interface Presence {
+  overlay: string[];
+  app: string[];
+  discord?: string[];
+}
 
 export interface MapPreset {
   id: string;
   name: string;
-  slots: { tag: string }[];
+  slots: {tag: string}[];
 }

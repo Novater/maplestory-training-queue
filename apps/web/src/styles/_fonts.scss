@@ -1,3 +1,17 @@
 // Roboto ships with the app (latin subset, WOFF2): nothing loads from the network at start.
-@font-face { font-family: Roboto; font-style: normal; font-weight: 400; font-display: swap; src: url('@fontsource/roboto/files/roboto-latin-400-normal.woff2') format('woff2'); }
-@font-face { font-family: Roboto; font-style: normal; font-weight: 500; font-display: swap; src: url('@fontsource/roboto/files/roboto-latin-500-normal.woff2') format('woff2'); }
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/roboto/files/roboto-latin-400-normal.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: Roboto;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('@fontsource/roboto/files/roboto-latin-500-normal.woff2')
+    format('woff2');
+}

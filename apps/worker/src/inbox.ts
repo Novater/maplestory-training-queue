@@ -1,22 +1,47 @@
 // One object per player. Any queue can drop a note here (you're called, fill ping,
 // channel changed, queue closed); it goes out over the one socket the player keeps open.
 
-import { DurableObject } from 'cloudflare:workers';
-import { type ClientMsg, EXP_END_IDLE_MS, EXP_HOLD_MAX_MS, EXP_PAUSE_MS, type ExpSummary, type ExpTrack, type InboxMsg, type InboxNote, expFreshTrack, expHold, expMap, expPlace, mapById, expRecord, expResume, expSummary, expView, newTrack, trackRead } from '@tq/protocol';
-import { expParty, setExpMinute } from '@tq/protocol';
-import { saveSession } from './sessions';
-import type { Env, Viewer } from './env';
-import { randomId } from './env';
-import { logErr } from './log';
+import {DurableObject} from 'cloudflare:workers';
+import {
+  type ClientMsg,
+  EXP_END_IDLE_MS,
+  EXP_HOLD_MAX_MS,
+  EXP_PAUSE_MS,
+  type ExpSummary,
+  type ExpTrack,
+  type InboxMsg,
+  type InboxNote,
+  expFreshTrack,
+  expHold,
+  expMap,
+  expPlace,
+  mapById,
+  expRecord,
+  expResume,
+  expSummary,
+  expView,
+  newTrack,
+  trackRead,
+} from '@tq/protocol';
+import {expParty, setExpMinute} from '@tq/protocol';
+import {saveSession} from './sessions';
+import type {Env, Viewer} from './env';
+import {randomId} from './env';
+import {logErr} from './log';
 
 /** Notes newer than this are replayed to a socket that connects late. */
 const REPLAY_MS = 5 * 60_000;
 /** "You left a room after being away": people see it when they come back, often much later. */
 const AWAY_REPLAY_MS = 12 * 3_600_000;
-const replayFor = (n: InboxNote) => (n.k === 'removed' && n.away ? AWAY_REPLAY_MS : REPLAY_MS);
+const replayFor = (n: InboxNote) =>
+  n.k === 'removed' && n.away ? AWAY_REPLAY_MS : REPLAY_MS;
 const KEEP = 20;
 
-interface Stored { id: string; at: number; note: InboxNote }
+interface Stored {
+  id: string;
+  at: number;
+  note: InboxNote;
+}
 
 /** How long a session handed to a room may stay away before readings start a new one here. */
 const MOVED_MS = 20_000;
@@ -39,11 +64,14 @@ export class InboxObject extends DurableObject<Env> {
     if (env.EXP_MINUTE_MS) setExpMinute(Number(env.EXP_MINUTE_MS)); // test servers only
     super(ctx, env);
     // Heartbeats are answered without waking the object (WebSocket hibernation).
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
+    ctx.setWebSocketAutoResponse(
+      new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'),
+    );
   }
 
   private async list(): Promise<Stored[]> {
-    if (!this.notes) this.notes = (await this.ctx.storage.get<Stored[]>('notes')) ?? [];
+    if (!this.notes)
+      this.notes = (await this.ctx.storage.get<Stored[]>('notes')) ?? [];
     return this.notes;
   }
 
@@ -55,15 +83,21 @@ export class InboxObject extends DurableObject<Env> {
       this.track = null;
       this.moved = Date.now();
       await this.saveTrack();
-      this.sendAll({ t: 'exp', rows: { solo: null }, full: true });
-      return Response.json({ track: t });
+      this.sendAll({t: 'exp', rows: {solo: null}, full: true});
+      return Response.json({track: t});
     }
     if (url.pathname === '/exp/give' && req.method === 'POST') {
-      const { track, userId } = (await req.json()) as { track: ExpTrack | null; userId?: string };
+      const {track, userId} = (await req.json()) as {
+        track: ExpTrack | null;
+        userId?: string;
+      };
       if (userId) this.uid = userId;
       const mine = await this.loadTrack();
       // Back from the room, unless a newer session started here meanwhile.
-      if (track && (!mine || mine.lastMsg < track.lastMsg)) { expPlace(track, Date.now(), ''); this.track = track; }
+      if (track && (!mine || mine.lastMsg < track.lastMsg)) {
+        expPlace(track, Date.now(), '');
+        this.track = track;
+      }
       this.moved = 0;
       await this.saveTrack();
       this.flush();
@@ -72,31 +106,49 @@ export class InboxObject extends DurableObject<Env> {
     }
     if (url.pathname === '/note' && req.method === 'POST') {
       const note = (await req.json()) as InboxNote;
-      const item: Stored = { id: randomId(10), at: Date.now(), note };
+      const item: Stored = {id: randomId(10), at: Date.now(), note};
       const notes = [...(await this.list()), item].slice(-KEEP);
       this.notes = notes;
       await this.ctx.storage.put('notes', notes);
-      const msg = JSON.stringify({ t: 'note', ...item } satisfies InboxMsg);
-      for (const ws of this.ctx.getWebSockets()) try { ws.send(msg); } catch { /* closing */ }
+      const msg = JSON.stringify({t: 'note', ...item} satisfies InboxMsg);
+      for (const ws of this.ctx.getWebSockets())
+        try {
+          ws.send(msg);
+        } catch {
+          /* closing */
+        }
       return new Response('ok');
     }
-    if (url.pathname === '/online') return Response.json({ online: this.ctx.getWebSockets().length > 0 });
+    if (url.pathname === '/online')
+      return Response.json({online: this.ctx.getWebSockets().length > 0});
     if (url.pathname === '/ws') {
-      if (req.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
-      const uid = (JSON.parse(req.headers.get('x-viewer') ?? '{}') as Partial<Viewer>).userId ?? null;
+      if (req.headers.get('upgrade') !== 'websocket')
+        return new Response('expected websocket', {status: 426});
+      const uid =
+        (JSON.parse(req.headers.get('x-viewer') ?? '{}') as Partial<Viewer>)
+          .userId ?? null;
       const pair = new WebSocketPair();
       const first = this.ctx.getWebSockets().length === 0;
       this.ctx.acceptWebSocket(pair[1]);
-      pair[1].serializeAttachment({ uid });
+      pair[1].serializeAttachment({uid});
       if (uid) this.uid = uid;
       const t = await this.loadTrack();
-      if (t) pair[1].send(JSON.stringify({ t: 'exp', rows: { solo: expView(t, Date.now(), true) }, full: true } satisfies InboxMsg));
+      if (t)
+        pair[1].send(
+          JSON.stringify({
+            t: 'exp',
+            rows: {solo: expView(t, Date.now(), true)},
+            full: true,
+          } satisfies InboxMsg),
+        );
       if (first && uid) this.ctx.waitUntil(this.announce(uid, true));
       const now = Date.now();
-      for (const n of await this.list()) if (now - n.at < replayFor(n.note)) pair[1].send(JSON.stringify({ t: 'note', ...n } satisfies InboxMsg));
-      return new Response(null, { status: 101, webSocket: pair[0] });
+      for (const n of await this.list())
+        if (now - n.at < replayFor(n.note))
+          pair[1].send(JSON.stringify({t: 'note', ...n} satisfies InboxMsg));
+      return new Response(null, {status: 101, webSocket: pair[0]});
     }
-    return new Response('not found', { status: 404 });
+    return new Response('not found', {status: 404});
   }
 
   // ---------- your own EXP (the same rules a room uses; see QueueObject.onExp) ----------
@@ -104,10 +156,16 @@ export class InboxObject extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     if (typeof data !== 'string') return;
     let msg: ClientMsg;
-    try { msg = JSON.parse(data) as ClientMsg; } catch { return; }
+    try {
+      msg = JSON.parse(data) as ClientMsg;
+    } catch {
+      return;
+    }
     if (msg.t !== 'exp') return;
     const now = Date.now();
-    if (!this.uid) this.uid = (ws.deserializeAttachment() as { uid?: string } | null)?.uid ?? null;
+    if (!this.uid)
+      this.uid =
+        (ws.deserializeAttachment() as {uid?: string} | null)?.uid ?? null;
     // In a room: its own track is the one that counts. (If it never comes back, start over here.)
     if (this.moved && now - this.moved < MOVED_MS) return;
     this.moved = 0;
@@ -120,12 +178,13 @@ export class InboxObject extends DurableObject<Env> {
       await this.saveTrack();
       this.flush();
       // End session: the summary with its report link.
-      if (sum) this.sendAll({ t: 'exp_done', sum }); // End or Stop sharing: the overlay shows where its report is
+      if (sum) this.sendAll({t: 'exp_done', sum}); // End or Stop sharing: the overlay shows where its report is
       return;
     }
     if (msg.hold || msg.resume || msg.reset) {
       if (!t) return;
-      if (msg.reset || (msg.resume && t.held && now - t.held > EXP_HOLD_MAX_MS)) await this.restart(now, true);
+      if (msg.reset || (msg.resume && t.held && now - t.held > EXP_HOLD_MAX_MS))
+        await this.restart(now, true);
       else if (msg.hold) expHold(t, now);
       else expResume(t, now);
       await this.saveTrack();
@@ -143,26 +202,36 @@ export class InboxObject extends DurableObject<Env> {
     this.lastRead = now;
     if (!t) this.track = t = newTrack(now);
     if (t.held && msg.r) {
-      if (now - t.held > EXP_HOLD_MAX_MS) { await this.restart(now, true); t = this.track!; }
-      else expResume(t, now);
+      if (now - t.held > EXP_HOLD_MAX_MS) {
+        await this.restart(now, true);
+        t = this.track!;
+      } else expResume(t, now);
     }
-    const was = t.cur ? { lv: t.cur.lv, d: t.death?.at } : null;
+    const was = t.cur ? {lv: t.cur.lv, d: t.death?.at} : null;
     let changed: boolean;
-    if (msg.lost) { changed = !t.lost; t.lost = true; t.lastMsg = now; }
-    else changed = trackRead(t, msg.r ?? null, now);
+    if (msg.lost) {
+      changed = !t.lost;
+      t.lost = true;
+      t.lastMsg = now;
+    } else changed = trackRead(t, msg.r ?? null, now);
     if (t.first) expMap(t, now, mapById(msg.map)?.id ?? '', msg.map === '');
     if (t.first && msg.party !== undefined) expParty(t, now, msg.party);
     await this.armIdleEnd(t.lastMsg);
     if (changed) this.mark();
-    const why = t.cur && !t.why?.startsWith('the EXP number') ? '' : t.why ?? '';
-    if (why !== this.why) { this.why = why; this.sendAll({ t: 'exp_note', why }); }
+    const why =
+      t.cur && !t.why?.startsWith('the EXP number') ? '' : (t.why ?? '');
+    if (why !== this.why) {
+      this.why = why;
+      this.sendAll({t: 'exp_note', why});
+    }
     const big = !was || was.lv !== t.cur?.lv || was.d !== t.death?.at;
     if (big || now - this.savedAt > 30_000) await this.saveTrack();
     this.armSweep();
   }
 
   private async loadTrack(): Promise<ExpTrack | null> {
-    if (this.track === undefined) this.track = (await this.ctx.storage.get<ExpTrack>('exp')) ?? null;
+    if (this.track === undefined)
+      this.track = (await this.ctx.storage.get<ExpTrack>('exp')) ?? null;
     return this.track;
   }
   private async saveTrack() {
@@ -172,14 +241,28 @@ export class InboxObject extends DurableObject<Env> {
   }
   private sendAll(m: InboxMsg) {
     const s = JSON.stringify(m);
-    for (const ws of this.ctx.getWebSockets()) try { ws.send(s); } catch { /* closing */ }
+    for (const ws of this.ctx.getWebSockets())
+      try {
+        ws.send(s);
+      } catch {
+        /* closing */
+      }
   }
   /** Your card, at most once a second. */
-  private mark() { if (!this.flushT) this.flushT = setTimeout(() => this.flush(), 1000); }
+  private mark() {
+    if (!this.flushT) this.flushT = setTimeout(() => this.flush(), 1000);
+  }
   private flush() {
-    if (this.flushT) { clearTimeout(this.flushT); this.flushT = null; }
+    if (this.flushT) {
+      clearTimeout(this.flushT);
+      this.flushT = null;
+    }
     const t = this.track;
-    this.sendAll({ t: 'exp', rows: { solo: t ? expView(t, Date.now(), true) : null }, full: true });
+    this.sendAll({
+      t: 'exp',
+      rows: {solo: t ? expView(t, Date.now(), true) : null},
+      full: true,
+    });
   }
   /** While you're sharing, the rate moves with time: refresh every 2 s (and go "paused" when readings stop). */
   private armSweep() {
@@ -201,19 +284,24 @@ export class InboxObject extends DurableObject<Env> {
     if (this.uid) await this.ctx.storage.put('uid', this.uid);
     await this.ctx.storage.setAlarm(at);
   }
-  private idleMs() { return Number(this.env.EXP_IDLE_MS ?? '') || EXP_END_IDLE_MS; }
+  private idleMs() {
+    return Number(this.env.EXP_IDLE_MS ?? '') || EXP_END_IDLE_MS;
+  }
   async alarm() {
     const t = this.track ?? (this.track = await this.loadTrack());
     if (!t?.cur) return;
     const now = Date.now();
-    if (now - t.lastMsg < this.idleMs()) { await this.ctx.storage.setAlarm(t.lastMsg + this.idleMs()); return; }
+    if (now - t.lastMsg < this.idleMs()) {
+      await this.ctx.storage.setAlarm(t.lastMsg + this.idleMs());
+      return;
+    }
     this.uid ??= (await this.ctx.storage.get<string>('uid')) ?? null;
     const sum = expSummary(t, now);
     this.keep(sum, t);
     this.track = null;
     await this.saveTrack();
     this.flush();
-    if (sum) this.sendAll({ t: 'exp_done', sum });
+    if (sum) this.sendAll({t: 'exp_done', sum});
   }
 
   /** Reset, or back from a very long pause: the old session is kept, and a new one starts. */
@@ -224,24 +312,41 @@ export class InboxObject extends DurableObject<Env> {
     this.track = expFreshTrack(t ?? undefined, now);
     await this.saveTrack();
     this.flush();
-    if (sum && recap) this.sendAll({ t: 'exp_done', sum, reset: true });
+    if (sum && recap) this.sendAll({t: 'exp_done', sum, reset: true});
   }
   /** A finished session (a minute or more) goes into your history, with its report link. */
   private keep(sum: ExpSummary | null, t?: ExpTrack) {
     if (!sum || !this.uid) return;
-    sum.id = saveSession(this.env, (p) => this.ctx.waitUntil(p), { uid: this.uid, sum, rec: t ? expRecord(t) : { mn: [], sm: [], pl: [] }, place: '' });
+    sum.id = saveSession(this.env, p => this.ctx.waitUntil(p), {
+      uid: this.uid,
+      sum,
+      rec: t ? expRecord(t) : {mn: [], sm: [], pl: []},
+      place: '',
+    });
   }
 
   async webSocketClose(ws: WebSocket) {
-    const uid = (ws.deserializeAttachment() as { uid?: string } | null)?.uid;
-    if (uid && this.ctx.getWebSockets().filter((x) => x !== ws).length === 0) await this.announce(uid, false);
+    const uid = (ws.deserializeAttachment() as {uid?: string} | null)?.uid;
+    if (uid && this.ctx.getWebSockets().filter(x => x !== ws).length === 0)
+      await this.announce(uid, false);
   }
 
   /** Tell the open queues this player is in whether they have the app open (for the leader's view). */
   private async announce(userId: string, online: boolean) {
-    const rows = await this.env.DB.prepare("SELECT m.queue_id AS id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed'")
-      .bind(userId).all<{ id: string }>();
-    await Promise.all(rows.results.map((r) =>
-      this.env.QUEUE.get(this.env.QUEUE.idFromName(r.id)).fetch('https://queue/presence', { method: 'POST', body: JSON.stringify({ userId, online }) }).catch(logErr('presence'))));
+    const rows = await this.env.DB.prepare(
+      "SELECT m.queue_id AS id FROM queue_members m JOIN queues q ON q.id = m.queue_id WHERE m.user_id = ? AND q.status != 'closed'",
+    )
+      .bind(userId)
+      .all<{id: string}>();
+    await Promise.all(
+      rows.results.map(r =>
+        this.env.QUEUE.get(this.env.QUEUE.idFromName(r.id))
+          .fetch('https://queue/presence', {
+            method: 'POST',
+            body: JSON.stringify({userId, online}),
+          })
+          .catch(logErr('presence')),
+      ),
+    );
   }
 }

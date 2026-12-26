@@ -1,28 +1,118 @@
 // The GM2 components the app uses from Material Components for the Web, compiled to
 // static CSS: buttons and outlined text fields. Cards, dialogs, lists and the snackbar
 // are small hand-written GM2 styles in _app.scss / _overlay-app.scss.
-@use "@material/button/styles" as button-styles;
-@use "@material/textfield";
-@use "@material/notched-outline";
-@use "@material/floating-label";
+@use '@material/button/styles' as button-styles;
+@use '@material/textfield';
+@use '@material/notched-outline';
+@use '@material/floating-label';
 @include notched-outline.core-styles;
 @include floating-label.core-styles;
 @include textfield.core-styles;
 
 // ---------- shared by the website and the overlay: room picker, room tag, brand ----------
-.mh { flex: none; vertical-align: -3px; }
-.kind-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.kind-pick__o { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1.5px solid #c9ced6; background: #fff; color: inherit; font: inherit; cursor: pointer; }
-.kind-pick__o b { display: flex; align-items: center; gap: 5px; font-weight: 700; }
-.kind-pick__o span { font-size: 12px; opacity: 0.75; line-height: 1.3; }
-.kind-pick__o.is-on { border-color: #3d8fe0; background: #eef5fd; box-shadow: 0 0 0 1px #3d8fe0; }
-.kind-pick__o--room.is-on { border-color: #3d8fe0; background: #eef5fd; box-shadow: 0 0 0 1px #3d8fe0; }
-.room-ctl--dlg { display: flex; align-items: center; gap: 8px; }
-.room-ctl--dlg .psize { display: inline-flex; align-items: center; border: 1px solid #9aa6b6; border-radius: 4px; overflow: hidden; background: #fff; }
-.room-ctl--dlg .psize__b { width: 26px; height: 24px; border: 0; background: #f1f4f7; cursor: pointer; font-size: 14px; }
-.room-ctl--dlg .psize__b:disabled { opacity: 0.4; cursor: default; }
-.room-ctl--dlg .psize b { min-width: 26px; text-align: center; }
-.room-ctl--dlg .room-ctl__l { font-weight: 600; font-size: 13px; }
-.radio-row.is-off { opacity: 0.6; }
-.soon { margin-left: 4px; padding: 1px 6px; border-radius: 10px; background: #e6f0fc; color: #2a6db8; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.room-tag { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; padding: 1px 6px 1px 4px; border-radius: 4px; background: #e6f0fc; color: #2a6db8; border: 1px solid #a9c6ea; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; vertical-align: 1px; }
+.mh {
+  flex: none;
+  vertical-align: -3px;
+}
+.kind-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.kind-pick__o {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #c9ced6;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.kind-pick__o b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.kind-pick__o span {
+  font-size: 12px;
+  opacity: 0.75;
+  line-height: 1.3;
+}
+.kind-pick__o.is-on {
+  border-color: #3d8fe0;
+  background: #eef5fd;
+  box-shadow: 0 0 0 1px #3d8fe0;
+}
+.kind-pick__o--room.is-on {
+  border-color: #3d8fe0;
+  background: #eef5fd;
+  box-shadow: 0 0 0 1px #3d8fe0;
+}
+.room-ctl--dlg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.room-ctl--dlg .psize {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #9aa6b6;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+}
+.room-ctl--dlg .psize__b {
+  width: 26px;
+  height: 24px;
+  border: 0;
+  background: #f1f4f7;
+  cursor: pointer;
+  font-size: 14px;
+}
+.room-ctl--dlg .psize__b:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.room-ctl--dlg .psize b {
+  min-width: 26px;
+  text-align: center;
+}
+.room-ctl--dlg .room-ctl__l {
+  font-weight: 600;
+  font-size: 13px;
+}
+.radio-row.is-off {
+  opacity: 0.6;
+}
+.soon {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #e6f0fc;
+  color: #2a6db8;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.room-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  padding: 1px 6px 1px 4px;
+  border-radius: 4px;
+  background: #e6f0fc;
+  color: #2a6db8;
+  border: 1px solid #a9c6ea;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}

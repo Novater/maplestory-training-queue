@@ -1,23 +1,87 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
-import { roomRows } from './Meter';
-import { lang, setLang } from '../lib/i18n';
-import { insideRoom, entryOfUser } from '@tq/protocol';
-import { signal } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { ApiError, api, codeSignIn, getProviders, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { grabFocus, hideOverlay, isPhone, isTauri, loadSettings, onTauriEvent, overlaySignIn, releaseFocus, saveSettings, setOnTop, setToken, tauri, applyTheme } from '../lib/platform';
-import { openOverlayWindow, openPlainWindow } from '../lib/overlayWindow';
-import { expRows, act, copyMode, setCopyMode, closeQueue, errText, loadMe, lobby, me, openQueue, queueConn, queueId, accounts, choosing, markPicked, switchCharacter, reconnecting, shown, signOut, snack, toast, useLobbyFeed, partyNames, leftRoom, roomCount, roomFull, setLeftRoom, soloExp, loadLastSession } from '../lib/store';
-import { AccountPicker, ClaimIgn, Icon, TextField, useTick } from '../ui/kit';
-import { canShareScreen, expShare, myExpRowId } from '../lib/expShare';
-import { fitHeight } from '../lib/fit';
-import { expStatus, ttlText, fmtExp, fmtMin, MiniExpLine, LevelUpBanners, LastSessionCard, MyExp, ExpMirror, PhoneCodeLazy, useLevelUps } from '../ui/exp';
-import { RoomHost, RoomMember, RoomMenu, broughtNote } from './Room';
-import { MushroomHouse, Wordmark, roomWhere } from '../ui/brand';
-import { playerLink } from '../lib/copy';
-import { updateReady } from '../lib/version';
-import { LinkDiscord, NewQueueDialog } from '../ui/shared';
+import {roomRows} from './Meter';
+import {lang, setLang} from '../lib/i18n';
+import {insideRoom, entryOfUser} from '@tq/protocol';
+import {signal} from '@preact/signals';
+import {useEffect, useRef, useState} from 'preact/hooks';
+import {
+  ApiError,
+  api,
+  codeSignIn,
+  getProviders,
+  quickStart,
+  signInUrl,
+  type MeInfo,
+} from '../lib/api';
+import {
+  grabFocus,
+  hideOverlay,
+  isPhone,
+  isTauri,
+  loadSettings,
+  onTauriEvent,
+  overlaySignIn,
+  releaseFocus,
+  saveSettings,
+  setOnTop,
+  setToken,
+  tauri,
+  applyTheme,
+} from '../lib/platform';
+import {openOverlayWindow, openPlainWindow} from '../lib/overlayWindow';
+import {
+  expRows,
+  act,
+  copyMode,
+  setCopyMode,
+  closeQueue,
+  errText,
+  loadMe,
+  lobby,
+  me,
+  openQueue,
+  queueConn,
+  queueId,
+  accounts,
+  choosing,
+  markPicked,
+  switchCharacter,
+  reconnecting,
+  shown,
+  signOut,
+  snack,
+  toast,
+  useLobbyFeed,
+  partyNames,
+  leftRoom,
+  roomCount,
+  roomFull,
+  setLeftRoom,
+  soloExp,
+  loadLastSession,
+} from '../lib/store';
+import {AccountPicker, ClaimIgn, Icon, TextField, useTick} from '../ui/kit';
+import {canShareScreen, expShare, myExpRowId} from '../lib/expShare';
+import {fitHeight} from '../lib/fit';
+import {
+  expStatus,
+  ttlText,
+  fmtExp,
+  fmtMin,
+  MiniExpLine,
+  LevelUpBanners,
+  LastSessionCard,
+  MyExp,
+  ExpMirror,
+  PhoneCodeLazy,
+  useLevelUps,
+} from '../ui/exp';
+import {RoomHost, RoomMember, RoomMenu, broughtNote} from './Room';
+import {MushroomHouse, Wordmark, roomWhere} from '../ui/brand';
+import {playerLink} from '../lib/copy';
+import {updateReady} from '../lib/version';
+import {LinkDiscord, NewQueueDialog} from '../ui/shared';
 
 /** The window the overlay is drawn in: this tab, or a Document Picture-in-Picture window. */
 const hostWin = signal<Window>(window);
@@ -31,25 +95,49 @@ let setH = 0; // and the height
  * still shrinks when there's less to show (no empty space), and anything taller scrolls inside it
  * (your card stays put). "Fit to content" grows it to fit everything again.
  */
-const keepSize = signal((() => { try { return localStorage.getItem('tq.ovKeep2') === '1'; } catch { return false; } })());
-let maxH = (() => { try { return Number(localStorage.getItem('tq.ovMaxH')) || 0; } catch { return 0; } })();
+const keepSize = signal(
+  (() => {
+    try {
+      return localStorage.getItem('tq.ovKeep2') === '1';
+    } catch {
+      return false;
+    }
+  })(),
+);
+let maxH = (() => {
+  try {
+    return Number(localStorage.getItem('tq.ovMaxH')) || 0;
+  } catch {
+    return 0;
+  }
+})();
 function setKeep(on: boolean, h?: number) {
   keepSize.value = on;
   if (h) maxH = Math.round(h);
-  try { localStorage.setItem('tq.ovKeep2', on ? '1' : '0'); if (h) localStorage.setItem('tq.ovMaxH', String(maxH)); } catch { /* private mode */ }
+  try {
+    localStorage.setItem('tq.ovKeep2', on ? '1' : '0');
+    if (h) localStorage.setItem('tq.ovMaxH', String(maxH));
+  } catch {
+    /* private mode */
+  }
 }
 /** How tall the overlay is with nothing cut off (measured at width w, without the scrolling layout). */
 function contentHeight(el: HTMLElement, w?: number): number {
   const fill = el.classList.contains('ov--fill');
-  const mh = el.style.minHeight, ow = el.style.width;
+  const mh = el.style.minHeight,
+    ow = el.style.width;
   if (fill) el.classList.remove('ov--fill');
-  el.style.minHeight = '0px'; if (w) el.style.width = `${w}px`;
+  el.style.minHeight = '0px';
+  if (w) el.style.width = `${w}px`;
   const h = Math.ceil(el.getBoundingClientRect().height) + 2;
-  el.style.minHeight = mh; el.style.width = ow;
+  el.style.minHeight = mh;
+  el.style.width = ow;
   if (fill) el.classList.add('ov--fill');
   return h;
 }
-const MIN_W = 300, MAX_W = 560, MINI_W = 250;
+const MIN_W = 300,
+  MAX_W = 560,
+  MINI_W = 250;
 /** The overlay's width: what the player chose (or 380), or the small bar's. */
 function wantWidth(): number {
   if (loadSettings().collapsed) return MINI_W;
@@ -59,7 +147,8 @@ function wantWidth(): number {
 /** Parts that won't be there when the overlay opens again (share prompts, the EXP panels, toasts). */
 // Your EXP card, the phone tip and panel, the party prompt and finished-session cards won't be there
 // when the overlay opens again either (the game window has to be shared again).
-const TRANSIENT = '.xp-found, .xp-peek, .xp-card:not(.xp-ask), .xp-warn-row, .snack, .dlg, .xp-mine, .phtip, .phc, .xm__party, .xp-done';
+const TRANSIENT =
+  '.xp-found, .xp-peek, .xp-card:not(.xp-ask), .xp-warn-row, .snack, .dlg, .xp-mine, .phtip, .phc, .xm__party, .xp-done';
 /**
  * The size for the next window: the overlay as it is now minus the temporary parts. Saved when
  * the window closes, so a window that grew while sharing EXP doesn't reopen too tall.
@@ -69,25 +158,47 @@ function saveRestingSize(el: HTMLElement | null, host: Window = window) {
   try {
     if (keepSize.value) {
       // Your size: open at it again.
-      const size = JSON.stringify({ w: host.innerWidth, h: host.innerHeight });
+      const size = JSON.stringify({w: host.innerWidth, h: host.innerHeight});
       localStorage.setItem('tq.ovSize', size);
-      localStorage.setItem(me.value?.currentQueueId ? 'tq.ovSize.room' : 'tq.ovSize.solo', size);
+      localStorage.setItem(
+        me.value?.currentQueueId ? 'tq.ovSize.room' : 'tq.ovSize.solo',
+        size,
+      );
       return;
     }
     const w = wantWidth();
-    const mh = el.style.minHeight, ow = el.style.width;
-    el.style.minHeight = '0px'; el.style.width = `${w}px`;
+    const mh = el.style.minHeight,
+      ow = el.style.width;
+    el.style.minHeight = '0px';
+    el.style.width = `${w}px`;
     // Hide the temporary parts for a moment and measure what's left (nothing is drawn in between).
-    const hidden = Array.from(el.querySelectorAll<HTMLElement>(TRANSIENT)).map((x) => { const d = x.style.display; x.style.display = 'none'; return [x, d] as const; });
+    const hidden = Array.from(el.querySelectorAll<HTMLElement>(TRANSIENT)).map(
+      x => {
+        const d = x.style.display;
+        x.style.display = 'none';
+        return [x, d] as const;
+      },
+    );
     const h = Math.ceil(el.getBoundingClientRect().height) + 2;
-    hidden.forEach(([x, d]) => { x.style.display = d; });
-    el.style.minHeight = mh; el.style.width = ow;
+    hidden.forEach(([x, d]) => {
+      x.style.display = d;
+    });
+    el.style.minHeight = mh;
+    el.style.width = ow;
     const min = el.classList.contains('ov--mini') ? 40 : 200;
-    const size = JSON.stringify({ w, h: Math.max(min, Math.min(screen.availHeight - 40, Math.round(h))) });
+    const size = JSON.stringify({
+      w,
+      h: Math.max(min, Math.min(screen.availHeight - 40, Math.round(h))),
+    });
     localStorage.setItem('tq.ovSize', size);
     // In a room or not: kept apart, so a busy room doesn't make the next solo window too tall (and back).
-    localStorage.setItem(me.value?.currentQueueId ? 'tq.ovSize.room' : 'tq.ovSize.solo', size);
-  } catch { /* private mode */ }
+    localStorage.setItem(
+      me.value?.currentQueueId ? 'tq.ovSize.room' : 'tq.ovSize.solo',
+      size,
+    );
+  } catch {
+    /* private mode */
+  }
 }
 /** Resize the window to the overlay: width and height together, in one call. */
 function fitWindow(el: HTMLElement | null, host: Window) {
@@ -96,16 +207,38 @@ function fitWindow(el: HTMLElement | null, host: Window) {
     const w = wantWidth();
     const h = contentHeight(el, w); // at the width it's about to have
     // With a height of the player's, never taller than it.
-    const avail = keepSize.value && maxH ? Math.min(host.screen.availHeight, maxH + 40) : host.screen.availHeight;
-    const wantH = fitHeight({ content: h, now: host.innerHeight, nowW: host.innerWidth, w, avail, mini: el.classList.contains('ov--mini') });
-    if (wantH === null) { setH = host.innerHeight; return; }
+    const avail =
+      keepSize.value && maxH
+        ? Math.min(host.screen.availHeight, maxH + 40)
+        : host.screen.availHeight;
+    const wantH = fitHeight({
+      content: h,
+      now: host.innerHeight,
+      nowW: host.innerWidth,
+      w,
+      avail,
+      mini: el.classList.contains('ov--mini'),
+    });
+    if (wantH === null) {
+      setH = host.innerHeight;
+      return;
+    }
     const was = [lastFit, setW, setH];
     lastFit = Date.now();
-    setW = w; setH = wantH;
-    try { host.resizeTo(w + (host.outerWidth - host.innerWidth), wantH + (host.outerHeight - host.innerHeight)); }
-    // Refused (the always-on-top window, with no click just before): the next click fits it.
-    catch { [lastFit, setW, setH] = was; }
-  } catch { /* a normal tab can't be resized */ }
+    setW = w;
+    setH = wantH;
+    try {
+      host.resizeTo(
+        w + (host.outerWidth - host.innerWidth),
+        wantH + (host.outerHeight - host.innerHeight),
+      );
+    } catch {
+      // Refused (the always-on-top window, with no click just before): the next click fits it.
+      [lastFit, setW, setH] = was;
+    }
+  } catch {
+    /* a normal tab can't be resized */
+  }
 }
 const inPip = new URLSearchParams(location.search).get('pip') === '1';
 /** On a phone the overlay is the whole page (there's no game to sit on top of). */
@@ -114,15 +247,21 @@ const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 /** Opened as an ordinary window because "Keep on top of the game" is off. */
 const inPlainWin = new URLSearchParams(location.search).get('win') === '1';
 
-type Dlg = null | { k: 'new' } | { k: 'settings' };
+type Dlg = null | {k: 'new'} | {k: 'settings'};
 
 export function Overlay() {
   const [settings, setSettings] = useState(loadSettings);
   const [dlg, setDlg] = useState<Dlg>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const update = (p: Partial<typeof settings>) => { const n = { ...settings, ...p }; setSettings(n); saveSettings(n); };
+  const update = (p: Partial<typeof settings>) => {
+    const n = {...settings, ...p};
+    setSettings(n);
+    saveSettings(n);
+  };
   // Desktop app: it starts on top (its config); apply the player's choice if they turned that off.
-  useEffect(() => { if (isTauri && settings.onTop === false) void setOnTop(false); }, []);
+  useEffect(() => {
+    if (isTauri && settings.onTop === false) void setOnTop(false);
+  }, []);
   // Fit the pop-out window to the overlay after each click or key (resizing needs a user action):
   // width from the saved width (or the small bar's), height from the content. One resize call per
   // action, since the always-on-top window allows only one.
@@ -136,19 +275,34 @@ export function Overlay() {
     // The always-on-top window allows ONE resize per click (or key), within ~5 s of it. So there we
     // don't resize at once: we wait until what the click changed has settled (a panel that loads, an
     // answer from the server), then resize once. Other windows resize as often as they like.
-    let actAt = 0, settleT = 0, capT = 0;
-    const settled = () => { clearTimeout(settleT); fitWindow(panel.current, host); }; // a no-op if it already fits, so a slower change can still use the click
-    const settle = () => { clearTimeout(settleT); settleT = window.setTimeout(settled, 300); };
+    let actAt = 0,
+      settleT = 0,
+      capT = 0;
+    const settled = () => {
+      clearTimeout(settleT);
+      fitWindow(panel.current, host);
+    }; // a no-op if it already fits, so a slower change can still use the click
+    const settle = () => {
+      clearTimeout(settleT);
+      settleT = window.setTimeout(settled, 300);
+    };
     const fit = (e?: Event) => {
       if (inPip) {
         if (e?.type !== 'pointerup' && e?.type !== 'keyup') return;
-        actAt = Date.now(); settle();
-        clearTimeout(capT); capT = window.setTimeout(settled, 4300); // still changing: fit before the click runs out
+        actAt = Date.now();
+        settle();
+        clearTimeout(capT);
+        capT = window.setTimeout(settled, 4300); // still changing: fit before the click runs out
         return;
       }
       if (fitTimer) clearTimeout(fitTimer);
       fitTimer = window.setTimeout(() => fitWindow(panel.current, host), 60);
-      if (e?.type === 'pointerup' || e?.type === 'keyup') { later.forEach(clearTimeout); later = [1500, 4000].map((ms) => window.setTimeout(() => fitWindow(panel.current, host), ms)); }
+      if (e?.type === 'pointerup' || e?.type === 'keyup') {
+        later.forEach(clearTimeout);
+        later = [1500, 4000].map(ms =>
+          window.setTimeout(() => fitWindow(panel.current, host), ms),
+        );
+      }
     };
     setH = host.innerHeight;
     // A width the player drags to (not one we set) becomes their width.
@@ -158,21 +312,55 @@ export function Overlay() {
       // A height the player drags to: keep it (once the window has opened, and not one of ours).
       const t = Date.now();
       // Our own resizes (and the browser settling one) aren't the player's.
-      if (t - opened < 2500 || t - lastFit < 700) { setH = host.innerHeight; return; }
-      if (Math.abs(host.innerHeight - setH) > 12 && !loadSettings().collapsed && expShare.value !== 'picking') {
-        const was = keepSize.value;
-        setKeep(true, host.innerHeight); setH = host.innerHeight;
-        if (!was) toast('It won’t grow past this height', { label: 'Fit to content', run: () => { setKeep(false); fitWindow(panel.current, host); } }, 6000);
+      if (t - opened < 2500 || t - lastFit < 700) {
+        setH = host.innerHeight;
+        return;
       }
-      if (Math.abs(w - setW) <= 4 || loadSettings().collapsed || expShare.value === 'picking') return; // ours, or the browser's share box
-      if (w >= MIN_W && w <= MAX_W) try { localStorage.setItem('tq.ovWidth', String(w)); } catch { /* private mode */ }
+      if (
+        Math.abs(host.innerHeight - setH) > 12 &&
+        !loadSettings().collapsed &&
+        expShare.value !== 'picking'
+      ) {
+        const was = keepSize.value;
+        setKeep(true, host.innerHeight);
+        setH = host.innerHeight;
+        if (!was)
+          toast(
+            'It won’t grow past this height',
+            {
+              label: 'Fit to content',
+              run: () => {
+                setKeep(false);
+                fitWindow(panel.current, host);
+              },
+            },
+            6000,
+          );
+      }
+      if (
+        Math.abs(w - setW) <= 4 ||
+        loadSettings().collapsed ||
+        expShare.value === 'picking'
+      )
+        return; // ours, or the browser's share box
+      if (w >= MIN_W && w <= MAX_W)
+        try {
+          localStorage.setItem('tq.ovWidth', String(w));
+        } catch {
+          /* private mode */
+        }
     };
     // The always-on-top window can only be resized just after a click or key: try at both ends of one.
     const EV = ['pointerdown', 'pointerup', 'keydown', 'keyup'];
     for (const e of EV) document.addEventListener(e, fit, true);
     host.addEventListener('resize', onResize);
     // Fit right now (a finished session, just before its report opens).
-    const fitNow = () => { clearTimeout(settleT); clearTimeout(capT); actAt = 0; fitWindow(panel.current, host); };
+    const fitNow = () => {
+      clearTimeout(settleT);
+      clearTimeout(capT);
+      actAt = 0;
+      fitWindow(panel.current, host);
+    };
     window.addEventListener('tq-fit', fitNow);
     // Closing the window: remember the size to open at next time.
     const onHide = () => saveRestingSize(panel.current, host);
@@ -184,17 +372,43 @@ export function Overlay() {
     // the always-on-top window only after a click, and then the next click does it).
     let roTimer = 0;
     const ro = new ResizeObserver(() => {
-      if (inPip) { if (actAt && Date.now() - actAt < 4300) settle(); return; } // a change after a click: wait for it to settle
-      clearTimeout(roTimer); roTimer = window.setTimeout(() => fitWindow(panel.current, host), 250);
+      if (inPip) {
+        if (actAt && Date.now() - actAt < 4300) settle();
+        return;
+      } // a change after a click: wait for it to settle
+      clearTimeout(roTimer);
+      roTimer = window.setTimeout(() => fitWindow(panel.current, host), 250);
     });
     const body = panel.current?.querySelector('.ov__body');
-    if (body) Array.from(body.children).forEach((c) => ro.observe(c));
-    const mo = new MutationObserver(() => { ro.disconnect(); const b = panel.current?.querySelector('.ov__body'); if (b) Array.from(b.children).forEach((c) => ro.observe(c)); });
-    if (panel.current) mo.observe(panel.current, { childList: true, subtree: true });
+    if (body) Array.from(body.children).forEach(c => ro.observe(c));
+    const mo = new MutationObserver(() => {
+      ro.disconnect();
+      const b = panel.current?.querySelector('.ov__body');
+      if (b) Array.from(b.children).forEach(c => ro.observe(c));
+    });
+    if (panel.current)
+      mo.observe(panel.current, {childList: true, subtree: true});
     // Right after opening, try to fit once the overlay has drawn (browsers that still count the
     // click that opened the window allow it; the others fit on the first click).
-    const early = [window.setTimeout(() => fitWindow(panel.current, host), 900), window.setTimeout(() => fitWindow(panel.current, host), 2500)];
-    return () => { ro.disconnect(); mo.disconnect(); clearTimeout(roTimer); early.forEach(clearTimeout); clearInterval(keep); window.removeEventListener('pagehide', onHide); host.removeEventListener('pagehide', onHide); for (const e of EV) document.removeEventListener(e, fit, true); later.forEach(clearTimeout); clearTimeout(settleT); clearTimeout(capT); window.removeEventListener('tq-fit', fitNow); host.removeEventListener('resize', onResize); };
+    const early = [
+      window.setTimeout(() => fitWindow(panel.current, host), 900),
+      window.setTimeout(() => fitWindow(panel.current, host), 2500),
+    ];
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      clearTimeout(roTimer);
+      early.forEach(clearTimeout);
+      clearInterval(keep);
+      window.removeEventListener('pagehide', onHide);
+      host.removeEventListener('pagehide', onHide);
+      for (const e of EV) document.removeEventListener(e, fit, true);
+      later.forEach(clearTimeout);
+      clearTimeout(settleT);
+      clearTimeout(capT);
+      window.removeEventListener('tq-fit', fitNow);
+      host.removeEventListener('resize', onResize);
+    };
   }, []);
 
   // Follow "my queue": the overlay keeps at most two sockets, the inbox and this queue.
@@ -211,32 +425,62 @@ export function Overlay() {
   // Fit the native window to the panel.
   useEffect(() => {
     if (!isTauri || !panel.current) return;
-    let ours = 0, wantT = 0;
+    let ours = 0,
+      wantT = 0;
     const opened = Date.now();
     const fitT = () => {
       if (!panel.current) return;
       const h = contentHeight(panel.current);
       const want = keepSize.value && maxH ? Math.min(h, maxH) : h;
       if (Math.abs(want - window.innerHeight) <= 1) return;
-      ours = Date.now(); wantT = want;
-      void tauri!.core.invoke('fit_height', { height: want }).catch(() => undefined);
+      ours = Date.now();
+      wantT = want;
+      void tauri!.core
+        .invoke('fit_height', {height: want})
+        .catch(() => undefined);
     };
     const ro = new ResizeObserver(fitT);
     ro.observe(panel.current);
-    const watch = () => { const b = panel.current?.querySelector('.ov__body'); if (b) Array.from(b.children).forEach((c) => ro.observe(c)); };
+    const watch = () => {
+      const b = panel.current?.querySelector('.ov__body');
+      if (b) Array.from(b.children).forEach(c => ro.observe(c));
+    };
     watch();
     const mo = new MutationObserver(watch);
-    mo.observe(panel.current, { childList: true, subtree: true });
+    mo.observe(panel.current, {childList: true, subtree: true});
     const onResize = () => {
       const t = Date.now();
-      if (t - opened < 2500 || t - ours < 1000 || Math.abs(window.innerHeight - wantT) <= 12 || loadSettings().collapsed) return;
+      if (
+        t - opened < 2500 ||
+        t - ours < 1000 ||
+        Math.abs(window.innerHeight - wantT) <= 12 ||
+        loadSettings().collapsed
+      )
+        return;
       const was = keepSize.value;
-      setKeep(true, window.innerHeight); wantT = window.innerHeight;
-      if (!was) toast('It won’t grow past this height', { label: 'Fit to content', run: () => { setKeep(false); fitT(); } }, 6000);
+      setKeep(true, window.innerHeight);
+      wantT = window.innerHeight;
+      if (!was)
+        toast(
+          'It won’t grow past this height',
+          {
+            label: 'Fit to content',
+            run: () => {
+              setKeep(false);
+              fitT();
+            },
+          },
+          6000,
+        );
     };
     window.addEventListener('tq-fit', fitT);
     window.addEventListener('resize', onResize);
-    return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener('resize', onResize); window.removeEventListener('tq-fit', fitT); };
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('tq-fit', fitT);
+    };
   }, []);
 
   // Stop rendering work while hidden; reconnect quickly when shown.
@@ -249,51 +493,166 @@ export function Overlay() {
 
   const mini = !!(settings.collapsed && m);
   /** Fold to a one-line bar, or open back up (the window is fitted by the click that did it). */
-  const toggleCollapse = (c: boolean) => update({ collapsed: c });
+  const toggleCollapse = (c: boolean) => update({collapsed: c});
 
   const tv = m?.currentQueueId ? v : null; // not a queue we've left
   const title = tv?.state.settings.room?.name ?? '';
   return (
-    <div ref={panel} class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}${keepSize.value && !mini && (isTauri || inPip || inPlainWin) ? ' ov--fill' : ''}`} style={{ '--alpha': String(settings.opacity) }}>
+    <div
+      ref={panel}
+      class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}${keepSize.value && !mini && (isTauri || inPip || inPlainWin) ? ' ov--fill' : ''}`}
+      style={{'--alpha': String(settings.opacity)}}
+    >
       <div class="ov__bar" data-tauri-drag-region>
         <Icon name="grip" small />
         <MushroomHouse size={14} />
-        <span class="ov__title" data-tauri-drag-region>{title ? title : m !== null ? <Wordmark /> : <><Wordmark />{' · sign in'}</>}</span>
+        <span class="ov__title" data-tauri-drag-region>
+          {title ? (
+            title
+          ) : m !== null ? (
+            <Wordmark />
+          ) : (
+            <>
+              <Wordmark />
+              {' · sign in'}
+            </>
+          )}
+        </span>
         {tv?.state.settings.room && <RoomMenu />}
-        {phone && <a class="ov__site" href="/" title="The partyquest.gg website: maps, sessions, rankings">Website</a>}
-        <button class="ib ib--bar" type="button" aria-label="Settings" title="Settings" onClick={() => setDlg({ k: 'settings' })}><Icon name="settings" small /></button>
-        {m && <button class="ib ib--bar" type="button" aria-label={settings.collapsed ? 'Expand overlay' : 'Collapse overlay'} title={settings.collapsed ? 'Expand: show the whole overlay' : 'Collapse to a small bar (just your EXP/hr)'} onClick={() => toggleCollapse(!settings.collapsed)}><Icon name={settings.collapsed ? 'expand' : 'collapse'} small /></button>}
-        {isTauri && <button class="ib" type="button" aria-label="Hide overlay" title="Hide (Alt+Shift+Q)" onClick={() => void hideOverlay()}><Icon name="minimize" small /></button>}
+        {phone && (
+          <a
+            class="ov__site"
+            href="/"
+            title="The partyquest.gg website: maps, sessions, rankings"
+          >
+            Website
+          </a>
+        )}
+        <button
+          class="ib ib--bar"
+          type="button"
+          aria-label="Settings"
+          title="Settings"
+          onClick={() => setDlg({k: 'settings'})}
+        >
+          <Icon name="settings" small />
+        </button>
+        {m && (
+          <button
+            class="ib ib--bar"
+            type="button"
+            aria-label={
+              settings.collapsed ? 'Expand overlay' : 'Collapse overlay'
+            }
+            title={
+              settings.collapsed
+                ? 'Expand: show the whole overlay'
+                : 'Collapse to a small bar (just your EXP/hr)'
+            }
+            onClick={() => toggleCollapse(!settings.collapsed)}
+          >
+            <Icon name={settings.collapsed ? 'expand' : 'collapse'} small />
+          </button>
+        )}
+        {isTauri && (
+          <button
+            class="ib"
+            type="button"
+            aria-label="Hide overlay"
+            title="Hide (Alt+Shift+Q)"
+            onClick={() => void hideOverlay()}
+          >
+            <Icon name="minimize" small />
+          </button>
+        )}
       </div>
       <Stale />
-      {!mini && !isTauri && !inPip && !inPlainWin && !phone && m && hostWin.value === window && settings.onTop !== false && <BrowserBar />}
+      {!mini &&
+        !isTauri &&
+        !inPip &&
+        !inPlainWin &&
+        !phone &&
+        m &&
+        hostWin.value === window &&
+        settings.onTop !== false && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body" onScroll={keepSize.value ? moreBelow : undefined}>
         {updateReady.value && <UpdateBar />}
         {m && m.profile && <ExpToasts mini={mini} />}
-        {mini ? <MiniBody onOpen={() => toggleCollapse(false)} /> : <Body m={m} setDlg={setDlg} />}
+        {mini ? (
+          <MiniBody onOpen={() => toggleCollapse(false)} />
+        ) : (
+          <Body m={m} setDlg={setDlg} />
+        )}
       </div>
       {keepSize.value && !mini && <MoreBelow />}
-      {!mini && isTauri && <div class="ov__foot"><span>Alt+Shift+Q hide</span><span>Alt+Shift+C click-through</span></div>}
-      {dlg && <Dialogs dlg={dlg} setDlg={setDlg} settings={settings} update={update} />}
-      {snack.value && <div class="snack" role="status"><span class="grow">{snack.value.text}</span>{snack.value.action && <button class="snack__act" type="button" onClick={() => snack.value?.action?.run()}>{snack.value.action.label}</button>}</div>}
+      {!mini && isTauri && (
+        <div class="ov__foot">
+          <span>Alt+Shift+Q hide</span>
+          <span>Alt+Shift+C click-through</span>
+        </div>
+      )}
+      {dlg && (
+        <Dialogs
+          dlg={dlg}
+          setDlg={setDlg}
+          settings={settings}
+          update={update}
+        />
+      )}
+      {snack.value && (
+        <div class="snack" role="status">
+          <span class="grow">{snack.value.text}</span>
+          {snack.value.action && (
+            <button
+              class="snack__act"
+              type="button"
+              onClick={() => snack.value?.action?.run()}
+            >
+              {snack.value.action.label}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 /** The collapsed overlay: one line with what matters now. Click it to open back up. */
-export function MiniBody({ onOpen }: { onOpen: () => void }) {
+export function MiniBody({onOpen}: {onOpen: () => void}) {
   const v = shown.value;
-  const mineId = v && me.value ? (v.role === 'leader' ? insideRoom(v.state).find((e) => e.userId === me.value!.userId)?.id : v.state.me?.id) : null;
+  const mineId =
+    v && me.value
+      ? v.role === 'leader'
+        ? insideRoom(v.state).find(e => e.userId === me.value!.userId)?.id
+        : v.state.me?.id
+      : null;
   useTick(true, 15_000);
-  if (!v) return <>{soloExp.value ? null : <button class="mini" type="button" onClick={onOpen}><span class="grow">Not in a room</span><span class="muted small">Open</span></button>}<MiniExpLine eid="solo" /></>;
+  if (!v)
+    return (
+      <>
+        {soloExp.value ? null : (
+          <button class="mini" type="button" onClick={onOpen}>
+            <span class="grow">Not in a room</span>
+            <span class="muted small">Open</span>
+          </button>
+        )}
+        <MiniExpLine eid="solo" />
+      </>
+    );
   const group = <MiniGroup mineId={mineId ?? null} onOpen={onOpen} />;
   if (v.state.settings.room) {
-    const ids = v.role === 'leader' ? insideRoom(v.state).map((e) => e.id) : (v.state.board?.inside ?? []).map((p) => p.eid);
+    const ids =
+      v.role === 'leader'
+        ? insideRoom(v.state).map(e => e.id)
+        : (v.state.board?.inside ?? []).map(p => p.eid);
     const away = roomAway(v)?.size ?? 0;
     return (
       <>
-        <button class="mini" type="button" onClick={onOpen}><span class="grow">{`${ids.length - away} here${away ? ` · ${away} away` : ''}`}</span><span class="muted small">Open</span></button>
+        <button class="mini" type="button" onClick={onOpen}>
+          <span class="grow">{`${ids.length - away} here${away ? ` · ${away} away` : ''}`}</span>
+          <span class="muted small">Open</span>
+        </button>
         {group ?? null}
       </>
     );
@@ -309,73 +668,224 @@ export function MiniBody({ onOpen }: { onOpen: () => void }) {
 /** Rooms: who the room has marked away (overlay and site closed, no EXP). Null for queues. */
 function roomAway(v: typeof shown.value): Set<string> | null {
   if (!v?.state.settings.room) return null;
-  return new Set(v.role === 'leader' ? insideRoom(v.state).filter((e) => e.awayAt).map((e) => e.id) : (v.state.board?.inside ?? []).filter((p) => p.away).map((p) => p.eid));
+  return new Set(
+    v.role === 'leader'
+      ? insideRoom(v.state)
+          .filter(e => e.awayAt)
+          .map(e => e.id)
+      : (v.state.board?.inside ?? []).filter(p => p.away).map(p => p.eid),
+  );
 }
 
-export function MiniGroup({ mineId, onOpen }: { mineId: string | null; onOpen: () => void }) {
+export function MiniGroup({
+  mineId,
+  onOpen,
+}: {
+  mineId: string | null;
+  onOpen: () => void;
+}) {
   const rows = expRows.value;
   const v = shown.value;
   const names = partyNames();
   // Everyone in the party (or the room), sharing EXP or not; for a leader, not the waiting line.
-  const ids = [...names.keys()].filter((id) => v?.role !== 'leader' || v.state.entries[id]?.state === 'party');
-  if (!ids.some((id) => id !== mineId && rows[id])) return <MiniExpLine eid={mineId} />;
+  const ids = [...names.keys()].filter(
+    id => v?.role !== 'leader' || v.state.entries[id]?.state === 'party',
+  );
+  if (!ids.some(id => id !== mineId && rows[id]))
+    return <MiniExpLine eid={mineId} />;
   // You first, then who's training (fastest first), idle, not sharing; away people go on one
   // folded line at the end, so the people actually here always get the room.
   // In a room, away means what the room says; in a queue, EXP that stopped.
   const ra = roomAway(v);
-  const rank = (id: string) => { if (ra?.has(id)) return 3; const k = expStatus(rows[id])?.k; return k === 'tr' ? 0 : k === 'id' ? 1 : k === 'aw' && !ra ? 3 : 2; };
-  const sorted = ids.filter((id) => id !== mineId).sort((a, b) => rank(a) - rank(b) || (rows[b]?.rate ?? 0) - (rows[a]?.rate ?? 0));
-  const here = [...(mineId && ids.includes(mineId) ? [mineId] : []), ...sorted.filter((id) => rank(id) !== 3)];
-  const away = sorted.filter((id) => rank(id) === 3);
+  const rank = (id: string) => {
+    if (ra?.has(id)) return 3;
+    const k = expStatus(rows[id])?.k;
+    return k === 'tr' ? 0 : k === 'id' ? 1 : k === 'aw' && !ra ? 3 : 2;
+  };
+  const sorted = ids
+    .filter(id => id !== mineId)
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) || (rows[b]?.rate ?? 0) - (rows[a]?.rate ?? 0),
+    );
+  const here = [
+    ...(mineId && ids.includes(mineId) ? [mineId] : []),
+    ...sorted.filter(id => rank(id) !== 3),
+  ];
+  const away = sorted.filter(id => rank(id) === 3);
   const MAX = 8;
   const shownIds = here.slice(0, MAX);
   const more = here.length - shownIds.length;
-  const training = ids.filter((id) => expStatus(rows[id])?.k === 'tr').length;
+  const training = ids.filter(id => expStatus(rows[id])?.k === 'tr').length;
   // In a room the collapsed rows rank like the meter, with the segment one tap away.
-  const meter = ra ? roomRows(here.slice(0, MAX).map((id) => ({ eid: id, ign: names.get(id)!.ign, host: names.get(id)!.host, you: id === mineId }))) : null;
+  const meter = ra
+    ? roomRows(
+        here.slice(0, MAX).map(id => ({
+          eid: id,
+          ign: names.get(id)!.ign,
+          host: names.get(id)!.host,
+          you: id === mineId,
+        })),
+      )
+    : null;
   return (
     <div class="mg" aria-label="Your group's EXP">
-      {meter ? <>
-        <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c" title="EXP/hr over about the last 3 minutes">EXP/hr</span><span class="mg__p">EXP</span></div>
-        {meter.map((x) => (
-          <div key={x.eid} class={`mg__r mg__r--bar mt-mini${x.you ? ' mt-mini--me' : ''}`} title={x.r ? `${x.ign}: Lv ${x.r.lv}${x.r.eta ? ` · Lv ${x.r.lv + 1} in ${fmtMin(x.r.eta)}` : ''}${x.r.ses ? ` · +${fmtExp(x.r.ses.g)} this session` : ''}` : `${x.ign}: not sharing EXP`}>
-            {x.r && <span class="mg__fill mg__fill--old" style={{ width: `${x.start}%` }} aria-hidden="true" />}
-            {x.r && <span class="mg__fill" style={{ left: `${x.start}%`, width: `${Math.max(0, x.now - x.start)}%` }} aria-hidden="true" />}
-            <span class="mg__star" aria-label={x.host ? 'Host' : undefined}>{x.host ? '★' : ''}</span>
-            <span class={`mg__dot mg__dot--${expStatus(x.r)?.k ?? 'off'}`} role="img" aria-label={expStatus(x.r)?.label ?? 'Not sharing EXP'} />
-            <span class="mg__nm">{x.ign}{x.you ? ' (you)' : ''}</span>
-            <span class="mg__c">{!x.r ? '—' : x.r.held ? 'paused' : x.r.st !== 'live' ? '—' : x.r.idle ? 'idle' : x.r.now == null ? '…' : fmtExp(x.r.now)}</span>
-            <span class="mg__p">{x.r ? `${x.now.toFixed(1)}%` : '—'}</span>
+      {meter ? (
+        <>
+          <div class="mg__h">
+            <span class="mg__n">{`${training} of ${ids.length} training`}</span>
+            <span class="mg__c" title="EXP/hr over about the last 3 minutes">
+              EXP/hr
+            </span>
+            <span class="mg__p">EXP</span>
           </div>
-        ))}
-      </> : <>
-      <div class="mg__h"><span class="mg__n">{`${training} of ${ids.length} training`}</span><span class="mg__c" title="EXP/hr over about the last 3 minutes (recent kills count most)">EXP/hr</span><span class="mg__p">EXP</span></div>
-      {shownIds.map((id) => {
-        const r = rows[id];
-        const st = expStatus(r);
-        const t = r ? ttlText(r) : { txt: '—', faint: true, title: 'Not sharing EXP' };
-        const who = names.get(id)!;
-        const you = id === mineId;
-        const pct = r ? r.pct / 100 : 0;
-        // The EXP bar fills the row; time to level is in the tooltip.
-        return (
-          <div key={id} class={`mg__r mg__r--bar${st?.k === 'pa' ? ' mg__r--pa' : ''}`} title={`${who.ign}: ${st?.label ?? 'not sharing EXP'}${r ? ` · Lv ${r.lv}${t.txt !== '—' ? ` · Lv ${r.lv + 1} in ${t.txt}` : ''}` : ''}`}>
-            {r && <span class="mg__fill" style={{ width: `${Math.min(100, pct)}%` }} aria-hidden="true" />}
-            {ra ? <span class="mg__star" aria-label={who.host ? 'Host' : undefined}>{who.host ? '★' : ''}</span> : <span class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}>{who.host ? '★' : ids.indexOf(id) + 1}</span>}
-            <span class={`mg__dot mg__dot--${st?.k ?? 'off'}`} aria-label={st?.label ?? 'Not sharing EXP'} role="img" />
-            <span class="mg__nm">{who.ign}{you ? ' (you)' : ''}</span>
-            <span class="mg__c">{!r ? '—' : r.held ? 'paused' : r.st !== 'live' ? '—' : r.idle ? 'idle' : r.now == null ? '…' : fmtExp(r.now)}</span>
-            <span class="mg__p">{r ? `${pct.toFixed(1)}%` : '—'}</span>
+          {meter.map(x => (
+            <div
+              key={x.eid}
+              class={`mg__r mg__r--bar mt-mini${x.you ? ' mt-mini--me' : ''}`}
+              title={
+                x.r
+                  ? `${x.ign}: Lv ${x.r.lv}${x.r.eta ? ` · Lv ${x.r.lv + 1} in ${fmtMin(x.r.eta)}` : ''}${x.r.ses ? ` · +${fmtExp(x.r.ses.g)} this session` : ''}`
+                  : `${x.ign}: not sharing EXP`
+              }
+            >
+              {x.r && (
+                <span
+                  class="mg__fill mg__fill--old"
+                  style={{width: `${x.start}%`}}
+                  aria-hidden="true"
+                />
+              )}
+              {x.r && (
+                <span
+                  class="mg__fill"
+                  style={{
+                    left: `${x.start}%`,
+                    width: `${Math.max(0, x.now - x.start)}%`,
+                  }}
+                  aria-hidden="true"
+                />
+              )}
+              <span class="mg__star" aria-label={x.host ? 'Host' : undefined}>
+                {x.host ? '★' : ''}
+              </span>
+              <span
+                class={`mg__dot mg__dot--${expStatus(x.r)?.k ?? 'off'}`}
+                role="img"
+                aria-label={expStatus(x.r)?.label ?? 'Not sharing EXP'}
+              />
+              <span class="mg__nm">
+                {x.ign}
+                {x.you ? ' (you)' : ''}
+              </span>
+              <span class="mg__c">
+                {!x.r
+                  ? '—'
+                  : x.r.held
+                    ? 'paused'
+                    : x.r.st !== 'live'
+                      ? '—'
+                      : x.r.idle
+                        ? 'idle'
+                        : x.r.now == null
+                          ? '…'
+                          : fmtExp(x.r.now)}
+              </span>
+              <span class="mg__p">{x.r ? `${x.now.toFixed(1)}%` : '—'}</span>
+            </div>
+          ))}
+        </>
+      ) : (
+        <>
+          <div class="mg__h">
+            <span class="mg__n">{`${training} of ${ids.length} training`}</span>
+            <span
+              class="mg__c"
+              title="EXP/hr over about the last 3 minutes (recent kills count most)"
+            >
+              EXP/hr
+            </span>
+            <span class="mg__p">EXP</span>
           </div>
-        );
-      })}
-      </>}
-      {more > 0 && <button class="linkish mg__more" type="button" onClick={onOpen}>{`+${more} more · show all`}</button>}
+          {shownIds.map(id => {
+            const r = rows[id];
+            const st = expStatus(r);
+            const t = r
+              ? ttlText(r)
+              : {txt: '—', faint: true, title: 'Not sharing EXP'};
+            const who = names.get(id)!;
+            const you = id === mineId;
+            const pct = r ? r.pct / 100 : 0;
+            // The EXP bar fills the row; time to level is in the tooltip.
+            return (
+              <div
+                key={id}
+                class={`mg__r mg__r--bar${st?.k === 'pa' ? ' mg__r--pa' : ''}`}
+                title={`${who.ign}: ${st?.label ?? 'not sharing EXP'}${r ? ` · Lv ${r.lv}${t.txt !== '—' ? ` · Lv ${r.lv + 1} in ${t.txt}` : ''}` : ''}`}
+              >
+                {r && (
+                  <span
+                    class="mg__fill"
+                    style={{width: `${Math.min(100, pct)}%`}}
+                    aria-hidden="true"
+                  />
+                )}
+                {ra ? (
+                  <span
+                    class="mg__star"
+                    aria-label={who.host ? 'Host' : undefined}
+                  >
+                    {who.host ? '★' : ''}
+                  </span>
+                ) : (
+                  <span
+                    class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}
+                  >
+                    {who.host ? '★' : ids.indexOf(id) + 1}
+                  </span>
+                )}
+                <span
+                  class={`mg__dot mg__dot--${st?.k ?? 'off'}`}
+                  aria-label={st?.label ?? 'Not sharing EXP'}
+                  role="img"
+                />
+                <span class="mg__nm">
+                  {who.ign}
+                  {you ? ' (you)' : ''}
+                </span>
+                <span class="mg__c">
+                  {!r
+                    ? '—'
+                    : r.held
+                      ? 'paused'
+                      : r.st !== 'live'
+                        ? '—'
+                        : r.idle
+                          ? 'idle'
+                          : r.now == null
+                            ? '…'
+                            : fmtExp(r.now)}
+                </span>
+                <span class="mg__p">{r ? `${pct.toFixed(1)}%` : '—'}</span>
+              </div>
+            );
+          })}
+        </>
+      )}
+      {more > 0 && (
+        <button
+          class="linkish mg__more"
+          type="button"
+          onClick={onOpen}
+        >{`+${more} more · show all`}</button>
+      )}
       {away.length > 0 && (
         <div class="mg__away" title="Away: not training, overlay closed">
           <span class="mg__dot mg__dot--aw" aria-hidden="true" />
           <span class="mg__awl">{`Away · ${away.length}`}</span>
-          <span class="mg__awn">{away.map((id) => names.get(id)!.ign).join(', ')}</span>
+          <span class="mg__awn">
+            {away.map(id => names.get(id)!.ign).join(', ')}
+          </span>
         </div>
       )}
     </div>
@@ -387,31 +897,74 @@ function Stale() {
   useTick(!!c?.downSince.value, 2000);
   const since = c?.downSince.value;
   if (!since || Date.now() - since < 10_000) return null;
-  return <div class="ov__stale" role="status">May be out of date · reconnecting…</div>;
+  return (
+    <div class="ov__stale" role="status">
+      May be out of date · reconnecting…
+    </div>
+  );
 }
 
 let lastLoaded = false;
-function Body({ m, setDlg }: { m: MeInfo | null | undefined; setDlg: (d: Dlg) => void }) {
-  if (m === undefined) return <p class="muted">{reconnecting.value ? 'Reconnecting… you’re still signed in.' : 'Loading…'}</p>;
+function Body({
+  m,
+  setDlg,
+}: {
+  m: MeInfo | null | undefined;
+  setDlg: (d: Dlg) => void;
+}) {
+  if (m === undefined)
+    return (
+      <p class="muted">
+        {reconnecting.value
+          ? 'Reconnecting… you’re still signed in.'
+          : 'Loading…'}
+      </p>
+    );
   if (m === null) return <OverlaySignIn />;
-  if (choosing.value && accounts.value.length > 1) return <AccountPicker overlay />;
+  if (choosing.value && accounts.value.length > 1)
+    return <AccountPicker overlay />;
   if (!m.profile) return <OverlayProfile />;
-  if (!lastLoaded) { lastLoaded = true; void loadLastSession(); }
+  if (!lastLoaded) {
+    lastLoaded = true;
+    void loadLastSession();
+  }
   const v = shown.value;
-  const back = () => { closeQueue(); if (me.value) me.value = { ...me.value, currentQueueId: null }; };
+  const back = () => {
+    closeQueue();
+    if (me.value) me.value = {...me.value, currentQueueId: null};
+  };
   return (
     <>
       <LastSessionCard eid={myExpRowId()} />
       {!m.currentQueueId || !v ? (
-        m.currentQueueId ? <p class="muted">Loading your room…</p> : <Picker setDlg={setDlg} />
+        m.currentQueueId ? (
+          <p class="muted">Loading your room…</p>
+        ) : (
+          <Picker setDlg={setDlg} />
+        )
       ) : v.state.settings.room && v.state.status !== 'closed' ? (
-        v.role === 'leader' ? <RoomHost s={v.state} /> : <RoomMember v={v.state} />
+        v.role === 'leader' ? (
+          <RoomHost s={v.state} />
+        ) : (
+          <RoomMember v={v.state} />
+        )
       ) : v.state.settings.room && v.role === 'member' ? (
         <RoomMember v={v.state} />
       ) : (
         <div class="closed-note">
-          <p><b>{v.state.settings.room ? 'This room is closed.' : 'Queues are gone.'}</b>{v.state.settings.room ? ' Everyone in it was told.' : ' Train together in a room.'}</p>
-          <button class="b b--acc" type="button" onClick={back}>Back</button>
+          <p>
+            <b>
+              {v.state.settings.room
+                ? 'This room is closed.'
+                : 'Queues are gone.'}
+            </b>
+            {v.state.settings.room
+              ? ' Everyone in it was told.'
+              : ' Train together in a room.'}
+          </p>
+          <button class="b b--acc" type="button" onClick={back}>
+            Back
+          </button>
         </div>
       )}
     </>
@@ -421,24 +974,60 @@ function Body({ m, setDlg }: { m: MeInfo | null | undefined; setDlg: (d: Dlg) =>
 /** When the window is kept small: how many people are below, with a fade (tap to scroll down). */
 const below = signal(0);
 function moreBelow(e?: Event) {
-  const b = (e?.currentTarget as HTMLElement | undefined) ?? document.querySelector<HTMLElement>('.ov--fill .ov__body');
-  if (!b) { below.value = 0; return; }
+  const b =
+    (e?.currentTarget as HTMLElement | undefined) ??
+    document.querySelector<HTMLElement>('.ov--fill .ov__body');
+  if (!b) {
+    below.value = 0;
+    return;
+  }
   const bottom = b.getBoundingClientRect().bottom;
-  below.value = Array.from(b.querySelectorAll('.lr, .r')).filter((x) => x.getBoundingClientRect().top > bottom - 8).length;
+  below.value = Array.from(b.querySelectorAll('.lr, .r')).filter(
+    x => x.getBoundingClientRect().top > bottom - 8,
+  ).length;
 }
 function MoreBelow() {
-  useEffect(() => { const t = window.setInterval(() => moreBelow(), 1000); moreBelow(); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const t = window.setInterval(() => moreBelow(), 1000);
+    moreBelow();
+    return () => clearInterval(t);
+  }, []);
   if (!below.value) return null;
-  return <button class="ov__more" type="button" onClick={() => { const b = document.querySelector<HTMLElement>('.ov--fill .ov__body'); b?.scrollBy({ top: b.clientHeight * 0.8, behavior: 'smooth' }); }}>{`${below.value} more ↓`}</button>;
+  return (
+    <button
+      class="ov__more"
+      type="button"
+      onClick={() => {
+        const b = document.querySelector<HTMLElement>('.ov--fill .ov__body');
+        b?.scrollBy({top: b.clientHeight * 0.8, behavior: 'smooth'});
+      }}
+    >{`${below.value} more ↓`}</button>
+  );
 }
 
 function UpdateBar() {
-  const sharing = expShare.value !== 'off' && expShare.value !== 'denied' && expShare.value !== 'closed';
+  const sharing =
+    expShare.value !== 'off' &&
+    expShare.value !== 'denied' &&
+    expShare.value !== 'closed';
   return (
     <div class="upd" role="status">
-      <span class="upd__ic" aria-hidden="true">★</span>
-      <span class="grow"><b>New version of partyquest.gg</b>{sharing ? ' · reload when you’re ready (you’ll share EXP again)' : ' · reload to get it'}</span>
-      <button class="b b--mini upd__go" type="button" onClick={() => location.reload()}>Reload now</button>
+      <span class="upd__ic" aria-hidden="true">
+        ★
+      </span>
+      <span class="grow">
+        <b>New version of partyquest.gg</b>
+        {sharing
+          ? ' · reload when you’re ready (you’ll share EXP again)'
+          : ' · reload to get it'}
+      </span>
+      <button
+        class="b b--mini upd__go"
+        type="button"
+        onClick={() => location.reload()}
+      >
+        Reload now
+      </button>
     </div>
   );
 }
@@ -447,10 +1036,15 @@ function UpdateBar() {
  * "★ Mochiko reached Lv 52!" for everyone in the party. Mounted whether the overlay is open or
  * collapsed (collapsed gets a slim band), and it knows names in rooms as well as queues.
  */
-function ExpToasts({ mini }: { mini: boolean }) {
+function ExpToasts({mini}: {mini: boolean}) {
   const v = shown.value;
-  const mine = v && me.value ? (v.role === 'leader' ? entryOfUser(v.state, me.value.userId)?.id : v.state.me?.id) : null;
-  useLevelUps((eid) => partyNames().get(eid)?.ign, mine);
+  const mine =
+    v && me.value
+      ? v.role === 'leader'
+        ? entryOfUser(v.state, me.value.userId)?.id
+        : v.state.me?.id
+      : null;
+  useLevelUps(eid => partyNames().get(eid)?.ign, mine);
   return <LevelUpBanners mini={mini} />;
 }
 
@@ -462,19 +1056,65 @@ function OverlayProfile() {
   const [err, setErr] = useState<string | null>(null);
   const [taken, setTaken] = useState<string | null>(null);
   const save = async (claim = false) => {
-    setBusy(true); setErr(null);
-    try { me.value = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild, claim } }); setTaken(null); }
-    catch (e) { setErr(errText(e)); setTaken(e instanceof ApiError && e.code === 'ign_taken' ? ign : null); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setErr(null);
+    try {
+      me.value = await api<MeInfo>('/api/profile', {
+        method: 'PUT',
+        json: {ign, guild, claim},
+      });
+      setTaken(null);
+    } catch (e) {
+      setErr(errText(e));
+      setTaken(e instanceof ApiError && e.code === 'ign_taken' ? ign : null);
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <form class="stack" style={{ gap: '8px' }} onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <div class="ov__sec"><span>Welcome! One quick step</span></div>
+    <form
+      class="stack"
+      style={{gap: '8px'}}
+      onSubmit={e => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <div class="ov__sec">
+        <span>Welcome! One quick step</span>
+      </div>
       <p class="small muted">Use your in-game name so leaders can find you.</p>
-      <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} autoFocus grabsFocus />
-      <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} grabsFocus />
-      {taken && taken === ign ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} /> : err && <p class="small" role="alert" style={{ color: '#f28b82' }}>{err}</p>}
-      <button class="b b--acc" type="submit" disabled={busy || !/^[A-Za-z0-9]{2,12}$/.test(ign)}>Save and start</button>
+      <TextField
+        label="IGN"
+        value={ign}
+        onInput={setIgn}
+        maxLength={12}
+        autoFocus
+        grabsFocus
+      />
+      <TextField
+        label="Guild (optional)"
+        value={guild}
+        onInput={setGuild}
+        maxLength={24}
+        grabsFocus
+      />
+      {taken && taken === ign ? (
+        <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} />
+      ) : (
+        err && (
+          <p class="small" role="alert" style={{color: '#f28b82'}}>
+            {err}
+          </p>
+        )
+      )}
+      <button
+        class="b b--acc"
+        type="submit"
+        disabled={busy || !/^[A-Za-z0-9]{2,12}$/.test(ign)}
+      >
+        Save and start
+      </button>
     </form>
   );
 }
@@ -484,11 +1124,18 @@ function OverlayProfile() {
 /** Sign in with Discord in a new tab; this window picks up the session when it's done. */
 function discordPopup() {
   // On a phone, sign in in this tab (a second tab is easy to lose); Discord sends you back here.
-  if (phone) { location.href = signInUrl('discord', '', '/overlay'); return; }
+  if (phone) {
+    location.href = signInUrl('discord', '', '/overlay');
+    return;
+  }
   window.open(signInUrl('discord', ''), '_blank');
   const until = Date.now() + 5 * 60_000;
   const tick = async () => {
-    try { await loadMe(); } catch { /* not yet */ }
+    try {
+      await loadMe();
+    } catch {
+      /* not yet */
+    }
     if (!me.value && Date.now() < until) setTimeout(() => void tick(), 2000);
   };
   setTimeout(() => void tick(), 3000);
@@ -506,15 +1153,28 @@ function OverlaySignIn() {
   const codeOk = new URLSearchParams(location.search).has('code');
   const [ign, setIgn] = useState('');
   const guild = '';
-  const [qErr, setQErr] = useState<{ code: string; text: string; ign: string } | null>(null);
+  const [qErr, setQErr] = useState<{
+    code: string;
+    text: string;
+    ign: string;
+  } | null>(null);
   useEffect(() => {
-    void getProviders().then((p) => { setProv(p); setNeedServer(false); }).catch(() => setNeedServer(isTauri));
+    void getProviders()
+      .then(p => {
+        setProv(p);
+        setNeedServer(false);
+      })
+      .catch(() => setNeedServer(isTauri));
   }, [api]);
-  const done = async () => { await loadMe(); void releaseFocus(); };
+  const done = async () => {
+    await loadMe();
+    void releaseFocus();
+  };
   const withCode = async () => {
     setBusy(true);
     try {
-      const r = await codeSignIn(code.trim(), isTauri ? 'overlay' : 'web'); markPicked();
+      const r = await codeSignIn(code.trim(), isTauri ? 'overlay' : 'web');
+      markPicked();
       if (r.token) await setToken(r.token);
       if (r.newKey) setNewKey(r.newKey);
       else await done();
@@ -539,8 +1199,12 @@ function OverlaySignIn() {
     return (
       <div class="signin">
         <p>Your sign-in key. Save it now; it’s shown only once:</p>
-        <p class="pos-big"><b style={{ fontSize: '24px', letterSpacing: '3px' }}>{newKey}</b></p>
-        <button class="b b--acc" type="button" onClick={() => void done()}>I’ve saved it</button>
+        <p class="pos-big">
+          <b style={{fontSize: '24px', letterSpacing: '3px'}}>{newKey}</b>
+        </p>
+        <button class="b b--acc" type="button" onClick={() => void done()}>
+          I’ve saved it
+        </button>
       </div>
     );
   }
@@ -548,46 +1212,159 @@ function OverlaySignIn() {
     return (
       <div class="signin">
         <p class="small muted">Server address</p>
-        <TextField label="App URL" value={api} onInput={setApi} grabsFocus placeholder="https://partyquest.gg" />
-        <button class="b b--acc" type="button" onClick={() => { saveSettings({ ...loadSettings(), apiBase: api }); setApi(api + ''); }}>Connect</button>
+        <TextField
+          label="App URL"
+          value={api}
+          onInput={setApi}
+          grabsFocus
+          placeholder="https://partyquest.gg"
+        />
+        <button
+          class="b b--acc"
+          type="button"
+          onClick={() => {
+            saveSettings({...loadSettings(), apiBase: api});
+            setApi(api + '');
+          }}
+        >
+          Connect
+        </button>
       </div>
     );
   }
   if (prov?.quick && !useCode) {
     const ok = /^[A-Za-z0-9]{2,12}$/.test(ign);
     const start = async (claim = false) => {
-      setBusy(true); setQErr(null);
-      try { const r = await quickStart(ign, guild, claim, isTauri ? 'overlay' : 'web'); markPicked(); if (r.token) await setToken(r.token); await done(); }
-      catch (e) { setQErr({ code: e instanceof ApiError ? e.code : 'error', text: errText(e), ign }); }
-      finally { setBusy(false); }
+      setBusy(true);
+      setQErr(null);
+      try {
+        const r = await quickStart(
+          ign,
+          guild,
+          claim,
+          isTauri ? 'overlay' : 'web',
+        );
+        markPicked();
+        if (r.token) await setToken(r.token);
+        await done();
+      } catch (e) {
+        setQErr({
+          code: e instanceof ApiError ? e.code : 'error',
+          text: errText(e),
+          ign,
+        });
+      } finally {
+        setBusy(false);
+      }
     };
     const mine = qErr && qErr.ign === ign;
     return (
-      <form class="signin" onSubmit={(e) => { e.preventDefault(); if (ok) void start(); }}>
-        <div class="ov__sec"><span>Join partyquest.gg</span></div>
+      <form
+        class="signin"
+        onSubmit={e => {
+          e.preventDefault();
+          if (ok) void start();
+        }}
+      >
+        <div class="ov__sec">
+          <span>Join partyquest.gg</span>
+        </div>
         <p class="small muted">Just your IGN. Nothing to remember.</p>
-        <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} grabsFocus />
-        {mine && qErr.code === 'ign_exists' ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void start(true)} />
-          : mine && qErr.code === 'ign_discord' ? (
-            <div class="claim-ign" role="alert">
-              <p class="small">{`${ign} signs in with Discord (so nobody else can use that name).`}</p>
-              {prov.discord && <button class="b b--you" type="button" onClick={() => discordPopup()}>Sign in with Discord</button>}
-            </div>
+        <TextField
+          label="IGN"
+          value={ign}
+          onInput={setIgn}
+          maxLength={12}
+          grabsFocus
+        />
+        {mine && qErr.code === 'ign_exists' ? (
+          <ClaimIgn ign={ign} busy={busy} onClaim={() => void start(true)} />
+        ) : mine && qErr.code === 'ign_discord' ? (
+          <div class="claim-ign" role="alert">
+            <p class="small">{`${ign} signs in with Discord (so nobody else can use that name).`}</p>
+            {prov.discord && (
+              <button
+                class="b b--you"
+                type="button"
+                onClick={() => discordPopup()}
+              >
+                Sign in with Discord
+              </button>
+            )}
+          </div>
+        ) : (
+          qErr && (
+            <p class="small" role="alert" style={{color: '#f28b82'}}>
+              {qErr.text}
+            </p>
           )
-          : qErr && <p class="small" role="alert" style={{ color: '#f28b82' }}>{qErr.text}</p>}
-        <button class="b b--acc" type="submit" disabled={busy || !ok}>Start</button>
-        {codeOk && <button class="linkish small" type="button" onClick={() => setUseCode(true)}>Have a code or key?</button>}
+        )}
+        <button class="b b--acc" type="submit" disabled={busy || !ok}>
+          Start
+        </button>
+        {codeOk && (
+          <button
+            class="linkish small"
+            type="button"
+            onClick={() => setUseCode(true)}
+          >
+            Have a code or key?
+          </button>
+        )}
       </form>
     );
   }
   return (
-    <form class="signin" onSubmit={(e) => { e.preventDefault(); void withCode(); }}>
-      <TextField label="Your code" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} grabsFocus />
-      <button class="b b--acc" type="submit" disabled={busy || code.replace(/[\s-]/g, '').length !== 8}>Sign in</button>
-      {isTauri && prov?.google && <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('google')}>Continue with Google</button>}
-      {isTauri && prov?.discord && <button class="b b--out" type="button" disabled={busy} onClick={() => void withProvider('discord')}>Continue with Discord</button>}
-      {!isTauri && prov?.discord && <button class="b b--you" type="button" onClick={() => discordPopup()}>Sign in with Discord</button>}
-      <p class="small muted">New? Use your invite code. After that, the same code (or the key you were given) signs you in.</p>
+    <form
+      class="signin"
+      onSubmit={e => {
+        e.preventDefault();
+        void withCode();
+      }}
+    >
+      <TextField
+        label="Your code"
+        value={code}
+        onInput={v => setCode(v.toUpperCase())}
+        maxLength={11}
+        grabsFocus
+      />
+      <button
+        class="b b--acc"
+        type="submit"
+        disabled={busy || code.replace(/[\s-]/g, '').length !== 8}
+      >
+        Sign in
+      </button>
+      {isTauri && prov?.google && (
+        <button
+          class="b b--out"
+          type="button"
+          disabled={busy}
+          onClick={() => void withProvider('google')}
+        >
+          Continue with Google
+        </button>
+      )}
+      {isTauri && prov?.discord && (
+        <button
+          class="b b--out"
+          type="button"
+          disabled={busy}
+          onClick={() => void withProvider('discord')}
+        >
+          Continue with Discord
+        </button>
+      )}
+      {!isTauri && prov?.discord && (
+        <button class="b b--you" type="button" onClick={() => discordPopup()}>
+          Sign in with Discord
+        </button>
+      )}
+      <p class="small muted">
+        New? Use your invite code. After that, the same code (or the key you
+        were given) signs you in.
+      </p>
     </form>
   );
 }
@@ -602,12 +1379,42 @@ function LeftRoomCard() {
   const open = q?.status === 'open';
   return (
     <>
-      <div class="leftnote" role="status"><span>You left <b>{l.name}</b> after {l.away === 60 ? '1 hour' : `${l.away} min`} away.</span><button class="ib" type="button" aria-label="Dismiss" onClick={() => setLeftRoom(null)}>×</button></div>
+      <div class="leftnote" role="status">
+        <span>
+          You left <b>{l.name}</b> after{' '}
+          {l.away === 60 ? '1 hour' : `${l.away} min`} away.
+        </span>
+        <button
+          class="ib"
+          type="button"
+          aria-label="Dismiss"
+          onClick={() => setLeftRoom(null)}
+        >
+          ×
+        </button>
+      </div>
       {open && (
         <div class="rejoin">
-          <span class="room-tag"><MushroomHouse size={11} />Room</span>
-          <span class="rejoin__t"><b>{l.name}</b><span>{`Your last room · ${roomCount(q!)}`}</span></span>
-          <button class="b b--room" type="button" disabled={roomFull(q!)} onClick={() => { setLeftRoom(null); openQueue(l.id); joinWhenReady(l.id); }}>{roomFull(q!) ? 'Full' : 'Rejoin'}</button>
+          <span class="room-tag">
+            <MushroomHouse size={11} />
+            Room
+          </span>
+          <span class="rejoin__t">
+            <b>{l.name}</b>
+            <span>{`Your last room · ${roomCount(q!)}`}</span>
+          </span>
+          <button
+            class="b b--room"
+            type="button"
+            disabled={roomFull(q!)}
+            onClick={() => {
+              setLeftRoom(null);
+              openQueue(l.id);
+              joinWhenReady(l.id);
+            }}
+          >
+            {roomFull(q!) ? 'Full' : 'Rejoin'}
+          </button>
         </div>
       )}
     </>
@@ -615,58 +1422,189 @@ function LeftRoomCard() {
 }
 
 /** Find a party: folded to one line by default (remembered once you open it). */
-const lobbyOpen = signal((() => { try { return localStorage.getItem('tq.lobbyOpen') === '1'; } catch { return false; } })());
+const lobbyOpen = signal(
+  (() => {
+    try {
+      return localStorage.getItem('tq.lobbyOpen') === '1';
+    } catch {
+      return false;
+    }
+  })(),
+);
 
-function Picker({ setDlg }: { setDlg: (d: Dlg) => void }) {
+function Picker({setDlg}: {setDlg: (d: Dlg) => void}) {
   useEffect(() => useLobbyFeed(), []);
   const [q, setQ] = useState('');
   const [searching, setSearching] = useState(false);
-  const closeSearch = () => { setSearching(false); setQ(''); void releaseFocus(); };
+  const closeSearch = () => {
+    setSearching(false);
+    setQ('');
+    void releaseFocus();
+  };
   const needle = q.trim().toLowerCase();
-  const rooms = [...lobby.value.values()].filter((x) => x.status === 'open' && x.room);
+  const rooms = [...lobby.value.values()].filter(
+    x => x.status === 'open' && x.room,
+  );
   const list = rooms
-    .filter((x) => !needle || x.mapName.toLowerCase().includes(needle) || x.leaderIgn.toLowerCase().includes(needle) || (x.room?.name.toLowerCase().includes(needle) ?? false))
+    .filter(
+      x =>
+        !needle ||
+        x.mapName.toLowerCase().includes(needle) ||
+        x.leaderIgn.toLowerCase().includes(needle) ||
+        (x.room?.name.toLowerCase().includes(needle) ?? false),
+    )
     .slice(0, 12);
   const open = lobbyOpen.value;
-  const toggle = () => { lobbyOpen.value = !open; try { localStorage.setItem('tq.lobbyOpen', open ? '0' : '1'); } catch { /* private mode */ } if (open) closeSearch(); };
+  const toggle = () => {
+    lobbyOpen.value = !open;
+    try {
+      localStorage.setItem('tq.lobbyOpen', open ? '0' : '1');
+    } catch {
+      /* private mode */
+    }
+    if (open) closeSearch();
+  };
   return (
     <>
       <LeftRoomCard />
-      {canShareScreen() && <><div class="ov__sec"><span>Your EXP</span></div><MyExp eid="solo" /></>}
-      {!canShareScreen() && soloExp.value && <><div class="ov__sec"><span>Your EXP</span></div><ExpMirror eid="solo" /></>}
+      {canShareScreen() && (
+        <>
+          <div class="ov__sec">
+            <span>Your EXP</span>
+          </div>
+          <MyExp eid="solo" />
+        </>
+      )}
+      {!canShareScreen() && soloExp.value && (
+        <>
+          <div class="ov__sec">
+            <span>Your EXP</span>
+          </div>
+          <ExpMirror eid="solo" />
+        </>
+      )}
       <div class="ov__sec ov__sec--fold">
-        <button class="sec-fold" type="button" aria-expanded={open} onClick={toggle}><span class="sec-fold__chev" aria-hidden="true">{open ? '▾' : '▸'}</span>Find a party</button>
-        <span class="ov__sec-r"><button class={`sec-fold__n${rooms.length ? ' is-some' : ''}`} type="button" onClick={toggle}>{rooms.length ? `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} open` : 'No rooms open'}</button>
-          {open && <button class={`sec-ib${searching ? ' is-on' : ''}`} type="button" aria-label={searching ? 'Close search' : 'Search'} aria-expanded={searching} title="Search room, map or host" onClick={() => (searching ? closeSearch() : setSearching(true))}><Icon name={searching ? 'close' : 'search'} small /></button>}
+        <button
+          class="sec-fold"
+          type="button"
+          aria-expanded={open}
+          onClick={toggle}
+        >
+          <span class="sec-fold__chev" aria-hidden="true">
+            {open ? '▾' : '▸'}
+          </span>
+          Find a party
+        </button>
+        <span class="ov__sec-r">
+          <button
+            class={`sec-fold__n${rooms.length ? ' is-some' : ''}`}
+            type="button"
+            onClick={toggle}
+          >
+            {rooms.length
+              ? `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} open`
+              : 'No rooms open'}
+          </button>
+          {open && (
+            <button
+              class={`sec-ib${searching ? ' is-on' : ''}`}
+              type="button"
+              aria-label={searching ? 'Close search' : 'Search'}
+              aria-expanded={searching}
+              title="Search room, map or host"
+              onClick={() => (searching ? closeSearch() : setSearching(true))}
+            >
+              <Icon name={searching ? 'close' : 'search'} small />
+            </button>
+          )}
         </span>
       </div>
-      {open && <>
-        {searching && (
-          <div class="sbox">
-            <Icon name="search" small />
-            <input ref={(el) => { if (el && !el.dataset.f) { el.dataset.f = '1'; void grabFocus().then(() => el.focus()); } }} type="search" aria-label="Search room, map or host" placeholder="Room, map or host" value={q}
-              onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Escape') closeSearch(); }} />
-            {q && <button class="sbox__x" type="button" aria-label="Clear search" onClick={() => setQ('')}>×</button>}
-          </div>
-        )}
-        {list.length === 0 && <p class="small muted">{needle ? 'No rooms match.' : 'No open rooms. Start one below.'}</p>}
-        {list.map((x) => {
-          const full = roomFull(x);
-          return (
-            <div class="r r--room" key={x.id}>
-              <span class="r__edge r__edge--room" />
-              <div class="r__main">
-                <div class="r__name"><span class="room-tag"><MushroomHouse size={11} />Room</span>{x.room!.name}</div>
-                <div class="r__meta">{[roomWhere(x), roomCount(x), `host ${x.leaderIgn}`].filter(Boolean).join(' · ')}</div>
-              </div>
-              <button class="b b--room" type="button" disabled={full} onClick={() => { openQueue(x.id); joinWhenReady(x.id); }}>{full ? 'Full' : soloExp.value?.me?.g ? 'Join with my session' : 'Join'}</button>
+      {open && (
+        <>
+          {searching && (
+            <div class="sbox">
+              <Icon name="search" small />
+              <input
+                ref={el => {
+                  if (el && !el.dataset.f) {
+                    el.dataset.f = '1';
+                    void grabFocus().then(() => el.focus());
+                  }
+                }}
+                type="search"
+                aria-label="Search room, map or host"
+                placeholder="Room, map or host"
+                value={q}
+                onInput={e => setQ((e.target as HTMLInputElement).value)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape') closeSearch();
+                }}
+              />
+              {q && (
+                <button
+                  class="sbox__x"
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQ('')}
+                >
+                  ×
+                </button>
+              )}
             </div>
-          );
-        })}
-        <div class="brow">
-          <button class="b b--out b--roomout" type="button" onClick={() => setDlg({ k: 'new' })}><MushroomHouse size={13} /> New room</button>
-        </div>
-      </>}
+          )}
+          {list.length === 0 && (
+            <p class="small muted">
+              {needle ? 'No rooms match.' : 'No open rooms. Start one below.'}
+            </p>
+          )}
+          {list.map(x => {
+            const full = roomFull(x);
+            return (
+              <div class="r r--room" key={x.id}>
+                <span class="r__edge r__edge--room" />
+                <div class="r__main">
+                  <div class="r__name">
+                    <span class="room-tag">
+                      <MushroomHouse size={11} />
+                      Room
+                    </span>
+                    {x.room!.name}
+                  </div>
+                  <div class="r__meta">
+                    {[roomWhere(x), roomCount(x), `host ${x.leaderIgn}`]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                </div>
+                <button
+                  class="b b--room"
+                  type="button"
+                  disabled={full}
+                  onClick={() => {
+                    openQueue(x.id);
+                    joinWhenReady(x.id);
+                  }}
+                >
+                  {full
+                    ? 'Full'
+                    : soloExp.value?.me?.g
+                      ? 'Join with my session'
+                      : 'Join'}
+                </button>
+              </div>
+            );
+          })}
+          <div class="brow">
+            <button
+              class="b b--out b--roomout"
+              type="button"
+              onClick={() => setDlg({k: 'new'})}
+            >
+              <MushroomHouse size={13} /> New room
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -680,83 +1618,295 @@ function joinWhenReady(id: string) {
     if (queueId.value !== id || n > 40) return window.clearInterval(t);
     if (v && v.role === 'member') {
       window.clearInterval(t);
-      if (!v.state.me) { act({ a: 'join', want: null }); said(); }
+      if (!v.state.me) {
+        act({a: 'join', want: null});
+        said();
+      }
     }
   }, 50);
 }
 
 // ---------- dialogs and settings ----------
 
-function Dialogs({ dlg, setDlg, settings, update }: { dlg: NonNullable<Dlg>; setDlg: (d: Dlg) => void; settings: ReturnType<typeof loadSettings>; update: (p: Partial<ReturnType<typeof loadSettings>>) => void }) {
+function Dialogs({
+  dlg,
+  setDlg,
+  settings,
+  update,
+}: {
+  dlg: NonNullable<Dlg>;
+  setDlg: (d: Dlg) => void;
+  settings: ReturnType<typeof loadSettings>;
+  update: (p: Partial<ReturnType<typeof loadSettings>>) => void;
+}) {
   const close = () => setDlg(null);
-  if (dlg.k === 'new') return <NewQueueDialog overlay lobby={[...lobby.value.values()]} onClose={close} onCreated={(id) => { close(); openQueue(id); }} />;
+  if (dlg.k === 'new')
+    return (
+      <NewQueueDialog
+        overlay
+        lobby={[...lobby.value.values()]}
+        onClose={close}
+        onCreated={id => {
+          close();
+          openQueue(id);
+        }}
+      />
+    );
   return <SettingsDialog settings={settings} update={update} onClose={close} />;
 }
 
 /** Settings: "Your EXP on your phone" (the QR code), opened on demand. */
 function SetPhone() {
   const [open, setOpen] = useState(false);
-  return open ? <PhoneCodeLazy onClose={() => setOpen(false)} /> : <button class="b b--out set-mine" type="button" onClick={() => setOpen(true)}>Your EXP on your phone</button>;
+  return open ? (
+    <PhoneCodeLazy onClose={() => setOpen(false)} />
+  ) : (
+    <button
+      class="b b--out set-mine"
+      type="button"
+      onClick={() => setOpen(true)}
+    >
+      Your EXP on your phone
+    </button>
+  );
 }
 
-function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<typeof loadSettings>; update: (p: Partial<ReturnType<typeof loadSettings>>) => void; onClose: () => void }) {
+function SettingsDialog({
+  settings,
+  update,
+  onClose,
+}: {
+  settings: ReturnType<typeof loadSettings>;
+  update: (p: Partial<ReturnType<typeof loadSettings>>) => void;
+  onClose: () => void;
+}) {
   const [api, setApi] = useState(settings.apiBase);
   return (
-    <div class="dlg-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      class="dlg-scrim"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div class="dlg" role="dialog" aria-label="Overlay settings">
         <h2 class="dlg__title">Overlay settings</h2>
         <div class="dlg__body">
           {isTauri && (
             <>
-              <label class="select-label" for="op">How see-through: background {Math.round(settings.opacity * 100)}%</label>
-              <input id="op" type="range" min={20} max={100} step={5} value={Math.round(settings.opacity * 100)} onInput={(e) => update({ opacity: Number((e.target as HTMLInputElement).value) / 100 })} />
+              <label class="select-label" for="op">
+                How see-through: background {Math.round(settings.opacity * 100)}
+                %
+              </label>
+              <input
+                id="op"
+                type="range"
+                min={20}
+                max={100}
+                step={5}
+                value={Math.round(settings.opacity * 100)}
+                onInput={e =>
+                  update({
+                    opacity: Number((e.target as HTMLInputElement).value) / 100,
+                  })
+                }
+              />
             </>
           )}
           {(isTauri || inPip || inPlainWin) && (
             <label class="radio-row">
-              <input type="checkbox" checked={settings.onTop !== false} onChange={() => switchOnTop(settings.onTop === false, update)} />
-              <span><span style={{ display: 'block' }}>Keep on top of the game</span><span class="small muted">{settings.onTop === false ? 'Off: an ordinary window. Alt+Tab to it, and it goes behind the game.' : 'Turn off to make it an ordinary window you can Alt+Tab to.'}</span></span>
+              <input
+                type="checkbox"
+                checked={settings.onTop !== false}
+                onChange={() => switchOnTop(settings.onTop === false, update)}
+              />
+              <span>
+                <span style={{display: 'block'}}>Keep on top of the game</span>
+                <span class="small muted">
+                  {settings.onTop === false
+                    ? 'Off: an ordinary window. Alt+Tab to it, and it goes behind the game.'
+                    : 'Turn off to make it an ordinary window you can Alt+Tab to.'}
+                </span>
+              </span>
             </label>
           )}
           {(isTauri || inPip || inPlainWin) && (
-            <div class="row" style={{ gap: '8px' }}><span class="small">Window size</span>
+            <div class="row" style={{gap: '8px'}}>
+              <span class="small">Window size</span>
               <span class="seg" role="radiogroup" aria-label="Window size">
-                <button type="button" role="radio" aria-checked={!keepSize.value} class={keepSize.value ? '' : 'on'} onClick={() => { setKeep(false); window.dispatchEvent(new Event('tq-fit')); }}>Fit to content</button>
-                <button type="button" role="radio" aria-checked={keepSize.value} class={keepSize.value ? 'on' : ''} onClick={() => setKeep(true, window.parent.innerHeight || window.innerHeight)}>Up to my height</button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!keepSize.value}
+                  class={keepSize.value ? '' : 'on'}
+                  onClick={() => {
+                    setKeep(false);
+                    window.dispatchEvent(new Event('tq-fit'));
+                  }}
+                >
+                  Fit to content
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={keepSize.value}
+                  class={keepSize.value ? 'on' : ''}
+                  onClick={() =>
+                    setKeep(
+                      true,
+                      window.parent.innerHeight || window.innerHeight,
+                    )
+                  }
+                >
+                  Up to my height
+                </button>
               </span>
             </div>
           )}
-          <div class="row set-theme" style={{ gap: '8px' }}><span class="small">Appearance</span>
+          <div class="row set-theme" style={{gap: '8px'}}>
+            <span class="small">Appearance</span>
             <span class="seg" role="radiogroup" aria-label="Appearance">
-              {([['light', 'Light'], ['dark', 'Dark'], ['system', 'Match my computer']] as const).map(([k, l]) => (
-                <button key={k} type="button" role="radio" aria-checked={(settings.theme ?? 'dark') === k} class={(settings.theme ?? 'dark') === k ? 'on' : ''} onClick={() => { update({ theme: k }); applyTheme(k); }}>{l}</button>
+              {(
+                [
+                  ['light', 'Light'],
+                  ['dark', 'Dark'],
+                  ['system', 'Match my computer'],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={(settings.theme ?? 'dark') === k}
+                  class={(settings.theme ?? 'dark') === k ? 'on' : ''}
+                  onClick={() => {
+                    update({theme: k});
+                    applyTheme(k);
+                  }}
+                >
+                  {l}
+                </button>
               ))}
             </span>
           </div>
-          {me.value?.profile && <a class="b b--out set-mine" href={playerLink(me.value.profile.ign)} target="_blank" rel="noopener">My sessions and parses ↗</a>}
+          {me.value?.profile && (
+            <a
+              class="b b--out set-mine"
+              href={playerLink(me.value.profile.ign)}
+              target="_blank"
+              rel="noopener"
+            >
+              My sessions and parses ↗
+            </a>
+          )}
           {me.value?.profile && !phone && <SetPhone />}
-          <label class="row" data-notranslate style={{ gap: '8px' }}><span class="small">Language / Ngôn ngữ</span>
-            <select class="select" style={{ width: 'auto', height: '24px' }} value={lang.value} onChange={(e) => setLang((e.target as HTMLSelectElement).value as 'en' | 'vi')}>
-              <option value="en">English</option><option value="vi">Tiếng Việt</option>
+          <label class="row" data-notranslate style={{gap: '8px'}}>
+            <span class="small">Language / Ngôn ngữ</span>
+            <select
+              class="select"
+              style={{width: 'auto', height: '24px'}}
+              value={lang.value}
+              onChange={e =>
+                setLang((e.target as HTMLSelectElement).value as 'en' | 'vi')
+              }
+            >
+              <option value="en">English</option>
+              <option value="vi">Tiếng Việt</option>
             </select>
           </label>
           {shown.value?.role === 'leader' && (
-            <label class="row" style={{ gap: '8px' }}><span class="small">Click a name to copy</span>
-              <select class="select" style={{ width: 'auto', height: '24px' }} value={copyMode.value} onChange={(e) => setCopyMode((e.target as HTMLSelectElement).value as 'w' | 'invite')}>
-                <option value="w">/w Name (whisper)</option><option value="invite">/invite Name (party invite)</option>
+            <label class="row" style={{gap: '8px'}}>
+              <span class="small">Click a name to copy</span>
+              <select
+                class="select"
+                style={{width: 'auto', height: '24px'}}
+                value={copyMode.value}
+                onChange={e =>
+                  setCopyMode(
+                    (e.target as HTMLSelectElement).value as 'w' | 'invite',
+                  )
+                }
+              >
+                <option value="w">/w Name (whisper)</option>
+                <option value="invite">/invite Name (party invite)</option>
               </select>
             </label>
           )}
-          <label class="radio-row"><input type="checkbox" checked={settings.sound} onChange={() => update({ sound: !settings.sound })} /><span>Sound on alerts</span></label>
-          <label class="radio-row"><input type="checkbox" checked={settings.shareExp !== false} onChange={() => update({ shareExp: settings.shareExp === false })} /><span>Share my EXP with the party <span class="small muted">(asked each time you’re in a party; your browser still asks which window)</span></span></label>
-          {isTauri && <TextField label="App URL" value={api} onInput={setApi} grabsFocus />}
+          <label class="radio-row">
+            <input
+              type="checkbox"
+              checked={settings.sound}
+              onChange={() => update({sound: !settings.sound})}
+            />
+            <span>Sound on alerts</span>
+          </label>
+          <label class="radio-row">
+            <input
+              type="checkbox"
+              checked={settings.shareExp !== false}
+              onChange={() => update({shareExp: settings.shareExp === false})}
+            />
+            <span>
+              Share my EXP with the party{' '}
+              <span class="small muted">
+                (asked each time you’re in a party; your browser still asks
+                which window)
+              </span>
+            </span>
+          </label>
+          {isTauri && (
+            <TextField
+              label="App URL"
+              value={api}
+              onInput={setApi}
+              grabsFocus
+            />
+          )}
           {me.value && <LinkDiscord overlay />}
-          {me.value && accounts.value.length > 1 && <button class="b b--out" type="button" onClick={() => { switchCharacter(); onClose(); }}>Switch character</button>}
-          {me.value && <button class="b b--err" type="button" onClick={() => { void signOut(); onClose(); }}>Sign out</button>}
-          <p class="small muted">Use the game in windowed or borderless mode; no overlay can draw over exclusive fullscreen. The overlay never reads or touches the game.</p>
+          {me.value && accounts.value.length > 1 && (
+            <button
+              class="b b--out"
+              type="button"
+              onClick={() => {
+                switchCharacter();
+                onClose();
+              }}
+            >
+              Switch character
+            </button>
+          )}
+          {me.value && (
+            <button
+              class="b b--err"
+              type="button"
+              onClick={() => {
+                void signOut();
+                onClose();
+              }}
+            >
+              Sign out
+            </button>
+          )}
+          <p class="small muted">
+            Use the game in windowed or borderless mode; no overlay can draw
+            over exclusive fullscreen. The overlay never reads or touches the
+            game.
+          </p>
         </div>
         <div class="dlg__actions">
-          <button class="b b--acc" type="button" onClick={() => { if (isTauri && api !== settings.apiBase) { update({ apiBase: api }); location.reload(); } onClose(); void releaseFocus(); }}>Done</button>
+          <button
+            class="b b--acc"
+            type="button"
+            onClick={() => {
+              if (isTauri && api !== settings.apiBase) {
+                update({apiBase: api});
+                location.reload();
+              }
+              onClose();
+              void releaseFocus();
+            }}
+          >
+            Done
+          </button>
         </div>
       </div>
     </div>
@@ -768,32 +1918,84 @@ function SettingsDialog({ settings, update, onClose }: { settings: ReturnType<ty
 const isMac = /Macintosh|Mac OS X/.test(navigator.userAgent);
 /** On a Mac, a full-screen game sits in its own Space, where the always-on-top window can't appear. */
 function MacTip() {
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('tq.hideMacTip') === '1'; } catch { return false; } });
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem('tq.hideMacTip') === '1';
+    } catch {
+      return false;
+    }
+  });
   if (hidden) return null;
-  const hide = () => { setHidden(true); try { localStorage.setItem('tq.hideMacTip', '1'); } catch { /* private mode */ } };
+  const hide = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem('tq.hideMacTip', '1');
+    } catch {
+      /* private mode */
+    }
+  };
   return (
     <div class="ov__browserbar">
-      <span class="grow">On a Mac, play the game in a window, not full screen (the green button): the overlay can’t show over full-screen apps.</span>
-      <button class="ib" type="button" aria-label="Hide this tip" title="Hide" onClick={hide}><Icon name="close" small /></button>
+      <span class="grow">
+        On a Mac, play the game in a window, not full screen (the green button):
+        the overlay can’t show over full-screen apps.
+      </span>
+      <button
+        class="ib"
+        type="button"
+        aria-label="Hide this tip"
+        title="Hide"
+        onClick={hide}
+      >
+        <Icon name="close" small />
+      </button>
     </div>
   );
 }
 
 function BrowserBar() {
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('tq.hidePopBar') === '1'; } catch { return false; } });
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem('tq.hidePopBar') === '1';
+    } catch {
+      return false;
+    }
+  });
   if (hidden) return null;
-  const hide = () => { setHidden(true); try { localStorage.setItem('tq.hidePopBar', '1'); } catch { /* private mode */ } };
+  const hide = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem('tq.hidePopBar', '1');
+    } catch {
+      /* private mode */
+    }
+  };
   return (
     <div class="ov__browserbar">
       {canPopOut ? (
         <>
           <span class="grow">Keep this on top of the game</span>
-          <button class="b b--acc" type="button" onClick={() => void popOut()}>Pop out</button>
+          <button class="b b--acc" type="button" onClick={() => void popOut()}>
+            Pop out
+          </button>
         </>
       ) : (
-        <span class="grow">{/Safari/.test(navigator.userAgent) && !/Chrome|Chromium|Edg/.test(navigator.userAgent) ? 'Safari can’t keep this on top of the game. Open the site in Chrome or Edge.' : 'This browser can’t keep this on top of the game. Open the site in Chrome or Edge.'}</span>
+        <span class="grow">
+          {/Safari/.test(navigator.userAgent) &&
+          !/Chrome|Chromium|Edg/.test(navigator.userAgent)
+            ? 'Safari can’t keep this on top of the game. Open the site in Chrome or Edge.'
+            : 'This browser can’t keep this on top of the game. Open the site in Chrome or Edge.'}
+        </span>
       )}
-      <button class="ib" type="button" aria-label="Hide this tip" title="Hide" onClick={hide}><Icon name="close" small /></button>
+      <button
+        class="ib"
+        type="button"
+        aria-label="Hide this tip"
+        title="Hide"
+        onClick={hide}
+      >
+        <Icon name="close" small />
+      </button>
     </div>
   );
 }
@@ -803,24 +2005,40 @@ function BrowserBar() {
  * always-on-top window can't become an ordinary one, so this opens the overlay in the other kind
  * of window (from this click) and closes the current one.
  */
-function switchOnTop(on: boolean, update: (p: { onTop?: boolean }) => void) {
-  update({ onTop: on });
-  if (isTauri) { void setOnTop(on); return; }
+function switchOnTop(on: boolean, update: (p: {onTop?: boolean}) => void) {
+  update({onTop: on});
+  if (isTauri) {
+    void setOnTop(on);
+    return;
+  }
   if (on && inPlainWin) {
-    void openOverlayWindow().then((ok) => { if (ok) window.close(); });
+    void openOverlayWindow().then(ok => {
+      if (ok) window.close();
+    });
   } else if (!on && inPip) {
     if (openPlainWindow()) window.parent.close();
   }
 }
 
 async function popOut() {
-  const dpip = (window as unknown as { documentPictureInPicture: { requestWindow: (o: { width: number; height: number }) => Promise<Window> } }).documentPictureInPicture;
+  const dpip = (
+    window as unknown as {
+      documentPictureInPicture: {
+        requestWindow: (o: {width: number; height: number}) => Promise<Window>;
+      };
+    }
+  ).documentPictureInPicture;
   const app = document.getElementById('app')!;
-  const height = Math.min(720, Math.max(220, Math.ceil(app.getBoundingClientRect().height) + 4));
-  const win = await dpip.requestWindow({ width: 380, height });
+  const height = Math.min(
+    720,
+    Math.max(220, Math.ceil(app.getBoundingClientRect().height) + 4),
+  );
+  const win = await dpip.requestWindow({width: 380, height});
   // Same stylesheets (absolute URLs, so the fonts load) and a dark backdrop: a
   // picture-in-picture window can't be see-through like the desktop app.
-  for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"], style')) {
+  for (const link of document.querySelectorAll<HTMLLinkElement>(
+    'link[rel="stylesheet"], style',
+  )) {
     const copy = link.cloneNode(true) as HTMLLinkElement;
     if (link instanceof HTMLLinkElement) copy.href = link.href;
     win.document.head.appendChild(copy);
@@ -839,5 +2057,3 @@ async function popOut() {
 }
 
 // ---------- keyboard shortcuts while the overlay has focus (O12) ----------
-
-

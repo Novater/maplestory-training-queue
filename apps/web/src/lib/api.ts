@@ -1,5 +1,5 @@
-import type { MapPreset, Profile } from '@tq/protocol';
-import { apiBase, getToken, isTauri } from './platform';
+import type {MapPreset, Profile} from '@tq/protocol';
+import {apiBase, getToken, isTauri} from './platform';
 
 export interface MeInfo {
   /** The Discord bot is set up (fill pings also go to the Discord channel). */
@@ -11,17 +11,31 @@ export interface MeInfo {
   currentQueueId: string | null;
   subscriptions: string[];
   linked: string[];
-  providers: { code?: boolean; quick?: boolean; google: boolean; discord: boolean; dev: boolean; queues?: boolean };
+  providers: {
+    code?: boolean;
+    quick?: boolean;
+    google: boolean;
+    discord: boolean;
+    dev: boolean;
+    queues?: boolean;
+  };
   overlayDownloadUrl: string | null;
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, public extra: Record<string, unknown> = {}) {
+  constructor(
+    public status: number,
+    public code: string,
+    public extra: Record<string, unknown> = {},
+  ) {
     super(code);
   }
 }
 
-export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: RequestInit & {json?: unknown} = {},
+): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.json !== undefined) headers.set('content-type', 'application/json');
   const token = await getToken();
@@ -32,7 +46,10 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     headers,
     credentials: isTauri ? 'omit' : 'same-origin',
   });
-  const data = (await r.json().catch(() => ({}))) as { error?: string } & Record<string, unknown>;
+  const data = (await r.json().catch(() => ({}))) as {error?: string} & Record<
+    string,
+    unknown
+  >;
   if (!r.ok) throw new ApiError(r.status, data.error ?? 'error', data);
   return data as T;
 }
@@ -42,33 +59,57 @@ export const getMaps = () => api<MapPreset[]>('/api/maps');
 export const getProviders = () => api<MeInfo['providers']>('/auth/providers');
 
 /** A character (account) remembered on this browser. */
-export interface Acct { userId: string; ign: string | null; guild: string | null }
-export const getAccounts = () => api<{ current: string | null; accounts: Acct[] }>('/auth/accounts');
-export const switchAccount = (userId: string) => api<{ ok: true }>('/auth/switch', { method: 'POST', json: { userId } });
+export interface Acct {
+  userId: string;
+  ign: string | null;
+  guild: string | null;
+}
+export const getAccounts = () =>
+  api<{current: string | null; accounts: Acct[]}>('/auth/accounts');
+export const switchAccount = (userId: string) =>
+  api<{ok: true}>('/auth/switch', {method: 'POST', json: {userId}});
 
 /** Sign in with a personal key, or join with an invite code. */
 export const codeSignIn = (code: string, client: 'web' | 'overlay') =>
-  api<{ ok: true; token?: string; newKey: string | null }>('/auth/code', { method: 'POST', json: { code, client } });
+  api<{ok: true; token?: string; newKey: string | null}>('/auth/code', {
+    method: 'POST',
+    json: {code, client},
+  });
 
 /** The no-code start: just an IGN (and guild). claim = "that IGN is me". */
-export const quickStart = (ign: string, guild: string, claim: boolean, client: 'web' | 'overlay') =>
-  api<{ ok: true; token?: string }>('/auth/quick', { method: 'POST', json: { ign, guild, claim, client } });
+export const quickStart = (
+  ign: string,
+  guild: string,
+  claim: boolean,
+  client: 'web' | 'overlay',
+) =>
+  api<{ok: true; token?: string}>('/auth/quick', {
+    method: 'POST',
+    json: {ign, guild, claim, client},
+  });
 
 /** Sign up with the shared group link (each person gets their own key). */
 export const groupJoin = (token: string, client: 'web' | 'overlay') =>
-  api<{ ok: true; token?: string; newKey: string }>('/auth/join', { method: 'POST', json: { token, client } });
+  api<{ok: true; token?: string; newKey: string}>('/auth/join', {
+    method: 'POST',
+    json: {token, client},
+  });
 
 /** Socket URL for a path, with a one-minute ticket when there is no cookie (overlay). */
 export async function socketUrl(path: string): Promise<string> {
   const base = apiBase() || location.origin;
   const wsBase = base.replace(/^http/, 'ws');
   if (!isTauri) return `${wsBase}${path}`;
-  const { ticket } = await api<{ ticket: string }>('/api/ticket', { method: 'POST' });
+  const {ticket} = await api<{ticket: string}>('/api/ticket', {method: 'POST'});
   return `${wsBase}${path}${path.includes('?') ? '&' : '?'}ticket=${encodeURIComponent(ticket)}`;
 }
 
 /** Sign-in link for the web (the overlay uses platform.overlaySignIn). */
-export function signInUrl(provider: 'google' | 'discord', invite: string, ret?: '/overlay') {
+export function signInUrl(
+  provider: 'google' | 'discord',
+  invite: string,
+  ret?: '/overlay',
+) {
   const q = new URLSearchParams();
   if (invite) q.set('invite', invite);
   if (ret) q.set('ret', ret);
@@ -77,20 +118,26 @@ export function signInUrl(provider: 'google' | 'discord', invite: string, ret?: 
 
 export const ERRORS: Record<string, string> = {
   queues_gone: 'Queues are gone. Start a room to train together.',
-  bot_not_ready: 'The Discord bot isn’t set up yet: add its secrets in Cloudflare first.',
+  bot_not_ready:
+    'The Discord bot isn’t set up yet: add its secrets in Cloudflare first.',
   no_channel: 'Save a channel ID first.',
-  discord_error: 'Discord didn’t accept that. Check the bot token, that the bot is in your server, and that it can post in the channel.',
-  invite_required: 'That account hasn’t joined yet. Enter your invite code first.',
+  discord_error:
+    'Discord didn’t accept that. Check the bot token, that the bot is in your server, and that it can post in the channel.',
+  invite_required:
+    'That account hasn’t joined yet. Enter your invite code first.',
   bad_invite: 'That invite code isn’t valid or has been used up.',
   sign_in_expired: 'Sign-in took too long. Try again.',
   sign_in_cancelled: 'Sign-in was cancelled.',
   sign_in_failed: 'Sign-in didn’t work. Try again.',
   ign_taken: 'That IGN is already on another account.',
   ign_discord: 'That IGN signs in with Discord. Use Sign in with Discord.',
-  signup_closed: 'Sign-up is closed right now. Ask an admin for an invite code.',
+  signup_closed:
+    'Sign-up is closed right now. Ask an admin for an invite code.',
   ign_protected: 'That IGN belongs to an admin account. Ask an admin.',
-  ign_in_queue: 'That IGN is in a queue right now on another account. Try again once it leaves the queue, or ask the leader.',
-  not_in_server: 'Your Discord account isn’t in our Discord server. Join the server first, or use an invite code.',
+  ign_in_queue:
+    'That IGN is in a queue right now on another account. Try again once it leaves the queue, or ask the leader.',
+  not_in_server:
+    'Your Discord account isn’t in our Discord server. Join the server first, or use an invite code.',
   bad_ign: 'IGN must be 2–12 letters or digits.',
   already_leading: 'You already lead an open queue.',
   in_another_queue: 'Leave your current queue before opening a new one.',

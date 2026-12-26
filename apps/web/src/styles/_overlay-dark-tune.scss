@@ -9,109 +9,364 @@ $mut: #9aa3ae;
 $gold: #ffd400;
 
 // The appearance switch (shown in both themes).
-.seg { display: inline-flex; border: 1px solid #7d8ea6; border-radius: 4px; overflow: hidden; }
-.seg button { border: 0; border-left: 1px solid #7d8ea6; background: #fff; color: #2b3a52; font: 700 11px Inter, sans-serif; padding: 3px 9px; cursor: pointer; }
-.seg button:first-child { border-left: 0; }
-.seg button.on { background: #3d8fe0; color: #fff; }
-
-html[data-theme="dark"] {
-  .seg { border-color: $line; }
-  .seg button { background: $sub; color: $txt; border-left-color: $line; }
-  .seg button.on { background: $gold; color: #14181f; }
+.seg {
+  display: inline-flex;
+  border: 1px solid #7d8ea6;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.seg button {
+  border: 0;
+  border-left: 1px solid #7d8ea6;
+  background: #fff;
+  color: #2b3a52;
+  font:
+    700 11px Inter,
+    sans-serif;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.seg button:first-child {
+  border-left: 0;
+}
+.seg button.on {
+  background: #3d8fe0;
+  color: #fff;
 }
 
-html[data-theme="dark"] {
+html[data-theme='dark'] {
+  .seg {
+    border-color: $line;
+  }
+  .seg button {
+    background: $sub;
+    color: $txt;
+    border-left-color: $line;
+  }
+  .seg button.on {
+    background: $gold;
+    color: #14181f;
+  }
+}
+
+html[data-theme='dark'] {
   // Section headers: quiet labels with a line under them, like the website's lists.
-  .ov__sec { background: none; border: 0; border-bottom: 1px solid $line; border-radius: 0; padding-left: 2px; color: $mut; }
-  .ov__sec > span:first-child, .ov__sec--leaders > span:first-child { color: $mut; text-shadow: none; }
-  .sec-ib { border-color: $line; background: $sub; color: $txt; }
-  .sec-ib.is-on, .sec-ib:hover { background: $gold; color: #14181f; }
+  .ov__sec {
+    background: none;
+    border: 0;
+    border-bottom: 1px solid $line;
+    border-radius: 0;
+    padding-left: 2px;
+    color: $mut;
+  }
+  .ov__sec > span:first-child,
+  .ov__sec--leaders > span:first-child {
+    color: $mut;
+    text-shadow: none;
+  }
+  .sec-ib {
+    border-color: $line;
+    background: $sub;
+    color: $txt;
+  }
+  .sec-ib.is-on,
+  .sec-ib:hover {
+    background: $gold;
+    color: #14181f;
+  }
 
   // The main button (lime in the light theme) is gold, with dark text.
-  .b--acc, .b--dark, .banner .b--dark, .ov .b.b--dark { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
-  .b--acc:hover, .b--dark:hover { filter: brightness(1.06); }
+  .b--acc,
+  .b--dark,
+  .banner .b--dark,
+  .ov .b.b--dark {
+    background: linear-gradient(#ffe24d, $gold);
+    color: #14181f;
+    border-color: #c9a600;
+  }
+  .b--acc:hover,
+  .b--dark:hover {
+    filter: brightness(1.06);
+  }
 
   // New room / queue: the choice cards.
-  .kind-pick__o { background: $sub; border-color: $line; color: $txt; }
-  .kind-pick__o.is-on { background: rgba(61, 143, 224, 0.14); border-color: #3d8fe0; }
-  .kind-pick__o--room.is-on { background: rgba(255, 212, 0, 0.08); border-color: $gold; box-shadow: 0 0 0 1px $gold; }
-  .radio-row, .room-ctl--dlg { color: $txt; }
-  .soon { background: rgba(255, 212, 0, 0.12); color: #ffd76a; }
-  .room-tag { background: rgba(255, 212, 0, 0.1); color: #ffd76a; border-color: rgba(255, 212, 0, 0.35); }
+  .kind-pick__o {
+    background: $sub;
+    border-color: $line;
+    color: $txt;
+  }
+  .kind-pick__o.is-on {
+    background: rgba(61, 143, 224, 0.14);
+    border-color: #3d8fe0;
+  }
+  .kind-pick__o--room.is-on {
+    background: rgba(255, 212, 0, 0.08);
+    border-color: $gold;
+    box-shadow: 0 0 0 1px $gold;
+  }
+  .radio-row,
+  .room-ctl--dlg {
+    color: $txt;
+  }
+  .soon {
+    background: rgba(255, 212, 0, 0.12);
+    color: #ffd76a;
+  }
+  .room-tag {
+    background: rgba(255, 212, 0, 0.1);
+    color: #ffd76a;
+    border-color: rgba(255, 212, 0, 0.35);
+  }
   // Rooms take the main accent: gold.
-  .b--room { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; text-shadow: none; }
-  .b--roomout { color: #ffd76a; border-color: rgba(255, 212, 0, 0.45); }
-  .r__edge--room { background: $gold; }
-  .tabs__t.is-on, .sbox { box-shadow: inset 0 -2px 0 $gold; }
-  .rejoin { background: rgba(255, 212, 0, 0.08); border-color: rgba(255, 212, 0, 0.35); }
+  .b--room {
+    background: linear-gradient(#ffe24d, $gold);
+    color: #14181f;
+    border-color: #c9a600;
+    text-shadow: none;
+  }
+  .b--roomout {
+    color: #ffd76a;
+    border-color: rgba(255, 212, 0, 0.45);
+  }
+  .r__edge--room {
+    background: $gold;
+  }
+  .tabs__t.is-on,
+  .sbox {
+    box-shadow: inset 0 -2px 0 $gold;
+  }
+  .rejoin {
+    background: rgba(255, 212, 0, 0.08);
+    border-color: rgba(255, 212, 0, 0.35);
+  }
 
   // Selects and text boxes in the dark.
-  select, .select, input[type="text"], input:not([type]), textarea { background-color: $sub; color: $txt; border-color: $line; }
-  option, optgroup { background: $cell; color: $txt; }
+  select,
+  .select,
+  input[type='text'],
+  input:not([type]),
+  textarea {
+    background-color: $sub;
+    color: $txt;
+    border-color: $line;
+  }
+  option,
+  optgroup {
+    background: $cell;
+    color: $txt;
+  }
 }
-html[data-theme="dark"] .mdc-button--unelevated { background: linear-gradient(#ffe24d, $gold) !important; color: #14181f !important; border-color: #c9a600; }
-html[data-theme="dark"] .mdc-button--unelevated .mdc-button__label { color: #14181f; }
-html[data-theme="dark"] .mt-copy { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
+html[data-theme='dark'] .mdc-button--unelevated {
+  background: linear-gradient(#ffe24d, $gold) !important;
+  color: #14181f !important;
+  border-color: #c9a600;
+}
+html[data-theme='dark'] .mdc-button--unelevated .mdc-button__label {
+  color: #14181f;
+}
+html[data-theme='dark'] .mt-copy {
+  background: linear-gradient(#ffe24d, $gold);
+  color: #14181f;
+  border-color: #c9a600;
+}
 
 // The pace bar's average tick: light on the dark track.
-html[data-theme="dark"] .xpace u { background: $txt; width: 3px; margin-left: -1.5px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
-html[data-theme="dark"] {
-  .xp-last { border-left-color: #3ecf5a; }
-  .xctl--finish { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
-  .upd { background: linear-gradient(#ffe24d, $gold); color: #14181f; border-color: #c9a600; }
-  .upd__go.b--mini { background: #14181f; color: $gold; }
+html[data-theme='dark'] .xpace u {
+  background: $txt;
+  width: 3px;
+  margin-left: -1.5px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
-html[data-theme="dark"] .xm__nrow b { color: $gold; }
-html[data-theme="dark"] .lr--me { background: $cell; border: 1px solid rgba(255, 212, 0, 0.45); }
-html[data-theme="dark"] .ov__bar .ib.ib--bar, html[data-theme="dark"] .ov__bar .ib.ib--bar:first-of-type { background: $sub; border-color: $line; color: $txt; }
-html[data-theme="dark"] .ov__bar .ib.ib--bar:hover, html[data-theme="dark"] .ov__bar .ib.ib--bar:focus-visible { background: #2a313b; border-color: $gold; color: $gold; }
-html[data-theme="dark"] .xm__athint { color: $gold; }
-html[data-theme="dark"] .xm__live { color: #7ee06a; }
-html[data-theme="dark"] .xm__repbox { border-color: $line; background: $sub; }
-html[data-theme="dark"] .xm__repnote { background: $bg; border-color: $line; color: $txt; }
-html[data-theme="dark"] .xm__party { background: rgba(255, 212, 0, 0.08); border-left-color: $gold; color: $txt; }
-html[data-theme="dark"] .mt-map { color: $txt; border-bottom-color: $line; }
-html[data-theme="dark"] .mt-map__n, html[data-theme="dark"] .mt-map--soft { color: $mut; }
-html[data-theme="dark"] .ov__site { color: $gold; border-color: rgba(255, 212, 0, 0.55); }
-html[data-theme="dark"] .xp-done__big { color: $mut; }
-html[data-theme="dark"] .xp-done__big b { color: $txt; }
-html[data-theme="dark"] .xp-done__clock { background: rgba(255, 255, 255, 0.06); }
-html[data-theme="dark"] .xp-done--line { border-color: $line; color: $mut; }
-html[data-theme="dark"] .xh__wait, html[data-theme="dark"] .xdim { color: #5b6470; }
-html[data-theme="dark"] .xh__in { color: $mut; }
-html[data-theme="dark"] .xh__small b.xdim { color: #5b6470; }
-html[data-theme="dark"] .xm__mirror { color: $mut; }
-html[data-theme="dark"] .xm__mirror i { background: #7ee06a; }
-html[data-theme="dark"] .xm__mirror--away i { background: #5b6470; }
-html[data-theme="dark"] .phtip { border-color: #3a424d; color: #c9ced5; }
-html[data-theme="dark"] .phtip svg { color: $gold; }
-html[data-theme="dark"] .phc { background: $cell; border-color: #3a424d; color: #c9ced5; }
-html[data-theme="dark"] .phc__top b, html[data-theme="dark"] .phc__mut b { color: $txt; }
-html[data-theme="dark"] .phc__mut { color: $mut; }
+html[data-theme='dark'] {
+  .xp-last {
+    border-left-color: #3ecf5a;
+  }
+  .xctl--finish {
+    background: linear-gradient(#ffe24d, $gold);
+    color: #14181f;
+    border-color: #c9a600;
+  }
+  .upd {
+    background: linear-gradient(#ffe24d, $gold);
+    color: #14181f;
+    border-color: #c9a600;
+  }
+  .upd__go.b--mini {
+    background: #14181f;
+    color: $gold;
+  }
+}
+html[data-theme='dark'] .xm__nrow b {
+  color: $gold;
+}
+html[data-theme='dark'] .lr--me {
+  background: $cell;
+  border: 1px solid rgba(255, 212, 0, 0.45);
+}
+html[data-theme='dark'] .ov__bar .ib.ib--bar,
+html[data-theme='dark'] .ov__bar .ib.ib--bar:first-of-type {
+  background: $sub;
+  border-color: $line;
+  color: $txt;
+}
+html[data-theme='dark'] .ov__bar .ib.ib--bar:hover,
+html[data-theme='dark'] .ov__bar .ib.ib--bar:focus-visible {
+  background: #2a313b;
+  border-color: $gold;
+  color: $gold;
+}
+html[data-theme='dark'] .xm__athint {
+  color: $gold;
+}
+html[data-theme='dark'] .xm__live {
+  color: #7ee06a;
+}
+html[data-theme='dark'] .xm__repbox {
+  border-color: $line;
+  background: $sub;
+}
+html[data-theme='dark'] .xm__repnote {
+  background: $bg;
+  border-color: $line;
+  color: $txt;
+}
+html[data-theme='dark'] .xm__party {
+  background: rgba(255, 212, 0, 0.08);
+  border-left-color: $gold;
+  color: $txt;
+}
+html[data-theme='dark'] .mt-map {
+  color: $txt;
+  border-bottom-color: $line;
+}
+html[data-theme='dark'] .mt-map__n,
+html[data-theme='dark'] .mt-map--soft {
+  color: $mut;
+}
+html[data-theme='dark'] .ov__site {
+  color: $gold;
+  border-color: rgba(255, 212, 0, 0.55);
+}
+html[data-theme='dark'] .xp-done__big {
+  color: $mut;
+}
+html[data-theme='dark'] .xp-done__big b {
+  color: $txt;
+}
+html[data-theme='dark'] .xp-done__clock {
+  background: rgba(255, 255, 255, 0.06);
+}
+html[data-theme='dark'] .xp-done--line {
+  border-color: $line;
+  color: $mut;
+}
+html[data-theme='dark'] .xh__wait,
+html[data-theme='dark'] .xdim {
+  color: #5b6470;
+}
+html[data-theme='dark'] .xh__in {
+  color: $mut;
+}
+html[data-theme='dark'] .xh__small b.xdim {
+  color: #5b6470;
+}
+html[data-theme='dark'] .xm__mirror {
+  color: $mut;
+}
+html[data-theme='dark'] .xm__mirror i {
+  background: #7ee06a;
+}
+html[data-theme='dark'] .xm__mirror--away i {
+  background: #5b6470;
+}
+html[data-theme='dark'] .phtip {
+  border-color: #3a424d;
+  color: #c9ced5;
+}
+html[data-theme='dark'] .phtip svg {
+  color: $gold;
+}
+html[data-theme='dark'] .phc {
+  background: $cell;
+  border-color: #3a424d;
+  color: #c9ced5;
+}
+html[data-theme='dark'] .phc__top b,
+html[data-theme='dark'] .phc__mut b {
+  color: $txt;
+}
+html[data-theme='dark'] .phc__mut {
+  color: $mut;
+}
 
-html[data-theme="dark"] {
-  .xm__lvbar { background: #2a2f37; }
-  .xm__pct { color: #c7ccd3; }
-  .xh__ttl b { color: $gold; }
-  .xh__ttl b.xdim { color: #5b6470; }
-  .xh__ttl span { color: #c9b26a; }
-  .xh__under { color: $mut; }
-  .xh__under .xm__sess b { color: $txt; }
+html[data-theme='dark'] {
+  .xm__lvbar {
+    background: #2a2f37;
+  }
+  .xm__pct {
+    color: #c7ccd3;
+  }
+  .xh__ttl b {
+    color: $gold;
+  }
+  .xh__ttl b.xdim {
+    color: #5b6470;
+  }
+  .xh__ttl span {
+    color: #c9b26a;
+  }
+  .xh__under {
+    color: $mut;
+  }
+  .xh__under .xm__sess b {
+    color: $txt;
+  }
 }
-html[data-theme="dark"] {
-  .lr__ttl { color: $gold; }
-  .lr__ttl i { color: #8d939c; }
-  .mt-here { color: $mut; }
-  .mt-card__pg { color: #7aa7e0; }
+html[data-theme='dark'] {
+  .lr__ttl {
+    color: $gold;
+  }
+  .lr__ttl i {
+    color: #8d939c;
+  }
+  .mt-here {
+    color: $mut;
+  }
+  .mt-card__pg {
+    color: #7aa7e0;
+  }
 }
-html[data-theme="dark"] {
-  .rmenu__b { color: #d9c07a; border-color: #5b616b; background: transparent; }
-  .rmenu__list { background: #1d2025; border-color: #474d56; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
-  .rmenu__list button { color: #e0e3e7; }
-  .rmenu__list button:hover { background: rgba(255, 255, 255, 0.06); }
-  .rmenu__list small { color: #8d939c; }
-  .rmenu__sep { background: #33373e; }
-  .rmenu__close { color: #d9a0a0 !important; }
+html[data-theme='dark'] {
+  .rmenu__b {
+    color: #d9c07a;
+    border-color: #5b616b;
+    background: transparent;
+  }
+  .rmenu__list {
+    background: #1d2025;
+    border-color: #474d56;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+  .rmenu__list button {
+    color: #e0e3e7;
+  }
+  .rmenu__list button:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .rmenu__list small {
+    color: #8d939c;
+  }
+  .rmenu__sep {
+    background: #33373e;
+  }
+  .rmenu__close {
+    color: #d9a0a0 !important;
+  }
 }
-html[data-theme="dark"] .ov__more { background: linear-gradient(to bottom, transparent, $bg 70%); color: #c9b26a; }
-html[data-theme="dark"] .sec-fold__n.is-some { color: #d9c07a; }
+html[data-theme='dark'] .ov__more {
+  background: linear-gradient(to bottom, transparent, $bg 70%);
+  color: #c9b26a;
+}
+html[data-theme='dark'] .sec-fold__n.is-some {
+  color: #d9c07a;
+}

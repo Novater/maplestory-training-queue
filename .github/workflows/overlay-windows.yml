@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       api_base:
-        description: "Your deployed app URL, e.g. https://training-queue.example.workers.dev"
+        description: 'Your deployed app URL, e.g. https://training-queue.example.workers.dev'
         required: true
   push:
-    tags: ["v*"]
+    tags: ['v*']
 
 jobs:
   build:
@@ -21,12 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with: { version: 9 }
+        with: {version: 9}
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+        with: {node-version: 22, cache: pnpm}
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
-        with: { workspaces: "apps/overlay/src-tauri -> target" }
+        with: {workspaces: 'apps/overlay/src-tauri -> target'}
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @tq/protocol test
       - run: cd apps/overlay/loopback && cargo test

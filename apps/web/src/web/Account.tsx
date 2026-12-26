@@ -1,52 +1,116 @@
 // Joining the app with an invite code, signing in, and the profile.
 
-import { INVITE_LEN, normalizeInvite } from '@tq/protocol';
-import { t } from '../lib/i18n';
-import { useEffect, useState } from 'preact/hooks';
-import { ApiError, ERRORS, api, codeSignIn, getProviders, groupJoin, quickStart, signInUrl, type MeInfo } from '../lib/api';
-import { errText, loadMe, markPicked, me, toast } from '../lib/store';
-import { Button, ClaimIgn, LangToggle, TextField } from '../ui/kit';
-import { LinkDiscord } from '../ui/shared';
-import { SiteNav } from './App';
+import {INVITE_LEN, normalizeInvite} from '@tq/protocol';
+import {t} from '../lib/i18n';
+import {useEffect, useState} from 'preact/hooks';
+import {
+  ApiError,
+  ERRORS,
+  api,
+  codeSignIn,
+  getProviders,
+  groupJoin,
+  quickStart,
+  signInUrl,
+  type MeInfo,
+} from '../lib/api';
+import {errText, loadMe, markPicked, me, toast} from '../lib/store';
+import {Button, ClaimIgn, LangToggle, TextField} from '../ui/kit';
+import {LinkDiscord} from '../ui/shared';
+import {SiteNav} from './App';
 
 /** Start with just an IGN: no code, nothing to save. The only way in on the landing page. */
-function QuickStart({ discord }: { discord: boolean }) {
+function QuickStart({discord}: {discord: boolean}) {
   const [ign, setIgn] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<{ code: string; text: string; ign: string } | null>(null);
+  const [err, setErr] = useState<{
+    code: string;
+    text: string;
+    ign: string;
+  } | null>(null);
   const ok = /^[A-Za-z0-9]{2,12}$/.test(ign);
   const go1 = async (claim = false) => {
-    setBusy(true); setErr(null);
-    try { await quickStart(ign, '', claim, 'web'); markPicked(); await loadMe(); }
-    catch (e) { setErr({ code: e instanceof ApiError ? e.code : 'error', text: errText(e), ign }); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setErr(null);
+    try {
+      await quickStart(ign, '', claim, 'web');
+      markPicked();
+      await loadMe();
+    } catch (e) {
+      setErr({
+        code: e instanceof ApiError ? e.code : 'error',
+        text: errText(e),
+        ign,
+      });
+    } finally {
+      setBusy(false);
+    }
   };
   const mine = err && err.ign === ign;
   return (
-    <form class="hero__form" onSubmit={(e) => { e.preventDefault(); if (ok) void go1(); }}>
+    <form
+      class="hero__form"
+      onSubmit={e => {
+        e.preventDefault();
+        if (ok) void go1();
+      }}
+    >
       <div class="hero__row">
-        <input class="hin" aria-label="IGN" placeholder="Your IGN" value={ign} maxLength={12} autoFocus autoComplete="off" spellcheck={false}
-          onInput={(e) => setIgn((e.target as HTMLInputElement).value)} />
-        <Button type="submit" class="btn-big" disabled={!ok || busy}>Start</Button>
+        <input
+          class="hin"
+          aria-label="IGN"
+          placeholder="Your IGN"
+          value={ign}
+          maxLength={12}
+          autoFocus
+          autoComplete="off"
+          spellcheck={false}
+          onInput={e => setIgn((e.target as HTMLInputElement).value)}
+        />
+        <Button type="submit" class="btn-big" disabled={!ok || busy}>
+          Start
+        </Button>
       </div>
-      {mine && err.code === 'ign_exists' ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void go1(true)} />
-        : mine && err.code === 'ign_discord' && discord ? <div class="claim-ign"><span>{`${ign} signs in with Discord.`}</span><Button href={signInUrl('discord', '')}>Sign in with Discord</Button></div>
-        : err ? <p class="field__error" role="alert">{err.text}</p>
-        : <p class="hero__fine">{ign && !ok ? 'Your in-game name: 2–12 letters or digits.' : 'No password. This browser remembers you.'}</p>}
+      {mine && err.code === 'ign_exists' ? (
+        <ClaimIgn ign={ign} busy={busy} onClaim={() => void go1(true)} />
+      ) : mine && err.code === 'ign_discord' && discord ? (
+        <div class="claim-ign">
+          <span>{`${ign} signs in with Discord.`}</span>
+          <Button href={signInUrl('discord', '')}>Sign in with Discord</Button>
+        </div>
+      ) : err ? (
+        <p class="field__error" role="alert">
+          {err.text}
+        </p>
+      ) : (
+        <p class="hero__fine">
+          {ign && !ok
+            ? 'Your in-game name: 2–12 letters or digits.'
+            : 'No password. This browser remembers you.'}
+        </p>
+      )}
     </form>
   );
 }
 
-export function SignIn({ note }: { note?: string } = {}) {
+export function SignIn({note}: {note?: string} = {}) {
   const params = new URLSearchParams(location.search);
   const [code, setCode] = useState(params.get('invite') ?? '');
   const [providers, setProviders] = useState<MeInfo['providers'] | null>(null);
   const [devName, setDevName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(params.get('error') ? ERRORS[params.get('error')!] ?? 'Sign-in didn’t work.' : null);
+  const [err, setErr] = useState<string | null>(
+    params.get('error')
+      ? (ERRORS[params.get('error')!] ?? 'Sign-in didn’t work.')
+      : null,
+  );
   const [newKey, setNewKey] = useState<string | null>(null);
 
-  useEffect(() => { void getProviders().then(setProviders).catch(() => setProviders({ google: false, discord: false, dev: false })); }, []);
+  useEffect(() => {
+    void getProviders()
+      .then(setProviders)
+      .catch(() => setProviders({google: false, discord: false, dev: false}));
+  }, []);
   const norm = normalizeInvite(code);
   // An invite link (…/?invite=CODE) signs in with one click: submit it straight away,
   // and take the code out of the address bar.
@@ -55,14 +119,18 @@ export function SignIn({ note }: { note?: string } = {}) {
     history.replaceState(null, '', location.pathname);
     if (norm) void submit();
   }, []);
-  const codeError = code && code.replace(/[\s-]/g, '').length >= INVITE_LEN && !norm ? 'Codes use letters and digits, without 0, O, 1, I or L.' : null;
+  const codeError =
+    code && code.replace(/[\s-]/g, '').length >= INVITE_LEN && !norm
+      ? 'Codes use letters and digits, without 0, O, 1, I or L.'
+      : null;
 
   const submit = async () => {
     if (!norm) return;
     setBusy(true);
     setErr(null);
     try {
-      const r = await codeSignIn(norm, 'web'); markPicked();
+      const r = await codeSignIn(norm, 'web');
+      markPicked();
       if (r.newKey) setNewKey(r.newKey);
       else await loadMe();
     } catch (e) {
@@ -72,10 +140,16 @@ export function SignIn({ note }: { note?: string } = {}) {
     }
   };
 
-  if (newKey) return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
+  if (newKey)
+    return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
   // Players start with just their IGN. A code (admins, invite links, tests) only with ?code in the address,
   // or when an admin has closed sign-up.
-  if (!providers && !params.has('code') && !params.get('invite')) return <div class="site"><SiteNav /></div>;
+  if (!providers && !params.has('code') && !params.get('invite'))
+    return (
+      <div class="site">
+        <SiteNav />
+      </div>
+    );
   if (providers?.quick && !params.has('code') && !params.get('invite')) {
     return (
       <div class="site">
@@ -83,15 +157,33 @@ export function SignIn({ note }: { note?: string } = {}) {
         <main class="hero">
           <div class="hero__text">
             <span class="eyebrow">An overlay for MapleStory Classic World</span>
-            <h1 class="hero__h1">Hang out,<br /><em>train together.</em></h1>
-            <p class="hero__lead">A small window on top of your game. Live EXP/hr, time to your next level, and your whole party’s EXP bars in one place.</p>
+            <h1 class="hero__h1">
+              Hang out,
+              <br />
+              <em>train together.</em>
+            </h1>
+            <p class="hero__lead">
+              A small window on top of your game. Live EXP/hr, time to your next
+              level, and your whole party’s EXP bars in one place.
+            </p>
             {note && <p class="hero__note">{note}</p>}
-            {err && <p class="field__error" role="alert">{err}</p>}
+            {err && (
+              <p class="field__error" role="alert">
+                {err}
+              </p>
+            )}
             <QuickStart discord={!!providers.discord} />
             <div class="pills">
-              <span class="pill">📈 Live EXP/hr</span><span class="pill">👥 Rooms for your party</span><span class="pill">⧉ One-click brag to chat</span><span class="pill">🔒 Your screen stays on your PC</span>
+              <span class="pill">📈 Live EXP/hr</span>
+              <span class="pill">👥 Rooms for your party</span>
+              <span class="pill">⧉ One-click brag to chat</span>
+              <span class="pill">🔒 Your screen stays on your PC</span>
             </div>
-            {providers.dev && <a class="small muted" href="/?code">Dev sign-in</a>}
+            {providers.dev && (
+              <a class="small muted" href="/?code">
+                Dev sign-in
+              </a>
+            )}
           </div>
           <HeroArt />
         </main>
@@ -102,72 +194,193 @@ export function SignIn({ note }: { note?: string } = {}) {
   const oauth = providers?.google;
   const quick = !!providers?.quick;
   const codeForm = (
-    <form class="stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <TextField class="code-input" label="Code" value={code} onInput={(v) => setCode(v.toUpperCase())} maxLength={11} autoFocus={!quick} help="8 characters, e.g. K7Q2XMPA" error={codeError} />
-      <Button type="submit" full kind={quick ? 'outlined' : undefined} disabled={!norm || busy}>Sign in</Button>
-      {oauth && <Button full kind="outlined" href={signInUrl('google', norm ?? '')}>Continue with Google</Button>}
-      <p class="small muted">Keep your code private: anyone with it can sign in as you. Lost it? Ask an admin for a new one.</p>
+    <form
+      class="stack"
+      onSubmit={e => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <TextField
+        class="code-input"
+        label="Code"
+        value={code}
+        onInput={v => setCode(v.toUpperCase())}
+        maxLength={11}
+        autoFocus={!quick}
+        help="8 characters, e.g. K7Q2XMPA"
+        error={codeError}
+      />
+      <Button
+        type="submit"
+        full
+        kind={quick ? 'outlined' : undefined}
+        disabled={!norm || busy}
+      >
+        Sign in
+      </Button>
+      {oauth && (
+        <Button full kind="outlined" href={signInUrl('google', norm ?? '')}>
+          Continue with Google
+        </Button>
+      )}
+      <p class="small muted">
+        Keep your code private: anyone with it can sign in as you. Lost it? Ask
+        an admin for a new one.
+      </p>
     </form>
   );
   return (
     <div class="site">
-    <SiteNav />
-    <div class="signin">
-      <div class="card card__pad stack">
-        <div>
-          {note && <p class="small" style={{ marginBottom: '4px', color: '#1a73e8' }}>{note}</p>}
-          <h1 class="card__title">{quick ? 'Join partyquest.gg' : providers?.discord ? 'Sign in' : 'Sign in with your code'}</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>{quick ? 'Just your IGN. Nothing to remember.' : providers?.discord ? 'Use Discord, or the code you were given.' : 'New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.'}</p>
+      <SiteNav />
+      <div class="signin">
+        <div class="card card__pad stack">
+          <div>
+            {note && (
+              <p class="small" style={{marginBottom: '4px', color: '#1a73e8'}}>
+                {note}
+              </p>
+            )}
+            <h1 class="card__title">
+              {quick
+                ? 'Join partyquest.gg'
+                : providers?.discord
+                  ? 'Sign in'
+                  : 'Sign in with your code'}
+            </h1>
+            <p class="muted" style={{marginTop: '4px'}}>
+              {quick
+                ? 'Just your IGN. Nothing to remember.'
+                : providers?.discord
+                  ? 'Use Discord, or the code you were given.'
+                  : 'New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.'}
+            </p>
+          </div>
+          {err && (
+            <div class="banner banner--warn" role="alert">
+              {err}
+            </div>
+          )}
+          {quick && <QuickStart discord={!!providers?.discord} />}
+          {providers?.discord && (
+            <>
+              {quick && <div class="divider" />}
+              <Button
+                full
+                kind={quick ? 'outlined' : undefined}
+                href={signInUrl('discord', norm ?? '')}
+              >
+                Sign in with Discord
+              </Button>
+              {!quick && (
+                <p class="small muted" style={{marginTop: '-4px'}}>
+                  Easiest: no code needed if you’re in our Discord server, and
+                  it works on every device.
+                </p>
+              )}
+            </>
+          )}
+          {quick ? (
+            <details class="have-code">
+              <summary class="small">Have a code or key?</summary>
+              {codeForm}
+            </details>
+          ) : (
+            <>
+              {providers?.discord && <div class="divider" />}
+              {codeForm}
+            </>
+          )}
         </div>
-        {err && <div class="banner banner--warn" role="alert">{err}</div>}
-        {quick && <QuickStart discord={!!providers?.discord} />}
-        {providers?.discord && (
-          <>
-            {quick && <div class="divider" />}
-            <Button full kind={quick ? 'outlined' : undefined} href={signInUrl('discord', norm ?? '')}>Sign in with Discord</Button>
-            {!quick && <p class="small muted" style={{ marginTop: '-4px' }}>Easiest: no code needed if you’re in our Discord server, and it works on every device.</p>}
-          </>
+        {providers?.dev && (
+          <form
+            class="card card__pad stack"
+            style={{marginTop: '16px'}}
+            onSubmit={e => {
+              e.preventDefault();
+              if (devName)
+                location.href = `/auth/dev?name=${encodeURIComponent(devName)}${norm ? `&invite=${norm}` : ''}`;
+            }}
+          >
+            <TextField
+              label="Test account name (local dev only)"
+              value={devName}
+              onInput={setDevName}
+              maxLength={20}
+            />
+            <Button kind="outlined" type="submit" full>
+              Dev sign-in
+            </Button>
+          </form>
         )}
-        {quick ? <details class="have-code"><summary class="small">Have a code or key?</summary>{codeForm}</details> : <>{providers?.discord && <div class="divider" />}{codeForm}</>}
       </div>
-      {providers?.dev && (
-        <form class="card card__pad stack" style={{ marginTop: '16px' }} onSubmit={(e) => { e.preventDefault(); if (devName) location.href = `/auth/dev?name=${encodeURIComponent(devName)}${norm ? `&invite=${norm}` : ''}`; }}>
-          <TextField label="Test account name (local dev only)" value={devName} onInput={setDevName} maxLength={20} />
-          <Button kind="outlined" type="submit" full>Dev sign-in</Button>
-        </form>
-      )}
-    </div>
     </div>
   );
 }
 
 /** The overlay itself, as the picture on the landing and home pages. */
-export function HeroArt({ small }: { small?: boolean }) {
+export function HeroArt({small}: {small?: boolean}) {
   return (
     <div class={`hero__art${small ? ' hero__art--sm' : ''}`} aria-hidden="true">
-      <img class="hero__shot" src="/img/overlay-room.png" width={380} height={314} alt="" />
-      {!small && <img class="hero__mini" src="/img/overlay-mini.png" width={380} height={129} alt="" />}
+      <img
+        class="hero__shot"
+        src="/img/overlay-room.png"
+        width={380}
+        height={314}
+        alt=""
+      />
+      {!small && (
+        <img
+          class="hero__mini"
+          src="/img/overlay-mini.png"
+          width={380}
+          height={129}
+          alt=""
+        />
+      )}
     </div>
   );
 }
 
 /** Shown once when a new personal key is made: the server keeps only a hash of it. */
-export function SaveKey({ keyText, onDone, first }: { keyText: string; onDone: () => void; first?: boolean }) {
+export function SaveKey({
+  keyText,
+  onDone,
+  first,
+}: {
+  keyText: string;
+  onDone: () => void;
+  first?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <div class="signin">
       <div class="card card__pad stack">
-        <h1 class="card__title">{first ? 'Save your sign-in key' : 'Your new sign-in key'}</h1>
-        <p class="muted">Use it to sign in on any device. It’s shown only now, so copy it somewhere safe.{first ? '' : ' Your old key no longer works.'}</p>
+        <h1 class="card__title">
+          {first ? 'Save your sign-in key' : 'Your new sign-in key'}
+        </h1>
+        <p class="muted">
+          Use it to sign in on any device. It’s shown only now, so copy it
+          somewhere safe.{first ? '' : ' Your old key no longer works.'}
+        </p>
         <div class="keybox mono">{keyText}</div>
-        <Button kind="outlined" onClick={() => { void navigator.clipboard?.writeText(keyText).then(() => setCopied(true)); }}>{copied ? 'Copied' : 'Copy key'}</Button>
+        <Button
+          kind="outlined"
+          onClick={() => {
+            void navigator.clipboard
+              ?.writeText(keyText)
+              .then(() => setCopied(true));
+          }}
+        >
+          {copied ? 'Copied' : 'Copy key'}
+        </Button>
         <Button onClick={onDone}>I’ve saved it</Button>
       </div>
     </div>
   );
 }
 
-export function ProfileForm({ first }: { first?: boolean }) {
+export function ProfileForm({first}: {first?: boolean}) {
   const p = me.value?.profile;
   const [ign, setIgn] = useState(p?.ign ?? '');
   const [guild, setGuild] = useState(p?.guild ?? '');
@@ -179,7 +392,10 @@ export function ProfileForm({ first }: { first?: boolean }) {
     setErr(null);
     setTaken(null);
     try {
-      const m = await api<MeInfo>('/api/profile', { method: 'PUT', json: { ign, guild, claim } });
+      const m = await api<MeInfo>('/api/profile', {
+        method: 'PUT',
+        json: {ign, guild, claim},
+      });
       me.value = m;
       toast(first ? 'Profile saved.' : 'Profile saved.');
     } catch (e) {
@@ -191,76 +407,163 @@ export function ProfileForm({ first }: { first?: boolean }) {
   };
   return (
     <div class="page page--narrow">
-      <form class="card card__pad stack" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form
+        class="card card__pad stack"
+        onSubmit={e => {
+          e.preventDefault();
+          void save();
+        }}
+      >
         <div>
-          {first && <p class="small muted" style={{ marginBottom: '4px' }}>Welcome! Step 1 of 2</p>}
-          <h1 class="card__title">{first ? 'Set up your profile' : 'Your profile'}</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>{first ? 'You only do this once. Use your in-game name so others can find you.' : 'Changes apply to rooms you join from now on.'}</p>
-        </div>
-        <TextField label="IGN" value={ign} onInput={setIgn} maxLength={12} help="As in game: 2–12 letters or digits" />
-        <TextField label="Guild (optional)" value={guild} onInput={setGuild} maxLength={24} help="Shown next to your name" />
-        {taken && taken === ign ? <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} /> : err && <p class="field__error" role="alert">{err}</p>}
-        <Button type="submit" disabled={busy || !ign}>{first ? 'Save and continue' : 'Save'}</Button>
-        {!first && me.value && (me.value.providers.google || me.value.providers.discord) && (
-          <p class="small muted">
-            Signed in with {me.value.linked.map((l) => (l === 'key' ? 'your code' : l)).join(' and ')}.{' '}
-            {me.value.providers.google && !me.value.linked.includes('google') && <a href="/auth/google/start?link=1">Link Google</a>}{' '}
-            {me.value.providers.discord && !me.value.linked.includes('discord') && <a href="/auth/discord/start?link=1">Sign in with Discord</a>}
+          {first && (
+            <p class="small muted" style={{marginBottom: '4px'}}>
+              Welcome! Step 1 of 2
+            </p>
+          )}
+          <h1 class="card__title">
+            {first ? 'Set up your profile' : 'Your profile'}
+          </h1>
+          <p class="muted" style={{marginTop: '4px'}}>
+            {first
+              ? 'You only do this once. Use your in-game name so others can find you.'
+              : 'Changes apply to rooms you join from now on.'}
           </p>
+        </div>
+        <TextField
+          label="IGN"
+          value={ign}
+          onInput={setIgn}
+          maxLength={12}
+          help="As in game: 2–12 letters or digits"
+        />
+        <TextField
+          label="Guild (optional)"
+          value={guild}
+          onInput={setGuild}
+          maxLength={24}
+          help="Shown next to your name"
+        />
+        {taken && taken === ign ? (
+          <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} />
+        ) : (
+          err && (
+            <p class="field__error" role="alert">
+              {err}
+            </p>
+          )
         )}
+        <Button type="submit" disabled={busy || !ign}>
+          {first ? 'Save and continue' : 'Save'}
+        </Button>
+        {!first &&
+          me.value &&
+          (me.value.providers.google || me.value.providers.discord) && (
+            <p class="small muted">
+              Signed in with{' '}
+              {me.value.linked
+                .map(l => (l === 'key' ? 'your code' : l))
+                .join(' and ')}
+              .{' '}
+              {me.value.providers.google &&
+                !me.value.linked.includes('google') && (
+                  <a href="/auth/google/start?link=1">Link Google</a>
+                )}{' '}
+              {me.value.providers.discord &&
+                !me.value.linked.includes('discord') && (
+                  <a href="/auth/discord/start?link=1">Sign in with Discord</a>
+                )}
+            </p>
+          )}
         {!first && <LinkDiscord />}
       </form>
     </div>
   );
 }
 
-
-export function reloadMe() { return loadMe(); }
+export function reloadMe() {
+  return loadMe();
+}
 
 /** The page behind a group link (/join/…): one tap to sign up. Not automatic, so link previews can't make accounts. */
 /** True if someone has signed in from this browser before. */
-const registeredHere = () => { try { return localStorage.getItem('tq.registered') === '1'; } catch { return false; } };
+const registeredHere = () => {
+  try {
+    return localStorage.getItem('tq.registered') === '1';
+  } catch {
+    return false;
+  }
+};
 
 /**
  * The page behind a group link (/join/…). Signed-in players never see it (they land on home).
  * Someone who has an account signs in with their key; only new players make an account.
  * Joining takes a click, so link previews can't make accounts.
  */
-export function JoinWithLink({ token }: { token: string }) {
+export function JoinWithLink({token}: {token: string}) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
-  const [mode, setMode] = useState<'ask' | 'signin'>(registeredHere() ? 'signin' : 'ask');
+  const [mode, setMode] = useState<'ask' | 'signin'>(
+    registeredHere() ? 'signin' : 'ask',
+  );
   const join = async () => {
-    setBusy(true); setErr(null);
-    try { const r = await groupJoin(token, 'web'); markPicked(); history.replaceState(null, '', '/'); setNewKey(r.newKey); }
-    catch (e) { setErr(errText(e)); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await groupJoin(token, 'web');
+      markPicked();
+      history.replaceState(null, '', '/');
+      setNewKey(r.newKey);
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(false);
+    }
   };
-  if (newKey) return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
+  if (newKey)
+    return <SaveKey keyText={newKey} onDone={() => void loadMe()} first />;
   if (mode === 'signin') {
     return (
       <>
         <SignIn note="Welcome back! Sign in with your key." />
-        <p class="small muted" style={{ textAlign: 'center', marginTop: '-8px' }}>New player and don’t have a key? <button class="linkbtn" type="button" onClick={() => setMode('ask')}>Join with this invite</button></p>
+        <p class="small muted" style={{textAlign: 'center', marginTop: '-8px'}}>
+          New player and don’t have a key?{' '}
+          <button class="linkbtn" type="button" onClick={() => setMode('ask')}>
+            Join with this invite
+          </button>
+        </p>
       </>
     );
   }
   return (
     <div class="site">
-    <SiteNav />
-    <div class="signin">
-      <div class="card card__pad stack">
-        <div>
-          <h1 class="card__title">You’re invited to partyquest.gg</h1>
-          <p class="muted" style={{ marginTop: '4px' }}>Join lines for training spots, see your place, and get called, all from a small overlay on top of the game.</p>
+      <SiteNav />
+      <div class="signin">
+        <div class="card card__pad stack">
+          <div>
+            <h1 class="card__title">You’re invited to partyquest.gg</h1>
+            <p class="muted" style={{marginTop: '4px'}}>
+              Join lines for training spots, see your place, and get called, all
+              from a small overlay on top of the game.
+            </p>
+          </div>
+          {err && (
+            <div class="banner banner--warn" role="alert">
+              {err}
+            </div>
+          )}
+          <Button full onClick={() => void join()} disabled={busy}>
+            I’m new here: join
+          </Button>
+          <Button full kind="outlined" onClick={() => setMode('signin')}>
+            I already have a key
+          </Button>
+          <p class="small muted">
+            Already signed up? Use your key; joining again would make a second
+            account.
+          </p>
         </div>
-        {err && <div class="banner banner--warn" role="alert">{err}</div>}
-        <Button full onClick={() => void join()} disabled={busy}>I’m new here: join</Button>
-        <Button full kind="outlined" onClick={() => setMode('signin')}>I already have a key</Button>
-        <p class="small muted">Already signed up? Use your key; joining again would make a second account.</p>
       </div>
-    </div>
     </div>
   );
 }

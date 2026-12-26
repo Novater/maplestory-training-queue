@@ -4,8 +4,19 @@ export function movedHome(): boolean {
   try {
     const q = new URLSearchParams(location.search);
     if (q.has('stay')) sessionStorage.setItem('tq.stay', '1'); // no address of its own yet: stop asking
-    if (!location.hostname.endsWith('.workers.dev') || window.top !== window || q.has('pip') || q.has('win') || sessionStorage.getItem('tq.stay')) return false;
-    location.replace(`/auth/move?r=${encodeURIComponent(location.pathname + location.search + location.hash)}`);
+    if (
+      !location.hostname.endsWith('.workers.dev') ||
+      window.top !== window ||
+      q.has('pip') ||
+      q.has('win') ||
+      sessionStorage.getItem('tq.stay')
+    )
+      return false;
+    location.replace(
+      `/auth/move?r=${encodeURIComponent(location.pathname + location.search + location.hash)}`,
+    );
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }

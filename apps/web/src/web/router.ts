@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import {signal} from '@preact/signals';
 
 export const path = signal(location.pathname);
 
@@ -17,7 +17,13 @@ export function onLink(e: MouseEvent) {
   if (!a || a.target || e.metaKey || e.ctrlKey || e.shiftKey) return;
   const href = a.getAttribute('href');
   // /auth and the overlay view are their own pages, not this app's.
-  if (!href || !href.startsWith('/') || href.startsWith('/auth/') || /^\/overlay(\?|$)/.test(href)) return;
+  if (
+    !href ||
+    !href.startsWith('/') ||
+    href.startsWith('/auth/') ||
+    /^\/overlay(\?|$)/.test(href)
+  )
+    return;
   e.preventDefault();
   go(href);
 }

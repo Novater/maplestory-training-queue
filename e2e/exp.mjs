@@ -5,260 +5,679 @@
 // Needs a screenshot of the status bar at the game's normal size (EXP_SHOT); it shows
 // players' names, so it isn't kept in the repo.
 // Run: node e2e/exp.mjs <code> <code>
-import { createRequire } from 'node:module';
+import {createRequire} from 'node:module';
 import fs from 'node:fs';
+// The game font, from the overlay's own font file.
+import {
+  LEVEL_GLYPHS as lvFont,
+  TEXT_GLYPHS as font,
+} from '../apps/web/src/lib/expGlyphs.ts';
 const require = createRequire(import.meta.url);
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const {chromium} = require('/opt/npm-tools/node_modules/playwright');
 const [LC, AC] = process.argv.slice(2);
-const SHOT = process.env.EXP_SHOT ?? new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
+const SHOT =
+  process.env.EXP_SHOT ??
+  new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
 const BASE = 'http://localhost:8787';
 // A test server's EXP "minute" (tools/test/run.sh runs it 4× fast); long waits scale to it.
 const MIN = Number(process.env.EXP_MINUTE_MS) || 60_000;
 let fails = 0;
-const check = (ok, what, x = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`); if (!ok) fails++; };
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const check = (ok, what, x = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${ok ? '' : '  ' + x}`);
+  if (!ok) fails++;
+};
+const b = await chromium.launch({
+  executablePath: '/usr/bin/google-chrome',
+  args: ['--no-sandbox'],
+});
 
-// The game font, from the overlay's own font file.
-const src = fs.readFileSync(new URL('../apps/web/src/lib/expGlyphs.ts', import.meta.url), 'utf8');
-const font = JSON.parse(src.match(/TEXT_GLYPHS: Record<string, string\[\]> = (\{[\s\S]*?\});/)[1]);
-const lvFont = JSON.parse(src.match(/LEVEL_GLYPHS: Record<string, string\[\]> = (\{[\s\S]*?\});/)[1]);
 const png = fs.readFileSync(SHOT).toString('base64');
 
 async function ov(ctx, code, ign) {
-  const o = await ctx.newPage(); o.on('dialog', (d) => d.accept());
+  const o = await ctx.newPage();
+  o.on('dialog', d => d.accept());
   await o.goto(BASE + '/overlay?code');
-  await o.getByRole('button', { name: 'Have a code or key?' }).click({ timeout: 4000 }).catch(() => {});
+  await o
+    .getByRole('button', {name: 'Have a code or key?'})
+    .click({timeout: 4000})
+    .catch(() => {});
   await o.getByLabel('Your code').fill(code);
-  await o.getByRole('button', { name: 'Sign in', exact: true }).click();
-  const s = o.getByRole('button', { name: 'I’ve saved it' });
-  if (await s.isVisible({ timeout: 2500 }).catch(() => false)) await s.click();
-  await o.getByLabel('IGN', { exact: true }).fill(ign);
-  await o.getByRole('button', { name: 'Save and start' }).click();
+  await o.getByRole('button', {name: 'Sign in', exact: true}).click();
+  const s = o.getByRole('button', {name: 'I’ve saved it'});
+  if (await s.isVisible({timeout: 2500}).catch(() => false)) await s.click();
+  await o.getByLabel('IGN', {exact: true}).fill(ign);
+  await o.getByRole('button', {name: 'Save and start'}).click();
   await o.getByText(/Find a party/).waitFor();
   return o;
 }
 // NO_THREAD=1: a browser without OffscreenCanvas, so the reader falls back to reading on the page.
 const NO_THREAD = !!process.env.NO_THREAD;
-const newCtx = async () => { const c = await b.newContext({ viewport: { width: 380, height: 900 } }); await c.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); }); if (NO_THREAD) await c.addInitScript(() => { delete window.OffscreenCanvas; }); return c; };
+const newCtx = async () => {
+  const c = await b.newContext({viewport: {width: 380, height: 900}});
+  await c.addInitScript(() => {
+    localStorage.setItem('tq.lang', 'en');
+    localStorage.setItem('tq.hidePopBar', '1');
+    localStorage.setItem('tq.lobbyOpen', '1');
+  });
+  if (NO_THREAD)
+    await c.addInitScript(() => {
+      delete window.OffscreenCanvas;
+    });
+  return c;
+};
 
 const L = await ov(await newCtx(), LC, 'Leaddo');
-await L.getByRole('button', { name: 'New room' }).click();
+await L.getByRole('button', {name: 'New room'}).click();
 await L.getByLabel('Room name').fill('Exp room');
-await L.getByRole('button', { name: 'Open room' }).click();
-await L.locator('.here-fold').waitFor({ timeout: 8000 });
+await L.getByRole('button', {name: 'Open room'}).click();
+await L.locator('.here-fold').waitFor({timeout: 8000});
 
 const actx = await newCtx();
 const A = await ov(actx, AC, 'TofuDew');
-const frames = []; A.on('websocket', (ws) => ws.on('framereceived', (f) => { if (/exp_done|"t":"exp"/.test(f.payload)) frames.push(String(f.payload).slice(0, 300)); }));
-await A.locator('.r--room', { hasText: 'Exp room' }).getByRole('button', { name: /^Join/ }).click({ timeout: 8000 });
-await A.locator('.here-fold').waitFor({ timeout: 8000 });
+const frames = [];
+A.on('websocket', ws =>
+  ws.on('framereceived', f => {
+    if (/exp_done|"t":"exp"/.test(f.payload))
+      frames.push(String(f.payload).slice(0, 300));
+  }),
+);
+await A.locator('.r--room', {hasText: 'Exp room'})
+  .getByRole('button', {name: /^Join/})
+  .click({timeout: 8000});
+await A.locator('.here-fold').waitFor({timeout: 8000});
 
 // The "game": the real status bar along the bottom of an 800×600 picture, the EXP number and %
 // redrawn every 2 s. Only the browser's "choose a window" box is stood in for (it can't be driven
 // headless): sharing hands the overlay a live stream of this picture.
-await A.evaluate(({ FONT, LVF, png }) => {
-  const TT = { 72: 2295216, 73: 2420993 }; // EXP for levels 72 and 73
-  const w = window;
-  w.__exp = 1256;
-  w.__lv = 72;
-  const c = document.createElement('canvas'); c.width = 800; c.height = 600;
-  const ctx = c.getContext('2d');
-  const img = new Image();
-  const text = (s, x, alignRight) => {
-    const gl = [...s].map((ch) => FONT[ch]);
-    const wd = gl.reduce((m, g) => m + g[0].length + 1, -1);
-    let at = alignRight ? x - wd : x;
-    for (const g of gl) { g.forEach((row, r) => [...row].forEach((p, cc) => { if (p === '#') ctx.fillRect(at + cc, 463 + 105 + r - 1, 1, 1); })); at += g[0].length + 1; }
-    return at;
-  };
-  const draw = () => {
-    if (w.__black) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 800, 600); return; } // full-screen mode: the browser gets black
-    ctx.fillStyle = '#334'; ctx.fillRect(0, 0, 800, 463);
-    ctx.drawImage(img, 0, 463);
-    for (let y = 103; y <= 115; y++) { const p = ctx.getImageData(436, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; ctx.fillRect(437, 463 + y, 60, 1); ctx.fillRect(501, 463 + y, 31, 1); }
-    ctx.fillStyle = '#fff';
-    const T = TT[w.__lv];
-    // The level boxes: refill with the box's orange, then the digits (a digit the font lacks, like 3, as a block).
-    const orange = ctx.getImageData(48, 463 + 111, 1, 1).data;
-    String(w.__lv).split('').forEach((dg, k) => {
-      const bx = k ? 60 : 48;
-      ctx.fillStyle = `rgb(${orange[0]},${orange[1]},${orange[2]})`; ctx.fillRect(bx, 463 + 112, 9, 9);
+await A.evaluate(
+  ({FONT, LVF, png}) => {
+    const TT = {72: 2295216, 73: 2420993}; // EXP for levels 72 and 73
+    const w = window;
+    w.__exp = 1256;
+    w.__lv = 72;
+    const c = document.createElement('canvas');
+    c.width = 800;
+    c.height = 600;
+    const ctx = c.getContext('2d');
+    const img = new Image();
+    const text = (s, x, alignRight) => {
+      const gl = [...s].map(ch => FONT[ch]);
+      const wd = gl.reduce((m, g) => m + g[0].length + 1, -1);
+      let at = alignRight ? x - wd : x;
+      for (const g of gl) {
+        g.forEach((row, r) =>
+          [...row].forEach((p, cc) => {
+            if (p === '#') ctx.fillRect(at + cc, 463 + 105 + r - 1, 1, 1);
+          }),
+        );
+        at += g[0].length + 1;
+      }
+      return at;
+    };
+    const draw = () => {
+      if (w.__black) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, 800, 600);
+        return;
+      } // full-screen mode: the browser gets black
+      ctx.fillStyle = '#334';
+      ctx.fillRect(0, 0, 800, 463);
+      ctx.drawImage(img, 0, 463);
+      for (let y = 103; y <= 115; y++) {
+        const p = ctx.getImageData(436, 463 + y, 1, 1).data;
+        ctx.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`;
+        ctx.fillRect(437, 463 + y, 60, 1);
+        ctx.fillRect(501, 463 + y, 31, 1);
+      }
       ctx.fillStyle = '#fff';
-      const g = LVF[dg] ?? ['#######', '.....##', '..####.', '.....##', '.....##', '##...##', '.#####.'];
-      g.forEach((row, r) => [...row].forEach((p, cc) => { if (p === '#') ctx.fillRect(bx + 1 + cc, 463 + 113 + r, 1, 1); }));
-    });
-    const pct = Math.floor((w.__exp * 10000) / T);
-    text(w.__exp.toLocaleString('en-US'), 496, true);
-    const end = text(`${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`, 502, false);
-    // Like the game, the closing bracket follows the text: move it when the % is wider.
-    if (end + 1 > 532) {
-      for (let y = 100; y <= 119; y++) { const q = ctx.getImageData(545, 463 + y, 1, 1).data; ctx.fillStyle = `rgb(${q[0]},${q[1]},${q[2]})`; ctx.fillRect(end, 463 + y, 545 - end, 1); }
-      ctx.drawImage(img, 532, 100, 6, 20, end + 1, 463 + 100, 6, 20);
-      ctx.fillStyle = '#fff';
-    }
-  };
-  img.onload = () => { draw(); setInterval(() => { if (!w.__freeze) w.__exp += 150; draw(); }, 2000); setInterval(draw, 250); };
-  img.src = `data:image/png;base64,${png}`;
-  navigator.mediaDevices.getDisplayMedia = async () => { const st = c.captureStream(4); w.__stop = () => st.getTracks().forEach((t) => { t.stop(); t.dispatchEvent(new Event('ended')); }); return st; };
-}, { FONT: font, LVF: lvFont, png });
-check(await A.locator('.xp-ask2').isVisible(), 'in the party, the Share my EXP button shows by default (sharing is opt-out)');
-check(/Nobody sees your screen/.test(await A.getByRole('button', { name: /Share my EXP/ }).getAttribute('title')), 'the button explains that nobody sees your screen (on hover)');
-await A.getByRole('button', { name: /Share my EXP/ }).click();
-await A.locator('.xp-found').waitFor({ timeout: 20000 }).catch(() => {});
-check(/Found your EXP bar · Lv 72/.test(await A.locator('body').innerText()), 'the overlay finds the EXP bar by itself and the server confirms Lv 72', (await A.locator('body').innerText()).slice(0, 400));
-check((await A.evaluate(() => performance.getEntriesByType('resource').some((e) => /expReadWorker/.test(e.name)))) === !NO_THREAD, NO_THREAD ? 'without OffscreenCanvas it reads on the page instead' : 'the reading runs on its own background thread');
-await A.screenshot({ path: '/tmp/shots/x1-found.png' });
+      const T = TT[w.__lv];
+      // The level boxes: refill with the box's orange, then the digits (a digit the font lacks, like 3, as a block).
+      const orange = ctx.getImageData(48, 463 + 111, 1, 1).data;
+      String(w.__lv)
+        .split('')
+        .forEach((dg, k) => {
+          const bx = k ? 60 : 48;
+          ctx.fillStyle = `rgb(${orange[0]},${orange[1]},${orange[2]})`;
+          ctx.fillRect(bx, 463 + 112, 9, 9);
+          ctx.fillStyle = '#fff';
+          const g = LVF[dg] ?? [
+            '#######',
+            '.....##',
+            '..####.',
+            '.....##',
+            '.....##',
+            '##...##',
+            '.#####.',
+          ];
+          g.forEach((row, r) =>
+            [...row].forEach((p, cc) => {
+              if (p === '#') ctx.fillRect(bx + 1 + cc, 463 + 113 + r, 1, 1);
+            }),
+          );
+        });
+      const pct = Math.floor((w.__exp * 10000) / T);
+      text(w.__exp.toLocaleString('en-US'), 496, true);
+      const end = text(
+        `${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`,
+        502,
+        false,
+      );
+      // Like the game, the closing bracket follows the text: move it when the % is wider.
+      if (end + 1 > 532) {
+        for (let y = 100; y <= 119; y++) {
+          const q = ctx.getImageData(545, 463 + y, 1, 1).data;
+          ctx.fillStyle = `rgb(${q[0]},${q[1]},${q[2]})`;
+          ctx.fillRect(end, 463 + y, 545 - end, 1);
+        }
+        ctx.drawImage(img, 532, 100, 6, 20, end + 1, 463 + 100, 6, 20);
+        ctx.fillStyle = '#fff';
+      }
+    };
+    img.onload = () => {
+      draw();
+      setInterval(() => {
+        if (!w.__freeze) w.__exp += 150;
+        draw();
+      }, 2000);
+      setInterval(draw, 250);
+    };
+    img.src = `data:image/png;base64,${png}`;
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const st = c.captureStream(4);
+      w.__stop = () =>
+        st.getTracks().forEach(t => {
+          t.stop();
+          t.dispatchEvent(new Event('ended'));
+        });
+      return st;
+    };
+  },
+  {FONT: font, LVF: lvFont, png},
+);
+check(
+  await A.locator('.xp-ask2').isVisible(),
+  'in the party, the Share my EXP button shows by default (sharing is opt-out)',
+);
+check(
+  /Nobody sees your screen/.test(
+    await A.getByRole('button', {name: /Share my EXP/}).getAttribute('title'),
+  ),
+  'the button explains that nobody sees your screen (on hover)',
+);
+await A.getByRole('button', {name: /Share my EXP/}).click();
+await A.locator('.xp-found')
+  .waitFor({timeout: 20000})
+  .catch(() => {});
+check(
+  /Found your EXP bar · Lv 72/.test(await A.locator('body').innerText()),
+  'the overlay finds the EXP bar by itself and the server confirms Lv 72',
+  (await A.locator('body').innerText()).slice(0, 400),
+);
+check(
+  (await A.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .some(e => /expReadWorker/.test(e.name)),
+  )) === !NO_THREAD,
+  NO_THREAD
+    ? 'without OffscreenCanvas it reads on the page instead'
+    : 'the reading runs on its own background thread',
+);
+await A.screenshot({path: '/tmp/shots/x1-found.png'});
 
-const row = L.locator('.lr', { hasText: 'TofuDew' }).first();
-await row.locator('.lr__lv').waitFor({ timeout: 15000 }).catch(() => {});
-check(/Lv 72/.test(await row.innerText()), 'the leader sees TofuDew’s level on their row', await row.innerText());
-check(/—/.test(await row.innerText()) || /\/hr/.test(await row.innerText()), 'and their EXP/hr');
+const row = L.locator('.lr', {hasText: 'TofuDew'}).first();
+await row
+  .locator('.lr__lv')
+  .waitFor({timeout: 15000})
+  .catch(() => {});
+check(
+  /Lv 72/.test(await row.innerText()),
+  'the leader sees TofuDew’s level on their row',
+  await row.innerText(),
+);
+check(
+  /—/.test(await row.innerText()) || /\/hr/.test(await row.innerText()),
+  'and their EXP/hr',
+);
 // After a minute the rate shows: 150 EXP every 2 s = 270k/hr.
 await L.waitForTimeout(MIN + 10_000);
 const t = await row.innerText();
 const m = t.match(/([\d.]+)k\/hr/);
-check(m && Math.abs(Number(m[1]) - 270) <= 30, 'after a minute the leader sees about 270k EXP/hr', t);
+check(
+  m && Math.abs(Number(m[1]) - 270) <= 30,
+  'after a minute the leader sees about 270k EXP/hr',
+  t,
+);
 check(/→ 73 in \d/.test(t), 'and the time to the next level', t);
-check(await row.locator('.mg__dot--tr').count() === 1, 'a training dot on their row (worked out from their EXP)', t);
-await L.screenshot({ path: '/tmp/shots/x2-leader.png' });
+check(
+  (await row.locator('.mg__dot--tr').count()) === 1,
+  'a training dot on their row (worked out from their EXP)',
+  t,
+);
+await L.screenshot({path: '/tmp/shots/x2-leader.png'});
 // A friend on a phone, not in the queue, opens it on the website: they see the EXP too.
-const qid = (await L.evaluate(async () => (await fetch('/api/me')).json())).currentQueueId;
-const fctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-await fctx.addInitScript(() => { localStorage.setItem('tq.lang', 'en'); localStorage.setItem('tq.hidePopBar', '1'); localStorage.setItem('tq.lobbyOpen', '1'); });
+const qid = (await L.evaluate(async () => (await fetch('/api/me')).json()))
+  .currentQueueId;
+const fctx = await b.newContext({
+  viewport: {width: 390, height: 844},
+  isMobile: true,
+  hasTouch: true,
+});
+await fctx.addInitScript(() => {
+  localStorage.setItem('tq.lang', 'en');
+  localStorage.setItem('tq.hidePopBar', '1');
+  localStorage.setItem('tq.lobbyOpen', '1');
+});
 const F = await fctx.newPage();
 await F.goto(BASE + '/');
-await F.getByLabel('IGN', { exact: true }).fill('Friendo');
-await F.getByRole('button', { name: 'Start', exact: true }).click();
+await F.getByLabel('IGN', {exact: true}).fill('Friendo');
+await F.getByRole('button', {name: 'Start', exact: true}).click();
 await F.waitForTimeout(1500);
 await F.goto(BASE + '/q/' + qid);
-const frow = F.locator('.party-row', { hasText: 'TofuDew' }).first();
-await frow.locator('.lvb').waitFor({ timeout: 10000 }).catch(() => {});
+const frow = F.locator('.party-row', {hasText: 'TofuDew'}).first();
+await frow
+  .locator('.lvb')
+  .waitFor({timeout: 10000})
+  .catch(() => {});
 const ft = await frow.innerText().catch(() => '');
-check(/Lv 72/.test(ft) && /k\/hr/.test(ft), 'a friend on a phone (not in the queue) sees TofuDew’s level and EXP/hr on the website', ft);
+check(
+  /Lv 72/.test(ft) && /k\/hr/.test(ft),
+  'a friend on a phone (not in the queue) sees TofuDew’s level and EXP/hr on the website',
+  ft,
+);
 await frow.scrollIntoViewIfNeeded().catch(() => {});
-await F.screenshot({ path: '/tmp/shots/x6-phone.png' });
+await F.screenshot({path: '/tmp/shots/x6-phone.png'});
 await fctx.close();
-const until = async (fn, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await new Promise((r) => setTimeout(r, 500)); } return false; };
+const until = async (fn, ms = 15000) => {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    if (await fn().catch(() => false)) return true;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  return false;
+};
 // The big number: last minute's EXP/hr, with a pace bar against your average.
-check(await until(async () => /\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()), 80000), 'your card leads with last minute’s EXP/hr, big', await A.locator('.xp-mine').innerText().catch(() => ''));
-check(await until(async () => (await A.locator('.xpace u').count()) === 1, 20000), 'with a pace bar marking your average', await A.locator('.xp-mine').innerText().catch(() => ''));
-check(/avg \d/.test(await A.locator('.xh__under').innerText()) && !/3 min/.test(await A.locator('.xp-mine').innerText()) && !/…/.test(await A.locator('.xh__under').innerText()), 'with how you compare to your average under it, and no 3-minute rate', await A.locator('.xh__under').innerText().catch(() => ''));
+check(
+  await until(
+    async () => /\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()),
+    80000,
+  ),
+  'your card leads with last minute’s EXP/hr, big',
+  await A.locator('.xp-mine')
+    .innerText()
+    .catch(() => ''),
+);
+check(
+  await until(async () => (await A.locator('.xpace u').count()) === 1, 20000),
+  'with a pace bar marking your average',
+  await A.locator('.xp-mine')
+    .innerText()
+    .catch(() => ''),
+);
+check(
+  /avg \d/.test(await A.locator('.xh__under').innerText()) &&
+    !/3 min/.test(await A.locator('.xp-mine').innerText()) &&
+    !/…/.test(await A.locator('.xh__under').innerText()),
+  'with how you compare to your average under it, and no 3-minute rate',
+  await A.locator('.xh__under')
+    .innerText()
+    .catch(() => ''),
+);
 check(!(await A.locator('.xp-mine .pq').count()), 'no parse on the overlay');
-check(/\d+m/.test(await A.locator('.xh__ttl b').innerText()) && /to Lv 73/.test(await A.locator('.xh__ttl').innerText()), 'the time to the next level sits beside EXP/hr, just as big', await A.locator('.xh__ttl').innerText().catch(() => ''));
-await A.screenshot({ path: '/tmp/shots/x3e-hero.png' });
+check(
+  /\d+m/.test(await A.locator('.xh__ttl b').innerText()) &&
+    /to Lv 73/.test(await A.locator('.xh__ttl').innerText()),
+  'the time to the next level sits beside EXP/hr, just as big',
+  await A.locator('.xh__ttl')
+    .innerText()
+    .catch(() => ''),
+);
+await A.screenshot({path: '/tmp/shots/x3e-hero.png'});
 // The graph (in Your session): one bar per 30 s, in three colours, with a tooltip for each.
 await A.locator('.xm__sess').click();
-await A.locator('.xs__seg').getByRole('button', { name: '15m' }).click();
+await A.locator('.xs__seg').getByRole('button', {name: '15m'}).click();
 const bars = A.locator('.xp-card .xbars rect.xbars__b');
-const t0 = Date.now(); while (Date.now() - t0 < 75_000 && (await bars.count()) < 2) await A.waitForTimeout(1000);
-check((await bars.count()) >= 2, 'your card’s graph draws a bar every 30 seconds', String(await bars.count()));
-check((await A.locator('.xp-card .xbars__b--up, .xp-card .xbars__b--mid, .xp-card .xbars__b--low').count()) === (await bars.count()) - (await A.locator('.xp-card .xbars__b--cur').count()), 'each finished bar is gold, grey or red against your average');
-check((await A.locator('.xp-card .xbars__b--cur').count()) <= 1, 'and at most one bar is the live one for the running 30 s');
+const t0 = Date.now();
+while (Date.now() - t0 < 75_000 && (await bars.count()) < 2)
+  await A.waitForTimeout(1000);
+check(
+  (await bars.count()) >= 2,
+  'your card’s graph draws a bar every 30 seconds',
+  String(await bars.count()),
+);
+check(
+  (await A.locator(
+    '.xp-card .xbars__b--up, .xp-card .xbars__b--mid, .xp-card .xbars__b--low',
+  ).count()) ===
+    (await bars.count()) - (await A.locator('.xp-card .xbars__b--cur').count()),
+  'each finished bar is gold, grey or red against your average',
+);
+check(
+  (await A.locator('.xp-card .xbars__b--cur').count()) <= 1,
+  'and at most one bar is the live one for the running 30 s',
+);
 const gb = await A.locator('.xp-card .xbars').first().boundingBox();
 if (gb) await A.mouse.move(gb.x + gb.width - 4, gb.y + gb.height - 6);
-await A.locator('.xp-card .xbars__tip').waitFor({ timeout: 3000 }).catch(() => {});
-check(/EXP in those 30 s/.test(await A.locator('.xp-card .xbars__tip').innerText().catch(() => '')) && /\d:\d\d:\d\d/.test(await A.locator('.xp-card .xbars__tip').innerText().catch(() => '')), 'hovering a bar shows those 30 seconds', await A.locator('.xp-card .xbars__tip').innerText().catch(() => 'no tip'));
-await A.screenshot({ path: '/tmp/shots/x3d-bars.png' });
+await A.locator('.xp-card .xbars__tip')
+  .waitFor({timeout: 3000})
+  .catch(() => {});
+check(
+  /EXP in those 30 s/.test(
+    await A.locator('.xp-card .xbars__tip')
+      .innerText()
+      .catch(() => ''),
+  ) &&
+    /\d:\d\d:\d\d/.test(
+      await A.locator('.xp-card .xbars__tip')
+        .innerText()
+        .catch(() => ''),
+    ),
+  'hovering a bar shows those 30 seconds',
+  await A.locator('.xp-card .xbars__tip')
+    .innerText()
+    .catch(() => 'no tip'),
+);
+await A.screenshot({path: '/tmp/shots/x3d-bars.png'});
 await A.mouse.move(5, 5);
 await A.locator('.xm__sess').click(); // close Your session again
 // This session's total, and Reset.
-check(/^\+[\d.]+[kM]? EXP · \+[\d.]+% · \S/.test(await A.locator('.xm__sess').innerText().catch(() => '')), 'your card shows EXP gained, level gained and session time on one line', await A.locator('.xm__sess').innerText().catch(() => ''));
-check(!(await A.locator('.xm__ctl').getByRole('button', { name: /Pause/ }).count()), 'there’s no Pause button (taken out)');
-await A.locator('.xm__ctl').getByRole('button', { name: /Reset/ }).click();
-check(await A.getByRole('alertdialog', { name: 'Start a new session?' }).isVisible(), 'Reset asks first');
-await A.getByRole('button', { name: 'Start new' }).click();
-await A.locator('.xp-recap').waitFor({ timeout: 8000 }).catch(() => {});
-check(/Last session: \+[\d.]+[kM]? EXP/.test(await A.locator('.xp-recap').innerText().catch(() => '')), 'then a one-line recap of the old session', await A.locator('body').innerText().then((t) => t.slice(0, 400)));
-await A.locator('.xp-mine').waitFor({ timeout: 10000 }).catch(() => {});
-check(/just started/.test(await A.locator('.xm__sess').innerText().catch(() => '')), 'and the card starts over at once', await A.locator('.xm__sess').innerText().catch(() => ''));
-await A.screenshot({ path: '/tmp/shots/x3c-reset.png' });
-await A.locator('.xp-recap').getByRole('button', { name: 'Close' }).click();
+check(
+  /^\+[\d.]+[kM]? EXP · \+[\d.]+% · \S/.test(
+    await A.locator('.xm__sess')
+      .innerText()
+      .catch(() => ''),
+  ),
+  'your card shows EXP gained, level gained and session time on one line',
+  await A.locator('.xm__sess')
+    .innerText()
+    .catch(() => ''),
+);
+check(
+  !(await A.locator('.xm__ctl').getByRole('button', {name: /Pause/}).count()),
+  'there’s no Pause button (taken out)',
+);
+await A.locator('.xm__ctl').getByRole('button', {name: /Reset/}).click();
+check(
+  await A.getByRole('alertdialog', {name: 'Start a new session?'}).isVisible(),
+  'Reset asks first',
+);
+await A.getByRole('button', {name: 'Start new'}).click();
+await A.locator('.xp-recap')
+  .waitFor({timeout: 8000})
+  .catch(() => {});
+check(
+  /Last session: \+[\d.]+[kM]? EXP/.test(
+    await A.locator('.xp-recap')
+      .innerText()
+      .catch(() => ''),
+  ),
+  'then a one-line recap of the old session',
+  await A.locator('body')
+    .innerText()
+    .then(t => t.slice(0, 400)),
+);
+await A.locator('.xp-mine')
+  .waitFor({timeout: 10000})
+  .catch(() => {});
+check(
+  /just started/.test(
+    await A.locator('.xm__sess')
+      .innerText()
+      .catch(() => ''),
+  ),
+  'and the card starts over at once',
+  await A.locator('.xm__sess')
+    .innerText()
+    .catch(() => ''),
+);
+await A.screenshot({path: '/tmp/shots/x3c-reset.png'});
+await A.locator('.xp-recap').getByRole('button', {name: 'Close'}).click();
 await L.waitForTimeout(MIN + 5000); // the new session measures its rate after a minute
 // Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
-await A.evaluate(() => { window.__freeze = true; });
+await A.evaluate(() => {
+  window.__freeze = true;
+});
 const before = await row.locator('.lr__rate').innerText();
 await L.waitForTimeout(Math.max(8000, MIN * 0.6));
 const after = await row.locator('.lr__rate').innerText();
-check(before !== after && /\/hr/.test(after), 'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)', `${before} → ${after}`);
-await A.evaluate(() => { window.__freeze = false; });
+check(
+  before !== after && /\/hr/.test(after),
+  'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)',
+  `${before} → ${after}`,
+);
+await A.evaluate(() => {
+  window.__freeze = false;
+});
 await A.locator('.xm__sess').click();
-check(/last minute/i.test(await A.locator('.xp-card').innerText()), 'tapping your own EXP opens your session');
-await A.screenshot({ path: '/tmp/shots/x3-session.png' });
-await A.getByRole('button', { name: 'Collapse overlay' }).click();
+check(
+  /last minute/i.test(await A.locator('.xp-card').innerText()),
+  'tapping your own EXP opens your session',
+);
+await A.screenshot({path: '/tmp/shots/x3-session.png'});
+await A.getByRole('button', {name: 'Collapse overlay'}).click();
 await A.waitForTimeout(800);
-check(/\/hr|—|paused/.test(await A.locator('.mini-xp').innerText().catch(() => '')), 'the collapsed bar keeps your EXP/hr', await A.locator('.ov').innerText());
-check(!(await A.locator('.mini-xp').getByRole('button', { name: 'Pause' }).count()), 'and no Pause button');
+check(
+  /\/hr|—|paused/.test(
+    await A.locator('.mini-xp')
+      .innerText()
+      .catch(() => ''),
+  ),
+  'the collapsed bar keeps your EXP/hr',
+  await A.locator('.ov').innerText(),
+);
+check(
+  !(await A.locator('.mini-xp').getByRole('button', {name: 'Pause'}).count()),
+  'and no Pause button',
+);
 // The leader, collapsed, sees each person's EXP bar filling their row (option B).
-await L.getByRole('button', { name: 'Collapse overlay' }).click();
-await L.locator('.mg__r--bar', { hasText: 'TofuDew' }).waitFor({ timeout: 6000 }).catch(() => {});
-const lr = L.locator('.mg__r--bar', { hasText: 'TofuDew' });
-check(await lr.locator('.mg__fill').count() >= 1 && /\d+\.\d%/.test(await lr.innerText()), 'collapsed, everyone’s EXP bar fills their row, with the %', await L.locator('.ov').innerText());
-check(/Lv 73 in/.test(await lr.getAttribute('title') ?? ''), 'and the time to level is in the tooltip', await lr.getAttribute('title'));
-await L.screenshot({ path: '/tmp/shots/x4-collapsed-group.png' });
-await L.getByRole('button', { name: 'Expand overlay' }).click();
-await A.getByRole('button', { name: 'Expand overlay' }).click();
+await L.getByRole('button', {name: 'Collapse overlay'}).click();
+await L.locator('.mg__r--bar', {hasText: 'TofuDew'})
+  .waitFor({timeout: 6000})
+  .catch(() => {});
+const lr = L.locator('.mg__r--bar', {hasText: 'TofuDew'});
+check(
+  (await lr.locator('.mg__fill').count()) >= 1 &&
+    /\d+\.\d%/.test(await lr.innerText()),
+  'collapsed, everyone’s EXP bar fills their row, with the %',
+  await L.locator('.ov').innerText(),
+);
+check(
+  /Lv 73 in/.test((await lr.getAttribute('title')) ?? ''),
+  'and the time to level is in the tooltip',
+  await lr.getAttribute('title'),
+);
+await L.screenshot({path: '/tmp/shots/x4-collapsed-group.png'});
+await L.getByRole('button', {name: 'Expand overlay'}).click();
+await A.getByRole('button', {name: 'Expand overlay'}).click();
 await A.waitForTimeout(800);
-if (!(await A.locator('.xs__seg').count())) await A.locator('.xm__sess').click();
+if (!(await A.locator('.xs__seg').count()))
+  await A.locator('.xm__sess').click();
 
 // A level-up: 🎉 for everyone, with gz to copy a congrats.
 // TofuDew has the overlay collapsed when it happens: the celebration still shows (a slim band).
-await A.getByRole('button', { name: 'Collapse overlay' }).click();
-await A.evaluate(() => { window.__freeze = true; window.__exp = 2295216 - 300; });
+await A.getByRole('button', {name: 'Collapse overlay'}).click();
+await A.evaluate(() => {
+  window.__freeze = true;
+  window.__exp = 2295216 - 300;
+});
 await A.waitForTimeout(4500);
-await A.evaluate(() => { window.__lv = 73; window.__exp = 2900; });
-await L.locator('.lvup', { hasText: 'TofuDew reached Lv 73!' }).waitFor({ timeout: 20000 }).catch(() => {});
-check(await L.locator('.lvup', { hasText: 'TofuDew reached Lv 73!' }).isVisible(), 'when TofuDew levels, the leader gets a 🎉 banner', (await L.locator('body').innerText()).slice(0, 200));
-check(await L.locator('.lvup').getByRole('button', { name: 'gz' }).isVisible(), 'with a gz button to copy a congrats for game chat');
-await A.locator('.lvup-mini', { hasText: 'Level 73!' }).waitFor({ timeout: 8000 }).catch(() => {});
-check(await A.locator('.lvup-mini', { hasText: 'Level 73!' }).isVisible(), 'and TofuDew, collapsed, gets the level-up band too', await A.locator('.ov').innerText());
-await A.screenshot({ path: '/tmp/shots/x7-levelup-mini.png' });
-await A.getByRole('button', { name: 'Expand overlay' }).click();
+await A.evaluate(() => {
+  window.__lv = 73;
+  window.__exp = 2900;
+});
+await L.locator('.lvup', {hasText: 'TofuDew reached Lv 73!'})
+  .waitFor({timeout: 20000})
+  .catch(() => {});
+check(
+  await L.locator('.lvup', {hasText: 'TofuDew reached Lv 73!'}).isVisible(),
+  'when TofuDew levels, the leader gets a 🎉 banner',
+  (await L.locator('body').innerText()).slice(0, 200),
+);
+check(
+  await L.locator('.lvup').getByRole('button', {name: 'gz'}).isVisible(),
+  'with a gz button to copy a congrats for game chat',
+);
+await A.locator('.lvup-mini', {hasText: 'Level 73!'})
+  .waitFor({timeout: 8000})
+  .catch(() => {});
+check(
+  await A.locator('.lvup-mini', {hasText: 'Level 73!'}).isVisible(),
+  'and TofuDew, collapsed, gets the level-up band too',
+  await A.locator('.ov').innerText(),
+);
+await A.screenshot({path: '/tmp/shots/x7-levelup-mini.png'});
+await A.getByRole('button', {name: 'Expand overlay'}).click();
 await A.waitForTimeout(600);
-if (!(await A.locator('.xs__seg').count())) await A.locator('.xm__sess').click();
-await L.screenshot({ path: '/tmp/shots/x7-levelup.png' });
-await A.evaluate(() => { window.__freeze = false; });
+if (!(await A.locator('.xs__seg').count()))
+  await A.locator('.xm__sess').click();
+await L.screenshot({path: '/tmp/shots/x7-levelup.png'});
+await A.evaluate(() => {
+  window.__freeze = false;
+});
 
 // "Report a problem" from the overlay: picture + everything the reader saw, to the admin.
-await A.locator('.xp-card').getByRole('button', { name: 'Report a problem' }).click();
-await A.getByPlaceholder('What went wrong? (optional)').fill('test report: level looks fine');
-await A.getByRole('button', { name: 'Send report' }).click();
-await A.getByText('Thanks! Report sent.').waitFor({ timeout: 8000 }).catch(() => {});
-check(await A.getByText('Thanks! Report sent.').isVisible(), 'Report a problem sends from the overlay');
-const reps = await L.evaluate(async () => (await fetch('/api/admin/bugs')).json());
+await A.locator('.xp-card')
+  .getByRole('button', {name: 'Report a problem'})
+  .click();
+await A.getByPlaceholder('What went wrong? (optional)').fill(
+  'test report: level looks fine',
+);
+await A.getByRole('button', {name: 'Send report'}).click();
+await A.getByText('Thanks! Report sent.')
+  .waitFor({timeout: 8000})
+  .catch(() => {});
+check(
+  await A.getByText('Thanks! Report sent.').isVisible(),
+  'Report a problem sends from the overlay',
+);
+const reps = await L.evaluate(async () =>
+  (await fetch('/api/admin/bugs')).json(),
+);
 const rep = reps[0] ?? {};
 const ri = JSON.parse(rep.info ?? '{}');
-check(rep.hasImage && rep.note === 'test report: level looks fine' && /^7/.test(ri.diag?.read?.lv?.[0] ?? '') && ri.frame === '800x600' && ri.reader?.scale > 0 && ri.row?.lv === 73, 'the admin gets the picture, the note, what was read, the reader’s measurements and the server’s row', JSON.stringify({ hasImage: rep.hasImage, note: rep.note, read: ri.diag?.read, frame: ri.frame, reader: ri.reader, row: ri.row }).slice(0, 400));
-const img = await L.evaluate(async (id) => { const r = await fetch(`/api/admin/bugs/${id}/image`); return [r.status, r.headers.get('content-type'), (await r.arrayBuffer()).byteLength]; }, rep.id);
-check(img[0] === 200 && /image\/(png|jpeg)/.test(img[1]) && img[2] > 10_000, 'the picture opens (the bottom of the game window)', JSON.stringify(img));
-const dl = await L.evaluate(async () => { const r = await fetch('/api/admin/bugs/export'); return [r.headers.get('content-disposition'), (await r.json()).length]; });
-check(/attachment/.test(dl[0] ?? '') && dl[1] === 1, 'Download all reports gives a file with the report', JSON.stringify(dl));
+check(
+  rep.hasImage &&
+    rep.note === 'test report: level looks fine' &&
+    /^7/.test(ri.diag?.read?.lv?.[0] ?? '') &&
+    ri.frame === '800x600' &&
+    ri.reader?.scale > 0 &&
+    ri.row?.lv === 73,
+  'the admin gets the picture, the note, what was read, the reader’s measurements and the server’s row',
+  JSON.stringify({
+    hasImage: rep.hasImage,
+    note: rep.note,
+    read: ri.diag?.read,
+    frame: ri.frame,
+    reader: ri.reader,
+    row: ri.row,
+  }).slice(0, 400),
+);
+const img = await L.evaluate(async id => {
+  const r = await fetch(`/api/admin/bugs/${id}/image`);
+  return [
+    r.status,
+    r.headers.get('content-type'),
+    (await r.arrayBuffer()).byteLength,
+  ];
+}, rep.id);
+check(
+  img[0] === 200 && /image\/(png|jpeg)/.test(img[1]) && img[2] > 10_000,
+  'the picture opens (the bottom of the game window)',
+  JSON.stringify(img),
+);
+const dl = await L.evaluate(async () => {
+  const r = await fetch('/api/admin/bugs/export');
+  return [r.headers.get('content-disposition'), (await r.json()).length];
+});
+check(
+  /attachment/.test(dl[0] ?? '') && dl[1] === 1,
+  'Download all reports gives a file with the report',
+  JSON.stringify(dl),
+);
 // Developer access: only the key's fingerprint is stored; the key fetches reports.
 const devKey = 'k' + 'x'.repeat(40) + Date.now();
-const fp = (await import('node:crypto')).createHash('sha256').update(devKey).digest('hex');
-await L.evaluate(async (h) => fetch('/api/admin/dev-key', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hash: h }) }), fp);
-const viaKey = await (await fetch(BASE + '/api/bugs/export', { headers: { 'x-dev-key': devKey } })).json();
-const noKey = await fetch(BASE + '/api/bugs/export', { headers: { 'x-dev-key': 'wrong'.repeat(10) } });
-check(Array.isArray(viaKey) && viaKey[0]?.image?.startsWith('data:image/') && noKey.status === 403, 'a developer key (stored only as a fingerprint) can fetch reports; a wrong key can’t', String(noKey.status));
+const fp = (await import('node:crypto'))
+  .createHash('sha256')
+  .update(devKey)
+  .digest('hex');
+await L.evaluate(
+  async h =>
+    fetch('/api/admin/dev-key', {
+      method: 'PUT',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({hash: h}),
+    }),
+  fp,
+);
+const viaKey = await (
+  await fetch(BASE + '/api/bugs/export', {headers: {'x-dev-key': devKey}})
+).json();
+const noKey = await fetch(BASE + '/api/bugs/export', {
+  headers: {'x-dev-key': 'wrong'.repeat(10)},
+});
+check(
+  Array.isArray(viaKey) &&
+    viaKey[0]?.image?.startsWith('data:image/') &&
+    noKey.status === 403,
+  'a developer key (stored only as a fingerprint) can fetch reports; a wrong key can’t',
+  String(noKey.status),
+);
 
 // Full-screen mode: the picture goes black. The overlay says why and offers Share again.
-await A.evaluate(() => { window.__black = true; });
-await A.getByText(/black or frozen/).first().waitFor({ timeout: 30000 }).catch(() => {});
-check(await A.getByText(/black or frozen/).first().isVisible(), 'a black picture (full-screen mode) is explained', (await A.locator('body').innerText()).slice(0, 300));
-await A.screenshot({ path: '/tmp/shots/x5-black.png' });
-await A.evaluate(() => { window.__black = false; });
-await A.getByRole('button', { name: 'Share again' }).first().click();
+await A.evaluate(() => {
+  window.__black = true;
+});
+await A.getByText(/black or frozen/)
+  .first()
+  .waitFor({timeout: 30000})
+  .catch(() => {});
+check(
+  await A.getByText(/black or frozen/)
+    .first()
+    .isVisible(),
+  'a black picture (full-screen mode) is explained',
+  (await A.locator('body').innerText()).slice(0, 300),
+);
+await A.screenshot({path: '/tmp/shots/x5-black.png'});
+await A.evaluate(() => {
+  window.__black = false;
+});
+await A.getByRole('button', {name: 'Share again'}).first().click();
 await A.waitForTimeout(8000);
-check(!(await A.getByText(/black or frozen/).count()) && /Lv 7\d/.test(await A.locator('.xp-mine').innerText().catch(() => '')), 'Share again picks the window again and reading carries on', (await A.locator('body').innerText()).slice(0, 300));
+check(
+  !(await A.getByText(/black or frozen/).count()) &&
+    /Lv 7\d/.test(
+      await A.locator('.xp-mine')
+        .innerText()
+        .catch(() => ''),
+    ),
+  'Share again picks the window again and reading carries on',
+  (await A.locator('body').innerText()).slice(0, 300),
+);
 
-await A.getByRole('button', { name: /Finish$/ }).first().click();
-await A.locator('.xp-done').waitFor({ timeout: 8000 }).catch(() => {});
-check(/Last session/.test(await A.locator('body').innerText()) && (await A.getByRole('link', { name: /Open report/ }).count()) > 0, 'Finish shows the last session with its report', frames.slice(-4).join('\n'));
-await A.screenshot({ path: '/tmp/shots/x4-summary.png' });
+await A.getByRole('button', {name: /Finish$/})
+  .first()
+  .click();
+await A.locator('.xp-done')
+  .waitFor({timeout: 8000})
+  .catch(() => {});
+check(
+  /Last session/.test(await A.locator('body').innerText()) &&
+    (await A.getByRole('link', {name: /Open report/}).count()) > 0,
+  'Finish shows the last session with its report',
+  frames.slice(-4).join('\n'),
+);
+await A.screenshot({path: '/tmp/shots/x4-summary.png'});
 
 // The game window closes: the row goes paused, the player can share again.
-await A.evaluate(() => (window.__stop?.()));
-await A.getByText('The game window closed.').waitFor({ timeout: 10000 }).catch(() => {});
-check(await A.getByText('The game window closed.').isVisible(), 'closing the game window says so, with Share it again');
+await A.evaluate(() => window.__stop?.());
+await A.getByText('The game window closed.')
+  .waitFor({timeout: 10000})
+  .catch(() => {});
+check(
+  await A.getByText('The game window closed.').isVisible(),
+  'closing the game window says so, with Share it again',
+);
 
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

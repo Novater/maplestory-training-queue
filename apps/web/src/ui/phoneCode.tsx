@@ -3,43 +3,88 @@
 // (the QR drawing isn't part of the overlay's own code).
 
 import qrcode from 'qrcode-generator';
-import { useEffect, useState } from 'preact/hooks';
-import { api } from '../lib/api';
+import {useEffect, useState} from 'preact/hooks';
+import {api} from '../lib/api';
 
-export function PhoneCode({ onClose }: { onClose?: () => void }) {
-  const [code, setCode] = useState<{ img: string; exp: number } | null>(null);
+export function PhoneCode({onClose}: {onClose?: () => void}) {
+  const [code, setCode] = useState<{img: string; exp: number} | null>(null);
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
-  const left = code ? Math.max(0, Math.ceil((code.exp - Date.now()) / 1000)) : 0;
+  const left = code
+    ? Math.max(0, Math.ceil((code.exp - Date.now()) / 1000))
+    : 0;
   useEffect(() => {
     if (!code) return;
-    const t = setInterval(() => tick((n) => n + 1), 1000);
+    const t = setInterval(() => tick(n => n + 1), 1000);
     return () => clearInterval(t);
   }, [code]);
   const show = async () => {
     setBusy(true);
     try {
-      const r = await api<{ url: string; exp: number }>('/api/phone-link', { method: 'POST' });
+      const r = await api<{url: string; exp: number}>('/api/phone-link', {
+        method: 'POST',
+      });
       const q = qrcode(0, 'L');
       q.addData(r.url);
       q.make();
       // Our clock may differ from the server's: count the 2 minutes from now.
-      setCode({ img: q.createDataURL(4, 2), exp: Date.now() + Math.min(120_000, Math.max(0, r.exp - Date.now() + 1000)) });
-    } catch { setCode(null); }
+      setCode({
+        img: q.createDataURL(4, 2),
+        exp:
+          Date.now() +
+          Math.min(120_000, Math.max(0, r.exp - Date.now() + 1000)),
+      });
+    } catch {
+      setCode(null);
+    }
     setBusy(false);
   };
   const live = code && left > 0;
   return (
     <div class="phc" role="region" aria-label="Your EXP on your phone">
       <div class={`phc__qr${live ? '' : ' phc__qr--hid'}`}>
-        {live ? <img src={code!.img} width={110} height={110} alt="QR code: scan it with your phone camera" /> : <span class="phc__blur" aria-hidden="true" />}
-        {!live && <button class="phc__show" type="button" disabled={busy} onClick={() => void show()}>{code ? 'New code' : 'Show code'}</button>}
+        {live ? (
+          <img
+            src={code!.img}
+            width={110}
+            height={110}
+            alt="QR code: scan it with your phone camera"
+          />
+        ) : (
+          <span class="phc__blur" aria-hidden="true" />
+        )}
+        {!live && (
+          <button
+            class="phc__show"
+            type="button"
+            disabled={busy}
+            onClick={() => void show()}
+          >
+            {code ? 'New code' : 'Show code'}
+          </button>
+        )}
       </div>
       <div class="phc__txt">
-        <span class="phc__top"><b>Your EXP on your phone</b>{onClose && <button class="ib phc__x" type="button" aria-label="Close" onClick={onClose}>×</button>}</span>
+        <span class="phc__top">
+          <b>Your EXP on your phone</b>
+          {onClose && (
+            <button
+              class="ib phc__x"
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          )}
+        </span>
         <span>Scan with your phone camera.</span>
-        {live && <span class="phc__mut">{`Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`}</span>}
-        <span class="phc__mut">Or open <b>partyquest.gg/overlay</b></span>
+        {live && (
+          <span class="phc__mut">{`Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`}</span>
+        )}
+        <span class="phc__mut">
+          Or open <b>partyquest.gg/overlay</b>
+        </span>
       </div>
     </div>
   );

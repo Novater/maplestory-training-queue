@@ -4,26 +4,42 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
   // Keep the worker's logs (errors from logErr, see src/log.ts) in the dashboard: Workers Logs.
-  "observability": { "enabled": true },
+  "observability": {"enabled": true},
   // The web app and the overlay UI are served from the same origin as the API.
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*", "/ws/*", "/discord/*", "/s/*", "/party/*", "/og/*"]
+    "run_worker_first": [
+      "/api/*",
+      "/auth/*",
+      "/ws/*",
+      "/discord/*",
+      "/s/*",
+      "/party/*",
+      "/og/*"
+    ]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "training-queue", "database_id": "e9d169b2-55c6-4a67-86c0-b6d2a9447b63", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "training-queue",
+      "database_id": "e9d169b2-55c6-4a67-86c0-b6d2a9447b63",
+      "migrations_dir": "migrations"
+    }
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "QUEUE", "class_name": "QueueObject" },
-      { "name": "LOBBY", "class_name": "LobbyObject" },
-      { "name": "INBOX", "class_name": "InboxObject" }
+      {"name": "QUEUE", "class_name": "QueueObject"},
+      {"name": "LOBBY", "class_name": "LobbyObject"},
+      {"name": "INBOX", "class_name": "InboxObject"}
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["QueueObject", "LobbyObject", "InboxObject"] }
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["QueueObject", "LobbyObject", "InboxObject"]
+    }
   ],
   "vars": {
     "WORLD": "Classic",

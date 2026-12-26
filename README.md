@@ -67,7 +67,8 @@ Cloudflare pulls the code from GitHub and deploys on every push to `main`. No Gi
    - Root directory: `/`
 
    The D1 database id is already in `apps/worker/wrangler.jsonc`. If you create a new database, put its id there.
-2. **Add secrets.** In the Worker, open **Settings → Variables and Secrets** and add these as type *Secret*:
+
+2. **Add secrets.** In the Worker, open **Settings → Variables and Secrets** and add these as type _Secret_:
    - `SESSION_SECRET`: any long random string.
    - `ADMIN_INVITE_CODE`: 8 characters you choose, from 2–9 and A–Z but without 0, O, 1, I or L. The first person to sign in with it becomes admin. It stops working once an admin exists.
    - Optional: Google and/or Discord keys (below). Without them, players sign in with codes only.
@@ -80,8 +81,8 @@ Cloudflare pulls the code from GitHub and deploys on every push to `main`. No Gi
 - **One-use invite (the default):** the player types the code once to join. From then on, the same code is their sign-in key on any device, including the overlay app.
 - **Shared invite (more than one use):** each player who joins with it gets their own new key, shown once to save.
 - **Lost keys:**
-  - Admins: on the **Admin** page, *Lost sign-in key* makes a new key for a player and signs them out everywhere.
-  - Players: their profile page has *Make a new sign-in key*.
+  - Admins: on the **Admin** page, _Lost sign-in key_ makes a new key for a player and signs them out everywhere.
+  - Players: their profile page has _Make a new sign-in key_.
 - **What's stored:** keys are stored only as SHA-256 hashes. After 20 wrong codes from one network address, sign-in pauses for 15 minutes.
 
 Codes are simple but weaker than Google or Discord sign-in: anyone who learns a player's code can sign in as them. Add the Google or Discord keys whenever you want; both kinds of sign-in work together.
@@ -105,21 +106,25 @@ Every push to `main` tests and deploys the app (`.github/workflows/deploy.yml`).
 GitHub Actions needs working billing for **private** repos (even inside the free minutes). If runs fail with "recent account payments have failed or your spending limit needs to be increased", fix it under Settings → Billing, or make the repo public. Public repos run Actions free, and no keys live in the code.
 
 Optional repository **variables** (same settings page, Variables tab):
+
 - `APP_URL` for a custom domain;
 - `OVERLAY_DOWNLOAD_URL` for the desktop installer link.
 
 **Google sign-in.** In Google Cloud Console, go to APIs & Services, then Credentials, and create an OAuth client ID of type Web application.
+
 - Authorized redirect URI: `<app URL>/auth/google/callback`.
 - Add the secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - Scope used: `openid` only. The app stores the account id, never the email address.
 - The consent screen can stay in "Testing" with your players added as test users, or be published. `openid` alone needs no Google verification.
 
 **Discord sign-in.** In the Discord Developer Portal, create a New Application, then go to OAuth2.
+
 - Add the redirect `<app URL>/auth/discord/callback`.
 - Add the secrets `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`.
 - Scope used: `identify`.
 
 **Deploying from your own computer instead.**
+
 1. Run `npx wrangler login`, then `npx wrangler d1 create training-queue`.
 2. In `apps/worker/wrangler.jsonc`, put the printed id in `database_id` and set `APP_URL`.
 3. Set the secrets with `npx wrangler secret put <NAME>` (in `apps/worker`).
@@ -132,14 +137,14 @@ Optional repository **variables** (same settings page, Variables tab):
 
 Both show the same overlay UI and cover every key flow (join, subscribe, accept a fill, On my way, leave, and every leader control with the N/S/X/P/A keys).
 
-| | Browser (no install) | Desktop app (Windows) |
-|---|---|---|
-| Get it | **Overlay → Open browser overlay** in the web app, or open `/overlay.html` | Install once; set `OVERLAY_DOWNLOAD_URL` so the web app links to the installer |
-| On top of the game | Chrome or Edge: press **Pop out** (Document Picture-in-Picture). Other browsers: keep the window beside the game | Always on top |
-| See-through | No: a solid dark window | Yes: 50% background by default, 20–100% |
-| Global hotkeys, click-through | No (leader keys work while it has focus) | Alt+Shift+Q show or hide, Alt+Shift+C click-through |
-| Alerts | Chime and browser notification while the page is open | Chime and system notification, even while hidden |
-| Sign-in | Uses the web app's session | Opens the browser once; token kept in Windows Credential Manager |
+|                               | Browser (no install)                                                                                             | Desktop app (Windows)                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Get it                        | **Overlay → Open browser overlay** in the web app, or open `/overlay.html`                                       | Install once; set `OVERLAY_DOWNLOAD_URL` so the web app links to the installer |
+| On top of the game            | Chrome or Edge: press **Pop out** (Document Picture-in-Picture). Other browsers: keep the window beside the game | Always on top                                                                  |
+| See-through                   | No: a solid dark window                                                                                          | Yes: 50% background by default, 20–100%                                        |
+| Global hotkeys, click-through | No (leader keys work while it has focus)                                                                         | Alt+Shift+Q show or hide, Alt+Shift+C click-through                            |
+| Alerts                        | Chime and browser notification while the page is open                                                            | Chime and system notification, even while hidden                               |
+| Sign-in                       | Uses the web app's session                                                                                       | Opens the browser once; token kept in Windows Credential Manager               |
 
 To offer the desktop app, set `OVERLAY_DOWNLOAD_URL` in `apps/worker/wrangler.jsonc` to the installer link, e.g. your GitHub release, and redeploy. Leave it empty to offer only the browser overlay.
 
@@ -173,35 +178,34 @@ The desktop overlay is a Tauri 2 app that loads `overlay.html` from the build.
 - **Alerts:** "You're up" and fill pings arrive as system notifications with a chime, even while the overlay is hidden.
 - **The game:** the overlay never reads, captures or injects into the game. Use windowed or borderless mode, because nothing can draw over exclusive fullscreen.
 
-
 ## Decisions I made where the PRD left questions open
 
 Change any of these easily:
 
-| Question | Default | Where |
-|---|---|---|
-| Worlds | One world (`WORLD=Classic`); IGN unique per world | `wrangler.jsonc` |
-| Channels | 1 to 40 | `LIMITS.channelMax` in `packages/protocol/src/messages.ts` |
-| Who makes invites | Admins only; the first admin comes from a seeded invite | `/api/admin/invites` |
-| Guild spot limit | Counted across the whole channel, all queues; default 1 per queue, leader can change it | `guild_seats` table, engine `seat` |
-| Map presets | One map, Perilous Descent III (Octo spot 1–2, Duskmander spot 1–3); admins add, edit and delete maps on the Admin page | `migrations/0004_perilous_descent_iii.sql` |
-| No-show | Sends the player to the back and calls the next player (as in the PRD flow) | engine `no_show` |
-| Fill ping | Lasts 2 minutes, one open ping per queue | `LIMITS.pingTtlMs` |
-| One queue per player | A player is in at most one queue; a leader leads at most one | `/api/queues` |
-| macOS overlay | Not targeted; the Tauri app should build on macOS but is untested there | |
+| Question             | Default                                                                                                                | Where                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Worlds               | One world (`WORLD=Classic`); IGN unique per world                                                                      | `wrangler.jsonc`                                           |
+| Channels             | 1 to 40                                                                                                                | `LIMITS.channelMax` in `packages/protocol/src/messages.ts` |
+| Who makes invites    | Admins only; the first admin comes from a seeded invite                                                                | `/api/admin/invites`                                       |
+| Guild spot limit     | Counted across the whole channel, all queues; default 1 per queue, leader can change it                                | `guild_seats` table, engine `seat`                         |
+| Map presets          | One map, Perilous Descent III (Octo spot 1–2, Duskmander spot 1–3); admins add, edit and delete maps on the Admin page | `migrations/0004_perilous_descent_iii.sql`                 |
+| No-show              | Sends the player to the back and calls the next player (as in the PRD flow)                                            | engine `no_show`                                           |
+| Fill ping            | Lasts 2 minutes, one open ping per queue                                                                               | `LIMITS.pingTtlMs`                                         |
+| One queue per player | A player is in at most one queue; a leader leads at most one                                                           | `/api/queues`                                              |
+| macOS overlay        | Not targeted; the Tauri app should build on macOS but is untested there                                                |                                                            |
 
 ## Performance budgets, as measured so far
 
-| Budget | Target | Measured | How |
-|---|---|---|---|
-| Own action on own screen | < 50 ms | 47–86 ms | End-to-end run; includes Playwright's own polling, so the real figure is lower |
-| Other players' screens | < 300 ms p95 | ~100–120 ms | Local `wrangler dev`; measure again per region after deploying |
-| Data per queue change | < 1 KB | Yes (test asserts it) | Engine and backend tests |
-| Member snapshot | < 5 KB with 30 waiting | Yes (test asserts it) | Engine tests |
-| Overlay JavaScript | < 80 KB gzipped | 26.7 KB (CSS 8.4 KB) | Build fails over budget |
-| Reconnect to current state | < 2 s | ~150–170 ms on reload | End-to-end run |
-| Idle network | 1 heartbeat / 30 s | Yes | Heartbeats are answered without waking the objects |
-| Overlay CPU, GPU and memory | < 0.5% CPU, no idle frames, < 150 MB | Not measured | Needs a Windows PC with the game running (design doc's 1-hour test) |
+| Budget                      | Target                               | Measured              | How                                                                            |
+| --------------------------- | ------------------------------------ | --------------------- | ------------------------------------------------------------------------------ |
+| Own action on own screen    | < 50 ms                              | 47–86 ms              | End-to-end run; includes Playwright's own polling, so the real figure is lower |
+| Other players' screens      | < 300 ms p95                         | ~100–120 ms           | Local `wrangler dev`; measure again per region after deploying                 |
+| Data per queue change       | < 1 KB                               | Yes (test asserts it) | Engine and backend tests                                                       |
+| Member snapshot             | < 5 KB with 30 waiting               | Yes (test asserts it) | Engine tests                                                                   |
+| Overlay JavaScript          | < 80 KB gzipped                      | 26.7 KB (CSS 8.4 KB)  | Build fails over budget                                                        |
+| Reconnect to current state  | < 2 s                                | ~150–170 ms on reload | End-to-end run                                                                 |
+| Idle network                | 1 heartbeat / 30 s                   | Yes                   | Heartbeats are answered without waking the objects                             |
+| Overlay CPU, GPU and memory | < 0.5% CPU, no idle frames, < 150 MB | Not measured          | Needs a Windows PC with the game running (design doc's 1-hour test)            |
 
 ## Not done yet, or not verified here
 

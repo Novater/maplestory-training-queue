@@ -5,4 +5,4 @@ declare module 'node:fs' {
   export function readFileSync(p: string): Uint8Array;
   export function writeFileSync(p: string, d: string): void;
 }
-declare const process: { env: Record<string, string | undefined> };
+declare const process: {env: Record<string, string | undefined>};

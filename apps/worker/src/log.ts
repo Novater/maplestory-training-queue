@@ -3,7 +3,15 @@
  * the error instead of dropping it silently. Logs show in the Cloudflare dashboard (Workers Logs).
  *   somePromise.catch(logErr('lobby put'))
  */
-export const logErr = (where: string) => (e: unknown): undefined => {
-  console.error(JSON.stringify({ level: 'error', where, msg: e instanceof Error ? e.message : String(e) }));
-  return undefined;
-};
+export const logErr =
+  (where: string) =>
+  (e: unknown): undefined => {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        where,
+        msg: e instanceof Error ? e.message : String(e),
+      }),
+    );
+    return undefined;
+  };

@@ -11,26 +11,26 @@
 //   - Picking a map by hand turns this off until you move to another map.
 // Only the map's id is sent anywhere; the picture stays on this computer.
 
-import { signal } from '@preact/signals';
-import { matchMapRead, mapById } from '@tq/protocol';
-import type { MapCut } from './mapFind';
-import { frameBrightness, readMapCut } from './expReader';
-import { readCut } from './mapOcr';
-import { api } from './api';
+import {signal} from '@preact/signals';
+import {matchMapRead, mapById} from '@tq/protocol';
+import type {MapCut} from './mapFind';
+import {frameBrightness, readMapCut} from './expReader';
+import {readCut} from './mapOcr';
+import {api} from './api';
 
 export type MapSeen =
-  | { st: 'off' }
-  | { st: 'looking' }
-  | { st: 'map'; id: string }
-  | { st: 'town'; name: string }
-  | { st: 'unsure'; ids: string[]; name: string }
+  | {st: 'off'}
+  | {st: 'looking'}
+  | {st: 'map'; id: string}
+  | {st: 'town'; name: string}
+  | {st: 'unsure'; ids: string[]; name: string}
   /** No minimap, or no name on it (closed, covered, folded away, name panel hidden). */
-  | { st: 'hidden'; why: 'closed' | 'nopanel' | 'unread' }
+  | {st: 'hidden'; why: 'closed' | 'nopanel' | 'unread'}
   /** The text reader couldn't start (old browser, or blocked): pick by hand. */
-  | { st: 'broken' };
+  | {st: 'broken'};
 
 /** What the minimap says right now (after the 20 s rule). */
-export const mapSeen = signal<MapSeen>({ st: 'off' });
+export const mapSeen = signal<MapSeen>({st: 'off'});
 /** True while you've picked a map by hand: detection waits until you move to another map. */
 export const mapManual = signal(false);
 
@@ -48,13 +48,18 @@ const FADE_GRACE_MS = 4000;
 function testClock() {
   try {
     const v = localStorage.getItem('tq.test.mapClock')?.split(',').map(Number);
-    if (v?.length === 2 && v[0] > 0 && v[1] > 0) { MAP_EVERY_MS = v[0]; MAP_SETTLE_MS = v[1]; }
-  } catch { /* no storage */ }
+    if (v?.length === 2 && v[0] > 0 && v[1] > 0) {
+      MAP_EVERY_MS = v[0];
+      MAP_SETTLE_MS = v[1];
+    }
+  } catch {
+    /* no storage */
+  }
 }
 
 type Key = string; // 'map:<id>' | 'town:<name>' | 'unsure:<name>'
 let committed: Key | null = null;
-let pending: { key: Key; seen: MapSeen; since: number } | null = null;
+let pending: {key: Key; seen: MapSeen; since: number} | null = null;
 let manualAt: Key | null = null;
 let hint: MapCut['at'] | null = null;
 let lastHash = '';
@@ -73,12 +78,33 @@ let learnedAt = 0;
 function loadLearned() {
   if (Date.now() - learnedAt < 10 * 60_000) return;
   learnedAt = Date.now();
-  void api<{ rules: Record<string, string> }>('/api/map-rules').then((r) => { learned = r.rules; lastHash = ''; }, () => undefined);
+  void api<{rules: Record<string, string>}>('/api/map-rules').then(
+    r => {
+      learned = r.rules;
+      lastHash = '';
+    },
+    () => undefined,
+  );
 }
 /** What the map reader did lately, for problem reports (stays on this computer unless a report is sent). */
-export const mapDebug = { tries: 0, found: 0, reads: 0, lastText: '' as string | null, lastKind: '', lastAt: null as MapCut['at'] | null, lastSeen: '' };
+export const mapDebug = {
+  tries: 0,
+  found: 0,
+  reads: 0,
+  lastText: '' as string | null,
+  lastKind: '',
+  lastAt: null as MapCut['at'] | null,
+  lastSeen: '',
+};
 
-const keyOf = (s: MapSeen): Key | null => s.st === 'map' ? `map:${s.id}` : s.st === 'town' ? `town:${s.name}` : s.st === 'unsure' ? `unsure:${s.name}` : null;
+const keyOf = (s: MapSeen): Key | null =>
+  s.st === 'map'
+    ? `map:${s.id}`
+    : s.st === 'town'
+      ? `town:${s.name}`
+      : s.st === 'unsure'
+        ? `unsure:${s.name}`
+        : null;
 
 /**
  * The map to send with readings: a map id, '' for town (not a training map), or null when
@@ -87,7 +113,11 @@ const keyOf = (s: MapSeen): Key | null => s.st === 'map' ? `map:${s.id}` : s.st 
 export function detectedMap(): string | null {
   if (mapManual.value || !committed) return null;
   // While the minimap is hidden or a twin is unsure, the last map we were sure of still counts.
-  return committed.startsWith('map:') ? committed.slice(4) : committed.startsWith('town:') ? '' : null;
+  return committed.startsWith('map:')
+    ? committed.slice(4)
+    : committed.startsWith('town:')
+      ? ''
+      : null;
 }
 
 /**
@@ -99,9 +129,18 @@ export function pickedByHand(id?: string) {
   if (seen.st === 'off') return;
   mapManual.value = true;
   manualAt = committed;
-  const guess = seen.st === 'map' ? seen.id : seen.st === 'town' || seen.st === 'unsure' ? '' : null;
+  const guess =
+    seen.st === 'map'
+      ? seen.id
+      : seen.st === 'town' || seen.st === 'unsure'
+        ? ''
+        : null;
   const read = mapDebug.lastText;
-  if (id && guess !== null && id !== guess && read) void api('/api/map-fix', { method: 'POST', json: { read, guess, map: id } }).catch(() => undefined);
+  if (id && guess !== null && id !== guess && read)
+    void api('/api/map-fix', {
+      method: 'POST',
+      json: {read, guess, map: id},
+    }).catch(() => undefined);
 }
 
 /** Turn detection back on ("auto" again). */
@@ -121,10 +160,18 @@ export function seeMap(seen: MapSeen, now: number) {
     pending = null;
     return;
   }
-  if (key === committed) { pending = null; mapSeen.value = seen; return; }
+  if (key === committed) {
+    pending = null;
+    mapSeen.value = seen;
+    return;
+  }
   // The first map found counts at once; after that, a new one needs two reads in a row that agree.
   if (committed !== null && !committed.startsWith('unsure:')) {
-    if (pending?.key !== key) { pending = { key, seen, since: now }; reads = 1; return; }
+    if (pending?.key !== key) {
+      pending = {key, seen, since: now};
+      reads = 1;
+      return;
+    }
     reads++;
     if (reads < 2 || now - pending.since < MAP_SETTLE_MS) return;
   }
@@ -132,8 +179,12 @@ export function seeMap(seen: MapSeen, now: number) {
   committed = key;
   mapSeen.value = seen;
   // Moved to another map since you picked one by hand: detection takes over again.
-  if (mapManual.value && key !== manualAt) { mapManual.value = false; manualAt = null; }
-  if (!mapManual.value && seen.st !== 'unsure') onMap(seen.st === 'map' ? seen.id : '');
+  if (mapManual.value && key !== manualAt) {
+    mapManual.value = false;
+    manualAt = null;
+  }
+  if (!mapManual.value && seen.st !== 'unsure')
+    onMap(seen.st === 'map' ? seen.id : '');
 }
 
 /** Read the minimap once. Returns true when the picture just came back from a fade (read again soon). */
@@ -141,7 +192,10 @@ async function tick(video: HTMLVideoElement): Promise<boolean> {
   const now = Date.now();
   // The fade to black between maps: nothing to read while it's dark.
   const lum = frameBrightness(video);
-  if (lum !== null && lum < DARK) { darkAt = now; return false; }
+  if (lum !== null && lum < DARK) {
+    darkAt = now;
+    return false;
+  }
   const cameBack = darkAt > brightAt && now - darkAt < 10_000;
   if (cameBack) brightAt = now;
   const afterFade = now - brightAt < FADE_GRACE_MS;
@@ -149,12 +203,25 @@ async function tick(video: HTMLVideoElement): Promise<boolean> {
   let cut = hint ? await readMapCut(video, hint) : null;
   // Not where it was (moved, or gone): search the whole window at once, then at most every few
   // seconds while it stays missing.
-  if (!cut && (!hint || misses === 0 || now - searchedAt >= MAP_SEARCH_MS || cameBack)) { searchedAt = now; cut = await readMapCut(video, null, true); }
+  if (
+    !cut &&
+    (!hint || misses === 0 || now - searchedAt >= MAP_SEARCH_MS || cameBack)
+  ) {
+    searchedAt = now;
+    cut = await readMapCut(video, null, true);
+  }
   mapDebug.tries++;
-  if (cut) { mapDebug.found++; mapDebug.lastKind = cut.kind; mapDebug.lastAt = cut.at; }
+  if (cut) {
+    mapDebug.found++;
+    mapDebug.lastKind = cut.kind;
+    mapDebug.lastAt = cut.at;
+  }
   if (!cut) {
     // Missing twice in a row, and not just after a fade (the new map may still be loading): closed or covered.
-    if (++misses >= 2 && !afterFade) { hint = null; seeMap({ st: 'hidden', why: 'closed' }, now); }
+    if (++misses >= 2 && !afterFade) {
+      hint = null;
+      seeMap({st: 'hidden', why: 'closed'}, now);
+    }
     return cameBack;
   }
   misses = 0;
@@ -165,16 +232,22 @@ async function tick(video: HTMLVideoElement): Promise<boolean> {
     const text = await readCut(cut);
     mapDebug.reads++;
     mapDebug.lastText = text;
-    if (text === null) seen = { st: 'broken' };
+    if (text === null) seen = {st: 'broken'};
     // The title bar of an open minimap just says "mini map": the folded one says "Street : Map".
-    else if (cut.kind === 'title' && !text.includes(':')) seen = { st: 'hidden', why: 'nopanel' };
+    else if (cut.kind === 'title' && !text.includes(':'))
+      seen = {st: 'hidden', why: 'nopanel'};
     else {
       const m = matchMapRead(text, learned);
-      seen = m.kind === 'map' ? { st: 'map', id: m.id }
-        : m.kind === 'town' ? { st: 'town', name: m.name }
-        : m.kind === 'unknown' ? { st: 'town', name: 'Not a training map' }
-        : m.kind === 'unsure' ? { st: 'unsure', ids: m.ids, name: m.name }
-        : { st: 'hidden', why: 'unread' };
+      seen =
+        m.kind === 'map'
+          ? {st: 'map', id: m.id}
+          : m.kind === 'town'
+            ? {st: 'town', name: m.name}
+            : m.kind === 'unknown'
+              ? {st: 'town', name: 'Not a training map'}
+              : m.kind === 'unsure'
+                ? {st: 'unsure', ids: m.ids, name: m.name}
+                : {st: 'hidden', why: 'unread'};
     }
     lastHash = cut.hash;
     lastSeen = seen;
@@ -185,20 +258,43 @@ async function tick(video: HTMLVideoElement): Promise<boolean> {
 }
 
 /** Start reading the minimap of the shared window. `apply` gets each map change (id, or '' in town). */
-export function startMapWatch(getVideo: () => HTMLVideoElement | null, isPaused: () => boolean, apply: (id: string | null) => void) {
+export function startMapWatch(
+  getVideo: () => HTMLVideoElement | null,
+  isPaused: () => boolean,
+  apply: (id: string | null) => void,
+) {
   stopMapWatch();
   testClock();
   loadLearned();
   onMap = apply;
-  committed = null; pending = null; hint = null; lastHash = ''; lastSeen = null; misses = 0; reads = 0; darkAt = 0; brightAt = 0; searchedAt = 0;
-  mapManual.value = false; manualAt = null;
-  mapSeen.value = { st: 'looking' };
+  committed = null;
+  pending = null;
+  hint = null;
+  lastHash = '';
+  lastSeen = null;
+  misses = 0;
+  reads = 0;
+  darkAt = 0;
+  brightAt = 0;
+  searchedAt = 0;
+  mapManual.value = false;
+  manualAt = null;
+  mapSeen.value = {st: 'looking'};
   const run = () => {
     const v = getVideo();
     if (!v || busy || isPaused() || !v.videoWidth) return;
     busy = true;
     // Just back from a fade: read again half a second later, so the new map is confirmed quickly.
-    void tick(v).then((back) => { if (back) setTimeout(run, 500); }, () => undefined).finally(() => { busy = false; });
+    void tick(v)
+      .then(
+        back => {
+          if (back) setTimeout(run, 500);
+        },
+        () => undefined,
+      )
+      .finally(() => {
+        busy = false;
+      });
   };
   setTimeout(run, 800);
   timer = setInterval(run, MAP_EVERY_MS);
@@ -207,8 +303,13 @@ export function startMapWatch(getVideo: () => HTMLVideoElement | null, isPaused:
 export function stopMapWatch() {
   if (timer) clearInterval(timer);
   timer = null;
-  mapSeen.value = { st: 'off' };
+  mapSeen.value = {st: 'off'};
 }
 
 /** A map's name for a seen state (for the overlay). */
-export const seenName = (s: MapSeen) => s.st === 'map' ? mapById(s.id)?.name ?? '' : s.st === 'town' || s.st === 'unsure' ? s.name : '';
+export const seenName = (s: MapSeen) =>
+  s.st === 'map'
+    ? (mapById(s.id)?.name ?? '')
+    : s.st === 'town' || s.st === 'unsure'
+      ? s.name
+      : '';

@@ -3,5 +3,9 @@
   "identifier": "default",
   "description": "The overlay window: drag by its title bar, receive app events. App commands are defined in src/lib.rs.",
   "windows": ["overlay"],
-  "permissions": ["core:default", "core:window:allow-start-dragging", "core:event:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:event:default"
+  ]
 }

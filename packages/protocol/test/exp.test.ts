@@ -1,7 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import { sessionStats, roomPresence, expFreshTrack, expHold, expResume, expToNext, expRate, expSummary, expView, expPlace, expMap, expRecord, mainOf, parseOf, parseTier, newTrack, resolveRead, trackRead, type RawRead } from '../src/exp';
+import {describe, expect, it} from 'vitest';
+import {
+  sessionStats,
+  roomPresence,
+  expFreshTrack,
+  expHold,
+  expResume,
+  expToNext,
+  expRate,
+  expSummary,
+  expView,
+  expPlace,
+  expMap,
+  expRecord,
+  mainOf,
+  parseOf,
+  parseTier,
+  newTrack,
+  resolveRead,
+  trackRead,
+  type RawRead,
+} from '../src/exp';
 
-const R = (lv: string | string[], exp: string | string[] | null, pct: string | string[]): RawRead => ({
+const R = (
+  lv: string | string[],
+  exp: string | string[] | null,
+  pct: string | string[],
+): RawRead => ({
   lv: Array.isArray(lv) ? lv : [lv],
   exp: exp === null ? [] : Array.isArray(exp) ? exp : [exp],
   pct: Array.isArray(pct) ? pct : [pct],
@@ -22,8 +46,16 @@ describe('EXP table', () => {
 
 describe('reading the status bar', () => {
   it('accepts the level 72 screenshot (1,256 [0.05%])', () => {
-    expect(resolveRead(R('72', '1,256', '0.05'))).toEqual({ lv: 72, exp: 1256, exact: true });
-    expect(resolveRead(R('72', '1.256', '0.05%'))).toEqual({ lv: 72, exp: 1256, exact: true });
+    expect(resolveRead(R('72', '1,256', '0.05'))).toEqual({
+      lv: 72,
+      exp: 1256,
+      exact: true,
+    });
+    expect(resolveRead(R('72', '1.256', '0.05%'))).toEqual({
+      lv: 72,
+      exp: 1256,
+      exact: true,
+    });
   });
   it('uses the percentage when the number is hidden (level 69, 87.30%)', () => {
     const r = resolveRead(R('69', null, '87.30'))!;
@@ -38,7 +70,11 @@ describe('reading the status bar', () => {
     expect(resolveRead(R([], '7,256', '0.05'))).toBeNull();
   });
   it('picks the runner-up guess that makes number and percentage agree', () => {
-    expect(resolveRead(R('72', ['1,856', '1,256'], '0.05'))).toEqual({ lv: 72, exp: 1256, exact: true });
+    expect(resolveRead(R('72', ['1,856', '1,256'], '0.05'))).toEqual({
+      lv: 72,
+      exp: 1256,
+      exact: true,
+    });
   });
   it('works out the level from the number when the level digits were misread', () => {
     // 1,147,608 is 50.00% only at level 72. (A tiny number like 1,256 fits several levels: no guess then.)
@@ -54,8 +90,22 @@ describe('reading the status bar', () => {
 
 describe('tracking', () => {
   const T = expToNext(72);
-  const pct = (exp: number) => { const p = Math.floor((exp * 10000) / T); return `${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`; };
-  const read = (exp: number, lv = 72) => R(String(lv), exp.toLocaleString('en-US'), lv === 72 ? pct(exp) : (() => { const t = expToNext(lv); const p = Math.floor((exp * 10000) / t); return `${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`; })());
+  const pct = (exp: number) => {
+    const p = Math.floor((exp * 10000) / T);
+    return `${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`;
+  };
+  const read = (exp: number, lv = 72) =>
+    R(
+      String(lv),
+      exp.toLocaleString('en-US'),
+      lv === 72
+        ? pct(exp)
+        : (() => {
+            const t = expToNext(lv);
+            const p = Math.floor((exp * 10000) / t);
+            return `${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`;
+          })(),
+    );
 
   it('shows nothing until a second reading backs up the first', () => {
     const t = newTrack(0);
@@ -68,7 +118,10 @@ describe('tracking', () => {
   it('measures EXP/hr from steady kills', () => {
     const t = newTrack(0);
     let exp = 1000;
-    for (let s = 0; s <= 20 * 60; s += 2) { trackRead(t, read(exp), s * 1000); exp += 400; } // 400 per 2 s = 720k/hr
+    for (let s = 0; s <= 20 * 60; s += 2) {
+      trackRead(t, read(exp), s * 1000);
+      exp += 400;
+    } // 400 per 2 s = 720k/hr
     const r = expRate(t, 20 * 60_000)!;
     expect(Math.abs(r - 720_000)).toBeLessThan(3000);
     const v = expView(t, 20 * 60_000, true)!;
@@ -90,14 +143,17 @@ describe('tracking', () => {
     const big = 10_800 + Math.floor(T * 0.2);
     trackRead(t, read(big), 8000);
     trackRead(t, read(big + 300), 10_000);
-    expect(expView(t, 10_000, false)!.pct).toBe(Math.floor(((big + 300) * 10000) / T));
+    expect(expView(t, 10_000, false)!.pct).toBe(
+      Math.floor(((big + 300) * 10000) / T),
+    );
   });
 
   it('counts a level-up and keeps the rate going across it', () => {
     const t = newTrack(0);
     let exp = T - 4000;
     trackRead(t, read(exp), 0);
-    exp += 1000; trackRead(t, read(exp), 2000);
+    exp += 1000;
+    trackRead(t, read(exp), 2000);
     trackRead(t, read(500, 73), 4000); // 2,500 EXP over the line
     const v = expView(t, 4000, false)!;
     expect(v.lv).toBe(73);
@@ -132,7 +188,10 @@ describe('tracking', () => {
   it('goes paused when readings stop, and gives a session summary', () => {
     const t = newTrack(0);
     let exp = 1000;
-    for (let s = 0; s <= 15 * 60; s += 2) { trackRead(t, read(exp), s * 1000); exp += 300; }
+    for (let s = 0; s <= 15 * 60; s += 2) {
+      trackRead(t, read(exp), s * 1000);
+      exp += 300;
+    }
     expect(expView(t, 15 * 60_000 + 90_000, false)!.st).toBe('paused');
     const sum = expSummary(t, 16 * 60_000)!;
     expect(sum.fromLv).toBe(72);
@@ -177,7 +236,7 @@ describe('level digits the reader doesn’t know yet', () => {
   it('a partly read level ("7?") plus number and % finds the level', () => {
     // 1,256 is 0.05% at both 72 and 73; "7?" alone can't say which, but at 50% only one fits.
     expect(resolveRead(R('7?', '1,147,608', '50.00'))?.lv).toBe(72);
-    const why = { text: '' };
+    const why = {text: ''};
     expect(resolveRead(R('7?', '1,256', '0.05'), null, why)).toBeNull();
     expect(why.text).toMatch(/level digits/);
   });
@@ -192,38 +251,93 @@ describe('level digits the reader doesn’t know yet', () => {
 
 describe('a Lv 50 Hunter on a Mac (reports from a tester)', () => {
   it('329,712 [46.46%] is Lv 50: the game rounds the % (46.4569 → 46.46), and the level comes from the table', () => {
-    expect(resolveRead(R('??', '329,712', '46.46'))).toEqual({ lv: 50, exp: 329712, exact: true });
-    expect(resolveRead(R('??', '328,126', '46.23'))).toEqual({ lv: 50, exp: 328126, exact: true });
-    expect(resolveRead(R('??', '323,793', '45.62'))).toEqual({ lv: 50, exp: 323793, exact: true });
+    expect(resolveRead(R('??', '329,712', '46.46'))).toEqual({
+      lv: 50,
+      exp: 329712,
+      exact: true,
+    });
+    expect(resolveRead(R('??', '328,126', '46.23'))).toEqual({
+      lv: 50,
+      exp: 328126,
+      exact: true,
+    });
+    expect(resolveRead(R('??', '323,793', '45.62'))).toEqual({
+      lv: 50,
+      exp: 323793,
+      exact: true,
+    });
   });
 });
 
 describe('EXP/hr across a level-up', () => {
   // A steady player levels up. Some level digits are still unknown to the reader ("5?"),
   // and the number may be hidden. The level and EXP/hr must stay right throughout.
-  function sim(start: number, rate: number, lvText: (lv: number) => string[], showNum: boolean) {
+  function sim(
+    start: number,
+    rate: number,
+    lvText: (lv: number) => string[],
+    showNum: boolean,
+  ) {
     const t = newTrack(0);
-    let lv = start, exp = Math.floor(expToNext(start) * 0.97);
-    let worst = 0, wrongLv = 0, levelled = false;
+    let lv = start,
+      exp = Math.floor(expToNext(start) * 0.97);
+    let worst = 0,
+      wrongLv = 0,
+      levelled = false;
     for (let s = 10; s <= 30 * 60; s += 10) {
       exp += Math.round((rate / 3600) * 10);
-      if (exp >= expToNext(lv)) { exp -= expToNext(lv); lv++; levelled = true; }
+      if (exp >= expToNext(lv)) {
+        exp -= expToNext(lv);
+        lv++;
+        levelled = true;
+      }
       const pct = Math.floor((exp * 10000) / expToNext(lv));
       const p = `${Math.floor(pct / 100)}.${String(pct % 100).padStart(2, '0')}%`;
-      trackRead(t, { lv: lvText(lv), exp: showNum ? [String(exp)] : [], pct: [p] }, s * 1000);
+      trackRead(
+        t,
+        {lv: lvText(lv), exp: showNum ? [String(exp)] : [], pct: [p]},
+        s * 1000,
+      );
       const v = expView(t, s * 1000, false);
       if (!v) continue;
       if (v.lv !== lv) wrongLv++;
-      if (v.rate !== null) worst = Math.max(worst, Math.abs(v.rate - rate) / rate);
+      if (v.rate !== null)
+        worst = Math.max(worst, Math.abs(v.rate - rate) / rate);
     }
-    return { worst, wrongLv, levelled };
+    return {worst, wrongLv, levelled};
   }
-  const cases: Array<[string, number, number, (l: number) => string[], boolean]> = [
-    ['50→51, "1" unknown, number shown', 50, 90_000, (l) => [String(l).replace('1', '?')], true],
-    ['50→51, "1" unknown, % only', 50, 90_000, (l) => [String(l).replace('1', '?')], false],
-    ['72→73, "3" unknown, number shown', 72, 268_000, (l) => [String(l).replace('3', '?')], true],
-    ['72→73, "3" unknown, % only', 72, 268_000, (l) => [String(l).replace('3', '?')], false],
-    ['72→73, digits known, number shown', 72, 268_000, (l) => [String(l)], true],
+  const cases: Array<
+    [string, number, number, (l: number) => string[], boolean]
+  > = [
+    [
+      '50→51, "1" unknown, number shown',
+      50,
+      90_000,
+      l => [String(l).replace('1', '?')],
+      true,
+    ],
+    [
+      '50→51, "1" unknown, % only',
+      50,
+      90_000,
+      l => [String(l).replace('1', '?')],
+      false,
+    ],
+    [
+      '72→73, "3" unknown, number shown',
+      72,
+      268_000,
+      l => [String(l).replace('3', '?')],
+      true,
+    ],
+    [
+      '72→73, "3" unknown, % only',
+      72,
+      268_000,
+      l => [String(l).replace('3', '?')],
+      false,
+    ],
+    ['72→73, digits known, number shown', 72, 268_000, l => [String(l)], true],
   ];
   for (const [name, start, rate, lvText, showNum] of cases) {
     it(name, () => {
@@ -241,13 +355,27 @@ describe('a jump forward after missed readings', () => {
     const T = expToNext(72);
     const send = (at: number, lv: number, exp: number) => {
       const p = Math.floor((exp * 10000) / expToNext(lv));
-      trackRead(t, { lv: [String(lv)], exp: [String(exp)], pct: [`${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`] }, at * 1000);
+      trackRead(
+        t,
+        {
+          lv: [String(lv)],
+          exp: [String(exp)],
+          pct: [`${Math.floor(p / 100)}.${String(p % 100).padStart(2, '0')}`],
+        },
+        at * 1000,
+      );
     };
     let e = 7000;
-    for (let s = 0; s <= 600; s += 10) { send(s, 72, e); e += 745; } // ~268k/hr
+    for (let s = 0; s <= 600; s += 10) {
+      send(s, 72, e);
+      e += 745;
+    } // ~268k/hr
     const since = expView(t, 600_000, true)!.me!.since;
     // The overlay missed readings: next it sees 99.98%, then the next level.
-    send(610, 72, T - 400); send(612, 72, T - 400); send(614, 73, 2900); send(616, 73, 2900);
+    send(610, 72, T - 400);
+    send(612, 72, T - 400);
+    send(614, 73, 2900);
+    send(616, 73, 2900);
     const v = expView(t, 616_000, true)!;
     expect(v.lv).toBe(73);
     expect(v.me!.since).toBe(since);
@@ -257,7 +385,13 @@ describe('a jump forward after missed readings', () => {
 
 describe('the steady rate and "now"', () => {
   const T = expToNext(72);
-  const read = (exp: number) => ({ lv: ['72'], exp: [String(exp)], pct: [`${Math.floor((exp * 10000) / T / 100)}.${String(Math.floor((exp * 10000) / T) % 100).padStart(2, '0')}%`] });
+  const read = (exp: number) => ({
+    lv: ['72'],
+    exp: [String(exp)],
+    pct: [
+      `${Math.floor((exp * 10000) / T / 100)}.${String(Math.floor((exp * 10000) / T) % 100).padStart(2, '0')}%`,
+    ],
+  });
   // Kill waves: 3 kills in the first 3 s of every 8 s, ~270k/hr. AFK from 30 to 36 min.
   function run(untilS: number) {
     const t = newTrack(0);
@@ -290,8 +424,16 @@ describe('the steady rate and "now"', () => {
     expect(v.quiet).toBeUndefined();
   });
   it('a 3 misread as 5 (with a misread number that fits 75) doesn’t move a Lv 73 player', () => {
-    const raw = { lv: ['75'], exp: ['4,608', '4,606', '4,808', '4.608', '4,806', '4.606'], pct: ['0.19', '0.18'] };
-    expect(resolveRead(raw, { lv: 73, exp: 3000, exact: true })).toEqual({ lv: 73, exp: 4608, exact: true });
+    const raw = {
+      lv: ['75'],
+      exp: ['4,608', '4,606', '4,808', '4.608', '4,806', '4.606'],
+      pct: ['0.19', '0.18'],
+    };
+    expect(resolveRead(raw, {lv: 73, exp: 3000, exact: true})).toEqual({
+      lv: 73,
+      exp: 4608,
+      exact: true,
+    });
   });
   it('training: no idle, with a time to level', () => {
     const v = expView(run(25 * 60), 25 * 60_000, true)!;
@@ -304,8 +446,10 @@ describe('the steady rate and "now"', () => {
     expect(v.idle).toBe(4);
     // The steady rate has dropped, but the "last pace" estimate stays close to the training one.
     const t = run(29.9 * 60);
-    const before = expView(t, Math.floor(29.9 * 60 / 2) * 2000, true)!;
-    expect(Math.abs(v.lastEta! - before.eta!)).toBeLessThanOrEqual(Math.ceil(before.eta! * 0.1) + 1);
+    const before = expView(t, Math.floor((29.9 * 60) / 2) * 2000, true)!;
+    expect(Math.abs(v.lastEta! - before.eta!)).toBeLessThanOrEqual(
+      Math.ceil(before.eta! * 0.1) + 1,
+    );
     expect(v.eta!).toBeGreaterThan(v.lastEta!);
   });
   it('away once readings stop, from when they stopped', () => {
@@ -327,7 +471,10 @@ describe('the steady rate and "now"', () => {
     expResume(t, 50 * 60_000);
     // Training again: readings carry on from the same EXP, 30 minutes later.
     let exp = t.cur!.exp;
-    for (let s = 50 * 60 + 2; s <= 55 * 60; s += 2) { if (s % 8 < 4) exp += 300; trackRead(t, read(exp), s * 1000); }
+    for (let s = 50 * 60 + 2; s <= 55 * 60; s += 2) {
+      if (s % 8 < 4) exp += 300;
+      trackRead(t, read(exp), s * 1000);
+    }
     const after = expView(t, 55 * 60_000, true)!;
     expect(after.held).toBeUndefined();
     expect(Math.abs(after.me!.avg! - 270_000) / 270_000).toBeLessThan(0.08); // the pause didn't drag it down
@@ -351,7 +498,8 @@ describe('the steady rate and "now"', () => {
     const m = expView(t, 20 * 60_000, true)!.me!;
     expect(m.bars.length).toBe(20);
     // 300 EXP on half the 2-second readings = 4,500 EXP a minute = 270k/hr
-    for (const b of m.bars.slice(1)) expect(Math.abs(b! - 270_000)).toBeLessThanOrEqual(18_000);
+    for (const b of m.bars.slice(1))
+      expect(Math.abs(b! - 270_000)).toBeLessThanOrEqual(18_000);
     expect(m.barEnd).toBe(20 * 60_000);
   });
   it('the graph: the running 30 s comes with it, for the bar that grows live', () => {
@@ -368,7 +516,10 @@ describe('the steady rate and "now"', () => {
     expHold(t, 10 * 60_000);
     expResume(t, 15 * 60_000);
     let exp = t.cur!.exp;
-    for (let s = 15 * 60 + 2; s <= 90 * 60; s += 2) { if (s % 8 < 4) exp += 300; trackRead(t, read(exp), s * 1000); }
+    for (let s = 15 * 60 + 2; s <= 90 * 60; s += 2) {
+      if (s % 8 < 4) exp += 300;
+      trackRead(t, read(exp), s * 1000);
+    }
     const r = expRecord(t);
     expect(r.mn.length).toBe(86); // 90 minutes less the 5 paused: more than the graph's last hour
     const total = r.mn.reduce<number>((a, b) => a + (b ?? 0), 0);
@@ -385,28 +536,38 @@ describe('the steady rate and "now"', () => {
     const mean = m.bars15.reduce((a, b) => a! + b!, 0)! / 30;
     expect(Math.abs(mean - 270_000)).toBeLessThan(15_000);
     // 2 slots make each minute
-    expect(Math.abs((m.bars15.slice(-2).reduce((a, b) => a! + b!, 0)! / 2) - m.bars.at(-1)!)).toBeLessThan(2);
+    expect(
+      Math.abs(
+        m.bars15.slice(-2).reduce((a, b) => a! + b!, 0)! / 2 - m.bars.at(-1)!,
+      ),
+    ).toBeLessThan(2);
   });
   it('the graph: paused minutes are a gap, a death is marked', () => {
     const t = run(10 * 60);
     expHold(t, 10 * 60_000);
     expResume(t, 15 * 60_000);
     let exp = t.cur!.exp;
-    for (let s = 15 * 60 + 2; s <= 18 * 60; s += 2) { if (s % 8 < 4) exp += 300; trackRead(t, read(exp), s * 1000); }
+    for (let s = 15 * 60 + 2; s <= 18 * 60; s += 2) {
+      if (s % 8 < 4) exp += 300;
+      trackRead(t, read(exp), s * 1000);
+    }
     const lost = exp - Math.floor(T * 0.05);
     trackRead(t, read(lost), 18 * 60_000 + 2000); // died
     trackRead(t, read(lost), 18 * 60_000 + 4000);
-    for (let s = 18 * 60 + 6; s <= 21 * 60; s += 2) trackRead(t, read(lost), s * 1000);
+    for (let s = 18 * 60 + 6; s <= 21 * 60; s += 2)
+      trackRead(t, read(lost), s * 1000);
     const m = expView(t, 21 * 60_000, true)!.me!;
     expect(m.bars.slice(11, 15)).toEqual([null, null, null, null]); // paused 11:00 to 15:00
     expect(m.bars[16]).toBeGreaterThan(200_000);
     expect(m.marks).toContainEqual([18, 'd']);
-    expect(m.marks15.some(([i, k]) => k === 'd' && i === m.bars15.length - 6)).toBe(true); // died 2:58 before the end
+    expect(
+      m.marks15.some(([i, k]) => k === 'd' && i === m.bars15.length - 6),
+    ).toBe(true); // died 2:58 before the end
     expect(m.bars[19]).toBe(0);
   });
   it('the meter: session, last 15 minutes and deaths', () => {
     const t = run(20 * 60);
-    let exp = t.cur!.exp;
+    const exp = t.cur!.exp;
     const lost = exp - Math.floor(T * 0.05);
     trackRead(t, read(lost), 20 * 60_000 + 2000);
     trackRead(t, read(lost), 20 * 60_000 + 4000);
@@ -434,37 +595,56 @@ describe('the steady rate and "now"', () => {
     const t = run(10 * 60);
     const m = expView(t, 200 * 60_000, true)!.me!;
     expect(m.bars.length).toBe(60);
-    expect(m.bars.every((b) => b === null)).toBe(true);
+    expect(m.bars.every(b => b === null)).toBe(true);
   });
 
   describe('rooms: who is here', () => {
     const M = 60_000;
     it('closed everything: away (the room adds a short grace)', () => {
-      expect(roomPresence({ open: false, now: 10 * M, minute: M })).toEqual({ here: false });
+      expect(roomPresence({open: false, now: 10 * M, minute: M})).toEqual({
+        here: false,
+      });
     });
     it('overlay open and training: here', () => {
       const t = run(10 * 60);
-      expect(roomPresence({ open: true, track: t, now: 10 * M, minute: M })).toEqual({ here: true });
+      expect(
+        roomPresence({open: true, track: t, now: 10 * M, minute: M}),
+      ).toEqual({here: true});
     });
     it('overlay open but no EXP for an hour: away from the hour mark', () => {
       const t = run(10 * 60);
-      let last = 0; for (let i = 1; i < t.hist.length; i++) if (t.hist[i].g > t.hist[i - 1].g) last = t.hist[i].at;
-      expect(roomPresence({ open: true, track: t, now: last + 59 * M, minute: M }).here).toBe(true);
-      expect(roomPresence({ open: true, track: t, now: last + 75 * M, minute: M })).toEqual({ here: false, since: last + 60 * M });
+      let last = 0;
+      for (let i = 1; i < t.hist.length; i++)
+        if (t.hist[i].g > t.hist[i - 1].g) last = t.hist[i].at;
+      expect(
+        roomPresence({open: true, track: t, now: last + 59 * M, minute: M})
+          .here,
+      ).toBe(true);
+      expect(
+        roomPresence({open: true, track: t, now: last + 75 * M, minute: M}),
+      ).toEqual({here: false, since: last + 60 * M});
     });
     it('open, not sharing EXP: here', () => {
-      expect(roomPresence({ open: true, now: 500 * M, minute: M })).toEqual({ here: true });
+      expect(roomPresence({open: true, now: 500 * M, minute: M})).toEqual({
+        here: true,
+      });
     });
     it('paused with the overlay open: here for 2 hours, then away', () => {
       const t = run(10 * 60);
       expHold(t, 10 * M);
-      expect(roomPresence({ open: true, track: t, now: 100 * M, minute: M })).toEqual({ here: true }); // past the idle hour, but paused
-      expect(roomPresence({ open: true, track: t, now: 131 * M, minute: M })).toEqual({ here: false, since: 130 * M });
+      expect(
+        roomPresence({open: true, track: t, now: 100 * M, minute: M}),
+      ).toEqual({here: true}); // past the idle hour, but paused
+      expect(
+        roomPresence({open: true, track: t, now: 131 * M, minute: M}),
+      ).toEqual({here: false, since: 130 * M});
     });
     it('paused and closed the app: the usual away', () => {
       const t = run(10 * 60);
       expHold(t, 10 * M);
-      expect(roomPresence({ open: false, track: t, now: 20 * M, minute: M })).toEqual({ here: false });
+      expect(
+        roomPresence({open: false, track: t, now: 20 * M, minute: M}),
+      ).toEqual({here: false});
     });
   });
 });
@@ -473,7 +653,13 @@ describe('session maps and parses', () => {
   it('records the map by minute and finds the main one', () => {
     const t = newTrack(0);
     const T = 2295216;
-    const rd = (exp: number) => ({ lv: ['72'], exp: [String(exp)], pct: [`${Math.floor((exp * 10000) / T / 100)}.${String(Math.floor((exp * 10000) / T) % 100).padStart(2, '0')}%`] });
+    const rd = (exp: number) => ({
+      lv: ['72'],
+      exp: [String(exp)],
+      pct: [
+        `${Math.floor((exp * 10000) / T / 100)}.${String(Math.floor((exp * 10000) / T) % 100).padStart(2, '0')}%`,
+      ],
+    });
     let exp = 100_000;
     for (let s = 0; s <= 30 * 60; s += 2) {
       if (s === 10 * 60) expMap(t, s * 1000, 'drake-hunting-ground');
@@ -482,10 +668,29 @@ describe('session maps and parses', () => {
     }
     expect(t.mp).toEqual([[0, 'drake-hunting-ground']]); // picked late: counts for the whole session
     expMap(t, 20 * 60_000, 'wolf-territory');
-    expect(t.mp).toEqual([[0, 'drake-hunting-ground'], [20, 'wolf-territory']]);
+    expect(t.mp).toEqual([
+      [0, 'drake-hunting-ground'],
+      [20, 'wolf-territory'],
+    ]);
     expect(mainOf(t.mp!, 30)).toBe('drake-hunting-ground');
-    expect(mainOf([[0, 'a'], [5, 'b']], 30)).toBe('b');
-    expect(mainOf([[0, 'a'], [20, 'b']], 30)).toBe('a');
+    expect(
+      mainOf(
+        [
+          [0, 'a'],
+          [5, 'b'],
+        ],
+        30,
+      ),
+    ).toBe('b');
+    expect(
+      mainOf(
+        [
+          [0, 'a'],
+          [20, 'b'],
+        ],
+        30,
+      ),
+    ).toBe('a');
   });
   it('parses: the fastest is 100, otherwise the share you beat; none with too few sessions', () => {
     const pool = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
@@ -493,6 +698,14 @@ describe('session maps and parses', () => {
     expect(parseOf(950, pool)).toBe(90);
     expect(parseOf(50, pool)).toBe(0);
     expect(parseOf(500, [1, 2, 3])).toBeNull();
-    expect([100, 99, 96, 80, 60, 30, 10].map(parseTier)).toEqual(['gold', 'pink', 'orange', 'purple', 'blue', 'green', 'grey']);
+    expect([100, 99, 96, 80, 60, 30, 10].map(parseTier)).toEqual([
+      'gold',
+      'pink',
+      'orange',
+      'purple',
+      'blue',
+      'green',
+      'grey',
+    ]);
   });
 });

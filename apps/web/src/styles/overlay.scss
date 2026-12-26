@@ -1,5 +1,5 @@
 // Overlay: GM2 dark theme, dense, see-through panel over the game.
-@use "@material/theme" with (
+@use '@material/theme' with (
   $primary: #ffb074,
   $secondary: #8ab4f8,
   $on-primary: #1e1e1e,
@@ -7,12 +7,12 @@
   $surface: #121212,
   $on-surface: #ffffff,
   $background: #121212,
-  $error: #f28b82,
+  $error: #f28b82
 );
-@use "fonts";
-@use "components";
-@use "overlay-app";
-@use "overlay-maple";
-@use "overlay-m1";
-@use "overlay-dark";
-@use "overlay-dark-tune";
+@use 'fonts';
+@use 'components';
+@use 'overlay-app';
+@use 'overlay-maple';
+@use 'overlay-m1';
+@use 'overlay-dark';
+@use 'overlay-dark-tune';

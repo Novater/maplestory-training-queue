@@ -1,4 +1,4 @@
-import type { Profile } from '@tq/protocol';
+import type {Profile} from '@tq/protocol';
 
 export interface Env {
   DB: D1Database;
@@ -51,16 +51,23 @@ export interface Viewer {
 }
 
 export const profileOf = (u: UserRow): Profile | null =>
-  u.ign ? { userId: u.id, ign: u.ign, guild: u.guild } : null;
+  u.ign ? {userId: u.id, ign: u.ign, guild: u.guild} : null;
 
-export const json = (data: unknown, status = 200, headers: HeadersInit = {}) => {
+export const json = (
+  data: unknown,
+  status = 200,
+  headers: HeadersInit = {},
+) => {
   const h = new Headers(headers); // may hold several set-cookie lines
   h.set('content-type', 'application/json');
-  return new Response(JSON.stringify(data), { status, headers: h });
+  return new Response(JSON.stringify(data), {status, headers: h});
 };
 
-export const errorJson = (status: number, error: string, extra: Record<string, unknown> = {}) =>
-  json({ error, ...extra }, status);
+export const errorJson = (
+  status: number,
+  error: string,
+  extra: Record<string, unknown> = {},
+) => json({error, ...extra}, status);
 
 export function randomId(len = 12): string {
   const a = 'abcdefghijkmnpqrstuvwxyz23456789';

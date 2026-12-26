@@ -1,23 +1,43 @@
-import { t } from './i18n';
+import {t} from './i18n';
 // What differs between the browser and the Tauri overlay app: where the API is,
 // how the session is kept, notifications, sound, click-through and focus.
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
 interface TauriGlobal {
-  core: { invoke: Invoke };
-  event: { listen: (name: string, cb: (e: { payload: unknown }) => void) => Promise<() => void> };
+  core: {invoke: Invoke};
+  event: {
+    listen: (
+      name: string,
+      cb: (e: {payload: unknown}) => void,
+    ) => Promise<() => void>;
+  };
 }
 
-const w = window as unknown as { __TAURI__?: TauriGlobal };
+const w = window as unknown as {__TAURI__?: TauriGlobal};
 export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
 export const isTauri = !!tauri;
 
 const SETTINGS_KEY = 'tq.settings';
-export interface LocalSettings { apiBase: string; opacity: number; expanded: boolean; /** Folded down to a one-line bar. */ collapsed?: boolean; sound: boolean; v?: number; /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean; /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean; /** A leader's controls hidden for now (they see the players' view). */ leadQuiet?: boolean; /** Stay on top of the game (default). Off: an ordinary window you can Alt+Tab to. */ onTop?: boolean; /** Overlay colours: dark (default), light, or follow the computer. */ theme?: Theme }
+export interface LocalSettings {
+  apiBase: string;
+  opacity: number;
+  expanded: boolean;
+  /** Folded down to a one-line bar. */ collapsed?: boolean;
+  sound: boolean;
+  v?: number;
+  /** Show "(shortcut: X)" labels; unset = only for the first few sessions. */ hints?: boolean;
+  /** Offer to share EXP whenever you're in a party (on unless turned off). */ shareExp?: boolean;
+  /** A leader's controls hidden for now (they see the players' view). */ leadQuiet?: boolean;
+  /** Stay on top of the game (default). Off: an ordinary window you can Alt+Tab to. */ onTop?: boolean;
+  /** Overlay colours: dark (default), light, or follow the computer. */ theme?: Theme;
+}
 
 export type Theme = 'light' | 'dark' | 'system';
-const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+const darkQuery =
+  typeof matchMedia === 'function'
+    ? matchMedia('(prefers-color-scheme: dark)')
+    : null;
 /** Put the overlay in its light or dark colours (the website is always dark). */
 export function applyTheme(t: Theme = loadSettings().theme ?? 'dark') {
   const dark = t === 'dark' || (t === 'system' && !!darkQuery?.matches);
@@ -25,19 +45,36 @@ export function applyTheme(t: Theme = loadSettings().theme ?? 'dark') {
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
 }
 /** Keep following the computer's setting while "Match my computer" is chosen. */
-export function watchTheme() { darkQuery?.addEventListener('change', () => applyTheme()); applyTheme(); }
+export function watchTheme() {
+  darkQuery?.addEventListener('change', () => applyTheme());
+  applyTheme();
+}
 
 /** v2: the overlay opens in the expanded view; a compact choice saved since then is kept. */
 export function loadSettings(): LocalSettings {
-  const d: LocalSettings = { apiBase: import.meta.env.VITE_API_BASE ?? '', opacity: 0.5, expanded: true, sound: true, v: 2 };
+  const d: LocalSettings = {
+    apiBase: import.meta.env.VITE_API_BASE ?? '',
+    opacity: 0.5,
+    expanded: true,
+    sound: true,
+    v: 2,
+  };
   try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<LocalSettings>;
+    const saved = JSON.parse(
+      localStorage.getItem(SETTINGS_KEY) ?? '{}',
+    ) as Partial<LocalSettings>;
     if (saved.v !== 2) delete saved.expanded;
-    return { ...d, ...saved, v: 2 };
-  } catch { return d; }
+    return {...d, ...saved, v: 2};
+  } catch {
+    return d;
+  }
 }
 export function saveSettings(s: LocalSettings) {
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* private mode */ }
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    /* private mode */
+  }
 }
 
 /** Origin of the API. Same origin on the web; configured in the overlay app. */
@@ -50,17 +87,30 @@ export function apiBase(): string {
 let tokenCache: string | null | undefined;
 export async function getToken(): Promise<string | null> {
   if (!isTauri) return null;
-  if (tokenCache === undefined) tokenCache = await tauri!.core.invoke<string | null>('get_token').catch(() => null);
+  if (tokenCache === undefined)
+    tokenCache = await tauri!.core
+      .invoke<string | null>('get_token')
+      .catch(() => null);
   return tokenCache;
 }
 export async function setToken(t: string | null) {
   tokenCache = t;
-  if (isTauri) await tauri!.core.invoke('set_token', { token: t }).catch(() => undefined);
+  if (isTauri)
+    await tauri!.core.invoke('set_token', {token: t}).catch(() => undefined);
 }
 
 /** Overlay sign-in: the app opens the system browser and waits for the token on a loopback port. */
-export async function overlaySignIn(provider: 'google' | 'discord' | 'dev', invite: string, devName = ''): Promise<string> {
-  return tauri!.core.invoke<string>('sign_in', { apiBase: apiBase(), provider, invite, devName });
+export async function overlaySignIn(
+  provider: 'google' | 'discord' | 'dev',
+  invite: string,
+  devName = '',
+): Promise<string> {
+  return tauri!.core.invoke<string>('sign_in', {
+    apiBase: apiBase(),
+    provider,
+    invite,
+    devName,
+  });
 }
 
 // ---------- alerts ----------
@@ -72,7 +122,10 @@ export function chime() {
   try {
     audio ??= new AudioContext();
     const t = audio.currentTime;
-    for (const [f, at] of [[880, 0], [1320, 0.14]] as const) {
+    for (const [f, at] of [
+      [880, 0],
+      [1320, 0.14],
+    ] as const) {
       const o = audio.createOscillator();
       const g = audio.createGain();
       o.frequency.value = f;
@@ -83,7 +136,9 @@ export function chime() {
       o.start(t + at);
       o.stop(t + at + 0.3);
     }
-  } catch { /* no audio */ }
+  } catch {
+    /* no audio */
+  }
 }
 
 /** A short rising fanfare for a level-up in the party. */
@@ -92,7 +147,12 @@ export function fanfare() {
   try {
     audio ??= new AudioContext();
     const t = audio.currentTime;
-    for (const [f, at, len] of [[523, 0, 0.12], [659, 0.11, 0.12], [784, 0.22, 0.12], [1047, 0.33, 0.45]] as const) {
+    for (const [f, at, len] of [
+      [523, 0, 0.12],
+      [659, 0.11, 0.12],
+      [784, 0.22, 0.12],
+      [1047, 0.33, 0.45],
+    ] as const) {
       const o = audio.createOscillator();
       const g = audio.createGain();
       o.type = 'triangle';
@@ -104,7 +164,9 @@ export function fanfare() {
       o.start(t + at);
       o.stop(t + at + len + 0.05);
     }
-  } catch { /* no audio */ }
+  } catch {
+    /* no audio */
+  }
 }
 
 /** A louder, longer three-tone alarm for being called, so it can't be missed. */
@@ -114,7 +176,14 @@ export function callAlarm() {
     audio ??= new AudioContext();
     void audio.resume?.();
     const t = audio.currentTime;
-    for (const [f, at] of [[660, 0], [880, 0.18], [1175, 0.36], [660, 0.7], [880, 0.88], [1175, 1.06]] as const) {
+    for (const [f, at] of [
+      [660, 0],
+      [880, 0.18],
+      [1175, 0.36],
+      [660, 0.7],
+      [880, 0.88],
+      [1175, 1.06],
+    ] as const) {
       const o = audio.createOscillator();
       const g = audio.createGain();
       o.type = 'triangle';
@@ -126,18 +195,26 @@ export function callAlarm() {
       o.start(t + at);
       o.stop(t + at + 0.25);
     }
-  } catch { /* no audio */ }
+  } catch {
+    /* no audio */
+  }
 }
 
 export async function systemNotify(title: string, body: string) {
-  title = t(title); body = t(body);
+  title = t(title);
+  body = t(body);
   if (isTauri) {
-    await tauri!.core.invoke('notify', { title, body }).catch(() => undefined);
+    await tauri!.core.invoke('notify', {title, body}).catch(() => undefined);
     return;
   }
   if (typeof Notification === 'undefined') return;
-  if (Notification.permission === 'default') await Notification.requestPermission().catch(() => undefined);
-  if (Notification.permission === 'granted' && document.visibilityState !== 'visible') new Notification(title, { body });
+  if (Notification.permission === 'default')
+    await Notification.requestPermission().catch(() => undefined);
+  if (
+    Notification.permission === 'granted' &&
+    document.visibilityState !== 'visible'
+  )
+    new Notification(title, {body});
 }
 
 /** Flash the tab title until the page is looked at (V5). */
@@ -171,22 +248,41 @@ export async function releaseFocus() {
 }
 /** Desktop app: stay on top of the game, or be an ordinary window (in the taskbar, Alt+Tab-able). */
 export async function setOnTop(on: boolean) {
-  if (isTauri) await tauri!.core.invoke('set_on_top', { on }).catch(() => undefined);
+  if (isTauri)
+    await tauri!.core.invoke('set_on_top', {on}).catch(() => undefined);
 }
 export async function hideOverlay() {
   if (isTauri) await tauri!.core.invoke('hide_overlay').catch(() => undefined);
 }
 export function onTauriEvent(name: string, cb: (payload: unknown) => void) {
-  if (isTauri) void tauri!.event.listen(name, (e) => cb(e.payload));
+  if (isTauri) void tauri!.event.listen(name, e => cb(e.payload));
 }
 
 /** A phone (or small touch tablet): the site shows the overlay's view, full-screen. */
 export const isPhone = () => {
-  try { return matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700; } catch { return false; }
+  try {
+    return (
+      matchMedia('(pointer: coarse)').matches &&
+      Math.min(screen.width, screen.height) < 700
+    );
+  } catch {
+    return false;
+  }
 };
 /** On a phone, the player chose the full website over the overlay view. */
-export const wantsFullSite = () => { try { return localStorage.getItem('tq.fullSite') === '1'; } catch { return false; } };
+export const wantsFullSite = () => {
+  try {
+    return localStorage.getItem('tq.fullSite') === '1';
+  } catch {
+    return false;
+  }
+};
 export function setFullSite(on: boolean) {
-  try { if (on) localStorage.setItem('tq.fullSite', '1'); else localStorage.removeItem('tq.fullSite'); } catch { /* private mode */ }
+  try {
+    if (on) localStorage.setItem('tq.fullSite', '1');
+    else localStorage.removeItem('tq.fullSite');
+  } catch {
+    /* private mode */
+  }
   location.href = on ? '/' : '/overlay';
 }
