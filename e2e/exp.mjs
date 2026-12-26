@@ -81,7 +81,7 @@ A.on('websocket', ws =>
       frames.push(String(f.payload).slice(0, 300));
   }),
 );
-await A.locator('.r--room', {hasText: 'Exp room'})
+await A.locator('.lobby-row-room', {hasText: 'Exp room'})
   .getByRole('button', {name: /^Join/})
   .click({timeout: 8000});
 await A.locator('.here-fold').waitFor({timeout: 8000});
@@ -195,7 +195,7 @@ await A.evaluate(
   {FONT: font, LVF: lvFont, png},
 );
 check(
-  await A.locator('.xp-ask2').isVisible(),
+  await A.locator('.exp-ask').isVisible(),
   'in the party, the Share my EXP button shows by default (sharing is opt-out)',
 );
 check(
@@ -205,7 +205,7 @@ check(
   'the button explains that nobody sees your screen (on hover)',
 );
 await A.getByRole('button', {name: /Share my EXP/}).click();
-await A.locator('.xp-found')
+await A.locator('.exp-found')
   .waitFor({timeout: 20000})
   .catch(() => {});
 check(
@@ -225,9 +225,9 @@ check(
 );
 await A.screenshot({path: '/tmp/shots/x1-found.png'});
 
-const row = L.locator('.lr', {hasText: 'TofuDew'}).first();
+const row = L.locator('.person-row', {hasText: 'TofuDew'}).first();
 await row
-  .locator('.lr__lv')
+  .locator('.person-row-level')
   .waitFor({timeout: 15000})
   .catch(() => {});
 check(
@@ -250,7 +250,7 @@ check(
 );
 check(/→ 73 in \d/.test(t), 'and the time to the next level', t);
 check(
-  (await row.locator('.mg__dot--tr').count()) === 1,
+  (await row.locator('.group-meter-dot-tr').count()) === 1,
   'a training dot on their row (worked out from their EXP)',
   t,
 );
@@ -276,7 +276,7 @@ await F.waitForTimeout(1500);
 await F.goto(BASE + '/q/' + qid);
 const frow = F.locator('.party-row', {hasText: 'TofuDew'}).first();
 await frow
-  .locator('.lvb')
+  .locator('.level-badge')
   .waitFor({timeout: 10000})
   .catch(() => {});
 const ft = await frow.innerText().catch(() => '');
@@ -299,44 +299,53 @@ const until = async (fn, ms = 15000) => {
 // The big number: last minute's EXP/hr, with a pace bar against your average.
 check(
   await until(
-    async () => /\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()),
+    async () =>
+      /\d+(\.\d)?k/.test(await A.locator('.exp-hero-big').innerText()),
     80000,
   ),
   'your card leads with last minute’s EXP/hr, big',
-  await A.locator('.xp-mine')
+  await A.locator('.exp-mine')
     .innerText()
     .catch(() => ''),
 );
 check(
-  await until(async () => (await A.locator('.xpace u').count()) === 1, 20000),
+  await until(
+    async () => (await A.locator('.pace-bar u').count()) === 1,
+    20000,
+  ),
   'with a pace bar marking your average',
-  await A.locator('.xp-mine')
+  await A.locator('.exp-mine')
     .innerText()
     .catch(() => ''),
 );
 check(
-  /avg \d/.test(await A.locator('.xh__under').innerText()) &&
-    !/3 min/.test(await A.locator('.xp-mine').innerText()) &&
-    !/…/.test(await A.locator('.xh__under').innerText()),
+  /avg \d/.test(await A.locator('.exp-hero-under').innerText()) &&
+    !/3 min/.test(await A.locator('.exp-mine').innerText()) &&
+    !/…/.test(await A.locator('.exp-hero-under').innerText()),
   'with how you compare to your average under it, and no 3-minute rate',
-  await A.locator('.xh__under')
+  await A.locator('.exp-hero-under')
     .innerText()
     .catch(() => ''),
 );
-check(!(await A.locator('.xp-mine .pq').count()), 'no parse on the overlay');
 check(
-  /\d+m/.test(await A.locator('.xh__ttl b').innerText()) &&
-    /to Lv 73/.test(await A.locator('.xh__ttl').innerText()),
+  !(await A.locator('.exp-mine .parse').count()),
+  'no parse on the overlay',
+);
+check(
+  /\d+m/.test(await A.locator('.exp-hero-time-to-level b').innerText()) &&
+    /to Lv 73/.test(await A.locator('.exp-hero-time-to-level').innerText()),
   'the time to the next level sits beside EXP/hr, just as big',
-  await A.locator('.xh__ttl')
+  await A.locator('.exp-hero-time-to-level')
     .innerText()
     .catch(() => ''),
 );
 await A.screenshot({path: '/tmp/shots/x3e-hero.png'});
 // The graph (in Your session): one bar per 30 s, in three colours, with a tooltip for each.
-await A.locator('.xm__sess').click();
-await A.locator('.xs__seg').getByRole('button', {name: '15m'}).click();
-const bars = A.locator('.xp-card .xbars rect.xbars__b');
+await A.locator('.exp-meter-session').click();
+await A.locator('.exp-stats-segmented')
+  .getByRole('button', {name: '15m'})
+  .click();
+const bars = A.locator('.exp-panel-card .exp-bars rect.exp-bars-bar');
 const t0 = Date.now();
 while (Date.now() - t0 < 75_000 && (await bars.count()) < 2)
   await A.waitForTimeout(1000);
@@ -347,67 +356,72 @@ check(
 );
 check(
   (await A.locator(
-    '.xp-card .xbars__b--up, .xp-card .xbars__b--mid, .xp-card .xbars__b--low',
+    '.exp-panel-card .exp-bars-bar-up, .exp-panel-card .exp-bars-bar-mid, .exp-panel-card .exp-bars-bar-low',
   ).count()) ===
-    (await bars.count()) - (await A.locator('.xp-card .xbars__b--cur').count()),
+    (await bars.count()) -
+      (await A.locator('.exp-panel-card .exp-bars-bar-current').count()),
   'each finished bar is gold, grey or red against your average',
 );
 check(
-  (await A.locator('.xp-card .xbars__b--cur').count()) <= 1,
+  (await A.locator('.exp-panel-card .exp-bars-bar-current').count()) <= 1,
   'and at most one bar is the live one for the running 30 s',
 );
-const gb = await A.locator('.xp-card .xbars').first().boundingBox();
+const gb = await A.locator('.exp-panel-card .exp-bars').first().boundingBox();
 if (gb) await A.mouse.move(gb.x + gb.width - 4, gb.y + gb.height - 6);
-await A.locator('.xp-card .xbars__tip')
+await A.locator('.exp-panel-card .exp-bars-tip')
   .waitFor({timeout: 3000})
   .catch(() => {});
 check(
   /EXP in those 30 s/.test(
-    await A.locator('.xp-card .xbars__tip')
+    await A.locator('.exp-panel-card .exp-bars-tip')
       .innerText()
       .catch(() => ''),
   ) &&
     /\d:\d\d:\d\d/.test(
-      await A.locator('.xp-card .xbars__tip')
+      await A.locator('.exp-panel-card .exp-bars-tip')
         .innerText()
         .catch(() => ''),
     ),
   'hovering a bar shows those 30 seconds',
-  await A.locator('.xp-card .xbars__tip')
+  await A.locator('.exp-panel-card .exp-bars-tip')
     .innerText()
     .catch(() => 'no tip'),
 );
 await A.screenshot({path: '/tmp/shots/x3d-bars.png'});
 await A.mouse.move(5, 5);
-await A.locator('.xm__sess').click(); // close Your session again
+await A.locator('.exp-meter-session').click(); // close Your session again
 // This session's total, and Reset.
 check(
   /^\+[\d.]+[kM]? EXP · \+[\d.]+% · \S/.test(
-    await A.locator('.xm__sess')
+    await A.locator('.exp-meter-session')
       .innerText()
       .catch(() => ''),
   ),
   'your card shows EXP gained, level gained and session time on one line',
-  await A.locator('.xm__sess')
+  await A.locator('.exp-meter-session')
     .innerText()
     .catch(() => ''),
 );
 check(
-  !(await A.locator('.xm__ctl').getByRole('button', {name: /Pause/}).count()),
+  !(await A.locator('.exp-meter-controls')
+    .getByRole('button', {name: /Pause/})
+    .count()),
   'there’s no Pause button (taken out)',
 );
-await A.locator('.xm__ctl').getByRole('button', {name: /Reset/}).click();
+await A.locator('.exp-meter-controls')
+  .getByRole('button', {name: /Reset/})
+  .click();
 check(
   await A.getByRole('alertdialog', {name: 'Start a new session?'}).isVisible(),
   'Reset asks first',
 );
 await A.getByRole('button', {name: 'Start new'}).click();
-await A.locator('.xp-recap')
+await A.locator('.exp-panel-recap')
   .waitFor({timeout: 8000})
   .catch(() => {});
 check(
   /Last session: \+[\d.]+[kM]? EXP/.test(
-    await A.locator('.xp-recap')
+    await A.locator('.exp-panel-recap')
       .innerText()
       .catch(() => ''),
   ),
@@ -416,30 +430,32 @@ check(
     .innerText()
     .then(t => t.slice(0, 400)),
 );
-await A.locator('.xp-mine')
+await A.locator('.exp-mine')
   .waitFor({timeout: 10000})
   .catch(() => {});
 check(
   /just started/.test(
-    await A.locator('.xm__sess')
+    await A.locator('.exp-meter-session')
       .innerText()
       .catch(() => ''),
   ),
   'and the card starts over at once',
-  await A.locator('.xm__sess')
+  await A.locator('.exp-meter-session')
     .innerText()
     .catch(() => ''),
 );
 await A.screenshot({path: '/tmp/shots/x3c-reset.png'});
-await A.locator('.xp-recap').getByRole('button', {name: 'Close'}).click();
+await A.locator('.exp-panel-recap')
+  .getByRole('button', {name: 'Close'})
+  .click();
 await L.waitForTimeout(MIN + 5000); // the new session measures its rate after a minute
 // Standing still (no kills, the EXP doesn't change): the rate still updates as time passes.
 await A.evaluate(() => {
   window.__freeze = true;
 });
-const before = await row.locator('.lr__rate').innerText();
+const before = await row.locator('.person-row-rate').innerText();
 await L.waitForTimeout(Math.max(8000, MIN * 0.6));
-const after = await row.locator('.lr__rate').innerText();
+const after = await row.locator('.person-row-rate').innerText();
 check(
   before !== after && /\/hr/.test(after),
   'with no new EXP, the rate keeps updating (it doesn’t freeze or stay on measuring)',
@@ -448,9 +464,9 @@ check(
 await A.evaluate(() => {
   window.__freeze = false;
 });
-await A.locator('.xm__sess').click();
+await A.locator('.exp-meter-session').click();
 check(
-  /last minute/i.test(await A.locator('.xp-card').innerText()),
+  /last minute/i.test(await A.locator('.exp-panel-card').innerText()),
   'tapping your own EXP opens your session',
 );
 await A.screenshot({path: '/tmp/shots/x3-session.png'});
@@ -458,28 +474,28 @@ await A.getByRole('button', {name: 'Collapse overlay'}).click();
 await A.waitForTimeout(800);
 check(
   /\/hr|—|paused/.test(
-    await A.locator('.mini-xp')
+    await A.locator('.mini-exp')
       .innerText()
       .catch(() => ''),
   ),
   'the collapsed bar keeps your EXP/hr',
-  await A.locator('.ov').innerText(),
+  await A.locator('.overlay').innerText(),
 );
 check(
-  !(await A.locator('.mini-xp').getByRole('button', {name: 'Pause'}).count()),
+  !(await A.locator('.mini-exp').getByRole('button', {name: 'Pause'}).count()),
   'and no Pause button',
 );
 // The leader, collapsed, sees each person's EXP bar filling their row (option B).
 await L.getByRole('button', {name: 'Collapse overlay'}).click();
-await L.locator('.mg__r--bar', {hasText: 'TofuDew'})
+await L.locator('.group-meter-row-bar', {hasText: 'TofuDew'})
   .waitFor({timeout: 6000})
   .catch(() => {});
-const lr = L.locator('.mg__r--bar', {hasText: 'TofuDew'});
+const lr = L.locator('.group-meter-row-bar', {hasText: 'TofuDew'});
 check(
-  (await lr.locator('.mg__fill').count()) >= 1 &&
+  (await lr.locator('.group-meter-fill').count()) >= 1 &&
     /\d+\.\d%/.test(await lr.innerText()),
   'collapsed, everyone’s EXP bar fills their row, with the %',
-  await L.locator('.ov').innerText(),
+  await L.locator('.overlay').innerText(),
 );
 check(
   /Lv 73 in/.test((await lr.getAttribute('title')) ?? ''),
@@ -490,8 +506,8 @@ await L.screenshot({path: '/tmp/shots/x4-collapsed-group.png'});
 await L.getByRole('button', {name: 'Expand overlay'}).click();
 await A.getByRole('button', {name: 'Expand overlay'}).click();
 await A.waitForTimeout(800);
-if (!(await A.locator('.xs__seg').count()))
-  await A.locator('.xm__sess').click();
+if (!(await A.locator('.exp-stats-segmented').count()))
+  await A.locator('.exp-meter-session').click();
 
 // A level-up: 🎉 for everyone, with gz to copy a congrats.
 // TofuDew has the overlay collapsed when it happens: the celebration still shows (a slim band).
@@ -505,38 +521,38 @@ await A.evaluate(() => {
   window.__lv = 73;
   window.__exp = 2900;
 });
-await L.locator('.lvup', {hasText: 'TofuDew reached Lv 73!'})
+await L.locator('.level-up', {hasText: 'TofuDew reached Lv 73!'})
   .waitFor({timeout: 20000})
   .catch(() => {});
 check(
-  await L.locator('.lvup', {hasText: 'TofuDew reached Lv 73!'}).isVisible(),
+  await L.locator('.level-up', {hasText: 'TofuDew reached Lv 73!'}).isVisible(),
   'when TofuDew levels, the leader gets a 🎉 banner',
   (await L.locator('body').innerText()).slice(0, 200),
 );
 check(
-  await L.locator('.lvup').getByRole('button', {name: 'gz'}).isVisible(),
+  await L.locator('.level-up').getByRole('button', {name: 'gz'}).isVisible(),
   'with a gz button to copy a congrats for game chat',
 );
-await A.locator('.lvup-mini', {hasText: 'Level 73!'})
+await A.locator('.level-up-mini', {hasText: 'Level 73!'})
   .waitFor({timeout: 8000})
   .catch(() => {});
 check(
-  await A.locator('.lvup-mini', {hasText: 'Level 73!'}).isVisible(),
+  await A.locator('.level-up-mini', {hasText: 'Level 73!'}).isVisible(),
   'and TofuDew, collapsed, gets the level-up band too',
-  await A.locator('.ov').innerText(),
+  await A.locator('.overlay').innerText(),
 );
 await A.screenshot({path: '/tmp/shots/x7-levelup-mini.png'});
 await A.getByRole('button', {name: 'Expand overlay'}).click();
 await A.waitForTimeout(600);
-if (!(await A.locator('.xs__seg').count()))
-  await A.locator('.xm__sess').click();
+if (!(await A.locator('.exp-stats-segmented').count()))
+  await A.locator('.exp-meter-session').click();
 await L.screenshot({path: '/tmp/shots/x7-levelup.png'});
 await A.evaluate(() => {
   window.__freeze = false;
 });
 
 // "Report a problem" from the overlay: picture + everything the reader saw, to the admin.
-await A.locator('.xp-card')
+await A.locator('.exp-panel-card')
   .getByRole('button', {name: 'Report a problem'})
   .click();
 await A.getByPlaceholder('What went wrong? (optional)').fill(
@@ -647,7 +663,7 @@ await A.waitForTimeout(8000);
 check(
   !(await A.getByText(/black or frozen/).count()) &&
     /Lv 7\d/.test(
-      await A.locator('.xp-mine')
+      await A.locator('.exp-mine')
         .innerText()
         .catch(() => ''),
     ),
@@ -658,7 +674,7 @@ check(
 await A.getByRole('button', {name: /Finish$/})
   .first()
   .click();
-await A.locator('.xp-done')
+await A.locator('.exp-done')
   .waitFor({timeout: 8000})
   .catch(() => {});
 check(

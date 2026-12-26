@@ -58,17 +58,17 @@ check(
   await H.title(),
 );
 // Find a party starts folded to one line; opening it shows the rooms and New room (no queues).
-const fold = H.locator('.sec-fold');
+const fold = H.locator('.section-fold');
 check(
   (await fold.getAttribute('aria-expanded')) === 'false' &&
     !(await H.getByRole('button', {name: 'New room'}).count()),
   'Find a party starts folded to one line',
-  await H.locator('.ov').innerText(),
+  await H.locator('.overlay').innerText(),
 );
 check(
-  /No rooms open/.test(await H.locator('.ov__sec--fold').innerText()),
+  /No rooms open/.test(await H.locator('.overlay-section-fold').innerText()),
   'saying how many rooms are open',
-  await H.locator('.ov__sec--fold').innerText(),
+  await H.locator('.overlay-section-fold').innerText(),
 );
 await fold.click();
 check(
@@ -79,15 +79,15 @@ check(
 await H.getByRole('button', {name: 'New room'}).click();
 check(
   !(await H.getByRole('radio', {name: /Queue/}).count()) &&
-    /Room name/.test(await H.locator('.dlg').innerText()),
+    /Room name/.test(await H.locator('.dialog').innerText()),
   'New room opens a room dialog, with no Queue choice',
-  await H.locator('.dlg')
+  await H.locator('.dialog')
     .innerText()
     .catch(() => ''),
 );
 check(
-  !(await H.locator('.dlg').getByLabel('Channel').count()) &&
-    (await H.locator('.dlg').locator('#room-map').inputValue()) === '',
+  !(await H.locator('.dialog').getByLabel('Channel').count()) &&
+    (await H.locator('.dialog').locator('#room-map').inputValue()) === '',
   'a room asks for no channel, and its map is optional',
 );
 await H.getByLabel('Room name').fill('Chill KPQ');
@@ -95,13 +95,13 @@ await H.getByRole('button', {name: 'Smaller room'}).click();
 await H.getByRole('button', {name: 'Smaller room'}).click();
 await H.getByRole('button', {name: 'Smaller room'}).click(); // 6 → 3
 check(
-  /Password/.test(await H.locator('.dlg').innerText()),
+  /Password/.test(await H.locator('.dialog').innerText()),
   'the password option is shown as coming later',
 );
 await shot(H, 'room-new');
 await H.getByRole('button', {name: 'Open room'}).click();
 await H.locator('.here-fold').waitFor({timeout: 8000});
-const strip = `${await H.locator('.ov__title').innerText()} ${await H.locator('.here-fold').innerText()}`;
+const strip = `${await H.locator('.overlay-title').innerText()} ${await H.locator('.here-fold').innerText()}`;
 check(
   /Chill KPQ/i.test(strip) && /1\/3 here/i.test(strip),
   'the host is inside a 3-person room',
@@ -125,26 +125,26 @@ const hasItem = async (P, item) => {
     .isVisible()
     .catch(() => false);
   await P.keyboard.press('Escape');
-  await P.locator('.ov__title')
+  await P.locator('.overlay-title')
     .click()
     .catch(() => {});
   return on;
 };
 const A = await ov(AC, 'Alicat');
 check(
-  await A.locator('.ov__sec--fold', {hasText: '1 room open'})
+  await A.locator('.overlay-section-fold', {hasText: '1 room open'})
     .waitFor({timeout: 8000})
     .then(
       () => true,
       () => false,
     ),
   'others see “1 room open” on the folded line',
-  await A.locator('.ov__sec--fold')
+  await A.locator('.overlay-section-fold')
     .innerText()
     .catch(() => ''),
 );
-await A.locator('.sec-fold').click();
-const row = A.locator('.r--room', {hasText: 'Chill KPQ'});
+await A.locator('.section-fold').click();
+const row = A.locator('.lobby-row-room', {hasText: 'Chill KPQ'});
 await row.waitFor({timeout: 8000}).catch(() => {});
 check((await row.count()) === 1, 'the room shows in the lobby with a ROOM tag');
 check(
@@ -163,8 +163,8 @@ check(
   await A.locator('.here-fold').innerText(),
 );
 check(
-  (await A.locator('.lr', {hasText: 'Mayahost'})
-    .locator('.mt-host')
+  (await A.locator('.person-row', {hasText: 'Mayahost'})
+    .locator('.meter-host')
     .count()) === 1 && !(await A.locator('.r__k--n').count()),
   'the member sees who hosts (a star), and rooms show no spot numbers',
 );
@@ -176,8 +176,8 @@ check(
 await shot(A, 'room-member');
 
 const B = await ov(BC, 'Bobcat');
-await B.locator('.sec-fold').click();
-await B.locator('.r--room', {hasText: 'Chill KPQ'})
+await B.locator('.section-fold').click();
+await B.locator('.lobby-row-room', {hasText: 'Chill KPQ'})
   .getByRole('button', {name: 'Join'})
   .click();
 await B.locator('.here-fold').waitFor({timeout: 8000});
@@ -188,10 +188,10 @@ check(
 );
 
 const C = await ov(CC, 'Cocat');
-await C.locator('.sec-fold').click();
+await C.locator('.section-fold').click();
 await C.waitForTimeout(800);
 check(
-  await C.locator('.r--room', {hasText: 'Chill KPQ'})
+  await C.locator('.lobby-row-room', {hasText: 'Chill KPQ'})
     .getByRole('button', {name: 'Full'})
     .isDisabled(),
   'a full room can’t be joined from the lobby',
@@ -210,7 +210,7 @@ check(
 );
 await H.getByRole('button', {name: 'Bigger room'}).click();
 await C.waitForTimeout(1200);
-await C.locator('.r--room', {hasText: 'Chill KPQ'})
+await C.locator('.lobby-row-room', {hasText: 'Chill KPQ'})
   .getByRole('button', {name: 'Join'})
   .click();
 await C.locator('.here-fold').waitFor({timeout: 8000});
@@ -264,7 +264,7 @@ check(
 );
 check(
   await w
-    .locator('.prow', {hasText: 'Chill KPQ'})
+    .locator('.player-row', {hasText: 'Chill KPQ'})
     .waitFor({timeout: 6000})
     .then(
       () => true,
@@ -272,7 +272,7 @@ check(
     ),
   'and lists the open room under it',
   await w
-    .locator('.home__list')
+    .locator('.home-list')
     .innerText()
     .catch(() => ''),
 );
@@ -285,7 +285,7 @@ check(
   'no Find a party in the menu any more',
 );
 const roomHref = await w
-  .locator('.prow', {hasText: 'Chill KPQ'})
+  .locator('.player-row', {hasText: 'Chill KPQ'})
   .getAttribute('href');
 await w.goto(BASE + roomHref + '?join=1');
 await w
@@ -302,7 +302,7 @@ await w.getByRole('button', {name: 'Leave room'}).click();
 
 // Close: everyone is told.
 check(
-  !(await A.locator('.ov__bar .b--close').count()) &&
+  !(await A.locator('.overlay-bar .b--close').count()) &&
     !(await A.getByRole('button', {name: 'Leave room'}).count()),
   'no red Close room or Leave room button: they’re in the Room menu',
 );
@@ -318,9 +318,9 @@ check(
   await B.locator('body').innerText(),
 );
 check(
-  /partyquest.gg/i.test(await B.locator('.ov__title').innerText()),
+  /partyquest.gg/i.test(await B.locator('.overlay-title').innerText()),
   'and their title bar goes back to partyquest.gg',
-  await B.locator('.ov__title').innerText(),
+  await B.locator('.overlay-title').innerText(),
 );
 await A.waitForTimeout(500);
 check(

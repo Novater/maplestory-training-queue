@@ -82,45 +82,45 @@ export function MapsIndex() {
   const count = (r: string) =>
     (list ?? []).filter(m => !r || m.region === r).length;
   return (
-    <div class="page page--site mp mpx">
-      <aside class="mpx__side" aria-label="Regions">
-        <span class="mpx__lab">Region</span>
+    <div class="page page-site map-page maps-page">
+      <aside class="maps-page-side" aria-label="Regions">
+        <span class="maps-page-label">Region</span>
         {['', ...REGIONS].map(regionName => (
           <button
             key={regionName || 'all'}
             type="button"
-            class={`mpx__reg${region === regionName ? ' on' : ''}`}
+            class={`maps-page-region${region === regionName ? ' on' : ''}`}
             aria-pressed={region === regionName}
             onClick={() => set(size, days, regionName)}
           >
             <span>{regionName || 'All maps'}</span>
-            {list && <span class="mpx__n">{count(regionName)}</span>}
+            {list && <span class="maps-page-count">{count(regionName)}</span>}
           </button>
         ))}
         {myLevel !== null && (
-          <p class="mpx__mine">
+          <p class="maps-page-mine">
             {`You’re Lv ${myLevel}: maps people train at near your level are marked `}
-            <span class="mpx__dot" aria-hidden="true">
+            <span class="maps-page-dot" aria-hidden="true">
               ●
             </span>
           </p>
         )}
         <MapSelect
-          class="mp__pick mpx__pick"
+          class="map-page-pick maps-page-pick"
           label="Go to a map"
           none={`Any of the ${MAPS.length} maps…`}
           value=""
           onChange={id => id && go(`/m/${id}`)}
         />
       </aside>
-      <div class="mpx__main">
-        <div class="ph">
+      <div class="maps-page-main">
+        <div class="phone-panel">
           <div>
-            <h1 class="ph__h1">{region || 'Maps'}</h1>
-            <p class="ph__lead">{`Best 10 minutes in a row, in EXP/hr, ${days ? 'last 4 weeks' : 'all time'}. Pick a map for its rankings.`}</p>
+            <h1 class="phone-h1">{region || 'Maps'}</h1>
+            <p class="phone-lead">{`Best 10 minutes in a row, in EXP/hr, ${days ? 'last 4 weeks' : 'all time'}. Pick a map for its rankings.`}</p>
           </div>
         </div>
-        <div class="mp__filt mpx__filt">
+        <div class="map-page-filter maps-page-filter">
           {SIZES.map(([sizeOption, label]) => (
             <button
               key={sizeOption}
@@ -132,7 +132,7 @@ export function MapsIndex() {
               {label}
             </button>
           ))}
-          <span class="mpx__gap" />
+          <span class="maps-page-gap" />
           {TIMES.map(([daysOption, label]) => (
             <button
               key={daysOption}
@@ -149,7 +149,7 @@ export function MapsIndex() {
           <p class="muted">Loading…</p>
         ) : !shown.length ? (
           <div class="list">
-            <div class="list__empty">
+            <div class="list-empty">
               {list.length
                 ? 'Nobody trained in this region with these filters yet.'
                 : days
@@ -163,19 +163,19 @@ export function MapsIndex() {
             .map(([bucket, ms]) => (
               <section
                 key={bucket}
-                class="mpx__band"
+                class="maps-page-band"
                 aria-label={`Level ${bucket} to ${bucket + 9}`}
               >
-                <h2 class="mpx__bh">{`Lv ${bucket}–${bucket + 9}`}</h2>
-                <div class="mpx__wrap">
-                  <table class="lb">
+                <h2 class="maps-page-bucket-heading">{`Lv ${bucket}–${bucket + 9}`}</h2>
+                <div class="maps-page-wrap">
+                  <table class="leaderboard">
                     <thead>
                       <tr>
                         <th>Map</th>
-                        <th class="n">Level</th>
-                        <th class="n">Players</th>
-                        <th class="n">Median</th>
-                        <th class="n">Fastest</th>
+                        <th class="count">Level</th>
+                        <th class="count">Players</th>
+                        <th class="count">Median</th>
+                        <th class="count">Fastest</th>
                         <th class="hide">Top player</th>
                       </tr>
                     </thead>
@@ -191,7 +191,7 @@ export function MapsIndex() {
                         >
                           <td>
                             <a
-                              class="mpx__map"
+                              class="maps-page-map"
                               href={`/m/${played.map}`}
                               onClick={e => e.stopPropagation()}
                             >
@@ -199,7 +199,7 @@ export function MapsIndex() {
                                 myLevel >= played.lvMin - 2 &&
                                 myLevel <= played.lvMax + 2 && (
                                   <span
-                                    class="mpx__dot"
+                                    class="maps-page-dot"
                                     aria-label="Near your level"
                                   >
                                     ●{' '}
@@ -207,20 +207,22 @@ export function MapsIndex() {
                                 )}
                               {played.name}
                             </a>
-                            <span class="mpx__st">{played.street}</span>
+                            <span class="maps-page-status">
+                              {played.street}
+                            </span>
                           </td>
-                          <td class="n">
+                          <td class="count">
                             {played.lvMin === played.lvMax
                               ? played.lvMin
                               : `${played.lvMin}–${played.lvMax}`}
                           </td>
-                          <td class="n">{played.players}</td>
-                          <td class="n">{fmtFull(played.median)}</td>
-                          <td class="n">{fmtFull(played.best)}</td>
+                          <td class="count">{played.players}</td>
+                          <td class="count">{fmtFull(played.median)}</td>
+                          <td class="count">{fmtFull(played.best)}</td>
                           <td class="hide">
                             {played.top ? (
                               <a
-                                class="lb__name pq--gold"
+                                class="leaderboard-name parse-gold"
                                 href={`/p/${encodeURIComponent(played.top)}`}
                                 onClick={e => e.stopPropagation()}
                               >
@@ -315,9 +317,9 @@ export function MapPage({id}: {id: string}) {
   }, [id]);
   if (!gameMap || mapData === null)
     return (
-      <div class="page page--site">
-        <h1 class="ph__h1">Map not found</h1>
-        <p class="ph__lead">
+      <div class="page page-site">
+        <h1 class="phone-h1">Map not found</h1>
+        <p class="phone-lead">
           <a href="/m">See all maps</a>
         </p>
       </div>
@@ -357,19 +359,19 @@ export function MapPage({id}: {id: string}) {
   const range =
     mapData?.lv == null ? 'all levels' : `Lv ${mapData.lv}–${mapData.lv + 4}`;
   return (
-    <div class="page page--site mp">
-      <div class="rp__crumb">
+    <div class="page page-site map-page">
+      <div class="player-page-crumb">
         <a href="/m">Maps</a> › {gameMap.region} › {gameMap.street}
       </div>
-      <div class="mp__head">
-        <h1 class="ph__h1">{gameMap.name}</h1>
-        <span class="mp__meta">
+      <div class="map-page-head">
+        <h1 class="phone-h1">{gameMap.name}</h1>
+        <span class="map-page-meta">
           {mapData
             ? `${mapData.players !== undefined ? `${mapData.players} player${mapData.players === 1 ? '' : 's'} · ` : ''}${mapData.sessions} session${mapData.sessions === 1 ? '' : 's'}`
             : ''}
         </span>
       </div>
-      <nav class="mp__tabs" role="tablist">
+      <nav class="map-page-tabs" role="tablist">
         <button
           type="button"
           role="tab"
@@ -389,7 +391,11 @@ export function MapPage({id}: {id: string}) {
           Statistics
         </button>
       </nav>
-      <div class="mp__filt mp__size" role="radiogroup" aria-label="Party size">
+      <div
+        class="map-page-filter map-page-size"
+        role="radiogroup"
+        aria-label="Party size"
+      >
         {(
           [
             [1, 'Solo'],
@@ -408,7 +414,7 @@ export function MapPage({id}: {id: string}) {
             {label}
           </button>
         ))}
-        <span class="mpx__gap" />
+        <span class="maps-page-gap" />
         {TIMES.map(([dayCount, label]) => (
           <button
             key={dayCount}
@@ -422,7 +428,7 @@ export function MapPage({id}: {id: string}) {
         ))}
         {tab === 'rank' && mapData && mapData.top.length > 5 && (
           <input
-            class="mpx__find"
+            class="maps-page-find"
             type="search"
             placeholder="Find a player here"
             aria-label="Find a player in this ranking"
@@ -435,7 +441,7 @@ export function MapPage({id}: {id: string}) {
         <p class="muted">Loading…</p>
       ) : !mapData.buckets.length ? (
         <div class="list">
-          <div class="list__empty">
+          <div class="list-empty">
             {size === 1
               ? 'No one has trained 10 minutes in a row here yet. Track your EXP here: the overlay finds the map by itself.'
               : `No party of ${size === 2 ? '2–3' : '4–6'} has trained 10 minutes in a row here yet.`}
@@ -445,7 +451,7 @@ export function MapPage({id}: {id: string}) {
         <>
           <LevelChips d={mapData} pick={pickLevel} />
           {mapData.you && (
-            <div class="mpx__you">
+            <div class="maps-page-you">
               <b>You</b>
               <span>{`#${mapData.you.rank} of ${mapData.players ?? mapData.top.length}`}</span>
               {mapData.you.parse !== null ? (
@@ -456,17 +462,17 @@ export function MapPage({id}: {id: string}) {
               <a href={`/s/${mapData.you.id}`}>Your report ↗</a>
             </div>
           )}
-          <table class="lb">
+          <table class="leaderboard">
             <thead>
               <tr>
-                <th class="lb__r">#</th>
+                <th class="leaderboard-row">#</th>
                 <th>Parse</th>
                 <th>Name</th>
-                <th class="n">Best 10 min</th>
-                <th class="n hide">Average</th>
-                <th class="n hide">Time here</th>
-                <th class="n">Level</th>
-                <th class="n hide">Date</th>
+                <th class="count">Best 10 min</th>
+                <th class="count hide">Average</th>
+                <th class="count hide">Time here</th>
+                <th class="count">Level</th>
+                <th class="count hide">Date</th>
               </tr>
             </thead>
             <tbody>
@@ -481,7 +487,9 @@ export function MapPage({id}: {id: string}) {
                   }
                   onClick={() => go(`/s/${topEntry.id}`)}
                 >
-                  <td class="lb__r">{mapData.top.indexOf(topEntry) + 1}</td>
+                  <td class="leaderboard-row">
+                    {mapData.top.indexOf(topEntry) + 1}
+                  </td>
                   <td>
                     {topEntry.parse !== null ? (
                       <ParseNumber p={topEntry.parse} />
@@ -493,7 +501,7 @@ export function MapPage({id}: {id: string}) {
                     {topEntry.ign ? (
                       <a
                         href={`/p/${encodeURIComponent(topEntry.ign)}`}
-                        class={`lb__name pq--${topEntry.parse !== null ? parseTier(topEntry.parse) : 'grey'}`}
+                        class={`leaderboard-name parse-${topEntry.parse !== null ? parseTier(topEntry.parse) : 'grey'}`}
                         onClick={e => e.stopPropagation()}
                       >
                         {topEntry.ign}
@@ -502,7 +510,7 @@ export function MapPage({id}: {id: string}) {
                       '—'
                     )}
                   </td>
-                  <td class="n">
+                  <td class="count">
                     <a
                       href={`/s/${topEntry.id}`}
                       onClick={e => e.stopPropagation()}
@@ -510,10 +518,10 @@ export function MapPage({id}: {id: string}) {
                       {fmtFull(topEntry.best)}
                     </a>
                   </td>
-                  <td class="n hide">{fmtFull(topEntry.avg)}</td>
-                  <td class="n hide">{fmtMin(topEntry.mins)}</td>
-                  <td class="n">{topEntry.lv}</td>
-                  <td class="n hide">
+                  <td class="count hide">{fmtFull(topEntry.avg)}</td>
+                  <td class="count hide">{fmtMin(topEntry.mins)}</td>
+                  <td class="count">{topEntry.lv}</td>
+                  <td class="count hide">
                     {new Date(topEntry.at).toLocaleDateString([], {
                       month: 'short',
                       day: 'numeric',
@@ -523,7 +531,7 @@ export function MapPage({id}: {id: string}) {
               ))}
             </tbody>
           </table>
-          <p class="rp__foot">
+          <p class="player-page-foot">
             {size !== 1
               ? `Each player’s best 10 minutes here while in a party of ${size === 2 ? '2–3' : '4–6'} (from the game’s party HP bars), compared only with players in parties that size. `
               : ''}
@@ -535,46 +543,46 @@ export function MapPage({id}: {id: string}) {
       ) : (
         <>
           <LevelChips d={mapData} pick={pickLevel} />
-          <div class="rp__tiles mp__tiles">
-            <div class="rp__k">
+          <div class="player-page-tiles map-page-tiles">
+            <div class="player-page-key">
               <i>Median</i>
               <b>{current ? fmtFull(current.median) : '—'}</b>
               <s>{`EXP/hr, ${range}`}</s>
             </div>
-            <div class="rp__k">
+            <div class="player-page-key">
               <i>Top 25%</i>
               <b>{current ? fmtFull(current.p75) : '—'}</b>
               <s>EXP/hr or faster</s>
             </div>
-            <div class="rp__k">
+            <div class="player-page-key">
               <i>Fastest</i>
               <b>{current ? fmtFull(current.best) : '—'}</b>
               <s>EXP/hr</s>
             </div>
-            <div class="rp__k">
+            <div class="player-page-key">
               <i>Sessions</i>
               <b>{current?.n ?? 0}</b>
               <s>{`${current?.players ?? 0} player${current?.players === 1 ? '' : 's'}`}</s>
             </div>
           </div>
           {current && (
-            <div class="rp__box">
-              <h2 class="rp__h2">How fast people go here</h2>
-              <span class="rp__sub">{`Best 10 minutes in EXP/hr, ${range}`}</span>
+            <div class="player-page-box">
+              <h2 class="player-page-h2">How fast people go here</h2>
+              <span class="player-page-subtitle">{`Best 10 minutes in EXP/hr, ${range}`}</span>
               <Hist h={current.hist} />
             </div>
           )}
-          <div class="rp__box">
-            <h2 class="rp__h2">By level</h2>
-            <table class="lb lb--plain">
+          <div class="player-page-box">
+            <h2 class="player-page-h2">By level</h2>
+            <table class="leaderboard leaderboard-plain">
               <thead>
                 <tr>
                   <th>Levels</th>
-                  <th class="n">Sessions</th>
-                  <th class="n">Players</th>
-                  <th class="n">Median EXP/hr</th>
-                  <th class="n">Top 25%</th>
-                  <th class="n">Fastest</th>
+                  <th class="count">Sessions</th>
+                  <th class="count">Players</th>
+                  <th class="count">Median EXP/hr</th>
+                  <th class="count">Top 25%</th>
+                  <th class="count">Fastest</th>
                 </tr>
               </thead>
               <tbody>
@@ -585,11 +593,11 @@ export function MapPage({id}: {id: string}) {
                     onClick={() => pickLevel(bucket.lv)}
                   >
                     <td>{`${bucket.lv}–${(bucket.lv ?? 0) + 4}`}</td>
-                    <td class="n">{bucket.n}</td>
-                    <td class="n">{bucket.players}</td>
-                    <td class="n">{fmtFull(bucket.median)}</td>
-                    <td class="n">{fmtFull(bucket.p75)}</td>
-                    <td class="n">{fmtFull(bucket.best)}</td>
+                    <td class="count">{bucket.n}</td>
+                    <td class="count">{bucket.players}</td>
+                    <td class="count">{fmtFull(bucket.median)}</td>
+                    <td class="count">{fmtFull(bucket.p75)}</td>
+                    <td class="count">{fmtFull(bucket.best)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -603,14 +611,14 @@ export function MapPage({id}: {id: string}) {
 
 function LevelChips({d, pick}: {d: MapData; pick: (b: number | null) => void}) {
   return (
-    <div class="mp__filt">
+    <div class="map-page-filter">
       <span class="muted small">Compare with</span>
       <button
         type="button"
         class={`chip${d.lv === null ? ' on' : ''}`}
         onClick={() => pick(null)}
       >
-        All levels<span class="chip__n">{d.sessions}</span>
+        All levels<span class="chip-count">{d.sessions}</span>
       </button>
       {d.buckets.map(bucket => (
         <button
@@ -620,7 +628,7 @@ function LevelChips({d, pick}: {d: MapData; pick: (b: number | null) => void}) {
           onClick={() => pick(bucket.lv)}
         >
           {`Lv ${bucket.lv}–${(bucket.lv ?? 0) + 4}`}
-          <span class="chip__n">{bucket.n}</span>
+          <span class="chip-count">{bucket.n}</span>
         </button>
       ))}
     </div>
@@ -631,17 +639,17 @@ function Hist({h}: {h: Bucket['hist']}) {
   const top = Math.max(1, ...h.n);
   const width = (h.hi - h.lo) / 10;
   return (
-    <div class="mp__hist">
+    <div class="map-page-history">
       {h.n.map((k, i) => (
         <div
-          class="mp__hb"
+          class="map-page-header-bar"
           key={i}
           title={`${fmtExp(h.lo + i * width)}–${fmtExp(h.lo + (i + 1) * width)}/hr: ${k} session${k === 1 ? '' : 's'}`}
         >
           <i style={{height: `${(k / top) * 100}%`}} />
         </div>
       ))}
-      <div class="mp__hx">
+      <div class="map-page-header-extra">
         <span>{`${fmtExp(h.lo)}/hr`}</span>
         <span>{`${fmtExp(h.hi)}/hr`}</span>
       </div>

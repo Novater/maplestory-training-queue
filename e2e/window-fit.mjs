@@ -266,11 +266,13 @@ const [W] = await Promise.all([
   }),
 ]);
 await W.waitForLoadState();
-await W.locator('.ov').waitFor({timeout: 10000});
+await W.locator('.overlay').waitFor({timeout: 10000});
 const size = () =>
   W.evaluate(() => ({
     win: window.innerHeight,
-    ov: Math.ceil(document.querySelector('.ov').getBoundingClientRect().height),
+    ov: Math.ceil(
+      document.querySelector('.overlay').getBoundingClientRect().height,
+    ),
   }));
 const fits = async () => {
   const s = await size();
@@ -287,7 +289,7 @@ await W.evaluate(() => {
 });
 await W.getByRole('button', {name: /Track my EXP/}).click();
 await until(
-  async () => /Lv 72/.test(await W.locator('.xp-mine').innerText()),
+  async () => /Lv 72/.test(await W.locator('.exp-mine').innerText()),
   30000,
 );
 check(
@@ -301,7 +303,7 @@ const [tab] = await Promise.all([
   ctx.waitForEvent('page'),
   W.getByRole('button', {name: /Finish$/}).click(),
 ]);
-await W.locator('.xp-done').waitFor({timeout: 15000});
+await W.locator('.exp-done').waitFor({timeout: 15000});
 check(
   await until(fits, 8000),
   'Finish: a moment later the window shrinks to the saved session (no empty room at the bottom)',
@@ -333,7 +335,7 @@ check(
 const cap = (await size()).win;
 const scrolls = () =>
   W.evaluate(() => {
-    const b = document.querySelector('.ov__body');
+    const b = document.querySelector('.overlay-body');
     return b.scrollHeight > b.clientHeight + 4;
   });
 check(
@@ -365,7 +367,7 @@ check(
 );
 await W.getByRole('button', {name: 'Settings'}).click();
 await W.getByRole('radio', {name: 'Fit to content'}).click();
-await W.locator('.dlg')
+await W.locator('.dialog')
   .getByRole('button', {name: /Close|Done|×/})
   .first()
   .click();

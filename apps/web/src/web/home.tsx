@@ -26,20 +26,20 @@ export function Home() {
     .sort((a, b) => (b.room ? 1 : 0) - (a.room ? 1 : 0))
     .slice(0, 4);
   const roomList = (
-    <section class="list home__list" aria-label="Open rooms">
-      <div class="list__head">
+    <section class="list home-list" aria-label="Open rooms">
+      <div class="list-head">
         <b>Open now</b>
         <span class="grow" />
         <span class="muted small">join from the overlay</span>
       </div>
       {rooms.length === 0 && (
-        <div class="list__empty">
+        <div class="list-empty">
           Nothing open right now. Start a room from the overlay.
         </div>
       )}
       {rooms.map(x => (
         <a
-          class="prow"
+          class="player-row"
           key={x.id}
           href={`/q/${x.id}`}
           onClick={e => {
@@ -50,15 +50,15 @@ export function Home() {
           {x.room ? (
             <MushroomHouse size={20} />
           ) : (
-            <span class="prow__ch">{`Ch ${x.channel}`}</span>
+            <span class="player-row-chip">{`Ch ${x.channel}`}</span>
           )}
-          <b class="prow__name">{x.room ? x.room.name : x.mapName}</b>
-          <span class="prow__host">{`★ ${x.leaderIgn}`}</span>
+          <b class="player-row-name">{x.room ? x.room.name : x.mapName}</b>
+          <span class="player-row-host">{`★ ${x.leaderIgn}`}</span>
           <span class="grow" />
-          <span class="prow__n">
+          <span class="player-row-count">
             {x.room ? roomCount(x) : `${x.party}/${x.slots} spots`}
           </span>
-          <span class="prow__go">Open →</span>
+          <span class="player-row-go">Open →</span>
         </a>
       ))}
     </section>
@@ -66,18 +66,18 @@ export function Home() {
   // On a phone there's no game to put an overlay over: the overlay view (made for a phone) is one tap away.
   if (isPhone())
     return (
-      <main class="hero hero--home hero--phone">
-        <div class="hero__text">
-          <h1 class="hero__h1 hero__h1--md">{`Welcome back, ${account.profile!.ign}`}</h1>
-          <a class="home__ovcard" href="/overlay">
+      <main class="hero hero-home hero-phone">
+        <div class="hero-text">
+          <h1 class="hero-h1 hero-h1-medium">{`Welcome back, ${account.profile!.ign}`}</h1>
+          <a class="home-overlay-card" href="/overlay">
             <span class="grow">
               <b>Overlay view</b>
               <span>Your EXP and your room, live, made for a phone</span>
             </span>
-            <span class="home__ovgo">Open →</span>
+            <span class="home-overlay-open">Open →</span>
           </a>
           {mine && (
-            <p class="hero__note">
+            <p class="hero-note">
               {mine.room ? 'You’re in the room ' : 'You’re in '}
               <a href={`/q/${mine.id}`}>
                 {mine.room
@@ -87,7 +87,7 @@ export function Home() {
             </p>
           )}
           {roomList}
-          <nav class="home__links" aria-label="More">
+          <nav class="home-links" aria-label="More">
             <a href="/m">Maps →</a>
             <a href={`/p/${encodeURIComponent(account.profile!.ign)}`}>
               My sessions →
@@ -97,33 +97,33 @@ export function Home() {
       </main>
     );
   return (
-    <main class="hero hero--home">
-      <div class="hero__text">
-        <span class="hero__hi">{`Welcome back, ${account.profile!.ign}`}</span>
-        <h1 class="hero__h1 hero__h1--md">
+    <main class="hero hero-home">
+      <div class="hero-text">
+        <span class="hero-high">{`Welcome back, ${account.profile!.ign}`}</span>
+        <h1 class="hero-h1 hero-h1-medium">
           {open ? 'Your overlay is open.' : 'Your overlay is ready.'}
         </h1>
-        <p class="hero__lead">
+        <p class="hero-lead">
           {open
             ? 'Put it over the game and track your EXP. Keep this tab open: closing it closes the overlay too.'
             : 'Open it, put it over the game, and track your EXP. Keep this tab open while you play: closing it closes the overlay too.'}
         </p>
-        <div class="hero__cta">
+        <div class="hero-action">
           <Button
             icon="expand"
-            class="btn-big"
+            class="button-big"
             onClick={() => void openOverlayWindow()}
           >
             {open ? 'Show the overlay' : 'Open the overlay'}
           </Button>
-          <span class="hero__fine">
+          <span class="hero-fine">
             {supported
               ? 'Play the game in windowed or borderless mode.'
               : 'Use Chrome or Edge so it stays on top of the game.'}
           </span>
         </div>
         {mine && (
-          <p class="hero__note">
+          <p class="hero-note">
             {mine.room ? 'You’re in the room ' : 'You’re in '}
             <a href={`/q/${mine.id}`}>
               {mine.room
@@ -143,8 +143,8 @@ export function Home() {
 /** How to see your EXP on your phone, in three real screenshots (the code itself is in the overlay). */
 function PhoneSteps() {
   const step = (number: number, source: string, text: string) => (
-    <figure class="phs__step">
-      <span class="phs__pic">
+    <figure class="phone-steps-step">
+      <span class="phone-steps-pic">
         <img src={source} alt="" loading="lazy" />
       </span>
       <figcaption>
@@ -154,11 +154,11 @@ function PhoneSteps() {
     </figure>
   );
   return (
-    <section class="phs" aria-label="Your EXP on your phone">
-      <b class="phs__h">Your EXP on your phone, live</b>
-      <div class="phs__row">
+    <section class="phone-steps" aria-label="Your EXP on your phone">
+      <b class="phone-steps-header">Your EXP on your phone, live</b>
+      <div class="phone-steps-row">
         {step(1, '/img/phone-step1.png', 'Track in the overlay')}
-        <span class="phs__arr" aria-hidden="true">
+        <span class="phone-steps-arrow" aria-hidden="true">
           →
         </span>
         {step(
@@ -166,7 +166,7 @@ function PhoneSteps() {
           '/img/phone-step2.png',
           'Tap “See this on your phone” and scan the code',
         )}
-        <span class="phs__arr" aria-hidden="true">
+        <span class="phone-steps-arrow" aria-hidden="true">
           →
         </span>
         {step(3, '/img/phone-step3.png', 'Your card, live on your phone')}

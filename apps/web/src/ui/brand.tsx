@@ -137,7 +137,7 @@ export const roomWhere = (s: {mapName: string; channel: number}) =>
   [s.channel ? `Ch ${s.channel}` : '', s.mapName].filter(Boolean).join(' · ');
 /** The name with EXP picked out in gold. */
 export const Wordmark = () => (
-  <span class="wm">
-    partyquest<span class="wm__tld">.gg</span>
+  <span class="wordmark">
+    partyquest<span class="wordmark-tld">.gg</span>
   </span>
 );

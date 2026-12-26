@@ -167,7 +167,7 @@ check(
 
 // Someone walks in: the post updates.
 const A = await ov(AC, 'Alicat');
-await A.locator('.r--room', {hasText: 'Bishop leech'})
+await A.locator('.lobby-row-room', {hasText: 'Bishop leech'})
   .getByRole('button', {name: /^Join/})
   .click({timeout: 8000});
 check(

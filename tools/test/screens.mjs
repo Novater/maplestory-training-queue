@@ -176,7 +176,7 @@ async function captureOverlay(page, name) {
   await page.waitForTimeout(400);
   if (process.env.SAVE_HTML) {
     const html = await page
-      .locator('.ov')
+      .locator('.overlay')
       .first()
       .evaluate(panel => panel.outerHTML);
     fs.writeFileSync(path.join(outputFolder, `${name}.html`), html);
@@ -187,7 +187,7 @@ async function captureOverlay(page, name) {
     }, theme);
     await page.waitForTimeout(150);
     await page
-      .locator('.ov')
+      .locator('.overlay')
       .first()
       .screenshot({path: path.join(outputFolder, `${name}-${theme}.png`)});
   }
@@ -225,7 +225,7 @@ await host.locator('.here-fold').waitFor({timeout: 8000});
 async function sharingPlayer(code, ign, expPerTick) {
   const page = await signedInOverlay(code, ign);
   await page
-    .locator('.r--room', {hasText: 'Bishop leech'})
+    .locator('.lobby-row-room', {hasText: 'Bishop leech'})
     .getByRole('button', {name: 'Join'})
     .click();
   await page.locator('.here-fold').waitFor({timeout: 8000});
@@ -242,9 +242,15 @@ await captureOverlay(host, 'overlay-room-host');
 await host.getByRole('radio', {name: 'Names only'}).click();
 await captureOverlay(host, 'overlay-room-names-only');
 await host.getByRole('radio', {name: 'Details'}).click();
-await host.locator('.lr', {hasText: 'Alicat'}).locator('.lr__nm').click();
+await host
+  .locator('.person-row', {hasText: 'Alicat'})
+  .locator('.person-row-name')
+  .click();
 await captureOverlay(host, 'overlay-player-card');
-await host.locator('.lr', {hasText: 'Alicat'}).locator('.lr__nm').click();
+await host
+  .locator('.person-row', {hasText: 'Alicat'})
+  .locator('.person-row-name')
+  .click();
 await host.getByRole('button', {name: /Room/}).first().click();
 await captureOverlay(host, 'overlay-room-menu');
 await host.keyboard.press('Escape');

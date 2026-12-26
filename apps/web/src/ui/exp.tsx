@@ -131,7 +131,7 @@ export function ExpChips({eid}: {eid?: string}) {
   const status = expStatus(r);
   if (!r || !status) return null;
   return (
-    <span class={`xst xst--${status.k}`}>
+    <span class={`exp-status exp-status-${status.k}`}>
       <i aria-hidden="true" />
       {status.label}
     </span>
@@ -144,7 +144,7 @@ function TtlChip({r}: {r: ExpView}) {
   if (t.txt === '—') return null;
   return (
     <span
-      class={`xttl${t.faint ? ' xttl--faint' : ''}`}
+      class={`exp-time-to-level${t.faint ? ' exp-time-to-level-faint' : ''}`}
       title={t.title}
     >{`Lv ${r.lv + 1} in ${t.txt}`}</span>
   );
@@ -154,7 +154,10 @@ function TtlChip({r}: {r: ExpView}) {
 export function LevelBadge({eid}: {eid?: string}) {
   const r = eid ? expRows.value[eid] : undefined;
   return r ? (
-    <span class="lvb" title="Level (read from their game)">{`Lv ${r.lv}`}</span>
+    <span
+      class="level-badge"
+      title="Level (read from their game)"
+    >{`Lv ${r.lv}`}</span>
   ) : null;
 }
 
@@ -166,15 +169,15 @@ export function ExpLine({eid}: {eid?: string}) {
   const off = view.st !== 'live';
   return (
     <div
-      class={`xp${off ? ' xp--off' : ''}`}
+      class={`exp-panel${off ? ' exp-panel-off' : ''}`}
       title="EXP read from their game, checked by the server"
     >
-      <span class="xp__bar">
+      <span class="exp-panel-bar">
         <i style={{width: `${Math.min(100, view.pct / 100)}%`}} />
       </span>
-      <span class="xp__pct">{percentText(view.pct)}</span>
+      <span class="exp-panel-percent">{percentText(view.pct)}</span>
       <span
-        class="xp__rate"
+        class="exp-panel-rate"
         title="EXP/hr over about the last 3 minutes (recent kills count most)"
       >
         {view.st === 'lost' ? (
@@ -187,19 +190,19 @@ export function ExpLine({eid}: {eid?: string}) {
           <>
             {fmtRate(view.now)}
             {view.eta ? (
-              <span class="xp__eta">{` · Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
+              <span class="exp-panel-eta">{` · Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
             ) : null}
           </>
         )}
       </span>
       {view.died && now - view.died.at < 5 * 60_000 && (
         <span
-          class="xp__died"
+          class="exp-panel-died"
           title="EXP lost to a death isn't counted in the rate"
         >{`−${view.died.lostPct}% died`}</span>
       )}
       {view.up && now - view.up < 5 * 60_000 && !view.died && (
-        <span class="xp__up">★ Lv up</span>
+        <span class="exp-panel-up">★ Lv up</span>
       )}
     </div>
   );
@@ -214,34 +217,37 @@ export function ExpGauge({eid, gz}: {eid?: string; gz?: string}) {
   const leveledRecently = !!view.up && now - view.up < 10 * 60_000;
   return (
     <div
-      class={`xg${off ? ' xg--off' : ''}${leveledRecently ? ' xg--up' : ''}${view.idle ? ' xg--quiet' : ''}`}
+      class={`exp-gauge${off ? ' exp-gauge-off' : ''}${leveledRecently ? ' exp-gauge-up' : ''}${view.idle ? ' exp-gauge-quiet' : ''}`}
       title="EXP read from their game, checked by the server"
     >
       <span
-        class="xg__bar"
+        class="exp-gauge-bar"
         role="img"
         aria-label={`EXP ${percentText(view.pct)}`}
       >
         <i style={{width: `${Math.min(100, view.pct / 100)}%`}} />
-        <span class="xp__pct">{percentText(view.pct)}</span>
+        <span class="exp-panel-percent">{percentText(view.pct)}</span>
       </span>
-      <div class="xg__sub">
-        <span class="xg__left">
-          <span class="lvb">{`Lv ${view.lv}`}</span>
+      <div class="exp-gauge-subtitle">
+        <span class="exp-gauge-left">
+          <span class="level-badge">{`Lv ${view.lv}`}</span>
           {leveledRecently && (
-            <span class="xp__up" title="Levelled up in the last 10 minutes">
+            <span
+              class="exp-panel-up"
+              title="Levelled up in the last 10 minutes"
+            >
               ▲
             </span>
           )}
           {view.died && now - view.died.at < 5 * 60_000 && (
             <span
-              class="xp__died"
+              class="exp-panel-died"
               title="EXP lost to a death isn't counted in the rate"
             >{`−${view.died.lostPct}% died`}</span>
           )}
           {leveledRecently && gz && (
             <button
-              class="b b--mini"
+              class="button button-mini"
               type="button"
               title="Copies a congrats to paste in game chat"
               onClick={() => copyCongrats(gz)}
@@ -250,9 +256,9 @@ export function ExpGauge({eid, gz}: {eid?: string; gz?: string}) {
             </button>
           )}
         </span>
-        <span class="xg__right">
+        <span class="exp-gauge-right">
           <span
-            class="xp__rate"
+            class="exp-panel-rate"
             title="EXP/hr over about the last 3 minutes (recent kills count most)"
           >
             {view.held
@@ -296,7 +302,7 @@ export function PartyRate({eids}: {eids: Array<string | undefined>}) {
   }
   return count >= 2 ? (
     <span
-      class="xp-total"
+      class="exp-panel-total"
       title="Added up from everyone sharing EXP"
     >{`${fmtRate(sum).replace('/hr', ' EXP/hr')} together`}</span>
   ) : null;
@@ -356,10 +362,10 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
   };
   if (web)
     return (
-      <div class="lvup-stack lvup-stack--web" role="status">
+      <div class="level-up-stack level-up-stack-web" role="status">
         {list.map(x => (
-          <div class="lvup" key={x.id}>
-            <span class="lvup__burst" aria-hidden="true">
+          <div class="level-up" key={x.id}>
+            <span class="level-up-burst" aria-hidden="true">
               🎉
             </span>
             <span class="grow">
@@ -369,7 +375,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
             </span>
             {!x.me && (
               <button
-                class="b b--acc"
+                class="button button-accent"
                 type="button"
                 title="Copies a congrats to paste in game chat"
                 onClick={() => copyCongrats(x.name)}
@@ -378,7 +384,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
               </button>
             )}
             <button
-              class="ib"
+              class="icon-button"
               type="button"
               aria-label="Close"
               onClick={() => close(x.id)}
@@ -393,11 +399,11 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
   if (mini)
     return (
       <div
-        class={`lvup-mini${x.me ? '' : ' lvup-mini--mate'}`}
+        class={`level-up-mini${x.me ? '' : ' level-up-mini-mate'}`}
         role="status"
         key={x.id}
       >
-        <span class="lvup-mini__star" aria-hidden="true">
+        <span class="level-up-mini-star" aria-hidden="true">
           ★
         </span>
         <span class="grow">
@@ -406,7 +412,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
         </span>
         {!x.me && (
           <button
-            class="b b--mini"
+            class="button button-mini"
             type="button"
             title="Copies a congrats to paste in game chat"
             onClick={() => copyCongrats(x.name)}
@@ -415,7 +421,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
           </button>
         )}
         <button
-          class="lvup__x"
+          class="level-up-close"
           type="button"
           aria-label="Close"
           onClick={() => close(x.id)}
@@ -426,30 +432,30 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
     );
   return (
     <div
-      class={`lvup-fx${x.me ? '' : ' lvup-fx--mate'}`}
+      class={`level-up-effect${x.me ? '' : ' level-up-effect-mate'}`}
       role="status"
       key={x.id}
     >
-      <div class="lvup-fx__rays" aria-hidden="true" />
+      <div class="level-up-effect-rays" aria-hidden="true" />
       <GoldLeaf />
-      <div class="lvup">
-        <span class="sr">
+      <div class="level-up">
+        <span class="screen-reader">
           {x.me ? `You reached Lv ${x.lv}!` : `${x.name} reached Lv ${x.lv}!`}
         </span>
-        <div class="lvup__lvl" aria-hidden="true">{`Level ${x.lv}`}</div>
-        <div class="lvup__gold" aria-hidden="true">
+        <div class="level-up-level" aria-hidden="true">{`Level ${x.lv}`}</div>
+        <div class="level-up-gold" aria-hidden="true">
           {x.me ? 'Your level increased.' : `${x.name}’s level increased.`}
         </div>
         {!x.me && (
           <button
-            class="b b--acc lvup__gz"
+            class="button button-accent level-up-congrats"
             type="button"
             title="Copies a congrats to paste in game chat"
             onClick={() => copyCongrats(x.name)}
           >{`gz ${x.name}! ▸`}</button>
         )}
         <button
-          class="lvup__x"
+          class="level-up-close"
           type="button"
           aria-label="Close"
           onClick={() => close(x.id)}
@@ -469,7 +475,11 @@ const STEM = 'M60 66 C60 84 58 98 50 112';
 /** An original golden maple leaf, glowing. */
 function GoldLeaf() {
   return (
-    <svg class="lvup-fx__leaf" viewBox="-15 -10 150 150" aria-hidden="true">
+    <svg
+      class="level-up-effect-leaf"
+      viewBox="-15 -10 150 150"
+      aria-hidden="true"
+    >
       <defs>
         <radialGradient id="lvleaf" cx="50%" cy="58%" r="62%">
           <stop offset="0" stop-color="#ffffff" />
@@ -547,7 +557,7 @@ export function FixLevel({
   if (!open)
     return (
       <button
-        class="linkish"
+        class="link-style"
         type="button"
         style={{marginLeft: 'auto'}}
         onClick={() => setOpen(true)}
@@ -571,7 +581,7 @@ export function FixLevel({
   };
   return (
     <form
-      class="lvask__row"
+      class="level-ask-row"
       style={{marginLeft: 'auto'}}
       onSubmit={e => {
         e.preventDefault();
@@ -579,7 +589,7 @@ export function FixLevel({
       }}
     >
       <input
-        class="lvask__in"
+        class="level-ask-in"
         style={{width: '56px'}}
         onFocus={() => void grabFocus()}
         inputMode="numeric"
@@ -591,11 +601,11 @@ export function FixLevel({
           setValue((e.target as HTMLInputElement).value.replace(/\D/g, ''))
         }
       />
-      <button class="b b--acc" type="submit" disabled={!value}>
+      <button class="button button-accent" type="submit" disabled={!value}>
         Fix
       </button>
       <button
-        class="linkish"
+        class="link-style"
         type="button"
         onClick={() => {
           setOpen(false);
@@ -632,7 +642,7 @@ function LevelAsk() {
   };
   return (
     <form
-      class="xp-card lvask"
+      class="exp-panel-card level-ask"
       onSubmit={e => {
         e.preventDefault();
         void submit();
@@ -643,9 +653,9 @@ function LevelAsk() {
         Your EXP number is hidden, so the overlay needs to learn your level’s
         digits once. After that it reads them by itself.
       </p>
-      <div class="lvask__row">
+      <div class="level-ask-row">
         <input
-          class="lvask__in"
+          class="level-ask-in"
           onFocus={() => void grabFocus()}
           inputMode="numeric"
           pattern="[0-9]*"
@@ -658,11 +668,11 @@ function LevelAsk() {
             setError('');
           }}
         />
-        <button class="b b--acc" type="submit" disabled={!value}>
+        <button class="button button-accent" type="submit" disabled={!value}>
           Set level
         </button>
       </div>
-      {error && <p class="small xp-warn">{error}</p>}
+      {error && <p class="small exp-panel-warn">{error}</p>}
     </form>
   );
 }
@@ -739,7 +749,7 @@ function MyExpHere({eid}: {eid: string}) {
     if (!ask && shareState !== 'denied')
       return (
         <button
-          class="linkish xp-share"
+          class="link-style exp-panel-share"
           type="button"
           onClick={() => setAsk(true)}
         >
@@ -747,10 +757,10 @@ function MyExpHere({eid}: {eid: string}) {
         </button>
       );
     return (
-      <div class="xp-ask2">
-        <span class="xp-ask2__row">
+      <div class="exp-ask">
+        <span class="exp-ask-row">
           <button
-            class="b b--acc xp-ask2__go"
+            class="button button-accent exp-ask-go"
             type="button"
             title={
               solo
@@ -765,7 +775,7 @@ function MyExpHere({eid}: {eid: string}) {
           </button>
         </span>
         {shareState === 'denied' && (
-          <p class="small xp-warn">
+          <p class="small exp-panel-warn">
             Nothing was shared. Try again and pick the game window.
           </p>
         )}
@@ -774,16 +784,16 @@ function MyExpHere({eid}: {eid: string}) {
   }
   if (shareState === 'picking')
     return (
-      <p class="small muted xp-share">
+      <p class="small muted exp-panel-share">
         Pick the game window in your browser’s box…
       </p>
     );
   if (shareState === 'closed')
     return (
-      <div class="xp-warn-row">
+      <div class="exp-panel-warn-row">
         <span class="grow">The game window closed.</span>
         <button
-          class="b b--out"
+          class="button button-out"
           type="button"
           onClick={() => {
             void startExpShare(true);
@@ -797,24 +807,24 @@ function MyExpHere({eid}: {eid: string}) {
     return (
       <>
         {expBlank.value && (
-          <p class="small xp-warn">
+          <p class="small exp-panel-warn">
             The game’s picture is black or frozen. In full-screen mode the
             browser can’t see the game: switch it to windowed (or borderless
             window) mode.
           </p>
         )}
         {expNote.value && shareState !== 'lost' && !expBlank.value && (
-          <p class="small xp-warn">{`Not shown yet: ${expNote.value}.`}</p>
+          <p class="small exp-panel-warn">{`Not shown yet: ${expNote.value}.`}</p>
         )}
         {/level digits/.test(expNote.value) &&
           shareState !== 'lost' &&
           !expBlank.value && <LevelAsk />}
-        <p class="small muted xp-share">
+        <p class="small muted exp-panel-share">
           {shareState === 'lost'
             ? 'Looking for your EXP bar…'
             : 'Finding your EXP bar…'}{' '}
           <button
-            class="linkish"
+            class="link-style"
             type="button"
             onClick={() => {
               expPeekOn.value = !expPeekOn.value;
@@ -824,7 +834,7 @@ function MyExpHere({eid}: {eid: string}) {
           </button>{' '}
           ·{' '}
           <button
-            class="linkish"
+            class="link-style"
             type="button"
             title="Pick the game window again"
             onClick={() => {
@@ -834,7 +844,7 @@ function MyExpHere({eid}: {eid: string}) {
             Share again
           </button>{' '}
           ·{' '}
-          <button class="linkish" type="button" onClick={stopExpShare}>
+          <button class="link-style" type="button" onClick={stopExpShare}>
             Stop
           </button>
         </p>
@@ -845,10 +855,10 @@ function MyExpHere({eid}: {eid: string}) {
   return (
     <>
       {found && (
-        <div class="xp-found">
+        <div class="exp-found">
           {`✓ Found your EXP bar · Lv ${view.lv} · ${percentText(view.pct)}. ${solo ? 'Tracking your EXP.' : 'Sharing with the party.'}`}{' '}
           <button
-            class="linkish"
+            class="link-style"
             type="button"
             onClick={() => setFixing(true)}
           >{`Not Lv ${view.lv}?`}</button>
@@ -856,9 +866,9 @@ function MyExpHere({eid}: {eid: string}) {
       )}
       {shareState === 'lost' && <ExpReport />}
       {shareState === 'lost' && (
-        <p class="small muted xp-share">
+        <p class="small muted exp-panel-share">
           <button
-            class="linkish"
+            class="link-style"
             type="button"
             style={{float: 'right'}}
             title="Pick the game window again"
@@ -875,7 +885,7 @@ function MyExpHere({eid}: {eid: string}) {
       )}
       {expDone.value?.reset && <ResetRecap />}
       {view.held && (
-        <div class="xp-paused" role="status">
+        <div class="exp-panel-paused" role="status">
           <span class="grow">
             <b>
               {(() => {
@@ -890,15 +900,15 @@ function MyExpHere({eid}: {eid: string}) {
       )}
       {confirmReset && (
         <div
-          class="xp-confirm"
+          class="exp-panel-confirm"
           role="alertdialog"
           aria-label="Start a new session?"
         >
           <b>Start a new session?</b>
           <span>{`Your total (${view.me ? `+${fmtExp(view.me.g)}` : 'so far'}), graph, average and peak go back to zero. The party keeps seeing your level and bar.`}</span>
-          <span class="brow">
+          <span class="page-eyebrow">
             <button
-              class="b b--err"
+              class="button button-error"
               type="button"
               onClick={() => {
                 setConfirmReset(false);
@@ -908,7 +918,7 @@ function MyExpHere({eid}: {eid: string}) {
               Start new
             </button>
             <button
-              class="b b--out"
+              class="button button-out"
               type="button"
               onClick={() => setConfirmReset(false)}
             >
@@ -918,12 +928,12 @@ function MyExpHere({eid}: {eid: string}) {
         </div>
       )}
       <div
-        class={`xp-mine${view.held ? ' xp-mine--held' : ''}${paceOf(view).tone ? ` xp-mine--${paceOf(view).tone}` : ''}`}
+        class={`exp-mine${view.held ? ' exp-mine-held' : ''}${paceOf(view).tone ? ` exp-mine-${paceOf(view).tone}` : ''}`}
         onClick={() => setOpen(!open)}
       >
-        <span class="xm__top">
+        <span class="exp-meter-top">
           <button
-            class="lvb lvb--edit"
+            class="level-badge level-badge-edit"
             type="button"
             title="Wrong level? Tap to fix it"
             aria-label={`Lv ${view.lv}. Wrong level? Fix it`}
@@ -933,23 +943,23 @@ function MyExpHere({eid}: {eid: string}) {
             }}
           >
             {`Lv ${view.lv}`}
-            <span class="lvb__pen" aria-hidden="true">
+            <span class="level-badge-pen" aria-hidden="true">
               ✎
             </span>
           </button>
-          <span class="xm__lvbar" aria-hidden="true">
+          <span class="exp-meter-level-bar" aria-hidden="true">
             <i
               style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
             />
           </span>
-          <b class="xm__pct">
+          <b class="exp-meter-percent">
             <Roll v={view.pct} fmt={percentText} />
           </b>
           {!view.held && expShare.value === 'on' && <Beat />}
-          <span class="xm__ctl" onClick={e => e.stopPropagation()}>
+          <span class="exp-meter-controls" onClick={e => e.stopPropagation()}>
             {view.held && (
               <button
-                class="xctl xctl--on"
+                class="exp-control exp-control-on"
                 type="button"
                 title="Carry on with this session"
                 onClick={resumeExp}
@@ -958,7 +968,7 @@ function MyExpHere({eid}: {eid: string}) {
               </button>
             )}
             <button
-              class={`xctl${confirmReset ? ' xctl--on' : ''}`}
+              class={`exp-control${confirmReset ? ' exp-control-on' : ''}`}
               type="button"
               title="Reset: start a new session"
               aria-label="Reset"
@@ -967,7 +977,7 @@ function MyExpHere({eid}: {eid: string}) {
               ↺
             </button>
             <button
-              class="xctl xctl--finish"
+              class="exp-control exp-control-finish"
               type="button"
               title="Finish this session and open its report"
               onClick={() => {
@@ -985,7 +995,7 @@ function MyExpHere({eid}: {eid: string}) {
         <TrainingAt
           right={
             <button
-              class="xm__more"
+              class="exp-meter-more"
               type="button"
               aria-expanded={open}
               onClick={e => {
@@ -999,12 +1009,12 @@ function MyExpHere({eid}: {eid: string}) {
         />
         <PartyHint eid={eid} />
         {view.quiet ? (
-          <span class="xm__sub" onClick={e => e.stopPropagation()}>
-            <span class="xp__quiet">{`No EXP for ${view.quiet} min`}</span>
+          <span class="exp-meter-subtitle" onClick={e => e.stopPropagation()}>
+            <span class="exp-panel-quiet">{`No EXP for ${view.quiet} min`}</span>
           </span>
         ) : null}
         {fixing && (
-          <span class="xm__fix" onClick={e => e.stopPropagation()}>
+          <span class="exp-meter-fix" onClick={e => e.stopPropagation()}>
             <span class="small">
               Wrong level? Type the one next to LV. in your game:
             </span>
@@ -1046,14 +1056,14 @@ function PartyHint({eid}: {eid: string}) {
   if (Date.now() - Math.max(shareStart, partySeenAt.value) < 30_000)
     return null;
   return (
-    <span class="xm__party" onClick={e => e.stopPropagation()}>
+    <span class="exp-meter-party" onClick={e => e.stopPropagation()}>
       <b>Can’t see your party</b>
       <span>
         Partied in the game? Turn on <b>Display HP</b> so your party log knows
         who’s with you.
       </span>
       <button
-        class="linkish"
+        class="link-style"
         type="button"
         onClick={() => {
           notPartied.value = true;
@@ -1096,7 +1106,7 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
   };
   const select = (only?: string[], none = 'Pick a map for your report…') => (
     <MapSelect
-      class={`xm__atsel${trainAt.value || only ? '' : ' xm__atsel--want'}`}
+      class={`exp-meter-location-select${trainAt.value || only ? '' : ' exp-meter-location-select-want'}`}
       label="Training at"
       none={none}
       only={only}
@@ -1120,11 +1130,15 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
   ) {
     body = select();
   } else if (seenMap.st === 'looking')
-    body = <span class="xm__atv xm__atv--soft">Finding your map…</span>;
+    body = (
+      <span class="exp-meter-location-value exp-meter-location-value-soft">
+        Finding your map…
+      </span>
+    );
   else if (seenMap.st === 'town' && !trainAt.value)
     body = (
       <span
-        class="xm__atv xm__atv--soft"
+        class="exp-meter-location-value exp-meter-location-value-soft"
         title="Time in town doesn’t count towards any map"
       >{`${seenMap.name === 'Not a training map' ? 'Not a training map' : `In town · ${seenMap.name}`}`}</span>
     );
@@ -1132,13 +1146,13 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
     const id = whereNow();
     body = (
       <>
-        <span class="xm__atv">
+        <span class="exp-meter-location-value">
           {mapName(id) ||
             (settings?.room && settings.mapId ? mapName(settings.mapId) : '')}
         </span>
         {seenMap.st === 'map' && (
           <span
-            class="xm__live"
+            class="exp-meter-live"
             title={
               manual
                 ? 'Your pick holds until you change maps; then it’s read off your minimap again'
@@ -1149,7 +1163,7 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
           </span>
         )}
         <button
-          class="linkish xm__chg"
+          class="link-style exp-meter-change"
           type="button"
           onClick={() => setChanging(true)}
         >
@@ -1160,20 +1174,23 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
   }
   return (
     <>
-      <span class="xm__at" onClick={e => e.stopPropagation()}>
+      <span class="exp-meter-location" onClick={e => e.stopPropagation()}>
         {seenMap.st === 'town' && !trainAt.value && (
-          <span class="xm__atl">Now</span>
+          <span class="exp-meter-location-label">Now</span>
         )}
         {body}
-        {right && <span class="xm__atr">{right}</span>}
+        {right && <span class="exp-meter-location-right">{right}</span>}
       </span>
       {seenMap.st === 'hidden' && !manual && (
-        <span class="xm__athint small" onClick={e => e.stopPropagation()}>
+        <span
+          class="exp-meter-location-hint small"
+          onClick={e => e.stopPropagation()}
+        >
           {HIDDEN_HINT[seenMap.why]}
         </span>
       )}
       {seenMap.st === 'broken' && (
-        <span class="xm__athint small">
+        <span class="exp-meter-location-hint small">
           Your map can’t be found by itself in this browser: pick it here.
         </span>
       )}
@@ -1250,7 +1267,7 @@ function PhoneTip() {
     }
   };
   return (
-    <div class="phtip">
+    <div class="phone-tip">
       <svg
         width="14"
         height="14"
@@ -1264,11 +1281,11 @@ function PhoneTip() {
         <path d="M11 18h2" />
       </svg>
       <span class="grow">See this on your phone too</span>
-      <button class="linkish" type="button" onClick={() => setOpen(true)}>
+      <button class="link-style" type="button" onClick={() => setOpen(true)}>
         Show me
       </button>
       <button
-        class="ib phtip__x"
+        class="icon-button phone-tip-close"
         type="button"
         aria-label="Don’t show this again"
         title="Don’t show this again (it’s in Settings)"
@@ -1289,24 +1306,24 @@ export function ExpMirror({eid = 'solo'}: {eid?: string}) {
   if (!view) return null;
   const away = view.st === 'lost' || (view.st === 'paused' && !view.held);
   return (
-    <div class={`xp-mine xp-mine--mirror${view.held ? ' xp-mine--held' : ''}`}>
-      <span class="xm__top">
-        <span class="lvb">{`Lv ${view.lv}`}</span>
-        <span class="xm__lvbar" aria-hidden="true">
+    <div class={`exp-mine exp-mine-mirror${view.held ? ' exp-mine-held' : ''}`}>
+      <span class="exp-meter-top">
+        <span class="level-badge">{`Lv ${view.lv}`}</span>
+        <span class="exp-meter-level-bar" aria-hidden="true">
           <i
             style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
           />
         </span>
-        <b class="xm__pct">{percentText(view.pct)}</b>
+        <b class="exp-meter-percent">{percentText(view.pct)}</b>
       </span>
       <Gains g={view.me?.g} fmt={fmtExp} />
       <PaceHero r={view} />
       {view.map && (
-        <span class="xm__at">
-          <span class="xm__atv">{mapName(view.map)}</span>
+        <span class="exp-meter-location">
+          <span class="exp-meter-location-value">{mapName(view.map)}</span>
         </span>
       )}
-      <span class={`xm__mirror${away ? ' xm__mirror--away' : ''}`}>
+      <span class={`exp-meter-mirror${away ? ' exp-meter-mirror-away' : ''}`}>
         <i aria-hidden="true" />
         {view.held
           ? 'Paused on your computer'
@@ -1332,13 +1349,13 @@ function FirstReading({since}: {since?: number}) {
   return (
     <>
       <span
-        class="xh__big xh__wait"
+        class="exp-hero-big exp-hero-wait"
         aria-label="EXP per hour: first reading coming"
       >
         —
       </span>
       {left !== null && left > 0 && (
-        <span class="xh__in">{`in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>
+        <span class="exp-hero-in">{`in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>
       )}
     </>
   );
@@ -1348,16 +1365,16 @@ function PaceHero({r}: {r: ExpView}) {
   const pace = paceOf(r);
   const top = Math.max((pace.avg ?? 0) * 1.6, (pace.now ?? 0) * 1.05, 1);
   return (
-    <span class="xh">
-      <span class="xh__row">
+    <span class="exp-hero">
+      <span class="exp-hero-row">
         <span
-          class="xh__l"
+          class="exp-hero-label"
           title="EXP/hr over the last minute. Green: faster than your session average; red: slower."
         >
           {!r.held && pace.now === null && r.st === 'live' ? (
             <FirstReading since={r.me?.since} />
           ) : (
-            <span class={`xh__big xh--${pace.tone}`}>
+            <span class={`exp-hero-big exp-hero-${pace.tone}`}>
               {r.held ? (
                 'paused'
               ) : pace.now === null ? (
@@ -1367,33 +1384,33 @@ function PaceHero({r}: {r: ExpView}) {
               )}
             </span>
           )}
-          {pace.now !== null && <span class="xh__u">/hr</span>}
+          {pace.now !== null && <span class="exp-hero-unit">/hr</span>}
         </span>
         <span
-          class="xh__ttl"
+          class="exp-hero-time-to-level"
           title="Time to your next level, at your pace over the last few minutes"
         >
-          <b class={!r.held && r.eta ? '' : 'xdim'}>
+          <b class={!r.held && r.eta ? '' : 'exp-dim'}>
             {!r.held && r.eta ? fmtMin(r.eta) : '—'}
           </b>
           <span>{`to Lv ${r.lv + 1}`}</span>
         </span>
       </span>
       {pace.avg && (
-        <span class="xpace" aria-hidden="true">
+        <span class="pace-bar" aria-hidden="true">
           <i
-            class={`xh--${pace.tone}`}
+            class={`exp-hero-${pace.tone}`}
             style={{width: `${Math.min(100, ((pace.now ?? 0) / top) * 100)}%`}}
           />
           <u style={{left: `${(pace.avg / top) * 100}%`}} />
         </span>
       )}
-      <span class="xh__under">
-        <span class="xh__vs">
+      <span class="exp-hero-under">
+        <span class="exp-hero-versus">
           {pace.diff !== null ? (
             <>
               <b
-                class={`xh--${pace.tone}`}
+                class={`exp-hero-${pace.tone}`}
               >{`${pace.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(pace.diff) * 100)}%`}</b>
               {` vs avg ${fmtExp(pace.avg!)}`}
             </>
@@ -1420,7 +1437,7 @@ function SessionLine({r}: {r: ExpView}) {
   const mins = sessionMin(r);
   return (
     <span
-      class="xm__sess"
+      class="exp-meter-session"
       title="This session (since you started, or since Reset). Deaths aren’t taken off."
     >
       <b>
@@ -1438,14 +1455,14 @@ function SessionLine({r}: {r: ExpView}) {
 function ResetRecap() {
   const finished = expDone.value!;
   return (
-    <div class="xp-recap" role="status">
+    <div class="exp-panel-recap" role="status">
       <span class="grow">
         {'Last session: '}
         <b>{`+${fmtExp(finished.g ?? 0)} EXP`}</b>
         {` · +${finished.gainedPct.toFixed(1)}% · ${fmtMin(Math.round(finished.ms / 60_000))}${finished.avg ? ` · avg ${fmtExp(finished.avg)}/hr` : ''}`}
       </span>
       <button
-        class="ib"
+        class="icon-button"
         type="button"
         aria-label="Close"
         onClick={() => {
@@ -1503,7 +1520,7 @@ export function BarGraph({
   const average = m.avg ?? null;
   if (!average || all.filter(b => b !== null).length < 2)
     return (
-      <div class="xgraph xgraph--empty" style={{height: `${h}px`}}>
+      <div class="exp-graph exp-graph-empty" style={{height: `${h}px`}}>
         <span>The graph starts after a couple of minutes</span>
       </div>
     );
@@ -1555,7 +1572,7 @@ export function BarGraph({
   const tipValue = tip === null ? undefined : bars[tip];
   return (
     <div
-      class="xgraph xbars"
+      class="exp-graph exp-bars"
       style={{height: `${h}px`}}
       role="img"
       aria-label="EXP per hour each minute, above or below your average"
@@ -1619,7 +1636,7 @@ export function BarGraph({
               width={Math.max(0.5, barWidth - gap)}
               height={barHeight}
               style={`x:${x}px;y:${y}px;height:${barHeight}px`}
-              class={`xbars__b xbars__b--${i === barCount ? 'cur' : barTone(value, average)}${tip === i ? ' xbars__b--on' : ''}`}
+              class={`exp-bars-bar exp-bars-bar-${i === barCount ? 'current' : barTone(value, average)}${tip === i ? ' exp-bars-bar-on' : ''}`}
             />
           );
         })}
@@ -1641,25 +1658,25 @@ export function BarGraph({
           x2={chartWidth}
           y1={mid}
           y2={mid}
-          class="xbars__avg"
+          class="exp-bars-average"
           vector-effect="non-scaling-stroke"
         />
       </svg>
       {labels && (
         <>
           <span
-            class="xbars__lab xbars__lab--avg"
+            class="exp-bars-label exp-bars-label-average"
             style={{top: `${(mid / h) * 100}%`}}
           >{`avg ${fmtExp(average)}`}</span>
-          <span class="xbars__lab xbars__lab--up">better</span>
-          <span class="xbars__lab xbars__lab--dn">worse</span>
+          <span class="exp-bars-label exp-bars-label-up">better</span>
+          <span class="exp-bars-label exp-bars-label-down">worse</span>
         </>
       )}
       {marks &&
         [...markAt].map(([i, k]) => (
           <i
             key={`m${i}`}
-            class={`xbars__m xbars__m--${k}`}
+            class={`exp-bars-mark exp-bars-mark-${k}`}
             style={{left: percentOf(x0 + i * barWidth + barWidth / 2)}}
             title={k === 'd' ? 'Died' : 'Levelled up'}
           >
@@ -1668,7 +1685,7 @@ export function BarGraph({
         ))}
       {tip !== null && tipValue !== undefined && (
         <span
-          class="xbars__tip"
+          class="exp-bars-tip"
           style={{
             left: percentOf(x0 + tip * barWidth + barWidth / 2),
             ...(x0 + tip * barWidth + barWidth / 2 > chartWidth / 2
@@ -1676,9 +1693,11 @@ export function BarGraph({
               : {marginLeft: '6px'}),
           }}
         >
-          {markAt.get(tip) === 'd' && <span class="xbars__tm">✕ Died · </span>}
+          {markAt.get(tip) === 'd' && (
+            <span class="exp-bars-died-tip">✕ Died · </span>
+          )}
           {markAt.get(tip) === 'l' && (
-            <span class="xbars__tl">★ Level up · </span>
+            <span class="exp-bars-level-up-tip">★ Level up · </span>
           )}
           {timeAt(tip).toLocaleTimeString(
             [],
@@ -1721,16 +1740,16 @@ export function MiniExpLine({eid}: {eid?: string | null}) {
   const mine = view.me;
   return (
     <div
-      class={`mini-xp${paceOf(view).tone ? ` mini-xp--${paceOf(view).tone}` : ''}`}
+      class={`mini-exp${paceOf(view).tone ? ` mini-exp-${paceOf(view).tone}` : ''}`}
       title="EXP/hr over the last minute, against your session average"
     >
-      <div class="mini-xp__top">
-        <span class="lvb">{`Lv ${view.lv}`}</span>
+      <div class="mini-exp-top">
+        <span class="level-badge">{`Lv ${view.lv}`}</span>
         {(() => {
           const pace = paceOf(view);
           return (
             <>
-              <b class={`mini-xp__big xh--${pace.tone}`}>
+              <b class={`mini-exp-big exp-hero-${pace.tone}`}>
                 {view.st !== 'live' || view.held ? (
                   'paused'
                 ) : pace.now === null ? (
@@ -1740,18 +1759,18 @@ export function MiniExpLine({eid}: {eid?: string | null}) {
                 )}
               </b>
               {pace.now !== null && (
-                <span class="mini-xp__u">
+                <span class="mini-exp-unit">
                   /hr
                   <br />
                   last min
                 </span>
               )}
               <span class="grow" />
-              <span class="mini-xp__side">
+              <span class="mini-exp-side">
                 {pace.diff !== null && (
                   <>
                     <b
-                      class={`xh--${pace.tone}`}
+                      class={`exp-hero-${pace.tone}`}
                     >{`${pace.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(pace.diff) * 100)}%`}</b>
                     {' vs avg'}
                     <br />
@@ -1770,7 +1789,7 @@ export function MiniExpLine({eid}: {eid?: string | null}) {
         })()}
         {view.me && view.held && (
           <button
-            class="xctl xctl--on mini-xp__q"
+            class="exp-control exp-control-on mini-exp-control"
             type="button"
             title="Resume"
             aria-label="Resume"
@@ -1821,19 +1840,27 @@ function SessionDone({ended}: {ended?: boolean}) {
     lastSessionDismissed.value === session.id;
   const mins = session ? Math.max(1, Math.round(session.act / 60_000)) : 0;
   const start = ended ? (
-    <button class="linkish" type="button" onClick={newSession}>
+    <button class="link-style" type="button" onClick={newSession}>
       Start new
     </button>
   ) : null;
   if (!session)
     return (
-      <div class="xp-card xp-ended">
+      <div class="exp-panel-card exp-ended">
         <b>Session saved</b>
-        <span class="brow">
-          <button class="b b--acc" type="button" onClick={newSession}>
+        <span class="page-eyebrow">
+          <button
+            class="button button-accent"
+            type="button"
+            onClick={newSession}
+          >
             Start a new session
           </button>
-          <button class="b b--out" type="button" onClick={stopExpShare}>
+          <button
+            class="button button-out"
+            type="button"
+            onClick={stopExpShare}
+          >
             Stop sharing
           </button>
         </span>
@@ -1841,7 +1868,7 @@ function SessionDone({ended}: {ended?: boolean}) {
     );
   if (short)
     return (
-      <div class="xp-done xp-done--line" role="status">
+      <div class="exp-done exp-done-line" role="status">
         <span class="grow">{`Last session: +${fmtExp(session.g)} · ${fmtMin(mins)}`}</span>
         <a href={reportLink(session.id)} target="_blank" rel="noopener">
           Report ↗
@@ -1849,7 +1876,7 @@ function SessionDone({ended}: {ended?: boolean}) {
         {start}
         {!ended && (
           <button
-            class="ib xp-last__x"
+            class="icon-button exp-last-close"
             type="button"
             aria-label="Dismiss"
             onClick={closeLastSession}
@@ -1866,17 +1893,17 @@ function SessionDone({ended}: {ended?: boolean}) {
       ? Math.round((session.g / session.act) * 3_600_000)
       : null);
   return (
-    <div class="xp-card xp-done" role="status">
-      <span class="xp-last__top">
+    <div class="exp-panel-card exp-done" role="status">
+      <span class="exp-last-top">
         <b>Last session</b>
-        <span class="xp-last__when">
+        <span class="exp-last-when">
           {[fmtMin(mins), where].filter(Boolean).join(' · ')}
         </span>
-        <button class="linkish xp-done__hide" type="button" onClick={hide}>
+        <button class="link-style exp-done-hide" type="button" onClick={hide}>
           Hide
         </button>
       </span>
-      <span class="xp-done__big">
+      <span class="exp-done-big">
         <b>{`+${session.g.toLocaleString('en-US')}`}</b>
         <span>
           {[
@@ -1894,16 +1921,24 @@ function SessionDone({ended}: {ended?: boolean}) {
         </a>
       </span>
       {ended && (
-        <span class="brow">
-          <button class="b b--acc" type="button" onClick={newSession}>
+        <span class="page-eyebrow">
+          <button
+            class="button button-accent"
+            type="button"
+            onClick={newSession}
+          >
             Start a new session
           </button>
-          <button class="b b--out" type="button" onClick={stopExpShare}>
+          <button
+            class="button button-out"
+            type="button"
+            onClick={stopExpShare}
+          >
             Stop sharing
           </button>
         </span>
       )}
-      <span class="xp-done__clock" aria-hidden="true">
+      <span class="exp-done-clock" aria-hidden="true">
         <i
           style={{
             width: `${Math.max(0, Math.min(100, (left / DONE_FULL_MS) * 100))}%`,
@@ -1931,7 +1966,7 @@ function ExpPeek() {
   const diagnostics = expDiag.value;
   const read = diagnostics?.read;
   return (
-    <div class="xp-card xp-peek">
+    <div class="exp-panel-card exp-panel-peek">
       <b>What the overlay sees</b>
       {expPeek.value ? (
         <img src={expPeek.value} alt="The bottom of the shared window" />
@@ -1943,7 +1978,7 @@ function ExpPeek() {
         times · sent {diagnostics?.sent ?? 0}
       </p>
       {diagnostics?.why ? (
-        <p class="small xp-warn">{`Not found: ${diagnostics.why}.`}</p>
+        <p class="small exp-panel-warn">{`Not found: ${diagnostics.why}.`}</p>
       ) : null}
       {read ? (
         <p class="small">{`Read: Lv ${read.lv[0] ?? '?'} · ${read.exp[0] ?? '(no number)'} · ${read.pct[0] ?? '?'}%`}</p>
@@ -1957,7 +1992,7 @@ function ExpPeek() {
         stays on your computer.
       </p>
       <button
-        class="b b--acc"
+        class="button button-accent"
         type="button"
         onClick={() => {
           void reshareExp();
@@ -1966,7 +2001,7 @@ function ExpPeek() {
         Share again (pick the window)
       </button>
       <button
-        class="linkish"
+        class="link-style"
         type="button"
         onClick={saveExpPicture}
         title="Saves the exact picture the reader got, full size, to your computer (to send if it can't read it)"
@@ -1985,7 +2020,7 @@ export function ExpReport() {
   if (!open)
     return (
       <button
-        class="linkish xp-report"
+        class="link-style exp-panel-report"
         type="button"
         onClick={() => setOpen(true)}
       >
@@ -1993,14 +2028,14 @@ export function ExpReport() {
       </button>
     );
   return (
-    <div class="xp-card">
+    <div class="exp-panel-card">
       <b>Report a problem with EXP reading</b>
       <p class="small muted">
         Sends a picture of the bottom of your game window (the status bar, maybe
         chat above it), what the overlay read, and your window size and browser.
       </p>
       <textarea
-        class="xp-note"
+        class="exp-panel-note"
         rows={2}
         maxLength={1000}
         placeholder="What went wrong? (optional)"
@@ -2009,7 +2044,7 @@ export function ExpReport() {
       />
       <div style={{display: 'flex', gap: '6px'}}>
         <button
-          class="b b--acc"
+          class="button button-accent"
           type="button"
           disabled={busy}
           style={{flex: 1}}
@@ -2026,7 +2061,11 @@ export function ExpReport() {
         >
           {busy ? 'Sending…' : 'Send report'}
         </button>
-        <button class="b b--out" type="button" onClick={() => setOpen(false)}>
+        <button
+          class="button button-out"
+          type="button"
+          onClick={() => setOpen(false)}
+        >
           Cancel
         </button>
       </div>

@@ -238,16 +238,16 @@ await A.evaluate(() => {
 await A.getByRole('button', {name: /Track my EXP/}).click();
 check(
   await until(
-    async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()),
+    async () => /Lv 72/.test(await A.locator('.exp-mine').innerText()),
     30000,
   ),
   'tracking starts with one click',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
 const at = () =>
-  A.locator('.xm__at')
+  A.locator('.exp-meter-location')
     .innerText()
     .catch(() => '');
 check(
@@ -273,33 +273,35 @@ check(
   });
   // The overlay tells you: a tip under your card, then a QR code that signs your phone in.
   check(
-    await until(async () => await A.locator('.phtip').isVisible(), 10000),
+    await until(async () => await A.locator('.phone-tip').isVisible(), 10000),
     'the overlay tells you about the phone view (a tip under your card)',
-    await A.locator('.xp-mine')
+    await A.locator('.exp-mine')
       .innerText()
       .catch(() => ''),
   );
-  await A.locator('.phtip').getByRole('button', {name: 'Show me'}).click();
+  await A.locator('.phone-tip').getByRole('button', {name: 'Show me'}).click();
   check(
     (await until(
-      async () => await A.locator('.phc__show').isVisible(),
+      async () => await A.locator('.phone-card-show').isVisible(),
       8000,
-    )) && !(await A.locator('.phc__qr img').count()),
+    )) && !(await A.locator('.phone-card-qr-code img').count()),
     'the code stays hidden until you ask for it (the panel loads when opened)',
-    await A.locator('.xp-mine')
+    await A.locator('.exp-mine')
       .innerText()
       .catch(() => ''),
   );
   const [linkRes] = await Promise.all([
     A.waitForResponse(r => r.url().endsWith('/api/phone-link')),
-    A.locator('.phc__show').click(),
+    A.locator('.phone-card-show').click(),
   ]);
   const link = (await linkRes.json()).url;
   check(
-    (await A.locator('.phc__qr img').isVisible()) &&
-      /Works once, for [12]:\d\d/.test(await A.locator('.phc').innerText()),
+    (await A.locator('.phone-card-qr-code img').isVisible()) &&
+      /Works once, for [12]:\d\d/.test(
+        await A.locator('.phone-card').innerText(),
+      ),
     'Show code: a QR code that works once, for 2 minutes',
-    await A.locator('.phc')
+    await A.locator('.phone-card')
       .innerText()
       .catch(() => ''),
   );
@@ -310,7 +312,7 @@ check(
     'scanning it opens the overlay view on the phone',
     P.url(),
   );
-  const mir = P.locator('.xp-mine--mirror');
+  const mir = P.locator('.exp-mine-mirror');
   check(
     await until(
       async () =>
@@ -319,7 +321,7 @@ check(
       20000,
     ),
     'on a phone signed in as you, your EXP card shows live from your computer',
-    await P.locator('.ov')
+    await P.locator('.overlay')
       .innerText()
       .catch(() => ''),
   );
@@ -341,12 +343,12 @@ check(
   await P2.goto(link);
   check(/link=expired/.test(P2.url()), 'and only once', P2.url());
   await pc2.close();
-  await A.locator('.phc').getByRole('button', {name: 'Close'}).click();
-  await A.locator('.phtip')
+  await A.locator('.phone-card').getByRole('button', {name: 'Close'}).click();
+  await A.locator('.phone-tip')
     .getByRole('button', {name: /Don’t show/})
     .click();
   check(
-    !(await A.locator('.phtip').count()),
+    !(await A.locator('.phone-tip').count()),
     'closing the tip hides it for good (it’s in Settings)',
   );
 }
@@ -381,7 +383,7 @@ await A.evaluate(() => {
   window.__mmX = 420;
 });
 for (let i = 0; i < 6; i++) {
-  if (/Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()))
+  if (/Can’t see your minimap/.test(await A.locator('.exp-mine').innerText()))
     lost = true;
   await A.waitForTimeout(500);
 }
@@ -421,11 +423,11 @@ await A.evaluate(() => {
 check(
   await until(
     async () =>
-      /Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()),
+      /Can’t see your minimap/.test(await A.locator('.exp-mine').innerText()),
     15000,
   ),
   'minimap closed: the card says to open it',
-  await A.locator('.xp-mine')
+  await A.locator('.exp-mine')
     .innerText()
     .catch(() => ''),
 );
@@ -475,7 +477,7 @@ await until(
     /Perilous Descent III/.test(await at()) && /auto/.test(await at()),
   10000,
 );
-await A.locator('.xm__chg').click();
+await A.locator('.exp-meter-change').click();
 const fix = A.waitForRequest(r => r.url().endsWith('/api/map-fix'), {
   timeout: 10000,
 }).catch(() => null);
@@ -566,10 +568,10 @@ const [tab] = await Promise.all([
   A.context().waitForEvent('page'),
   A.getByRole('button', {name: /Finish$/}).click(),
 ]);
-await tab.locator('.rq__table').waitFor({timeout: 10000});
+await tab.locator('.report-table').waitFor({timeout: 10000});
 await tab.setViewportSize({width: 1100, height: 900});
 await tab.screenshot({path: '/tmp/shots/map-report-all.png', fullPage: true});
-const t = await tab.locator('.rq__table').innerText();
+const t = await tab.locator('.report-table').innerText();
 // The Discord picture lists each map.
 const og = await fetch(tab.url().replace('/s/', '/og/s/') + '.png');
 const ogb = Buffer.from(await og.arrayBuffer());
@@ -593,17 +595,19 @@ check(
   t,
 );
 check(
-  (await tab.locator('.rq__blk').count()) >= 3,
+  (await tab.locator('.report-block').count()) >= 3,
   'with a timeline of where you were',
-  String(await tab.locator('.rq__blk').count()),
+  String(await tab.locator('.report-block').count()),
 );
-await tab.locator('.rq__r', {hasText: 'The End of Fleeting Light'}).click();
+await tab
+  .locator('.report-row', {hasText: 'The End of Fleeting Light'})
+  .click();
 check(
   /Showing\s+The End of Fleeting Light/.test(
-    await tab.locator('.rq__scope').innerText(),
+    await tab.locator('.report-scope').innerText(),
   ),
   'clicking a map shows just that map',
-  await tab.locator('.rq__scope').innerText(),
+  await tab.locator('.report-scope').innerText(),
 );
 await tab.setViewportSize({width: 1100, height: 900});
 await tab.screenshot({path: '/tmp/shots/map-report.png', fullPage: true});

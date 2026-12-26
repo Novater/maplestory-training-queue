@@ -53,7 +53,7 @@ export function Roll({
     return () => clearTimeout(t);
   }, [dir, v]);
   useEffect(() => () => cancelAnimationFrame(frameRequest.current), []);
-  return <span ref={element} class={`roll${dir ? ` roll--${dir}` : ''}`} />;
+  return <span ref={element} class={`roll${dir ? ` roll-${dir}` : ''}`} />;
 }
 
 /** A dot that blinks each time the overlay reads the game: proof the reader is working. */
@@ -62,7 +62,7 @@ export function Beat() {
   return (
     <i
       key={n}
-      class={`beat${n ? ' beat--on' : ''}`}
+      class={`beat${n ? ' beat-on' : ''}`}
       title="Blinks each time your EXP is read"
       aria-hidden="true"
     />
@@ -92,7 +92,11 @@ export function Gains({
   return (
     <>
       {pops.map(p => (
-        <span key={p.id} class="xpop" aria-hidden="true">{`+${fmt(p.n)}`}</span>
+        <span
+          key={p.id}
+          class="exp-popup"
+          aria-hidden="true"
+        >{`+${fmt(p.n)}`}</span>
       ))}
     </>
   );

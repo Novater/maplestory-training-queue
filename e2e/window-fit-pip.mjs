@@ -270,11 +270,11 @@ const pw = ctx.pages().find(x => x !== P);
 await pw.waitForTimeout(1500);
 const F = pw.frames().find(f => /pip=1/.test(f.url()));
 check(!!F, 'the overlay opens in its always-on-top window');
-await F.locator('.ov').waitFor({timeout: 10000});
+await F.locator('.overlay').waitFor({timeout: 10000});
 const size = async () => ({
   win: await pw.evaluate(() => window.innerHeight),
   ov: await F.evaluate(() => {
-    const e = document.querySelector('.ov');
+    const e = document.querySelector('.overlay');
     const m = e.style.minHeight;
     e.style.minHeight = '0px';
     const h = Math.ceil(e.getBoundingClientRect().height);
@@ -297,7 +297,7 @@ await F.evaluate(() => {
 });
 await F.locator('button', {hasText: 'Track my EXP'}).click();
 await until(
-  async () => /Lv 72/.test(await F.locator('.xp-mine').innerText()),
+  async () => /Lv 72/.test(await F.locator('.exp-mine').innerText()),
   30000,
 );
 // No clicks for a while: the card settles (first minute over) and the window can't follow yet.
@@ -355,14 +355,14 @@ await step(
 await step('Details hidden', () =>
   press(F.getByRole('button', {name: /Hide ▴/})),
 );
-await step('Find a party folded', () => press(F.locator('.sec-fold')));
-await step('Find a party opened', () => press(F.locator('.sec-fold')));
+await step('Find a party folded', () => press(F.locator('.section-fold')));
+await step('Find a party opened', () => press(F.locator('.section-fold')));
 await step('Settings opened', () =>
   press(F.getByRole('button', {name: /Settings/}).first()),
 );
 await step('Settings closed', () =>
   press(
-    F.locator('.dlg')
+    F.locator('.dialog')
       .getByRole('button', {name: /Close|Done|×/})
       .first(),
   ),
@@ -395,8 +395,12 @@ await step('Room settings opened', async () => {
 await step('Room settings closed', () =>
   press(F.getByRole('button', {name: 'Done'})),
 );
-await step('your card opened', () => press(F.locator('.lr__nm').first()));
-await step('your card closed', () => press(F.locator('.lr__nm').first()));
+await step('your card opened', () =>
+  press(F.locator('.person-row-name').first()),
+);
+await step('your card closed', () =>
+  press(F.locator('.person-row-name').first()),
+);
 await step(
   'room left',
   async () => {

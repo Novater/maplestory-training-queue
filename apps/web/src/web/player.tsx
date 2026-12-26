@@ -45,15 +45,15 @@ export function PlayerPage({ign}: {ign: string}) {
   }, [data]);
   if (data === undefined)
     return (
-      <div class="page page--site">
+      <div class="page page-site">
         <p class="muted">Loading…</p>
       </div>
     );
   if (data === null)
     return (
-      <div class="page page--site">
-        <h1 class="ph__h1">{ign}</h1>
-        <p class="ph__lead">No saved sessions yet.</p>
+      <div class="page page-site">
+        <h1 class="phone-h1">{ign}</h1>
+        <p class="phone-lead">No saved sessions yet.</p>
       </div>
     );
   const sessions = data.sessions;
@@ -78,16 +78,16 @@ export function PlayerPage({ign}: {ign: string}) {
   const total = sessions.reduce((a, x) => a + x.g, 0);
   const mins = sessions.reduce((a, x) => a + x.act, 0) / 60_000;
   return (
-    <div class="page page--site pl">
-      <div class="rp__head">
-        <div class="rp__crumb">partyquest.gg › Players</div>
-        <div class="rp__row">
-          <div class="rp__titles">
-            <h1 class="rp__h1">{data.ign}</h1>
-            <div class="rp__meta">{`Lv ${level} · ${sessions.length} saved session${sessions.length === 1 ? '' : 's'}`}</div>
+    <div class="page page-site player">
+      <div class="player-page-head">
+        <div class="player-page-crumb">partyquest.gg › Players</div>
+        <div class="player-page-row">
+          <div class="player-page-titles">
+            <h1 class="player-page-h1">{data.ign}</h1>
+            <div class="player-page-meta">{`Lv ${level} · ${sessions.length} saved session${sessions.length === 1 ? '' : 's'}`}</div>
           </div>
           {averageParse !== null && (
-            <div class="rp__parse">
+            <div class="player-page-parse">
               <ParseNumber p={averageParse} />
               <span>
                 average of the best parse
@@ -98,39 +98,39 @@ export function PlayerPage({ign}: {ign: string}) {
           )}
         </div>
       </div>
-      <div class="rp__tiles mp__tiles">
-        <div class="rp__k">
+      <div class="player-page-tiles map-page-tiles">
+        <div class="player-page-key">
           <i>EXP gained</i>
           <b>{`+${fmtFull(total)}`}</b>
           <s>in saved sessions</s>
         </div>
-        <div class="rp__k">
+        <div class="player-page-key">
           <i>Time</i>
           <b>{fmtMin(Math.round(mins))}</b>
           <s>training, pauses left out</s>
         </div>
-        <div class="rp__k">
+        <div class="player-page-key">
           <i>Average</i>
           <b>{mins >= 1 ? fmtFull((total / mins) * 60) : '—'}</b>
           <s>EXP/hr overall</s>
         </div>
-        <div class="rp__k">
+        <div class="player-page-key">
           <i>Maps</i>
           <b>{best.size}</b>
           <s>with a parse</s>
         </div>
       </div>
       {best.size > 0 && (
-        <div class="rp__box">
-          <h2 class="rp__h2">Best on each map</h2>
-          <table class="lb lb--plain">
+        <div class="player-page-box">
+          <h2 class="player-page-h2">Best on each map</h2>
+          <table class="leaderboard leaderboard-plain">
             <thead>
               <tr>
                 <th>Parse</th>
                 <th>Map</th>
-                <th class="n">Best 10 min</th>
-                <th class="n hide">Level</th>
-                <th class="n hide">Date</th>
+                <th class="count">Best 10 min</th>
+                <th class="count hide">Level</th>
+                <th class="count hide">Date</th>
               </tr>
             </thead>
             <tbody>
@@ -153,9 +153,9 @@ export function PlayerPage({ign}: {ign: string}) {
                         {x.name}
                       </a>
                     </td>
-                    <td class="n">{fmtFull(x.best!)}</td>
-                    <td class="n hide">{x.lv}</td>
-                    <td class="n hide">
+                    <td class="count">{fmtFull(x.best!)}</td>
+                    <td class="count hide">{x.lv}</td>
+                    <td class="count hide">
                       {new Date(x.at).toLocaleDateString([], {
                         month: 'short',
                         day: 'numeric',
@@ -167,18 +167,18 @@ export function PlayerPage({ign}: {ign: string}) {
           </table>
         </div>
       )}
-      <div class="rp__box">
-        <h2 class="rp__h2">Sessions</h2>
-        <table class="lb lb--plain">
+      <div class="player-page-box">
+        <h2 class="player-page-h2">Sessions</h2>
+        <table class="leaderboard leaderboard-plain">
           <thead>
             <tr>
               <th>Parse</th>
               <th>When</th>
               <th>Where</th>
-              <th class="n">EXP/hr</th>
-              <th class="n hide">EXP</th>
-              <th class="n hide">Time</th>
-              <th class="n hide">Level</th>
+              <th class="count">EXP/hr</th>
+              <th class="count hide">EXP</th>
+              <th class="count hide">Time</th>
+              <th class="count hide">Level</th>
             </tr>
           </thead>
           <tbody>
@@ -215,15 +215,15 @@ export function PlayerPage({ign}: {ign: string}) {
                       ))
                     : (x.mapName ?? (x.place || 'On your own'))}
                   {x.parse === null && x.why && (
-                    <span class="pl__why">{` · no parse: ${NO_PARSE_WHY[x.why]}`}</span>
+                    <span class="player-no-parse-reason">{` · no parse: ${NO_PARSE_WHY[x.why]}`}</span>
                   )}
                 </td>
-                <td class="n">{x.avg ? fmtFull(x.avg) : '—'}</td>
-                <td class="n hide">{`+${fmtFull(x.g)}`}</td>
-                <td class="n hide">
+                <td class="count">{x.avg ? fmtFull(x.avg) : '—'}</td>
+                <td class="count hide">{`+${fmtFull(x.g)}`}</td>
+                <td class="count hide">
                   {fmtMin(Math.max(1, Math.round(x.act / 60_000)))}
                 </td>
-                <td class="n hide">
+                <td class="count hide">
                   {x.fromLv === x.toLv ? x.toLv : `${x.fromLv}→${x.toLv}`}
                 </td>
               </tr>

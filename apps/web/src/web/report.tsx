@@ -116,15 +116,15 @@ export function ReportPage({id}: {id: string}) {
   }, [report]);
   if (report === undefined)
     return (
-      <div class="page page--site">
+      <div class="page page-site">
         <p class="muted">Loading the report…</p>
       </div>
     );
   if (report === null)
     return (
-      <div class="page page--site rq">
-        <h1 class="ph__h1">Report not found</h1>
-        <p class="ph__lead">
+      <div class="page page-site report">
+        <h1 class="phone-h1">Report not found</h1>
+        <p class="phone-lead">
           This link doesn’t match a saved session. It may have been mistyped, or
           it’s more than a year old.
         </p>
@@ -252,8 +252,8 @@ function ReportBody({
       ];
 
   return (
-    <div class="page page--site rq">
-      <div class="rq__crumb">
+    <div class="page page-site report">
+      <div class="report-crumb">
         <a href="/">partyquest.gg</a> ›{' '}
         {r.ign ? (
           <a href={`/p/${encodeURIComponent(r.ign)}`}>{r.ign}</a>
@@ -262,36 +262,36 @@ function ReportBody({
         )}{' '}
         › Sessions
       </div>
-      <div class="rq__head">
+      <div class="report-head">
         <div>
-          <h1 class="rq__h1">
+          <h1 class="report-h1">
             {r.ign ? `${r.ign}’s session` : 'Session report'}
           </h1>
-          <div class="rq__meta">{`${date}, ${time} · ${durationLabel(mins)} · ${level}${maps.length ? ` · ${maps.length} map${maps.length === 1 ? '' : 's'}` : ''}`}</div>
+          <div class="report-meta">{`${date}, ${time} · ${durationLabel(mins)} · ${level}${maps.length ? ` · ${maps.length} map${maps.length === 1 ? '' : 's'}` : ''}`}</div>
         </div>
-        <div class="rq__acts">
+        <div class="report-actions">
           {(r.parties ?? []).map(p => (
             <a
               key={p.id}
-              class="rq__btn rq__btn--ghost"
+              class="report-button report-button-ghost"
               href={`/party/${p.id}`}
               title={`Trained in a party of ${p.n} on partyquest.gg`}
             >{`${p.lead ? `${p.lead}’s party` : 'Party log'} ↗`}</a>
           ))}
-          <button class="rq__btn" type="button" onClick={copy}>
+          <button class="report-button" type="button" onClick={copy}>
             Copy link
           </button>
         </div>
       </div>
 
       {!maps.length && (
-        <div class="rq__note">
+        <div class="report-note">
           {r.mine ? (
             <>
               No map was found for this session, so it has no parse. Where were
               you training?
               <MapSelect
-                class="rq__pick"
+                class="report-pick"
                 label="Pick this session’s map"
                 none="Pick the map…"
                 value=""
@@ -305,16 +305,16 @@ function ReportBody({
       )}
 
       {maps.length > 0 && (
-        <div class="rq__tl">
-          <span class="rq__h2">Where you trained</span>
-          <div class="rq__strip">
+        <div class="report-title-line">
+          <span class="report-h2">Where you trained</span>
+          <div class="report-strip">
             {stretches.map(([start, end, mapName]) => {
               const widthFraction = (end - start) / minuteCount;
               const name = mapName ? (mapById(mapName)?.name ?? mapName) : '';
               return (
                 <div
                   key={start}
-                  class={`rq__blk${mapName ? '' : ' rq__blk--off'}${selected && mapName !== selected ? ' rq__blk--dim' : ''}`}
+                  class={`report-block${mapName ? '' : ' report-block-off'}${selected && mapName !== selected ? ' report-block-dim' : ''}`}
                   style={{
                     flex: `${end - start} 0 0`,
                     ...(mapName ? {background: col.get(mapName)} : {}),
@@ -327,7 +327,7 @@ function ReportBody({
               );
             })}
           </div>
-          <div class="rq__ticks">
+          <div class="report-ticks">
             {ticks(minuteCount).map(t => (
               <span key={t} style={{left: `${(t / minuteCount) * 100}%`}}>
                 {t ? durationLabel(t) : time}
@@ -337,13 +337,13 @@ function ReportBody({
         </div>
       )}
 
-      <div class="rq__scope">
+      <div class="report-scope">
         {selectedMap ? (
           <>
             Showing <b>{selectedMap.name}</b>
             {` · ${durationLabel(selectedMap.mins)}`}
             <button
-              class="rq__chip"
+              class="report-chip"
               type="button"
               onClick={() => setSelected(null)}
             >
@@ -357,9 +357,9 @@ function ReportBody({
           </>
         )}
       </div>
-      <div class="rq__tiles">
+      <div class="report-tiles">
         {tiles.map(([i, b, s]) => (
-          <div class="rq__k" key={i}>
+          <div class="report-key" key={i}>
             <i>{i}</i>
             <b>{b}</b>
             <s>{s}</s>
@@ -368,13 +368,13 @@ function ReportBody({
       </div>
 
       {maps.length > 0 && (
-        <div class="rq__table">
-          <div class="rq__rh">
+        <div class="report-table">
+          <div class="report-row-header">
             <span>Parse</span>
             <span>Map</span>
             <span>Time on map</span>
-            <span class="n">Best 10 min</span>
-            <span class="n rq__hide">Average</span>
+            <span class="count">Best 10 min</span>
+            <span class="count report-hide">Average</span>
           </div>
           {maps.map(mapRow => {
             const color = col.get(mapRow.map)!;
@@ -382,12 +382,12 @@ function ReportBody({
             return (
               <div
                 key={mapRow.map}
-                class={`rq__r${selected === mapRow.map ? ' on' : ''}`}
+                class={`report-row${selected === mapRow.map ? ' on' : ''}`}
                 onClick={() => toggle(mapRow.map)}
               >
                 {percentile !== null ? (
                   <a
-                    class={`rq__pq pq--${parseTier(percentile)}`}
+                    class={`report-parse parse-${parseTier(percentile)}`}
                     href={`/m/${mapRow.map}`}
                     onClick={e => e.stopPropagation()}
                     title={`Better than ${percentile}% of ${mapRow.parse!.n} on this map${mapRow.parse!.lvP !== null ? ` · Lv ${mapRow.parse!.lv}–${mapRow.parse!.lv + 4}: ${mapRow.parse!.lvP}` : ''}`}
@@ -396,7 +396,7 @@ function ReportBody({
                   </a>
                 ) : (
                   <span
-                    class="rq__pqn"
+                    class="report-parse-number"
                     title={
                       mapRow.why ? `No parse: ${NO_PARSE_WHY[mapRow.why]}` : ''
                     }
@@ -404,7 +404,7 @@ function ReportBody({
                     –
                   </span>
                 )}
-                <span class="rq__nm">
+                <span class="report-name">
                   <a
                     href={`/m/${mapRow.map}`}
                     style={{color: color}}
@@ -418,8 +418,8 @@ function ReportBody({
                       : mapRow.street}
                   </small>
                 </span>
-                <span class="rq__amt">
-                  <span class="rq__bar">
+                <span class="report-amount">
+                  <span class="report-bar">
                     {mapRow.parts.map(([a, b]) => (
                       <u
                         key={a}
@@ -431,31 +431,31 @@ function ReportBody({
                       />
                     ))}
                   </span>
-                  <span class="rq__v">
+                  <span class="report-value">
                     {durationLabel(mapRow.mins)}
                     <s>{`${Math.round((mapRow.mins / minuteCount) * 100)}%`}</s>
                   </span>
                 </span>
-                <span class="n">
+                <span class="count">
                   {mapRow.best !== null ? (
                     fmtExp(mapRow.best)
                   ) : (
-                    <span class="rq__dim">–</span>
+                    <span class="report-dim">–</span>
                   )}
                 </span>
-                <span class="n rq__hide">{fmtExp(mapRow.avg)}</span>
+                <span class="count report-hide">{fmtExp(mapRow.avg)}</span>
               </div>
             );
           })}
           {offMin > 0 && (
-            <div class="rq__r rq__r--off">
-              <span class="rq__pqn">–</span>
-              <span class="rq__nm">
+            <div class="report-row report-row-off">
+              <span class="report-parse-number">–</span>
+              <span class="report-name">
                 Town or no map
                 <small>{offVisits > 1 ? `${offVisits} times` : ' '}</small>
               </span>
-              <span class="rq__amt">
-                <span class="rq__bar">
+              <span class="report-amount">
+                <span class="report-bar">
                   {stretches
                     .filter(([, , m]) => !m)
                     .map(([a, b]) => (
@@ -469,42 +469,42 @@ function ReportBody({
                       />
                     ))}
                 </span>
-                <span class="rq__v">
+                <span class="report-value">
                   {durationLabel(offMin)}
                   <s>{`${Math.round((offMin / minuteCount) * 100)}%`}</s>
                 </span>
               </span>
-              <span class="n rq__dim">–</span>
-              <span class="n rq__hide rq__dim">–</span>
+              <span class="count report-dim">–</span>
+              <span class="count report-hide report-dim">–</span>
             </div>
           )}
         </div>
       )}
 
-      <div class="rq__graph">
-        <div class="rq__legend">
+      <div class="report-graph">
+        <div class="report-legend">
           <span>
-            <i class="rq__ln" />
+            <i class="report-line" />
             EXP/hr
           </span>
           <span>
-            <i class="rq__ln rq__ln--avg" />
+            <i class="report-line report-line-average" />
             Average
           </span>
           {maps.some(m => m.bestAt !== null) && (
             <span>
-              <i class="rq__ln rq__ln--best" />
+              <i class="report-line report-line-best" />
               Best 10 minutes
             </span>
           )}
           {r.rec.sm.some(([, k]) => k === 'l') && (
-            <span class="rq__mkl">
+            <span class="report-mark-label">
               <b class="up">▲</b> level up
             </span>
           )}
           {r.deaths > 0 && (
-            <span class="rq__mkl">
-              <b class="dn">✕</b> died
+            <span class="report-mark-label">
+              <b class="down">✕</b> died
             </span>
           )}
         </div>
@@ -526,7 +526,7 @@ function ReportBody({
         />
       </div>
 
-      <p class="rq__foot">
+      <p class="report-foot">
         Tracked with the partyquest.gg overlay, which reads your map off the
         game’s minimap. Each map’s parse compares your best 10 minutes in a row
         there with everyone’s best 10 minutes on that map (100 is the fastest).
@@ -639,7 +639,7 @@ function Graph({
       ? `${(v / 1e6).toLocaleString()}M`
       : `${(v / 1e3).toLocaleString()}k`;
   return (
-    <div class="rq__gw" onMouseLeave={() => setTip(null)}>
+    <div class="report-graph-wrap" onMouseLeave={() => setTip(null)}>
       <svg
         viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
         role="img"
@@ -703,7 +703,7 @@ function Graph({
                 <text
                   x={x + 5}
                   y={PAD_TOP + 16}
-                  class="rq__gmap"
+                  class="report-game-map"
                   style={{fill: color, opacity: isSelected ? 1 : 0.35}}
                 >
                   {mapById(mapName)?.name ?? ''}
@@ -743,7 +743,7 @@ function Graph({
         <text
           transform={`translate(14 ${PAD_TOP + PLOT_HEIGHT / 2}) rotate(-90)`}
           text-anchor="middle"
-          class="rq__gy"
+          class="report-graph-y-axis"
         >
           EXP per hour
         </text>
@@ -789,7 +789,9 @@ function Graph({
               x={xOf(i)}
               y={PAD_TOP + PLOT_HEIGHT - 4}
               text-anchor="middle"
-              class={kind === 'd' ? 'rq__gmk dn' : 'rq__gmk up'}
+              class={
+                kind === 'd' ? 'report-map-mark down' : 'report-map-mark up'
+              }
             >
               {kind === 'd' ? '✕' : '▲'}
             </text>
@@ -811,7 +813,7 @@ function Graph({
           const minuteRate = mn[tip];
           return (
             <div
-              class="rq__tip"
+              class="report-tip"
               style={{left: `${(xOf(tip) / GRAPH_WIDTH) * 100}%`}}
             >
               <b>{clock(tip)}</b>

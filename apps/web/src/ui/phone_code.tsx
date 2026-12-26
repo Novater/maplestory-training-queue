@@ -44,8 +44,10 @@ export function PhoneCode({onClose}: {onClose?: () => void}) {
   };
   const live = code && left > 0;
   return (
-    <div class="phc" role="region" aria-label="Your EXP on your phone">
-      <div class={`phc__qr${live ? '' : ' phc__qr--hid'}`}>
+    <div class="phone-card" role="region" aria-label="Your EXP on your phone">
+      <div
+        class={`phone-card-qr-code${live ? '' : ' phone-card-qr-code-hidden'}`}
+      >
         {live ? (
           <img
             src={code!.img}
@@ -54,11 +56,11 @@ export function PhoneCode({onClose}: {onClose?: () => void}) {
             alt="QR code: scan it with your phone camera"
           />
         ) : (
-          <span class="phc__blur" aria-hidden="true" />
+          <span class="phone-card-blur" aria-hidden="true" />
         )}
         {!live && (
           <button
-            class="phc__show"
+            class="phone-card-show"
             type="button"
             disabled={busy}
             onClick={() => void show()}
@@ -67,12 +69,12 @@ export function PhoneCode({onClose}: {onClose?: () => void}) {
           </button>
         )}
       </div>
-      <div class="phc__txt">
-        <span class="phc__top">
+      <div class="phone-card-text">
+        <span class="phone-card-top">
           <b>Your EXP on your phone</b>
           {onClose && (
             <button
-              class="ib phc__x"
+              class="icon-button phone-card-close"
               type="button"
               aria-label="Close"
               onClick={onClose}
@@ -83,9 +85,9 @@ export function PhoneCode({onClose}: {onClose?: () => void}) {
         </span>
         <span>Scan with your phone camera.</span>
         {live && (
-          <span class="phc__mut">{`Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`}</span>
+          <span class="phone-card-muted">{`Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`}</span>
         )}
-        <span class="phc__mut">
+        <span class="phone-card-muted">
           Or open <b>partyquest.gg/overlay</b>
         </span>
       </div>

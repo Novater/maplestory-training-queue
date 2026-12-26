@@ -80,11 +80,11 @@ export function NewQueueDialog({
           Everyone’s report and the map rankings use the room’s map.
         </p>
       </div>
-      <div class="room-ctl room-ctl--dlg">
-        <span class="room-ctl__l">Room size</span>
-        <span class="psize">
+      <div class="room-controls room-controls-dlg">
+        <span class="room-controls-label">Room size</span>
+        <span class="party-size">
           <button
-            class="psize__b"
+            class="party-size-button"
             type="button"
             aria-label="Smaller room"
             disabled={size === null || size <= 2}
@@ -94,7 +94,7 @@ export function NewQueueDialog({
           </button>
           <b aria-label={size ? `${size} people` : 'No limit'}>{size ?? '∞'}</b>
           <button
-            class="psize__b"
+            class="party-size-button"
             type="button"
             aria-label="Bigger room"
             disabled={size === null}
@@ -106,7 +106,7 @@ export function NewQueueDialog({
           </button>
         </span>
         <button
-          class="linkish"
+          class="link-style"
           type="button"
           onClick={() => setSize(size === null ? 6 : null)}
         >
@@ -167,7 +167,11 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
       .then(() => toast('Copied. Paste it in Discord.'));
   if (!linkCode) {
     return overlay ? (
-      <button class="b b--out" type="button" onClick={() => void get()}>
+      <button
+        class="button button-out"
+        type="button"
+        onClick={() => void get()}
+      >
         Link Discord
       </button>
     ) : (
@@ -177,14 +181,14 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
     );
   }
   return (
-    <div class="linkcode">
+    <div class="link-code">
       <p class="small">In your Discord server, type:</p>
-      <div class="linkcode__row">
-        <span class="keybox mono linkcode__cmd" data-notranslate>
+      <div class="link-code-row">
+        <span class="key-box mono link-code-command" data-notranslate>
           {command}
         </span>
         {overlay ? (
-          <button class="b b--acc" type="button" onClick={copy}>
+          <button class="button button-accent" type="button" onClick={copy}>
             Copy
           </button>
         ) : (

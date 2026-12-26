@@ -1009,7 +1009,7 @@ let busy = false;
 
 function skip(element: Element | null): boolean {
   return !!element?.closest(
-    'script, style, textarea, input, [translate="no"], [data-notranslate], .keybox',
+    'script, style, textarea, input, [translate="no"], [data-notranslate], .key-box',
   );
 }
 

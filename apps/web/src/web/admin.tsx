@@ -45,11 +45,11 @@ export function Admin() {
       <MapFixes />
       <div class="lobby-grid admin-two">
         <div class="card">
-          <div class="card__head">
+          <div class="card-head">
             <h2>Invite codes</h2>
           </div>
           <form
-            class="card__pad stack"
+            class="card-pad stack"
             style={{paddingTop: 0}}
             onSubmit={e => {
               e.preventDefault();
@@ -223,7 +223,7 @@ function Players() {
   );
   return (
     <div class="card" style={{marginTop: '24px'}}>
-      <div class="card__head">
+      <div class="card-head">
         <h2>Players</h2>
         <span class="small muted">
           {rows ? `${rows.length} registered` : 'Loading…'}
@@ -237,7 +237,7 @@ function Players() {
         />
       </div>
       {issued && (
-        <div class="banner banner--warn" style={{margin: '0 16px 12px'}}>
+        <div class="banner banner-warn" style={{margin: '0 16px 12px'}}>
           <div class="grow">
             New key for <b>{issued.ign}</b>:{' '}
             <span class="mono" style={{fontSize: '18px', letterSpacing: '2px'}}>
@@ -280,7 +280,7 @@ function Players() {
                     {player.ign ?? <span class="muted">no profile yet</span>}
                   </b>
                   {player.role === 'admin' && (
-                    <span class="chip chip--tag" style={{marginLeft: '8px'}}>
+                    <span class="chip chip-tag" style={{marginLeft: '8px'}}>
                       Admin
                     </span>
                   )}
@@ -382,11 +382,11 @@ function GroupLink() {
   };
   return (
     <div class="card" style={{marginTop: '24px'}}>
-      <div class="card__head">
+      <div class="card-head">
         <h2>Group invite link</h2>
         {link && <span class="small muted">{link.uses} signed up with it</span>}
       </div>
-      <div class="card__pad stack" style={{paddingTop: 0}}>
+      <div class="card-pad stack" style={{paddingTop: 0}}>
         <p class="small muted">
           One link to paste in your guild chat or Discord. Anyone who opens it
           can sign up, and each person gets their own private key. Never makes
@@ -397,7 +397,7 @@ function GroupLink() {
         ) : link ? (
           <>
             <div
-              class="keybox mono"
+              class="key-box mono"
               style={{
                 fontSize: '14px',
                 letterSpacing: 0,
@@ -406,7 +406,7 @@ function GroupLink() {
             >
               {url}
             </div>
-            <div class="btn-row">
+            <div class="button-row">
               <Button onClick={() => copy(url)}>Copy link</Button>
               <Button kind="outlined" onClick={() => void make()}>
                 Make a new link
@@ -417,7 +417,7 @@ function GroupLink() {
             </div>
           </>
         ) : (
-          <div class="btn-row">
+          <div class="button-row">
             <Button onClick={() => void make()}>Create group link</Button>
           </div>
         )}
@@ -481,7 +481,7 @@ function DiscordBot() {
   );
   return (
     <div class="card" style={{marginTop: '24px'}}>
-      <div class="card__head">
+      <div class="card-head">
         <h2>Discord bot</h2>
         {info && (
           <span class={`small ${info.ready ? '' : 'muted'}`}>
@@ -489,7 +489,7 @@ function DiscordBot() {
           </span>
         )}
       </div>
-      <div class="card__pad stack" style={{paddingTop: 0}}>
+      <div class="card-pad stack" style={{paddingTop: 0}}>
         <p class="small muted">
           Open rooms post live in the channel you choose, with a Join button,
           and a pinned message opens the overlay. Players can link their
@@ -588,7 +588,7 @@ function DiscordBot() {
               ping role, make it mentionable, and players can give it to
               themselves to opt in.
             </p>
-            <div class="btn-row">
+            <div class="button-row">
               <Button onClick={() => void save()}>Save</Button>
               <Button
                 kind="outlined"
@@ -652,7 +652,7 @@ function OpenSignup() {
   };
   if (open === null) return null;
   return (
-    <div class="card card__pad" style={{marginBottom: '24px'}}>
+    <div class="card card-pad" style={{marginBottom: '24px'}}>
       <label class="radio-row">
         <input
           type="checkbox"
@@ -722,7 +722,7 @@ function ProblemReports() {
   if (!rows) return null;
   return (
     <div class="card" style={{marginBottom: '24px'}}>
-      <div class="card__head">
+      <div class="card-head">
         <h2>Problem reports</h2>
         <span class="small muted">
           {rows.length
@@ -730,7 +730,7 @@ function ProblemReports() {
             : 'None yet'}
         </span>
       </div>
-      <div class="card__pad stack" style={{gap: '10px', paddingTop: 0}}>
+      <div class="card-pad stack" style={{gap: '10px', paddingTop: 0}}>
         <p class="small muted">
           Sent by players from the overlay (Report a problem). To have them
           looked at, download them and drop the file in the chat with Claude.
@@ -760,7 +760,7 @@ function ProblemReports() {
           };
           return (
             <div
-              class="row admin-rep"
+              class="row admin-report"
               style={{
                 alignItems: 'flex-start',
                 gap: '10px',
@@ -886,11 +886,11 @@ function MapFixes() {
   if (!rows || !rows.length) return null;
   return (
     <div class="card" style={{marginBottom: '24px'}}>
-      <div class="card__head">
+      <div class="card-head">
         <h2>Map corrections</h2>
         <span class="small muted">{`${rows.length} read${rows.length === 1 ? '' : 's'} corrected`}</span>
       </div>
-      <div class="card__pad stack" style={{gap: '8px', paddingTop: 0}}>
+      <div class="card-pad stack" style={{gap: '8px', paddingTop: 0}}>
         <p class="small muted">
           When players pick another map than the one read off their minimap.
           Once 2 players fix a read the same way, every overlay uses it.

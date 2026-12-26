@@ -97,7 +97,7 @@ export function ParseNumber({
 }) {
   return (
     <b
-      class={`pq pq--${parseTier(p)}${className ? ` ${className}` : ''}`}
+      class={`parse parse-${parseTier(p)}${className ? ` ${className}` : ''}`}
       title={title}
     >
       {p}

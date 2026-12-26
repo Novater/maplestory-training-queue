@@ -192,7 +192,7 @@ check(
 );
 await A.getByRole('radio', {name: 'Dark'}).click();
 await A.keyboard.press('Escape');
-await A.locator('.dlg-scrim')
+await A.locator('.dialog-scrim')
   .click({position: {x: 5, y: 5}})
   .catch(() => {});
 await A.reload();
@@ -204,7 +204,8 @@ check(
 check(
   (await A.evaluate(
     () =>
-      getComputedStyle(document.querySelector('.ov__sec')).borderBottomColor,
+      getComputedStyle(document.querySelector('.overlay-section'))
+        .borderBottomColor,
   )) !== 'rgba(0, 0, 0, 0)',
   'with the dark styles applied',
 );
@@ -217,30 +218,30 @@ await game(A, 150);
 await A.getByRole('button', {name: /Track my EXP/}).click();
 check(
   await until(
-    async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()),
+    async () => /Lv 72/.test(await A.locator('.exp-mine').innerText()),
     30000,
   ),
   'your card shows your level, on your own',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
 check(
-  (await A.locator('.xh__wait').isVisible()) &&
-    /in \d:\d\d/.test(await A.locator('.xh').innerText()) &&
-    !/measuring/i.test(await A.locator('.xp-mine').innerText()),
+  (await A.locator('.exp-hero-wait').isVisible()) &&
+    /in \d:\d\d/.test(await A.locator('.exp-hero').innerText()) &&
+    !/measuring/i.test(await A.locator('.exp-mine').innerText()),
   'before the first reading: a quiet dash with a countdown (no “measuring”)',
-  await A.locator('.xp-mine')
+  await A.locator('.exp-mine')
     .innerText()
     .catch(() => ''),
 );
 await A.waitForTimeout(MIN + 10_000); // a minute for EXP/hr and a session total
-const g1 = await A.locator('.xm__sess b').first().innerText();
+const g1 = await A.locator('.exp-meter-session b').first().innerText();
 check(
-  /\d+(\.\d)?k/.test(await A.locator('.xh__big').innerText()) &&
-    /\/hr/.test(await A.locator('.xh').innerText()),
+  /\d+(\.\d)?k/.test(await A.locator('.exp-hero-big').innerText()) &&
+    /\/hr/.test(await A.locator('.exp-hero').innerText()),
   'and your EXP/hr, big',
-  await A.locator('.xh')
+  await A.locator('.exp-hero')
     .innerText()
     .catch(() => ''),
 );
@@ -249,11 +250,11 @@ check(/^\+[\d.]+k$/.test(g1), 'and the session total', g1);
 check(
   await until(
     async () =>
-      /Can’t see your minimap/.test(await A.locator('.xp-mine').innerText()),
+      /Can’t see your minimap/.test(await A.locator('.exp-mine').innerText()),
     15000,
   ),
   'no minimap in the game: the card says to open it',
-  await A.locator('.xp-mine')
+  await A.locator('.exp-mine')
     .innerText()
     .catch(() => ''),
 );
@@ -261,17 +262,18 @@ await A.getByLabel('Training at').selectOption('perilous-descent-iii');
 check(
   await until(
     async () =>
-      /Perilous Descent III/.test(await A.locator('.xm__at').innerText()) &&
-      !(await A.getByLabel('Training at').count()),
+      /Perilous Descent III/.test(
+        await A.locator('.exp-meter-location').innerText(),
+      ) && !(await A.getByLabel('Training at').count()),
     4000,
   ),
   'you can say where you’re training (then the list closes)',
-  await A.locator('.xm__at')
+  await A.locator('.exp-meter-location')
     .innerText()
     .catch(() => ''),
 );
 check(
-  !(await A.locator('.xm__why, .xp-mine .pq').count()),
+  !(await A.locator('.xm__why, .exp-mine .parse').count()),
   'no parse talk on the card',
 );
 
@@ -281,7 +283,9 @@ await H.getByRole('button', {name: 'New room'}).click();
 await H.getByLabel('Room name').fill('Bishop leech');
 await H.getByRole('button', {name: 'Open room'}).click();
 await H.locator('.here-fold').waitFor({timeout: 8000});
-const jb = A.locator('.r--room', {hasText: 'Bishop leech'}).getByRole('button');
+const jb = A.locator('.lobby-row-room', {hasText: 'Bishop leech'}).getByRole(
+  'button',
+);
 check(
   await until(
     async () => /Join with my session/i.test(await jb.innerText()),
@@ -300,31 +304,33 @@ check(
   ),
   'joining says your session came along',
 );
-const ar = H.locator('.lr', {hasText: 'Alicat'});
+const ar = H.locator('.person-row', {hasText: 'Alicat'});
 check(
   await until(async () => /Lv 72/.test(await ar.innerText()), 15000),
   'the room sees your EXP at once',
   await ar.innerText().catch(() => ''),
 );
 const kOf = t => parseFloat((t.match(/\+([\d.]+)k/) ?? [])[1] ?? '0');
-await ar.locator('.lr__nm').click();
-const arc = H.locator('.mt-card');
+await ar.locator('.person-row-name').click();
+const arc = H.locator('.meter-card');
 check(
   (await until(async () => /this session/.test(await arc.innerText()), 8000)) &&
     kOf(await arc.innerText()) >= kOf(g1),
   'with the session you trained before joining (not a new one)',
   `${g1} → ${await arc.innerText().catch(() => '')}`,
 );
-await ar.locator('.lr__nm').click();
+await ar.locator('.person-row-name').click();
 // The host sets the room's map: your own map (read off your minimap, or picked) still wins for you.
 await H.getByRole('button', {name: 'Room ▾'}).click();
 await H.getByRole('menuitem', {name: /Room settings/}).click();
 await H.getByLabel('Room map').selectOption('drake-hunting-ground');
 await A.waitForTimeout(3000);
 check(
-  /Perilous Descent III/.test(await A.locator('.xm__at').innerText()),
+  /Perilous Descent III/.test(
+    await A.locator('.exp-meter-location').innerText(),
+  ),
   'your own map stays on your card when the room sets one',
-  await A.locator('.xm__at')
+  await A.locator('.exp-meter-location')
     .innerText()
     .catch(() => ''),
 );
@@ -332,7 +338,7 @@ await A.screenshot({path: '/tmp/shots/solo-room.png'});
 
 // 3. Leaving: the session carries on, on your own.
 await A.waitForTimeout(6000);
-const inRoom = kOf(await A.locator('.xm__sess b').first().innerText());
+const inRoom = kOf(await A.locator('.exp-meter-session b').first().innerText());
 await A.getByRole('button', {name: 'Room ▾'}).click();
 await A.getByRole('menuitem', {name: 'Leave room'}).click();
 check(
@@ -347,19 +353,19 @@ check(
   await until(
     async () =>
       /Lv 72/.test(
-        await A.locator('.xp-mine')
+        await A.locator('.exp-mine')
           .innerText()
           .catch(() => ''),
       ),
     15000,
   ),
   'your card is back on the overlay home',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
 await A.waitForTimeout(6000);
-const after = kOf(await A.locator('.xm__sess b').first().innerText());
+const after = kOf(await A.locator('.exp-meter-session b').first().innerText());
 check(
   after >= inRoom,
   'with the same session, still counting',
@@ -367,7 +373,7 @@ check(
 );
 check(
   await until(
-    async () => !(await H.locator('.lr', {hasText: 'Alicat'}).count()),
+    async () => !(await H.locator('.person-row', {hasText: 'Alicat'}).count()),
     10000,
   ),
   'and the room no longer shows you',
@@ -380,7 +386,7 @@ await A.getByLabel('Room name').fill('Alicat solo room');
 await A.getByRole('button', {name: 'Open room'}).click();
 await A.locator('.here-fold').waitFor({timeout: 8000});
 await A.waitForTimeout(4000);
-const own = kOf(await A.locator('.xm__sess b').first().innerText());
+const own = kOf(await A.locator('.exp-meter-session b').first().innerText());
 check(
   own >= after && own > 0,
   'opening your own room keeps your session (not a new one)',
@@ -395,22 +401,22 @@ check(
   await until(
     async () =>
       /Lv 72/.test(
-        await A.locator('.xp-mine')
+        await A.locator('.exp-mine')
           .innerText()
           .catch(() => ''),
       ),
     15000,
   ),
   'and closing it, the session comes back home',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
 await A.waitForTimeout(4000);
 check(
-  kOf(await A.locator('.xm__sess b').first().innerText()) >= own,
+  kOf(await A.locator('.exp-meter-session b').first().innerText()) >= own,
   'still the same session',
-  await A.locator('.xm__sess b').first().innerText(),
+  await A.locator('.exp-meter-session b').first().innerText(),
 );
 
 // 4. End session: saved with a report anyone can open from its link.
@@ -427,34 +433,34 @@ check(
   'one click: the report opens in a new tab',
   tab.url(),
 );
-await tab.locator('.rq__h1').waitFor({timeout: 8000});
+await tab.locator('.report-h1').waitFor({timeout: 8000});
 check(
-  /Alicat’s session/.test(await tab.locator('.rq__h1').innerText()),
+  /Alicat’s session/.test(await tab.locator('.report-h1').innerText()),
   'showing this session',
 );
 check(
   !(await A.locator('.xp-summary').count()),
   'no overview card in the overlay first',
 );
-check(!(await A.locator('.xp-mine').count()), 'and tracking stopped');
+check(!(await A.locator('.exp-mine').count()), 'and tracking stopped');
 check(
   await until(
     async () =>
-      (await A.locator('.xp-done').isVisible()) &&
+      (await A.locator('.exp-done').isVisible()) &&
       (await A.getByRole('button', {name: 'Start a new session'}).isVisible()),
     5000,
   ),
   'the game window stays shared after End (Start a new session right there)',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
 check(
-  /Last session/.test(await A.locator('.xp-done').innerText()) &&
-    /\+[\d,]+/.test(await A.locator('.xp-done').innerText()) &&
-    (await A.locator('.xp-done__clock').isVisible()),
+  /Last session/.test(await A.locator('.exp-done').innerText()) &&
+    /\+[\d,]+/.test(await A.locator('.exp-done').innerText()) &&
+    (await A.locator('.exp-done-clock').isVisible()),
   'showing the result, with a bar counting down',
-  await A.locator('.xp-done')
+  await A.locator('.exp-done')
     .innerText()
     .catch(() => ''),
 );
@@ -472,11 +478,11 @@ const picks = await A.evaluate(() => window.__picks);
 await A.getByRole('button', {name: 'Start a new session'}).click();
 check(
   await until(
-    async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()),
+    async () => /Lv 72/.test(await A.locator('.exp-mine').innerText()),
     15000,
   ),
   'Start a new session tracks again at once',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
@@ -486,7 +492,7 @@ check(
 );
 check(
   /just started/.test(
-    await A.locator('.xm__sess')
+    await A.locator('.exp-meter-session')
       .innerText()
       .catch(() => 'just started'),
   ),
@@ -498,21 +504,24 @@ const R = await (
   await b.newContext({viewport: {width: 1200, height: 900}})
 ).newPage();
 await R.goto(await link.getAttribute('href'));
-await R.locator('.rq__h1').waitFor({timeout: 8000});
-const rt = await R.locator('.rq').innerText();
+await R.locator('.report-h1').waitFor({timeout: 8000});
+const rt = await R.locator('.report').innerText();
 check(
   /Alicat’s session/.test(rt),
   'the report opens for someone signed out',
   rt.slice(0, 200),
 );
 check(
-  /Perilous Descent III/.test(await R.locator('.rq__table').innerText()) &&
+  /Perilous Descent III/.test(await R.locator('.report-table').innerText()) &&
     !/Drake Hunting Ground/.test(rt),
   'the report’s map table has your map (not the room’s)',
   rt.slice(0, 400),
 );
 check(
-  (await R.locator('.rq__r').first().locator('.rq__pqn').count()) === 1 &&
+  (await R.locator('.report-row')
+    .first()
+    .locator('.report-parse-number')
+    .count()) === 1 &&
     /Each map’s parse compares your best 10 minutes/.test(rt),
   'a short session has no parse yet, and the page says how parses work',
   rt,
@@ -520,14 +529,14 @@ check(
 check(
   /EXP gained\s*\+\d{1,3}(,\d{3})+\b/.test(rt) &&
     /Best 10 minutes/.test(rt) &&
-    !/\d+(\.\d+)?k\b/.test(await R.locator('.rq__tiles').innerText()),
+    !/\d+(\.\d+)?k\b/.test(await R.locator('.report-tiles').innerText()),
   'with the totals, as full numbers (not “270k”)',
-  await R.locator('.rq__tiles').innerText(),
+  await R.locator('.report-tiles').innerText(),
 );
 check(
-  (await R.locator('.rq__gw svg path').count()) >= 1,
+  (await R.locator('.report-graph-wrap svg path').count()) >= 1,
   'and the EXP/hr graph',
-  String(await R.locator('.rq__gw svg path').count()),
+  String(await R.locator('.report-graph-wrap svg path').count()),
 );
 check(
   !(await R.getByRole('button', {name: /Copy for chat/}).count()) &&
@@ -561,7 +570,7 @@ check(
   await until(
     async () =>
       /Sessions[\s\S]*(Perilous Descent III|Drake Hunting Ground)/.test(
-        await R.locator('.pl').innerText(),
+        await R.locator('.player').innerText(),
       ),
     6000,
   ),
@@ -574,9 +583,9 @@ await R.goto(BASE + '/m/drake-hunting-ground');
 check(
   await until(
     async () =>
-      /Drake Hunting Ground/.test(await R.locator('.mp').innerText()) &&
+      /Drake Hunting Ground/.test(await R.locator('.map-page').innerText()) &&
       /No one has trained 10 minutes in a row here yet/.test(
-        await R.locator('.mp').innerText(),
+        await R.locator('.map-page').innerText(),
       ),
     6000,
   ),
@@ -589,8 +598,8 @@ check(
 const W = await A.context().newPage();
 await W.goto(BASE + '/m');
 check(
-  !(await W.locator('.nav__links').isVisible()) &&
-    (await W.locator('.nav__menu').isVisible()),
+  !(await W.locator('.nav-links').isVisible()) &&
+    (await W.locator('.nav-menu').isVisible()),
   'on a phone the top bar is the name and a menu button (it fits the screen)',
 );
 check(
@@ -598,7 +607,7 @@ check(
   'and the page doesn’t slide sideways',
   String(await W.evaluate(() => document.documentElement.scrollWidth)),
 );
-await W.locator('.nav__menu').click();
+await W.locator('.nav-menu').click();
 check(
   await until(
     async () =>
@@ -608,7 +617,7 @@ check(
     6000,
   ),
   'the menu has My sessions',
-  await W.locator('.nav__sheet')
+  await W.locator('.nav-sheet')
     .innerText()
     .catch(() => ''),
 );
@@ -616,8 +625,7 @@ await W.getByRole('link', {name: 'My sessions'}).click();
 check(
   await until(
     async () =>
-      W.url().endsWith('/p/Alicat') &&
-      !(await W.locator('.nav__sheet').count()),
+      W.url().endsWith('/p/Alicat') && !(await W.locator('.nav-sheet').count()),
     6000,
   ),
   'which opens your page and closes the menu',

@@ -48,15 +48,15 @@ function QuickStart({discord}: {discord: boolean}) {
   const mine = error && error.ign === ign;
   return (
     <form
-      class="hero__form"
+      class="hero-form"
       onSubmit={e => {
         e.preventDefault();
         if (ok) void submit();
       }}
     >
-      <div class="hero__row">
+      <div class="hero-row">
         <input
-          class="hin"
+          class="hint"
           aria-label="IGN"
           placeholder="Your IGN"
           value={ign}
@@ -66,7 +66,7 @@ function QuickStart({discord}: {discord: boolean}) {
           spellcheck={false}
           onInput={e => setIgn((e.target as HTMLInputElement).value)}
         />
-        <Button type="submit" class="btn-big" disabled={!ok || busy}>
+        <Button type="submit" class="button-big" disabled={!ok || busy}>
           Start
         </Button>
       </div>
@@ -78,11 +78,11 @@ function QuickStart({discord}: {discord: boolean}) {
           <Button href={signInUrl('discord', '')}>Sign in with Discord</Button>
         </div>
       ) : error ? (
-        <p class="field__error" role="alert">
+        <p class="field-error" role="alert">
           {error.text}
         </p>
       ) : (
-        <p class="hero__fine">
+        <p class="hero-fine">
           {ign && !ok
             ? 'Your in-game name: 2–12 letters or digits.'
             : 'No password. This browser remembers you.'}
@@ -154,20 +154,20 @@ export function SignIn({note}: {note?: string} = {}) {
       <div class="site">
         <SiteNav />
         <main class="hero">
-          <div class="hero__text">
+          <div class="hero-text">
             <span class="eyebrow">An overlay for MapleStory Classic World</span>
-            <h1 class="hero__h1">
+            <h1 class="hero-h1">
               Hang out,
               <br />
               <em>train together.</em>
             </h1>
-            <p class="hero__lead">
+            <p class="hero-lead">
               A small window on top of your game. Live EXP/hr, time to your next
               level, and your whole party’s EXP bars in one place.
             </p>
-            {note && <p class="hero__note">{note}</p>}
+            {note && <p class="hero-note">{note}</p>}
             {error && (
-              <p class="field__error" role="alert">
+              <p class="field-error" role="alert">
                 {error}
               </p>
             )}
@@ -232,15 +232,15 @@ export function SignIn({note}: {note?: string} = {}) {
   return (
     <div class="site">
       <SiteNav />
-      <div class="signin">
-        <div class="card card__pad stack">
+      <div class="sign-in">
+        <div class="card card-pad stack">
           <div>
             {note && (
               <p class="small" style={{marginBottom: '4px', color: '#1a73e8'}}>
                 {note}
               </p>
             )}
-            <h1 class="card__title">
+            <h1 class="card-title">
               {quick
                 ? 'Join partyquest.gg'
                 : providers?.discord
@@ -256,7 +256,7 @@ export function SignIn({note}: {note?: string} = {}) {
             </p>
           </div>
           {error && (
-            <div class="banner banner--warn" role="alert">
+            <div class="banner banner-warn" role="alert">
               {error}
             </div>
           )}
@@ -293,7 +293,7 @@ export function SignIn({note}: {note?: string} = {}) {
         </div>
         {providers?.dev && (
           <form
-            class="card card__pad stack"
+            class="card card-pad stack"
             style={{marginTop: '16px'}}
             onSubmit={e => {
               e.preventDefault();
@@ -320,9 +320,9 @@ export function SignIn({note}: {note?: string} = {}) {
 /** The overlay itself, as the picture on the landing and home pages. */
 export function HeroArt({small}: {small?: boolean}) {
   return (
-    <div class={`hero__art${small ? ' hero__art--sm' : ''}`} aria-hidden="true">
+    <div class={`hero-art${small ? ' hero-art-small' : ''}`} aria-hidden="true">
       <img
-        class="hero__shot"
+        class="hero-shot"
         src="/img/overlay-room.png"
         width={380}
         height={314}
@@ -330,7 +330,7 @@ export function HeroArt({small}: {small?: boolean}) {
       />
       {!small && (
         <img
-          class="hero__mini"
+          class="hero-mini"
           src="/img/overlay-mini.png"
           width={380}
           height={129}
@@ -353,16 +353,16 @@ function SaveKey({
 }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div class="signin">
-      <div class="card card__pad stack">
-        <h1 class="card__title">
+    <div class="sign-in">
+      <div class="card card-pad stack">
+        <h1 class="card-title">
           {first ? 'Save your sign-in key' : 'Your new sign-in key'}
         </h1>
         <p class="muted">
           Use it to sign in on any device. It’s shown only now, so copy it
           somewhere safe.{first ? '' : ' Your old key no longer works.'}
         </p>
-        <div class="keybox mono">{keyText}</div>
+        <div class="key-box mono">{keyText}</div>
         <Button
           kind="outlined"
           onClick={() => {
@@ -405,9 +405,9 @@ export function ProfileForm({first}: {first?: boolean}) {
     }
   };
   return (
-    <div class="page page--narrow">
+    <div class="page page-narrow">
       <form
-        class="card card__pad stack"
+        class="card card-pad stack"
         onSubmit={e => {
           e.preventDefault();
           void save();
@@ -419,7 +419,7 @@ export function ProfileForm({first}: {first?: boolean}) {
               Welcome! Step 1 of 2
             </p>
           )}
-          <h1 class="card__title">
+          <h1 class="card-title">
             {first ? 'Set up your profile' : 'Your profile'}
           </h1>
           <p class="muted" style={{marginTop: '4px'}}>
@@ -446,7 +446,7 @@ export function ProfileForm({first}: {first?: boolean}) {
           <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} />
         ) : (
           error && (
-            <p class="field__error" role="alert">
+            <p class="field-error" role="alert">
               {error}
             </p>
           )
@@ -523,7 +523,11 @@ export function JoinWithLink({token}: {token: string}) {
         <SignIn note="Welcome back! Sign in with your key." />
         <p class="small muted" style={{textAlign: 'center', marginTop: '-8px'}}>
           New player and don’t have a key?{' '}
-          <button class="linkbtn" type="button" onClick={() => setMode('ask')}>
+          <button
+            class="link-button"
+            type="button"
+            onClick={() => setMode('ask')}
+          >
             Join with this invite
           </button>
         </p>
@@ -533,17 +537,17 @@ export function JoinWithLink({token}: {token: string}) {
   return (
     <div class="site">
       <SiteNav />
-      <div class="signin">
-        <div class="card card__pad stack">
+      <div class="sign-in">
+        <div class="card card-pad stack">
           <div>
-            <h1 class="card__title">You’re invited to partyquest.gg</h1>
+            <h1 class="card-title">You’re invited to partyquest.gg</h1>
             <p class="muted" style={{marginTop: '4px'}}>
               Join lines for training spots, see your place, and get called, all
               from a small overlay on top of the game.
             </p>
           </div>
           {error && (
-            <div class="banner banner--warn" role="alert">
+            <div class="banner banner-warn" role="alert">
               {error}
             </div>
           )}

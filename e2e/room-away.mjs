@@ -83,7 +83,7 @@ check(
     await H.getByRole('menuitem', {name: /Room settings/}).innerText(),
   ),
   'the Room menu shows them in short',
-  await H.locator('.rmenu__list')
+  await H.locator('.room-menu-list')
     .innerText()
     .catch(() => ''),
 );
@@ -97,7 +97,7 @@ check(
 
 const A = await ov(AC, 'Alicat');
 await A.o
-  .locator('.r--room', {hasText: 'Bishop leech'})
+  .locator('.lobby-row-room', {hasText: 'Bishop leech'})
   .getByRole('button', {name: 'Join'})
   .click();
 await A.o.locator('.here-fold').waitFor({timeout: 8000});
@@ -113,13 +113,13 @@ await A.o.close();
 check(
   await until(async () =>
     /Away\s*· 1/i.test(
-      await H.locator('.away-sec')
+      await H.locator('.away-section')
         .innerText()
         .catch(() => ''),
     ),
   ),
   'gone a few minutes: marked away',
-  await H.locator('.away-sec')
+  await H.locator('.away-section')
     .innerText()
     .catch(() => ''),
 );
@@ -128,7 +128,7 @@ check(
   'the here line counts the one still here',
   await H.locator('.here-fold').innerText(),
 );
-const sec = H.locator('.away-sec');
+const sec = H.locator('.away-section');
 check(
   /Away\s*· 1/i.test(await sec.innerText()) &&
     /out after 20 min/.test(await sec.innerText()),
@@ -137,16 +137,16 @@ check(
 );
 check(
   (await sec.getAttribute('aria-expanded')) === 'false' &&
-    (await H.locator('.nchip--aw', {hasText: 'Alicat'}).count()) === 1,
+    (await H.locator('.name-chip-away', {hasText: 'Alicat'}).count()) === 1,
   'Away starts folded, as name chips',
 );
 await sec.click();
 check(
   /leaves in \d+ min/.test(
-    await H.locator('.r--away', {hasText: 'Alicat'}).innerText(),
+    await H.locator('.lobby-row-away', {hasText: 'Alicat'}).innerText(),
   ),
   'opened, each away person says when they leave',
-  await H.locator('.r--away')
+  await H.locator('.lobby-row-away')
     .innerText()
     .catch(() => ''),
 );
@@ -159,22 +159,22 @@ check(
 );
 await H.locator('.here-fold').click();
 check(
-  (await H.locator('.nchips .nchip', {hasText: 'Mayahost'}).count()) === 1 &&
-    !(await H.locator('.r', {hasText: 'Mayahost (you)'}).count()),
+  (await H.locator('.nchips .name-chip', {hasText: 'Mayahost'}).count()) ===
+    1 && !(await H.locator('.lobby-row', {hasText: 'Mayahost (you)'}).count()),
   'Fold to names folds the people here',
 );
 await H.reload();
 await H.locator('.here-fold').waitFor({timeout: 8000});
 check(
   (await H.locator('.here-fold').getAttribute('aria-expanded')) === 'false' &&
-    (await H.locator('.away-sec').getAttribute('aria-expanded')) === 'true',
+    (await H.locator('.away-section').getAttribute('aria-expanded')) === 'true',
   'folding is remembered',
 );
 await H.locator('.here-fold').click();
 
 // Away people don't take a seat: Bobcat can walk in to the 2-person room.
 const {o: B} = await ov(BC, 'Bobcat');
-const brow = B.locator('.r--room', {hasText: 'Bishop leech'});
+const brow = B.locator('.lobby-row-room', {hasText: 'Bishop leech'});
 await brow.waitFor({timeout: 8000});
 check(
   await until(async () => /1\/2 here · 1 away/.test(await brow.innerText())),
@@ -194,14 +194,14 @@ await H.getByRole('group', {name: /away for/i})
   .click();
 check(
   await until(async () =>
-    /out after 10 min/.test(await H.locator('.away-sec').innerText()),
+    /out after 10 min/.test(await H.locator('.away-section').innerText()),
   ),
   'the host can shorten it',
 );
 check(
   await until(
     async () =>
-      !(await H.locator('.away-sec').count()) &&
+      !(await H.locator('.away-section').count()) &&
       /1\/2 here/i.test(await H.locator('.here-fold').innerText()),
     20000,
   ),

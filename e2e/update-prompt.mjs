@@ -37,7 +37,7 @@ try {
   await o.getByText(/Find a party/).waitFor();
   await o.waitForTimeout(1500);
   check(
-    !(await o.locator('.upd').count()),
+    !(await o.locator('.update').count()),
     'no update bar while the version is current',
   );
   // A deploy: a new version.json, and the server restarts (connections reopen).
@@ -45,11 +45,11 @@ try {
   await o.reload(); // the page still runs the old build; the check runs as its connection opens
   await o.getByText(/Find a party/).waitFor();
   await o
-    .locator('.upd')
+    .locator('.update')
     .waitFor({timeout: 8000})
     .catch(() => {});
   check(
-    await o.locator('.upd').isVisible(),
+    await o.locator('.update').isVisible(),
     'with a newer version live, the overlay says it was updated',
   );
   check(

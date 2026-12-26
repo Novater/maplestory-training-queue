@@ -215,15 +215,15 @@ export function SiteNav({home}: {home?: boolean} = {}) {
   return (
     <>
       <header class="nav">
-        <a href="/" class="nav__brand" aria-label="partyquest.gg home">
+        <a href="/" class="nav-brand" aria-label="partyquest.gg home">
           <MushroomHouse size={26} />
           <Wordmark />
         </a>
         <span class="grow" />
-        <span class="nav__mob">
+        <span class="nav-mobile">
           {account?.profile && (
             <a
-              class="nav__me"
+              class="nav-me"
               href="/profile"
               title="Your profile"
               aria-label="Your profile"
@@ -233,7 +233,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
           )}
           <button
             type="button"
-            class={`nav__menu${menu ? ' is-open' : ''}`}
+            class={`nav-menu${menu ? ' is-open' : ''}`}
             aria-label={menu ? 'Close the menu' : 'Menu'}
             aria-expanded={menu}
             onClick={() => setMenu(!menu)}
@@ -241,7 +241,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             <span />
           </button>
         </span>
-        <nav class="nav__links">
+        <nav class="nav-links">
           <SiteSearch />
           {account?.admin && (
             <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>
@@ -265,16 +265,16 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             </a>
           )}
           {accounts.value.length > 1 && (
-            <button type="button" class="nav__btn" onClick={switchCharacter}>
+            <button type="button" class="nav-button" onClick={switchCharacter}>
               Switch character
             </button>
           )}
-          <LangToggle class="nav__btn" />
+          <LangToggle class="nav-button" />
           {account?.profile && (!home || isPhone()) && (
             <OverlayButton onChoose={() => setChoose(true)} />
           )}
           {account?.profile && (
-            <a class="nav__me" href="/profile" title="Your profile">
+            <a class="nav-me" href="/profile" title="Your profile">
               <span class="avatar">{account.profile.ign[0]}</span>
               <span>{account.profile.ign}</span>
             </a>
@@ -283,13 +283,13 @@ export function SiteNav({home}: {home?: boolean} = {}) {
       </header>
       {menu && (
         <>
-          <div class="nav__dim" onClick={() => setMenu(false)} />
-          <nav class="nav__sheet" aria-label="Menu">
-            <SiteSearch class="srch--sheet" />
+          <div class="nav-dim" onClick={() => setMenu(false)} />
+          <nav class="nav-sheet" aria-label="Menu">
+            <SiteSearch class="search-sheet" />
             {account?.profile && (
               <button
                 type="button"
-                class="nav__item nav__item--gold"
+                class="nav-item nav-item-gold"
                 onClick={() => {
                   setMenu(false);
                   if (isPhone()) setFullSite(false);
@@ -309,14 +309,14 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             )}
             {account?.profile && <hr />}
             <a
-              class={`nav__item${currentPath.startsWith('/m') ? ' on' : ''}`}
+              class={`nav-item${currentPath.startsWith('/m') ? ' on' : ''}`}
               href="/m"
             >
               Maps
             </a>
             {account?.profile && (
               <a
-                class={`nav__item${currentPath.toLowerCase() === mine.toLowerCase() ? ' on' : ''}`}
+                class={`nav-item${currentPath.toLowerCase() === mine.toLowerCase() ? ' on' : ''}`}
                 href={mine}
               >
                 My sessions
@@ -324,7 +324,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             )}
             {account?.admin && (
               <a
-                class={`nav__item${currentPath === '/admin' ? ' on' : ''}`}
+                class={`nav-item${currentPath === '/admin' ? ' on' : ''}`}
                 href="/admin"
               >
                 Admin
@@ -333,7 +333,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             <hr />
             {account?.profile && (
               <a
-                class={`nav__item nav__item--me${currentPath === '/profile' ? ' on' : ''}`}
+                class={`nav-item nav-item-me${currentPath === '/profile' ? ' on' : ''}`}
                 href="/profile"
               >
                 <span class="avatar">{account.profile.ign[0]}</span>
@@ -346,7 +346,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             {accounts.value.length > 1 && (
               <button
                 type="button"
-                class="nav__item"
+                class="nav-item"
                 onClick={() => {
                   setMenu(false);
                   switchCharacter();
@@ -357,7 +357,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             )}
             <button
               type="button"
-              class="nav__item"
+              class="nav-item"
               data-notranslate
               onClick={() => setLang(isVietnamese ? 'en' : 'vi')}
             >
@@ -368,12 +368,12 @@ export function SiteNav({home}: {home?: boolean} = {}) {
         </>
       )}
       {updateReady.value && (
-        <div class="upd upd--web" role="status">
+        <div class="update update-web" role="status">
           <span class="grow">
             <b>New version of partyquest.gg</b> · reload to get it
           </span>
           <button
-            class="b b--mini"
+            class="button button-mini"
             type="button"
             onClick={() => location.reload()}
           >
@@ -394,7 +394,7 @@ function Snack() {
       <span>{snackbar.text}</span>
       {snackbar.action && (
         <button
-          class="snack__act"
+          class="snack-action"
           type="button"
           onClick={() => snackbar.action?.run()}
         >
@@ -438,14 +438,14 @@ function AlertCard({a}: {a: Alert}) {
   if (note.k === 'fill_ping') {
     if (note.expiresAt < Date.now()) return null;
     return (
-      <div class="alert alert--ping" role="alert">
-        <div class="banner__eyebrow">
+      <div class="alert alert-ping" role="alert">
+        <div class="banner-eyebrow">
           Fill needed · <Countdown until={note.expiresAt} now={Date.now} />
         </div>
         <div style={{fontSize: '16px', fontWeight: 500, margin: '4px 0 12px'}}>
           {where} · {note.slotTag}
         </div>
-        <div class="btn-row">
+        <div class="button-row">
           <Button
             onClick={() => {
               acceptFill(a);
@@ -486,7 +486,7 @@ function AlertCard({a}: {a: Alert}) {
       <div style={{fontSize: '16px', fontWeight: 500, marginBottom: '12px'}}>
         {text}
       </div>
-      <div class="btn-row">
+      <div class="button-row">
         {note.k === 'added' && (
           <Button
             onClick={() => {
@@ -525,7 +525,7 @@ function OverlayButton({onChoose}: {onChoose?: () => void}) {
       <Button
         kind="outlined"
         icon="expand"
-        class="nav__overlay"
+        class="nav-overlay"
         onClick={() => setFullSite(false)}
         title="The overlay’s view, made for a phone screen"
       >
@@ -536,7 +536,7 @@ function OverlayButton({onChoose}: {onChoose?: () => void}) {
     <Button
       kind="outlined"
       icon="expand"
-      class="nav__overlay"
+      class="nav-overlay"
       onClick={() =>
         account?.overlayDownloadUrl && onChoose
           ? onChoose()
@@ -567,7 +567,7 @@ function OverlayChoice({onClose}: {onClose: () => void}) {
       }
     >
       <div class="choice">
-        <div class="choice__head">
+        <div class="choice-head">
           <b>In your browser</b>
           <span class="chip">No install</span>
         </div>
@@ -579,9 +579,9 @@ function OverlayChoice({onClose}: {onClose: () => void}) {
         <Button onClick={openBrowser}>Open browser overlay</Button>
       </div>
       <div class="choice">
-        <div class="choice__head">
+        <div class="choice-head">
           <b>Desktop app (Windows)</b>
-          <span class="chip chip--tag">Best over the game</span>
+          <span class="chip chip-tag">Best over the game</span>
         </div>
         <p class="small muted">
           See-through over the game, global hotkeys (Alt+Shift+Q to show or
@@ -642,7 +642,7 @@ function OpenOverlayLanding() {
       <SiteNav />
       <div class="center-card">
         <MushroomHouse size={56} />
-        <h1 class="hero__h1 hero__h1--sm">
+        <h1 class="hero-h1 hero-h1-small">
           <Wordmark />
         </h1>
         <p class="brand-slogan">
@@ -653,10 +653,10 @@ function OpenOverlayLanding() {
             ? 'The overlay is open. Enter your IGN there if it asks, then keep it on top of the game.'
             : 'Opens a small window that stays on top of the game.'}
         </p>
-        <Button icon="expand" class="btn-big" onClick={() => void open()}>
+        <Button icon="expand" class="button-big" onClick={() => void open()}>
           {opened ? 'Open it again' : 'Open the overlay'}
         </Button>
-        <button class="linkish small" type="button" onClick={leaveLanding}>
+        <button class="link-style small" type="button" onClick={leaveLanding}>
           Use the website instead
         </button>
       </div>

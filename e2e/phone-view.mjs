@@ -39,7 +39,7 @@ await d.getByLabel('IGN', {exact: true}).fill('Leaddo');
 await d.getByRole('button', {name: 'Save and start'}).click();
 await d.getByText(/Find a party/).waitFor();
 if (!(await d.getByRole('button', {name: 'New room'}).isVisible()))
-  await d.locator('.sec-fold').click();
+  await d.locator('.section-fold').click();
 await d.getByRole('button', {name: 'New room'}).click();
 await d.getByLabel('Room name').fill('Phone room');
 await d.getByRole('button', {name: 'Open room'}).click();
@@ -54,7 +54,7 @@ check(
 );
 await P.getByRole('textbox').first().fill('Phoney');
 await P.getByRole('button', {name: 'Start', exact: true}).click();
-const card = P.locator('.home__ovcard');
+const card = P.locator('.home-overlay-card');
 check(
   await card.waitFor({timeout: 8000}).then(
     () => true,
@@ -67,7 +67,7 @@ check(
 );
 check(
   !(await P.getByText('put it over the game').count()) &&
-    !(await P.locator('.hero__art').count()),
+    !(await P.locator('.hero-art').count()),
   'and no “put it over the game” pitch or desktop overlay picture',
 );
 check(
@@ -82,7 +82,7 @@ await card.click();
 await P.waitForURL(/\/overlay/, {timeout: 8000}).catch(() => {});
 check(
   /\/overlay/.test(P.url()) &&
-    (await P.locator('.ov')
+    (await P.locator('.overlay')
       .waitFor({timeout: 8000})
       .then(
         () => true,
@@ -99,18 +99,22 @@ check(
     !(await P.getByText('Your EXP', {exact: true}).count()),
   'the overlay view on a phone doesn’t offer to track EXP',
 );
-if ((await P.locator('.sec-fold').getAttribute('aria-expanded')) === 'false')
-  await P.locator('.sec-fold').click();
-await P.locator('.r--room', {hasText: 'Phone room'})
+if (
+  (await P.locator('.section-fold').getAttribute('aria-expanded')) === 'false'
+)
+  await P.locator('.section-fold').click();
+await P.locator('.lobby-row-room', {hasText: 'Phone room'})
   .getByRole('button', {name: /^Join/})
   .click();
 await P.waitForTimeout(1500);
 const ov = await P.evaluate(() => [
-  Math.round(document.querySelector('.ov').getBoundingClientRect().width),
+  Math.round(document.querySelector('.overlay').getBoundingClientRect().width),
   window.innerWidth,
-  Math.round(document.querySelector('.ov').getBoundingClientRect().height) >=
+  Math.round(
+    document.querySelector('.overlay').getBoundingClientRect().height,
+  ) >=
     window.innerHeight - 2,
-  !!document.querySelector('.ov__browserbar'),
+  !!document.querySelector('.overlay-browser-bar'),
 ]);
 check(
   Math.abs(ov[0] - ov[1]) <= 2 && ov[2] && !ov[3],
@@ -123,7 +127,8 @@ check(await site.isVisible(), 'a Website button in the overlay view’s top bar'
 await site.click();
 await P.waitForTimeout(1500);
 check(
-  !/\/overlay/.test(P.url()) && (await P.locator('.home__ovcard').isVisible()),
+  !/\/overlay/.test(P.url()) &&
+    (await P.locator('.home-overlay-card').isVisible()),
   'Website goes to the website, with the Overlay view card to go back',
   P.url(),
 );

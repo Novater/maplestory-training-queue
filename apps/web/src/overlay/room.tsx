@@ -105,8 +105,11 @@ function NameChips({
       {people.map(p => {
         const k = p.away ? 'aw' : (expStatus(expRows.value[p.eid])?.k ?? 'off');
         return (
-          <span key={p.eid} class={`nchip${p.away ? ' nchip--aw' : ''}`}>
-            <i class={`nchip__d nchip__d--${k}`} />
+          <span
+            key={p.eid}
+            class={`name-chip${p.away ? ' name-chip-away' : ''}`}
+          >
+            <i class={`name-chip-dot name-chip-dot-${k}`} />
             {p.ign}
             {p.you ? ' (you)' : ''}
           </span>
@@ -134,16 +137,16 @@ function AwaySection({
   return (
     <>
       <button
-        class="away-sec"
+        class="away-section"
         type="button"
         aria-expanded={open}
         onClick={() => flip(awayOpen, 'tq.room.awayOpen')}
       >
-        <span class="away-sec__chev" aria-hidden="true">
+        <span class="away-section-chevron" aria-hidden="true">
           {open ? '▾' : '▸'}
         </span>
-        Away <span class="away-sec__n">· {n}</span>
-        <span class="away-sec__hint">
+        Away <span class="away-section-count">· {n}</span>
+        <span class="away-section-hint">
           {limit === null
             ? 'stay until they leave'
             : `out after ${limit === 60 ? '1 hour' : `${limit} min`}`}
@@ -158,15 +161,15 @@ function AwaySection({
 function AwaySetting({room}: {room: RoomInfo}) {
   const current = awayLimit(room);
   return (
-    <div class="room-ctl">
+    <div class="room-controls">
       <span
-        class="room-ctl__l"
+        class="room-controls-label"
         title="Away = overlay and site closed for a few minutes, no EXP for an hour, or paused for 2 hours"
       >
         Away for
       </span>
       <span
-        class="xs__seg"
+        class="exp-stats-segmented"
         role="group"
         aria-label="Move people out after they’re away for"
       >
@@ -209,15 +212,17 @@ function InsideRow({
   right?: string;
 }) {
   return (
-    <div class={`r${you ? ' r--me' : ''}${right ? ' r--away' : ''}`}>
-      <div class="r__main">
-        <div class="r__name">
+    <div
+      class={`lobby-row${you ? ' lobby-row-me' : ''}${right ? ' lobby-row-away' : ''}`}
+    >
+      <div class="lobby-row-main">
+        <div class="lobby-row-name">
           {host && (
             <span class="room-star" title="Host" aria-label="Host">
               ★
             </span>
           )}
-          <span class="r__ign">
+          <span class="lobby-row-ign">
             {ign}
             {you ? ' (you)' : ''}
           </span>
@@ -226,7 +231,7 @@ function InsideRow({
         </div>
         <ExpGauge eid={eid} gz={you ? undefined : ign} />
       </div>
-      <span class="r__right">{right ?? fmtFor(since)}</span>
+      <span class="lobby-row-right">{right ?? fmtFor(since)}</span>
       {menu}
     </div>
   );
@@ -290,11 +295,11 @@ export function RoomMember({v}: {v: MemberView}) {
         ))}
       </AwaySection>
       {!meIn && (
-        <div class="brow">
+        <div class="page-eyebrow">
           {v.status === 'open' ? (
             <>
               <button
-                class="b b--room"
+                class="button button-room"
                 type="button"
                 disabled={full}
                 title={full ? 'The room is full' : undefined}
@@ -306,12 +311,12 @@ export function RoomMember({v}: {v: MemberView}) {
                     ? 'Join with my session'
                     : 'Join room'}
               </button>
-              <button class="b b--out" type="button" onClick={back}>
+              <button class="button button-out" type="button" onClick={back}>
                 Back
               </button>
             </>
           ) : (
-            <button class="b b--out" type="button" onClick={back}>
+            <button class="button button-out" type="button" onClick={back}>
               This room closed · Back
             </button>
           )}
@@ -335,13 +340,13 @@ export function RoomHost({s}: {s: QueueState}) {
   return (
     <>
       {!s.settings.mapId && (
-        <div class="room-nomap" role="status">
+        <div class="room-no-map" role="status">
           <span>
             ⚠ <b>Set the room’s map</b> for everyone’s reports and the map
             rankings.
           </span>
           <MapSelect
-            class="xm__atsel xm__atsel--want"
+            class="exp-meter-location-select exp-meter-location-select-want"
             label="Set the room’s map"
             none="Pick map…"
             value=""
@@ -351,10 +356,10 @@ export function RoomHost({s}: {s: QueueState}) {
       )}
       {hostOpen.value && (
         <>
-          <div class="room-set__h">
+          <div class="room-set-header">
             <b>Room settings</b>
             <button
-              class="linkish"
+              class="link-style"
               type="button"
               onClick={() => {
                 hostOpen.value = false;
@@ -363,21 +368,21 @@ export function RoomHost({s}: {s: QueueState}) {
               Done
             </button>
           </div>
-          <div class="room-ctl">
-            <span class="room-ctl__l">Map</span>
+          <div class="room-controls">
+            <span class="room-controls-label">Map</span>
             <MapSelect
-              class="xm__atsel room-ctl__map"
+              class="exp-meter-location-select room-controls-map"
               label="Room map"
               none="No map"
               value={s.settings.mapId}
               onChange={mapId => act({a: 'room_update', mapId})}
             />
           </div>
-          <div class="room-ctl">
-            <span class="room-ctl__l">Size</span>
-            <span class="psize" title="Most people inside">
+          <div class="room-controls">
+            <span class="room-controls-label">Size</span>
+            <span class="party-size" title="Most people inside">
               <button
-                class="psize__b"
+                class="party-size-button"
                 type="button"
                 aria-label="Smaller room"
                 disabled={!room.size || room.size <= Math.max(2, here.length)}
@@ -389,7 +394,7 @@ export function RoomHost({s}: {s: QueueState}) {
                 {room.size ?? '∞'}
               </b>
               <button
-                class="psize__b"
+                class="party-size-button"
                 type="button"
                 aria-label="Bigger room"
                 disabled={room.size === null}
@@ -401,7 +406,7 @@ export function RoomHost({s}: {s: QueueState}) {
               </button>
             </span>
             <button
-              class="linkish"
+              class="link-style"
               type="button"
               onClick={() =>
                 setSize(room.size ? null : Math.max(6, here.length))
@@ -411,7 +416,7 @@ export function RoomHost({s}: {s: QueueState}) {
             </button>
             <span class="grow" />
             <button
-              class="b b--mini"
+              class="button button-mini"
               type="button"
               title="Copy a link that opens this room"
               onClick={() =>
@@ -451,7 +456,7 @@ export function RoomHost({s}: {s: QueueState}) {
           const entry = s.entries[entryId];
           return entry && entry.userId !== userId ? (
             <button
-              class="ib mt-more"
+              class="icon-button meter-more"
               type="button"
               aria-label={`More for ${entry.ign}`}
               aria-expanded={menu === entryId}
@@ -486,7 +491,7 @@ export function RoomHost({s}: {s: QueueState}) {
     return (
       <div class="row-menu">
         <button
-          class="b b--out"
+          class="button button-out"
           type="button"
           onClick={() => copyName(entry.ign, 'w')}
         >
@@ -494,7 +499,7 @@ export function RoomHost({s}: {s: QueueState}) {
         </button>
         {entry.userId && (
           <button
-            class="b b--out"
+            class="button button-out"
             type="button"
             onClick={() => {
               setMenu(null);
@@ -505,7 +510,7 @@ export function RoomHost({s}: {s: QueueState}) {
           </button>
         )}
         <button
-          class="b b--err"
+          class="button button-error"
           type="button"
           onClick={() => {
             setMenu(null);
@@ -530,7 +535,7 @@ export function RoomHost({s}: {s: QueueState}) {
           menu={
             entry.userId !== userId ? (
               <button
-                class="ib"
+                class="icon-button"
                 type="button"
                 aria-label={`More for ${entry.ign}`}
                 aria-expanded={menu === entry.id}
@@ -544,7 +549,7 @@ export function RoomHost({s}: {s: QueueState}) {
         {menu === entry.id && (
           <div class="row-menu">
             <button
-              class="b b--out"
+              class="button button-out"
               type="button"
               onClick={() => copyName(entry.ign, 'w')}
             >
@@ -552,7 +557,7 @@ export function RoomHost({s}: {s: QueueState}) {
             </button>
             {entry.userId && (
               <button
-                class="b b--out"
+                class="button button-out"
                 type="button"
                 onClick={() => {
                   setMenu(null);
@@ -563,7 +568,7 @@ export function RoomHost({s}: {s: QueueState}) {
               </button>
             )}
             <button
-              class="b b--err"
+              class="button button-error"
               type="button"
               onClick={() => {
                 setMenu(null);
@@ -610,9 +615,9 @@ export function RoomMenu() {
     f();
   };
   return (
-    <span class="rmenu" ref={box}>
+    <span class="room-menu" ref={box}>
       <button
-        class="b b--mini rmenu__b"
+        class="button button-mini room-menu-button"
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -621,7 +626,7 @@ export function RoomMenu() {
         Room ▾
       </button>
       {open && (
-        <span class="rmenu__list" role="menu">
+        <span class="room-menu-list" role="menu">
           {host && (
             <button
               type="button"
@@ -652,7 +657,7 @@ export function RoomMenu() {
           >
             Copy invite link
           </button>
-          <i class="rmenu__sep" />
+          <i class="room-menu-sep" />
           <button
             type="button"
             role="menuitem"
@@ -672,7 +677,7 @@ export function RoomMenu() {
               <button
                 type="button"
                 role="menuitem"
-                class="rmenu__close"
+                class="room-menu-close"
                 aria-live="polite"
                 onClick={pick(() => act({a: 'set_status', status: 'closed'}))}
               >
@@ -682,7 +687,7 @@ export function RoomMenu() {
               <button
                 type="button"
                 role="menuitem"
-                class="rmenu__close"
+                class="room-menu-close"
                 onClick={() => setArmed(true)}
               >
                 Close room<small>for everyone</small>

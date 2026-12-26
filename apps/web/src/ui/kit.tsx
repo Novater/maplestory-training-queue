@@ -50,7 +50,7 @@ export function Icon({
 }) {
   return (
     <svg
-      class={`icon${small ? ' icon--sm' : ''}${className ? ` ${className}` : ''}`}
+      class={`icon${small ? ' icon-small' : ''}${className ? ` ${className}` : ''}`}
       viewBox="0 0 24 24"
       aria-hidden={title ? undefined : 'true'}
       role={title ? 'img' : undefined}
@@ -73,7 +73,7 @@ export function IconButton(props: {
   disabled?: boolean;
   href?: string;
 }) {
-  const className = `icon-btn${props.small ? ' icon-btn--sm' : ''}${props.on ? ' on' : ''}`;
+  const className = `round-icon-button${props.small ? ' round-icon-button-small' : ''}${props.on ? ' on' : ''}`;
   if (props.href)
     return (
       <a
@@ -259,11 +259,11 @@ export function TextField(props: {
         />
       </label>
       {props.error ? (
-        <span id={`${id}-h`} class="field__error">
+        <span id={`${id}-h`} class="field-error">
           {props.error}
         </span>
       ) : props.help ? (
-        <span id={`${id}-h`} class="field__help">
+        <span id={`${id}-h`} class="field-help">
           {props.help}
         </span>
       ) : null}
@@ -293,13 +293,13 @@ export function Dialog(props: {
   }, []);
   return (
     <div
-      class="dlg-scrim"
+      class="dialog-scrim"
       onClick={e => {
         if (e.target === e.currentTarget) props.onClose();
       }}
     >
       <form
-        class="dlg"
+        class="dialog"
         role="dialog"
         aria-modal="true"
         aria-label={props.title}
@@ -308,9 +308,9 @@ export function Dialog(props: {
           props.onSubmit?.();
         }}
       >
-        <h2 class="dlg__title">{props.title}</h2>
-        <div class="dlg__body">{props.children}</div>
-        <div class="dlg__actions">{props.actions}</div>
+        <h2 class="dialog-title">{props.title}</h2>
+        <div class="dialog-body">{props.children}</div>
+        <div class="dialog-actions">{props.actions}</div>
       </form>
     </div>
   );
@@ -391,30 +391,30 @@ export function StatusDot({
       ? ['', 'Has the overlay open', 'overlay']
       : on === 'app'
         ? [
-            'ovdot--app',
+            'overlay-dot-app',
             'Has the site open, so they get alerts, but not the overlay',
             'app',
           ]
         : on === 'discord'
           ? [
-              'ovdot--discord',
+              'overlay-dot-discord',
               "On Discord: the bot DMs them when they're called",
               'discord',
             ]
           : [
-              'ovdot--off',
+              'overlay-dot-off',
               "Nothing open right now: they won't see alerts",
               'offline',
             ];
   return dot ? (
     <span
-      class={`ovdot ovdot--dot ${className}`}
+      class={`overlay-dot overlay-dot-marker ${className}`}
       title={title}
       role="img"
       aria-label={word}
     />
   ) : (
-    <span class={`ovdot ${className}`} title={title}>
+    <span class={`overlay-dot ${className}`} title={title}>
       {word}
     </span>
   );
@@ -435,20 +435,20 @@ function OverlayDot({
   const badge = (className: string, title: string, word: string) =>
     dot ? (
       <span
-        class={`ovdot ovdot--dot ${className}`}
+        class={`overlay-dot overlay-dot-marker ${className}`}
         title={title}
         role="img"
         aria-label={word}
       />
     ) : (
-      <span class={`ovdot ${className}`} title={title}>
+      <span class={`overlay-dot ${className}`} title={title}>
         {word}
       </span>
     );
   if (!userId)
     return hand
       ? badge(
-          'ovdot--hand',
+          'overlay-dot-hand',
           'Added by hand: not on the app, so no alerts. Whisper them in game.',
           short || dot ? 'no app' : 'not on app',
         )
@@ -457,18 +457,18 @@ function OverlayDot({
     return badge('', 'Has the overlay open', 'overlay');
   if (appUsers.value.has(userId))
     return badge(
-      'ovdot--app',
+      'overlay-dot-app',
       'Has the site open, so they get alerts, but not the overlay',
       'app',
     );
   if (discordUsers.value.has(userId))
     return badge(
-      'ovdot--discord',
+      'overlay-dot-discord',
       "On Discord: the bot DMs them when they're called",
       'discord',
     );
   return badge(
-    'ovdot--off',
+    'overlay-dot-off',
     "Nothing open right now: they won't see alerts. Whisper them in game.",
     'offline',
   );
@@ -482,7 +482,7 @@ export function LangToggle({class: className}: {class?: string}) {
     <button
       type="button"
       data-notranslate
-      class={`langtoggle${className ? ` ${className}` : ''}`}
+      class={`language-toggle${className ? ` ${className}` : ''}`}
       title={isVietnamese ? 'Ngôn ngữ / Language' : 'Language / Ngôn ngữ'}
       onClick={() => setLang(isVietnamese ? 'en' : 'vi')}
     >
@@ -501,16 +501,20 @@ import {
 export function AccountPicker({overlay}: {overlay?: boolean}) {
   const currentUserId = meSig.value?.userId;
   return (
-    <div class={overlay ? 'acctpick acctpick--ov' : 'acctpick card'}>
-      <h2 class="acctpick__title">Which character?</h2>
+    <div
+      class={
+        overlay ? 'account-picker account-picker-ov' : 'account-picker card'
+      }
+    >
+      <h2 class="account-picker-title">Which character?</h2>
       <p class="small muted">
         You have more than one character on this browser.
       </p>
-      <div class="acctpick__list">
+      <div class="account-picker-list">
         {accounts.value.map(account => (
           <button
             type="button"
-            class={`acctpick__row${account.userId === currentUserId ? ' acctpick__row--on' : ''}`}
+            class={`account-picker-row${account.userId === currentUserId ? ' account-picker-row-on' : ''}`}
             onClick={() => void chooseAccount(account.userId)}
           >
             <span class="avatar">{(account.ign ?? '?')[0]}</span>
@@ -526,7 +530,11 @@ export function AccountPicker({overlay}: {overlay?: boolean}) {
           </button>
         ))}
       </div>
-      <button type="button" class="acctpick__add" onClick={addAnotherAccount}>
+      <button
+        type="button"
+        class="account-picker-add"
+        onClick={addAnotherAccount}
+      >
         Use a different key
       </button>
     </div>
@@ -547,7 +555,7 @@ export function ClaimIgn({
     <div class="claim-ign" role="alert">
       <span>{`Is ${ign} you, on another device or an earlier invite?`}</span>
       <button
-        class="b b--acc"
+        class="button button-accent"
         type="button"
         disabled={busy}
         onClick={onClaim}

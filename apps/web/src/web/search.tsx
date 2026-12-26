@@ -93,7 +93,7 @@ export function SiteSearch({class: className = ''}: {class?: string}) {
     return (
       <a
         key={hit.href}
-        class={`srch__hit${i === highlighted ? ' on' : ''}`}
+        class={`search-hit${i === highlighted ? ' on' : ''}`}
         href={hit.href}
         role="option"
         aria-selected={i === highlighted}
@@ -109,9 +109,9 @@ export function SiteSearch({class: className = ''}: {class?: string}) {
     );
   };
   return (
-    <div class={`srch ${className}`} ref={box}>
+    <div class={`search ${className}`} ref={box}>
       <input
-        class="srch__in"
+        class="search-in"
         type="search"
         placeholder="Search players and maps"
         aria-label="Search players and maps"
@@ -128,13 +128,13 @@ export function SiteSearch({class: className = ''}: {class?: string}) {
         onKeyDown={key}
       />
       {open && trimmed.length >= 2 && (
-        <div class="srch__list" id="srch-list" role="listbox">
-          {playerHits.length > 0 && <span class="srch__lab">Players</span>}
+        <div class="search-list" id="srch-list" role="listbox">
+          {playerHits.length > 0 && <span class="search-label">Players</span>}
           {playerHits.map(row)}
-          {ms.length > 0 && <span class="srch__lab">Maps</span>}
+          {ms.length > 0 && <span class="search-label">Maps</span>}
           {ms.map(row)}
           {!hits.length && (
-            <span class="srch__none">{`No player or map called “${trimmed}”`}</span>
+            <span class="search-none">{`No player or map called “${trimmed}”`}</span>
           )}
         </div>
       )}

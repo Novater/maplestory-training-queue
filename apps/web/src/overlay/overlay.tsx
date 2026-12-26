@@ -123,16 +123,16 @@ function setKeep(on: boolean, h?: number) {
 }
 /** How tall the overlay is with nothing cut off (measured at width w, without the scrolling layout). */
 function contentHeight(element: HTMLElement, width?: number): number {
-  const fill = element.classList.contains('ov--fill');
+  const fill = element.classList.contains('overlay-fill');
   const savedMinHeight = element.style.minHeight,
     savedWidth = element.style.width;
-  if (fill) element.classList.remove('ov--fill');
+  if (fill) element.classList.remove('overlay-fill');
   element.style.minHeight = '0px';
   if (width) element.style.width = `${width}px`;
   const h = Math.ceil(element.getBoundingClientRect().height) + 2;
   element.style.minHeight = savedMinHeight;
   element.style.width = savedWidth;
-  if (fill) element.classList.add('ov--fill');
+  if (fill) element.classList.add('overlay-fill');
   return h;
 }
 const MIN_WIDTH = 300,
@@ -148,7 +148,7 @@ function wantWidth(): number {
 // Your EXP card, the phone tip and panel, the party prompt and finished-session cards won't be there
 // when the overlay opens again either (the game window has to be shared again).
 const TRANSIENT =
-  '.xp-found, .xp-peek, .xp-card:not(.xp-ask), .xp-warn-row, .snack, .dlg, .xp-mine, .phtip, .phc, .xm__party, .xp-done';
+  '.exp-found, .exp-panel-peek, .exp-panel-card:not(.xp-ask), .exp-panel-warn-row, .snack, .dialog, .exp-mine, .phone-tip, .phone-card, .exp-meter-party, .exp-done';
 /**
  * The size for the next window: the overlay as it is now minus the temporary parts. Saved when
  * the window closes, so a window that grew while sharing EXP doesn't reopen too tall.
@@ -185,7 +185,7 @@ function saveRestingSize(element: HTMLElement | null, host: Window = window) {
     });
     element.style.minHeight = savedMinHeight;
     element.style.width = savedWidth;
-    const min = element.classList.contains('ov--mini') ? 40 : 200;
+    const min = element.classList.contains('overlay-mini') ? 40 : 200;
     const size = JSON.stringify({
       w: width,
       h: Math.max(min, Math.min(screen.availHeight - 40, Math.round(height))),
@@ -217,7 +217,7 @@ function fitWindow(element: HTMLElement | null, host: Window) {
       nowW: host.innerWidth,
       w: width,
       avail,
-      mini: element.classList.contains('ov--mini'),
+      mini: element.classList.contains('overlay-mini'),
     });
     if (wantedHeight === null) {
       lastSetHeight = host.innerHeight;
@@ -383,11 +383,11 @@ export function Overlay() {
         250,
       );
     });
-    const body = panel.current?.querySelector('.ov__body');
+    const body = panel.current?.querySelector('.overlay-body');
     if (body) Array.from(body.children).forEach(c => resizeObserver.observe(c));
     const mutationObserver = new MutationObserver(() => {
       resizeObserver.disconnect();
-      const b = panel.current?.querySelector('.ov__body');
+      const b = panel.current?.querySelector('.overlay-body');
       if (b) Array.from(b.children).forEach(c => resizeObserver.observe(c));
     });
     if (panel.current)
@@ -448,7 +448,7 @@ export function Overlay() {
     const resizeObserver = new ResizeObserver(fitT);
     resizeObserver.observe(panel.current);
     const watch = () => {
-      const b = panel.current?.querySelector('.ov__body');
+      const b = panel.current?.querySelector('.overlay-body');
       if (b) Array.from(b.children).forEach(c => resizeObserver.observe(c));
     };
     watch();
@@ -506,13 +506,13 @@ export function Overlay() {
   return (
     <div
       ref={panel}
-      class={`ov${isTauri ? '' : ' browser'}${mini ? ' ov--mini' : ''}${keepSize.value && !mini && (isTauri || inPip || inPlainWin) ? ' ov--fill' : ''}`}
+      class={`overlay${isTauri ? '' : ' browser'}${mini ? ' overlay-mini' : ''}${keepSize.value && !mini && (isTauri || inPip || inPlainWin) ? ' overlay-fill' : ''}`}
       style={{'--alpha': String(settings.opacity)}}
     >
-      <div class="ov__bar" data-tauri-drag-region>
+      <div class="overlay-bar" data-tauri-drag-region>
         <Icon name="grip" small />
         <MushroomHouse size={14} />
-        <span class="ov__title" data-tauri-drag-region>
+        <span class="overlay-title" data-tauri-drag-region>
           {title ? (
             title
           ) : account !== null ? (
@@ -527,7 +527,7 @@ export function Overlay() {
         {queueView?.state.settings.room && <RoomMenu />}
         {phone && (
           <a
-            class="ov__site"
+            class="overlay-site"
             href="/"
             title="The partyquest.gg website: maps, sessions, rankings"
           >
@@ -535,7 +535,7 @@ export function Overlay() {
           </a>
         )}
         <button
-          class="ib ib--bar"
+          class="icon-button icon-button-bar"
           type="button"
           aria-label="Settings"
           title="Settings"
@@ -545,7 +545,7 @@ export function Overlay() {
         </button>
         {account && (
           <button
-            class="ib ib--bar"
+            class="icon-button icon-button-bar"
             type="button"
             aria-label={
               settings.collapsed ? 'Expand overlay' : 'Collapse overlay'
@@ -562,7 +562,7 @@ export function Overlay() {
         )}
         {isTauri && (
           <button
-            class="ib"
+            class="icon-button"
             type="button"
             aria-label="Hide overlay"
             title="Hide (Alt+Shift+Q)"
@@ -582,7 +582,10 @@ export function Overlay() {
         hostWin.value === window &&
         settings.onTop !== false && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
-      <div class="ov__body" onScroll={keepSize.value ? moreBelow : undefined}>
+      <div
+        class="overlay-body"
+        onScroll={keepSize.value ? moreBelow : undefined}
+      >
         {updateReady.value && <UpdateBar />}
         {account && account.profile && <ExpToasts mini={mini} />}
         {mini ? (
@@ -593,7 +596,7 @@ export function Overlay() {
       </div>
       {keepSize.value && !mini && <MoreBelow />}
       {!mini && isTauri && (
-        <div class="ov__foot">
+        <div class="overlay-foot">
           <span>Alt+Shift+Q hide</span>
           <span>Alt+Shift+C click-through</span>
         </div>
@@ -611,7 +614,7 @@ export function Overlay() {
           <span class="grow">{snack.value.text}</span>
           {snack.value.action && (
             <button
-              class="snack__act"
+              class="snack-action"
               type="button"
               onClick={() => snack.value?.action?.run()}
             >
@@ -735,20 +738,23 @@ function MiniGroup({
       )
     : null;
   return (
-    <div class="mg" aria-label="Your group's EXP">
+    <div class="group-meter" aria-label="Your group's EXP">
       {meter ? (
         <>
-          <div class="mg__h">
-            <span class="mg__n">{`${training} of ${ids.length} training`}</span>
-            <span class="mg__c" title="EXP/hr over about the last 3 minutes">
+          <div class="group-meter-header">
+            <span class="group-meter-count">{`${training} of ${ids.length} training`}</span>
+            <span
+              class="group-meter-rate"
+              title="EXP/hr over about the last 3 minutes"
+            >
               EXP/hr
             </span>
-            <span class="mg__p">EXP</span>
+            <span class="group-meter-label">EXP</span>
           </div>
           {meter.map(x => (
             <div
               key={x.eid}
-              class={`mg__r mg__r--bar mt-mini${x.you ? ' mt-mini--me' : ''}`}
+              class={`group-meter-row group-meter-row-bar meter-mini${x.you ? ' meter-mini-me' : ''}`}
               title={
                 x.r
                   ? `${x.ign}: Lv ${x.r.lv}${x.r.eta ? ` · Lv ${x.r.lv + 1} in ${fmtMin(x.r.eta)}` : ''}${x.r.ses ? ` · +${fmtExp(x.r.ses.g)} this session` : ''}`
@@ -757,14 +763,14 @@ function MiniGroup({
             >
               {x.r && (
                 <span
-                  class="mg__fill mg__fill--old"
+                  class="group-meter-fill group-meter-fill-old"
                   style={{width: `${x.start}%`}}
                   aria-hidden="true"
                 />
               )}
               {x.r && (
                 <span
-                  class="mg__fill"
+                  class="group-meter-fill"
                   style={{
                     left: `${x.start}%`,
                     width: `${Math.max(0, x.now - x.start)}%`,
@@ -772,19 +778,22 @@ function MiniGroup({
                   aria-hidden="true"
                 />
               )}
-              <span class="mg__star" aria-label={x.host ? 'Host' : undefined}>
+              <span
+                class="group-meter-star"
+                aria-label={x.host ? 'Host' : undefined}
+              >
                 {x.host ? '★' : ''}
               </span>
               <span
-                class={`mg__dot mg__dot--${expStatus(x.r)?.k ?? 'off'}`}
+                class={`group-meter-dot group-meter-dot-${expStatus(x.r)?.k ?? 'off'}`}
                 role="img"
                 aria-label={expStatus(x.r)?.label ?? 'Not sharing EXP'}
               />
-              <span class="mg__nm">
+              <span class="group-meter-name">
                 {x.ign}
                 {x.you ? ' (you)' : ''}
               </span>
-              <span class="mg__c">
+              <span class="group-meter-rate">
                 {!x.r
                   ? '—'
                   : x.r.held
@@ -797,21 +806,23 @@ function MiniGroup({
                           ? '…'
                           : fmtExp(x.r.now)}
               </span>
-              <span class="mg__p">{x.r ? `${x.now.toFixed(1)}%` : '—'}</span>
+              <span class="group-meter-label">
+                {x.r ? `${x.now.toFixed(1)}%` : '—'}
+              </span>
             </div>
           ))}
         </>
       ) : (
         <>
-          <div class="mg__h">
-            <span class="mg__n">{`${training} of ${ids.length} training`}</span>
+          <div class="group-meter-header">
+            <span class="group-meter-count">{`${training} of ${ids.length} training`}</span>
             <span
-              class="mg__c"
+              class="group-meter-rate"
               title="EXP/hr over about the last 3 minutes (recent kills count most)"
             >
               EXP/hr
             </span>
-            <span class="mg__p">EXP</span>
+            <span class="group-meter-label">EXP</span>
           </div>
           {shownIds.map(id => {
             const expRow = rows[id];
@@ -826,40 +837,40 @@ function MiniGroup({
             return (
               <div
                 key={id}
-                class={`mg__r mg__r--bar${status?.k === 'pa' ? ' mg__r--pa' : ''}`}
+                class={`group-meter-row group-meter-row-bar${status?.k === 'pa' ? ' group-meter-row-partied' : ''}`}
                 title={`${who.ign}: ${status?.label ?? 'not sharing EXP'}${expRow ? ` · Lv ${expRow.lv}${statusText.txt !== '—' ? ` · Lv ${expRow.lv + 1} in ${statusText.txt}` : ''}` : ''}`}
               >
                 {expRow && (
                   <span
-                    class="mg__fill"
+                    class="group-meter-fill"
                     style={{width: `${Math.min(100, fraction)}%`}}
                     aria-hidden="true"
                   />
                 )}
                 {awayIds ? (
                   <span
-                    class="mg__star"
+                    class="group-meter-star"
                     aria-label={who.host ? 'Host' : undefined}
                   >
                     {who.host ? '★' : ''}
                   </span>
                 ) : (
                   <span
-                    class={`mg__k ${isYou ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}
+                    class={`group-meter-key ${isYou ? 'key-pink' : who.host ? 'key-yellow' : 'key-blue'}`}
                   >
                     {who.host ? '★' : ids.indexOf(id) + 1}
                   </span>
                 )}
                 <span
-                  class={`mg__dot mg__dot--${status?.k ?? 'off'}`}
+                  class={`group-meter-dot group-meter-dot-${status?.k ?? 'off'}`}
                   aria-label={status?.label ?? 'Not sharing EXP'}
                   role="img"
                 />
-                <span class="mg__nm">
+                <span class="group-meter-name">
                   {who.ign}
                   {isYou ? ' (you)' : ''}
                 </span>
-                <span class="mg__c">
+                <span class="group-meter-rate">
                   {!expRow
                     ? '—'
                     : expRow.held
@@ -872,7 +883,7 @@ function MiniGroup({
                             ? '…'
                             : fmtExp(expRow.now)}
                 </span>
-                <span class="mg__p">
+                <span class="group-meter-label">
                   {expRow ? `${fraction.toFixed(1)}%` : '—'}
                 </span>
               </div>
@@ -882,16 +893,19 @@ function MiniGroup({
       )}
       {more > 0 && (
         <button
-          class="linkish mg__more"
+          class="link-style group-meter-more"
           type="button"
           onClick={onOpen}
         >{`+${more} more · show all`}</button>
       )}
       {away.length > 0 && (
-        <div class="mg__away" title="Away: not training, overlay closed">
-          <span class="mg__dot mg__dot--aw" aria-hidden="true" />
-          <span class="mg__awl">{`Away · ${away.length}`}</span>
-          <span class="mg__awn">
+        <div
+          class="group-meter-away"
+          title="Away: not training, overlay closed"
+        >
+          <span class="group-meter-dot group-meter-dot-aw" aria-hidden="true" />
+          <span class="group-meter-away-label">{`Away · ${away.length}`}</span>
+          <span class="group-meter-away-note">
             {away.map(id => names.get(id)!.ign).join(', ')}
           </span>
         </div>
@@ -906,7 +920,7 @@ function Stale() {
   const since = c?.downSince.value;
   if (!since || Date.now() - since < 10_000) return null;
   return (
-    <div class="ov__stale" role="status">
+    <div class="overlay-stale" role="status">
       May be out of date · reconnecting…
     </div>
   );
@@ -970,7 +984,7 @@ function Body({
               ? ' Everyone in it was told.'
               : ' Train together in a room.'}
           </p>
-          <button class="b b--acc" type="button" onClick={back}>
+          <button class="button button-accent" type="button" onClick={back}>
             Back
           </button>
         </div>
@@ -984,15 +998,15 @@ const below = signal(0);
 function moreBelow(event?: Event) {
   const body =
     (event?.currentTarget as HTMLElement | undefined) ??
-    document.querySelector<HTMLElement>('.ov--fill .ov__body');
+    document.querySelector<HTMLElement>('.overlay-fill .overlay-body');
   if (!body) {
     below.value = 0;
     return;
   }
   const bottom = body.getBoundingClientRect().bottom;
-  below.value = Array.from(body.querySelectorAll('.lr, .r')).filter(
-    x => x.getBoundingClientRect().top > bottom - 8,
-  ).length;
+  below.value = Array.from(
+    body.querySelectorAll('.person-row, .lobby-row'),
+  ).filter(x => x.getBoundingClientRect().top > bottom - 8).length;
 }
 function MoreBelow() {
   useEffect(() => {
@@ -1003,10 +1017,12 @@ function MoreBelow() {
   if (!below.value) return null;
   return (
     <button
-      class="ov__more"
+      class="overlay-more"
       type="button"
       onClick={() => {
-        const b = document.querySelector<HTMLElement>('.ov--fill .ov__body');
+        const b = document.querySelector<HTMLElement>(
+          '.overlay-fill .overlay-body',
+        );
         b?.scrollBy({top: b.clientHeight * 0.8, behavior: 'smooth'});
       }}
     >{`${below.value} more ↓`}</button>
@@ -1019,8 +1035,8 @@ function UpdateBar() {
     expShare.value !== 'denied' &&
     expShare.value !== 'closed';
   return (
-    <div class="upd" role="status">
-      <span class="upd__ic" aria-hidden="true">
+    <div class="update" role="status">
+      <span class="update-icon" aria-hidden="true">
         ★
       </span>
       <span class="grow">
@@ -1030,7 +1046,7 @@ function UpdateBar() {
           : ' · reload to get it'}
       </span>
       <button
-        class="b b--mini upd__go"
+        class="button button-mini update-go"
         type="button"
         onClick={() => location.reload()}
       >
@@ -1088,7 +1104,7 @@ function OverlayProfile() {
         void save();
       }}
     >
-      <div class="ov__sec">
+      <div class="overlay-section">
         <span>Welcome! One quick step</span>
       </div>
       <p class="small muted">Use your in-game name so leaders can find you.</p>
@@ -1117,7 +1133,7 @@ function OverlayProfile() {
         )
       )}
       <button
-        class="b b--acc"
+        class="button button-accent"
         type="submit"
         disabled={busy || !/^[A-Za-z0-9]{2,12}$/.test(ign)}
       >
@@ -1205,12 +1221,16 @@ function OverlaySignIn() {
   };
   if (newKey) {
     return (
-      <div class="signin">
+      <div class="sign-in">
         <p>Your sign-in key. Save it now; it’s shown only once:</p>
-        <p class="pos-big">
+        <p class="position-big">
           <b style={{fontSize: '24px', letterSpacing: '3px'}}>{newKey}</b>
         </p>
-        <button class="b b--acc" type="button" onClick={() => void done()}>
+        <button
+          class="button button-accent"
+          type="button"
+          onClick={() => void done()}
+        >
           I’ve saved it
         </button>
       </div>
@@ -1218,7 +1238,7 @@ function OverlaySignIn() {
   }
   if (needServer) {
     return (
-      <div class="signin">
+      <div class="sign-in">
         <p class="small muted">Server address</p>
         <TextField
           label="App URL"
@@ -1228,7 +1248,7 @@ function OverlaySignIn() {
           placeholder="https://partyquest.gg"
         />
         <button
-          class="b b--acc"
+          class="button button-accent"
           type="button"
           onClick={() => {
             saveSettings({...loadSettings(), apiBase: api});
@@ -1268,13 +1288,13 @@ function OverlaySignIn() {
     const mine = signInError && signInError.ign === ign;
     return (
       <form
-        class="signin"
+        class="sign-in"
         onSubmit={e => {
           e.preventDefault();
           if (ok) void start();
         }}
       >
-        <div class="ov__sec">
+        <div class="overlay-section">
           <span>Join partyquest.gg</span>
         </div>
         <p class="small muted">Just your IGN. Nothing to remember.</p>
@@ -1292,7 +1312,7 @@ function OverlaySignIn() {
             <p class="small">{`${ign} signs in with Discord (so nobody else can use that name).`}</p>
             {prov.discord && (
               <button
-                class="b b--you"
+                class="button button-you"
                 type="button"
                 onClick={() => discordPopup()}
               >
@@ -1307,12 +1327,16 @@ function OverlaySignIn() {
             </p>
           )
         )}
-        <button class="b b--acc" type="submit" disabled={busy || !ok}>
+        <button
+          class="button button-accent"
+          type="submit"
+          disabled={busy || !ok}
+        >
           Start
         </button>
         {codeOk && (
           <button
-            class="linkish small"
+            class="link-style small"
             type="button"
             onClick={() => setUseCode(true)}
           >
@@ -1324,7 +1348,7 @@ function OverlaySignIn() {
   }
   return (
     <form
-      class="signin"
+      class="sign-in"
       onSubmit={e => {
         e.preventDefault();
         void withCode();
@@ -1338,7 +1362,7 @@ function OverlaySignIn() {
         grabsFocus
       />
       <button
-        class="b b--acc"
+        class="button button-accent"
         type="submit"
         disabled={busy || code.replace(/[\s-]/g, '').length !== 8}
       >
@@ -1346,7 +1370,7 @@ function OverlaySignIn() {
       </button>
       {isTauri && prov?.google && (
         <button
-          class="b b--out"
+          class="button button-out"
           type="button"
           disabled={busy}
           onClick={() => void withProvider('google')}
@@ -1356,7 +1380,7 @@ function OverlaySignIn() {
       )}
       {isTauri && prov?.discord && (
         <button
-          class="b b--out"
+          class="button button-out"
           type="button"
           disabled={busy}
           onClick={() => void withProvider('discord')}
@@ -1365,7 +1389,11 @@ function OverlaySignIn() {
         </button>
       )}
       {!isTauri && prov?.discord && (
-        <button class="b b--you" type="button" onClick={() => discordPopup()}>
+        <button
+          class="button button-you"
+          type="button"
+          onClick={() => discordPopup()}
+        >
           Sign in with Discord
         </button>
       )}
@@ -1387,14 +1415,14 @@ function LeftRoomCard() {
   const open = lobbyRoom?.status === 'open';
   return (
     <>
-      <div class="leftnote" role="status">
+      <div class="left-note" role="status">
         <span>
           You left <b>{leftRoomInfo.name}</b> after{' '}
           {leftRoomInfo.away === 60 ? '1 hour' : `${leftRoomInfo.away} min`}{' '}
           away.
         </span>
         <button
-          class="ib"
+          class="icon-button"
           type="button"
           aria-label="Dismiss"
           onClick={() => setLeftRoom(null)}
@@ -1408,12 +1436,12 @@ function LeftRoomCard() {
             <MushroomHouse size={11} />
             Room
           </span>
-          <span class="rejoin__t">
+          <span class="rejoin-title">
             <b>{leftRoomInfo.name}</b>
             <span>{`Your last room · ${roomCount(lobbyRoom!)}`}</span>
           </span>
           <button
-            class="b b--room"
+            class="button button-room"
             type="button"
             disabled={roomFull(lobbyRoom!)}
             onClick={() => {
@@ -1478,7 +1506,7 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
       <LeftRoomCard />
       {canShareScreen() && (
         <>
-          <div class="ov__sec">
+          <div class="overlay-section">
             <span>Your EXP</span>
           </div>
           <MyExp eid="solo" />
@@ -1486,27 +1514,27 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
       )}
       {!canShareScreen() && soloExp.value && (
         <>
-          <div class="ov__sec">
+          <div class="overlay-section">
             <span>Your EXP</span>
           </div>
           <ExpMirror eid="solo" />
         </>
       )}
-      <div class="ov__sec ov__sec--fold">
+      <div class="overlay-section overlay-section-fold">
         <button
-          class="sec-fold"
+          class="section-fold"
           type="button"
           aria-expanded={open}
           onClick={toggle}
         >
-          <span class="sec-fold__chev" aria-hidden="true">
+          <span class="section-fold-chevron" aria-hidden="true">
             {open ? '▾' : '▸'}
           </span>
           Find a party
         </button>
-        <span class="ov__sec-r">
+        <span class="overlay-section-row">
           <button
-            class={`sec-fold__n${rooms.length ? ' is-some' : ''}`}
+            class={`section-fold-count${rooms.length ? ' is-some' : ''}`}
             type="button"
             onClick={toggle}
           >
@@ -1516,7 +1544,7 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
           </button>
           {open && (
             <button
-              class={`sec-ib${searching ? ' is-on' : ''}`}
+              class={`section-icon-button${searching ? ' is-on' : ''}`}
               type="button"
               aria-label={searching ? 'Close search' : 'Search'}
               aria-expanded={searching}
@@ -1531,7 +1559,7 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
       {open && (
         <>
           {searching && (
-            <div class="sbox">
+            <div class="search-box">
               <Icon name="search" small />
               <input
                 ref={input => {
@@ -1551,7 +1579,7 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
               />
               {query && (
                 <button
-                  class="sbox__x"
+                  class="search-box-close"
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setQuery('')}
@@ -1569,24 +1597,24 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
           {list.map(x => {
             const full = roomFull(x);
             return (
-              <div class="r r--room" key={x.id}>
-                <span class="r__edge r__edge--room" />
-                <div class="r__main">
-                  <div class="r__name">
+              <div class="lobby-row lobby-row-room" key={x.id}>
+                <span class="lobby-row-edge lobby-row-edge-room" />
+                <div class="lobby-row-main">
+                  <div class="lobby-row-name">
                     <span class="room-tag">
                       <MushroomHouse size={11} />
                       Room
                     </span>
                     {x.room!.name}
                   </div>
-                  <div class="r__meta">
+                  <div class="lobby-row-meta">
                     {[roomWhere(x), roomCount(x), `host ${x.leaderIgn}`]
                       .filter(Boolean)
                       .join(' · ')}
                   </div>
                 </div>
                 <button
-                  class="b b--room"
+                  class="button button-room"
                   type="button"
                   disabled={full}
                   onClick={() => {
@@ -1603,9 +1631,9 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
               </div>
             );
           })}
-          <div class="brow">
+          <div class="page-eyebrow">
             <button
-              class="b b--out b--roomout"
+              class="button button-out button-room-out"
               type="button"
               onClick={() => setDlg({k: 'new'})}
             >
@@ -1671,7 +1699,7 @@ function SetPhone() {
     <PhoneCodeLazy onClose={() => setOpen(false)} />
   ) : (
     <button
-      class="b b--out set-mine"
+      class="button button-out set-mine"
       type="button"
       onClick={() => setOpen(true)}
     >
@@ -1692,14 +1720,14 @@ function SettingsDialog({
   const [api, setApi] = useState(settings.apiBase);
   return (
     <div
-      class="dlg-scrim"
+      class="dialog-scrim"
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div class="dlg" role="dialog" aria-label="Overlay settings">
-        <h2 class="dlg__title">Overlay settings</h2>
-        <div class="dlg__body">
+      <div class="dialog" role="dialog" aria-label="Overlay settings">
+        <h2 class="dialog-title">Overlay settings</h2>
+        <div class="dialog-body">
           {isTauri && (
             <>
               <label class="select-label" for="op">
@@ -1741,7 +1769,11 @@ function SettingsDialog({
           {(isTauri || inPip || inPlainWin) && (
             <div class="row" style={{gap: '8px'}}>
               <span class="small">Window size</span>
-              <span class="seg" role="radiogroup" aria-label="Window size">
+              <span
+                class="segmented"
+                role="radiogroup"
+                aria-label="Window size"
+              >
                 <button
                   type="button"
                   role="radio"
@@ -1773,7 +1805,7 @@ function SettingsDialog({
           )}
           <div class="row set-theme" style={{gap: '8px'}}>
             <span class="small">Appearance</span>
-            <span class="seg" role="radiogroup" aria-label="Appearance">
+            <span class="segmented" role="radiogroup" aria-label="Appearance">
               {(
                 [
                   ['light', 'Light'],
@@ -1799,7 +1831,7 @@ function SettingsDialog({
           </div>
           {me.value?.profile && (
             <a
-              class="b b--out set-mine"
+              class="button button-out set-mine"
               href={playerLink(me.value.profile.ign)}
               target="_blank"
               rel="noopener"
@@ -1873,7 +1905,7 @@ function SettingsDialog({
           {me.value && <LinkDiscord overlay />}
           {me.value && accounts.value.length > 1 && (
             <button
-              class="b b--out"
+              class="button button-out"
               type="button"
               onClick={() => {
                 switchCharacter();
@@ -1885,7 +1917,7 @@ function SettingsDialog({
           )}
           {me.value && (
             <button
-              class="b b--err"
+              class="button button-error"
               type="button"
               onClick={() => {
                 void signOut();
@@ -1901,9 +1933,9 @@ function SettingsDialog({
             game.
           </p>
         </div>
-        <div class="dlg__actions">
+        <div class="dialog-actions">
           <button
-            class="b b--acc"
+            class="button button-accent"
             type="button"
             onClick={() => {
               if (isTauri && api !== settings.apiBase) {
@@ -1944,13 +1976,13 @@ function MacTip() {
     }
   };
   return (
-    <div class="ov__browserbar">
+    <div class="overlay-browser-bar">
       <span class="grow">
         On a Mac, play the game in a window, not full screen (the green button):
         the overlay can’t show over full-screen apps.
       </span>
       <button
-        class="ib"
+        class="icon-button"
         type="button"
         aria-label="Hide this tip"
         title="Hide"
@@ -1980,11 +2012,15 @@ function BrowserBar() {
     }
   };
   return (
-    <div class="ov__browserbar">
+    <div class="overlay-browser-bar">
       {canPopOut ? (
         <>
           <span class="grow">Keep this on top of the game</span>
-          <button class="b b--acc" type="button" onClick={() => void popOut()}>
+          <button
+            class="button button-accent"
+            type="button"
+            onClick={() => void popOut()}
+          >
             Pop out
           </button>
         </>
@@ -1997,7 +2033,7 @@ function BrowserBar() {
         </span>
       )}
       <button
-        class="ib"
+        class="icon-button"
         type="button"
         aria-label="Hide this tip"
         title="Hide"

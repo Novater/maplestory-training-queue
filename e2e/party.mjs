@@ -285,12 +285,12 @@ async function player(code, ign, panel) {
   await o.getByRole('button', {name: /Track my EXP/}).click();
   check(
     await until(
-      async () => /Lv 72/.test(await o.locator('.xp-mine').innerText()),
+      async () => /Lv 72/.test(await o.locator('.exp-mine').innerText()),
       30000,
     ),
     `${ign}: tracking starts`,
     await o
-      .locator('.ov')
+      .locator('.overlay')
       .innerText()
       .catch(() => ''),
   );
@@ -305,7 +305,7 @@ await A.getByRole('button', {name: 'New room'}).click();
 await A.getByLabel('Room name').fill('Party night');
 await A.getByRole('button', {name: 'Open room'}).click();
 for (const P of [B, C]) {
-  const jb = P.locator('.r--room', {hasText: 'Party night'}).getByRole(
+  const jb = P.locator('.lobby-row-room', {hasText: 'Party night'}).getByRole(
     'button',
   );
   check(
@@ -322,12 +322,12 @@ const t0 = Date.now();
 check(
   await until(
     async () =>
-      (await A.locator('.lr').count()) >= 3 ||
-      /Alicat/.test(await A.locator('.ov').innerText()),
+      (await A.locator('.person-row').count()) >= 3 ||
+      /Alicat/.test(await A.locator('.overlay').innerText()),
     15000,
   ),
   'all three are in the room',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
@@ -335,12 +335,12 @@ check(
   await until(
     async () =>
       /Perilous Descent III\s*3 here/.test(
-        await A.locator('.mt-map').first().innerText(),
+        await A.locator('.meter-map').first().innerText(),
       ),
     15000,
   ),
   'the room groups people under the map they’re on',
-  await A.locator('.mt')
+  await A.locator('.meter')
     .innerText()
     .catch(() => ''),
 );
@@ -366,7 +366,7 @@ check(!(await A.getByText('YOU’RE HERE').count()), 'with no “you’re here�
   await P.getByRole('button', {name: 'Sign in', exact: true}).click();
   const sv = P.getByRole('button', {name: 'I’ve saved it'});
   if (await sv.isVisible({timeout: 2500}).catch(() => false)) await sv.click();
-  const mir = P.locator('.xp-mine--mirror');
+  const mir = P.locator('.exp-mine-mirror');
   check(
     await until(
       async () =>
@@ -375,7 +375,7 @@ check(!(await A.getByText('YOU’RE HERE').count()), 'with no “you’re here�
       20000,
     ),
     'in a room too, your phone shows your EXP card live from your computer',
-    await P.locator('.ov')
+    await P.locator('.overlay')
       .innerText()
       .catch(() => ''),
   );
@@ -384,11 +384,11 @@ check(!(await A.getByText('YOU’RE HERE').count()), 'with no “you’re here�
 }
 
 // No party bars for Alicat: after a little while, the overlay asks to turn on Display HP. Not for the others.
-const hint = P => P.locator('.xm__party');
+const hint = P => P.locator('.exp-meter-party');
 check(
   await until(async () => await hint(C).isVisible(), 60000),
   'with Display HP off, the overlay asks to turn it on',
-  await C.locator('.xp-mine')
+  await C.locator('.exp-mine')
     .innerText()
     .catch(() => ''),
 );
@@ -419,7 +419,7 @@ async function finish(P) {
       .first()
       .click(),
   ]);
-  await tab.locator('.rq__table').waitFor({timeout: 15000});
+  await tab.locator('.report-table').waitFor({timeout: 15000});
   return tab;
 }
 const RC = await finish(C);
@@ -427,12 +427,12 @@ await finish(B);
 const RA = await finish(A);
 await RA.waitForTimeout(1500);
 await RA.reload();
-await RA.locator('.rq__table').waitFor();
+await RA.locator('.report-table').waitFor();
 const link = RA.locator('a', {hasText: /party/i}).filter({hasText: '↗'});
 check(
   await until(async () => (await link.count()) === 1, 8000),
   'Kirra’s report links the party log',
-  await RA.locator('.rq__head')
+  await RA.locator('.report-head')
     .innerText()
     .catch(() => ''),
 );
@@ -442,11 +442,11 @@ check(
   await link.innerText().catch(() => ''),
 );
 await RC.reload();
-await RC.locator('.rq__table').waitFor();
+await RC.locator('.report-table').waitFor();
 check(
   (await RC.locator('a', {hasText: 'Kirra’s party'}).count()) === 1,
   'Alicat’s report links it too (Display HP off, but in the others’ bars)',
-  await RC.locator('.rq__head')
+  await RC.locator('.report-head')
     .innerText()
     .catch(() => ''),
 );
@@ -455,21 +455,21 @@ const href = await link.getAttribute('href');
 // The party log page.
 await RA.setViewportSize({width: 1200, height: 900});
 await RA.goto(BASE + href);
-await RA.locator('.pq__groups').waitFor({timeout: 10000});
-const body = await RA.locator('.rq').innerText();
+await RA.locator('.parse-groups').waitFor({timeout: 10000});
+const body = await RA.locator('.report').innerText();
 check(
   /Kirra’s party/.test(body),
   'the page is named after the leader',
   body.slice(0, 200),
 );
 // Pebbleton isn't tracked, so their name is shown as read (small game text can be misspelt).
-const off = await RA.locator('.pq__roster .pq__who--off').allInnerTexts();
+const off = await RA.locator('.parse-roster .parse-who-off').allInnerTexts();
 check(
   off.length === 1 && /not on partyquest\.gg/.test(off[0]),
   'Pebbleton is in the party but not on partyquest.gg (one outsider, no misread extras)',
   JSON.stringify(off),
 );
-const g = await RA.locator('.pq__groups').innerText();
+const g = await RA.locator('.parse-groups').innerText();
 check(
   /Kirra/.test(g) &&
     /Maya/.test(g) &&
@@ -478,23 +478,23 @@ check(
   'one group: all three at Perilous Descent III',
   g,
 );
-const pl = await RA.locator('.pq__players').innerText();
+const pl = await RA.locator('.parse-players').innerText();
 check(
   ['Kirra', 'Maya', 'Alicat'].every(n => pl.includes(n)),
   'the players table has all three',
   pl,
 );
 check(
-  (await RA.locator('.pq__lane-row').count()) === 4,
+  (await RA.locator('.parse-lane-row').count()) === 4,
   'who was where: a lane for each player and Pebbleton',
-  String(await RA.locator('.pq__lane-row').count()),
+  String(await RA.locator('.parse-lane-row').count()),
 );
 await RA.screenshot({path: '/tmp/shots/party-log.png', fullPage: true});
-await RA.locator('.pq__groups .rq__r').first().click();
+await RA.locator('.parse-groups .report-row').first().click();
 check(
-  /Group A combined/.test(await RA.locator('.rq__graph').innerText()),
+  /Group A combined/.test(await RA.locator('.report-graph').innerText()),
   'clicking the group shows its combined line',
-  await RA.locator('.rq__graph')
+  await RA.locator('.report-graph')
     .innerText()
     .catch(() => ''),
 );
@@ -530,7 +530,7 @@ check(
 const M = await RA.context().newPage();
 await M.setViewportSize({width: 1100, height: 900});
 await M.goto(BASE + '/m/perilous-descent-iii?size=4');
-await M.locator('.lb, .list__empty').first().waitFor({timeout: 10000});
+await M.locator('.leaderboard, .list-empty').first().waitFor({timeout: 10000});
 const lb = await M.locator('.page').innerText();
 check(
   ['Kirra', 'Maya', 'Alicat'].every(n => lb.includes(n)),

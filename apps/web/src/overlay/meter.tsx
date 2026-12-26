@@ -161,19 +161,19 @@ function LevelBar({
 }) {
   return (
     <span
-      class="lvbar"
+      class="level-bar"
       role="img"
       aria-label={`EXP ${label}${start < now ? `, from ${start.toFixed(1)}% this session` : ''}`}
     >
-      <span class="lvbar__old" style={{width: `${start}%`}} />
+      <span class="level-bar-old" style={{width: `${start}%`}} />
       <span
-        class="lvbar__new"
+        class="level-bar-new"
         style={{left: `${start}%`, width: `${Math.max(0, now - start)}%`}}
       />
       {start > 0 && start < now && (
-        <span class="lvbar__tick" style={{left: `${start}%`}} />
+        <span class="level-bar-tick" style={{left: `${start}%`}} />
       )}
-      <span class="lvbar__pct">{label}</span>
+      <span class="level-bar-percent">{label}</span>
     </span>
   );
 }
@@ -190,35 +190,35 @@ function PlayerCard({row}: {row: RoomRow}) {
   const view = row.r;
   if (!view)
     return (
-      <div class="mt-card">
+      <div class="meter-card">
         <span class="small muted">{`${row.ign} isn’t sharing EXP.`}</span>
       </div>
     );
   const graph = row.you ? view.me : view.graph;
   return (
-    <div class="mt-card">
-      <span class="mt-card__top">
+    <div class="meter-card">
+      <span class="meter-card-top">
         <span
-          class="lvb"
+          class="level-badge"
           style={{background: personColour(row.ign, row.you)}}
         >{`Lv ${view.lv}`}</span>
         <b>{percentText(view.pct)}</b>
         <span>{rateText(view)}</span>
         {view.eta ? (
-          <span class="mt-card__ttl">{`Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
+          <span class="meter-card-time-to-level">{`Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
         ) : null}
       </span>
       {graph ? (
         <BarGraph m={{...graph, avg: view.ses?.avg ?? null}} h={56} />
       ) : null}
       <a
-        class="mt-card__pg"
+        class="meter-card-page"
         href={playerLink(row.ign)}
         target="_blank"
         rel="noopener"
       >{`${row.ign}’s sessions and parses ↗`}</a>
       {view.ses && (
-        <span class="mt-card__foot">
+        <span class="meter-card-foot">
           <span>{`+${fmtExp(view.ses.g)} this session`}</span>
           {view.ses.avg ? (
             <span>{`avg ${fmtExp(view.ses.avg)}/hr`}</span>
@@ -281,21 +281,21 @@ function Row({
   const cheer = useCheer(x.you ? view : null, !!burst && !!x.you);
   return (
     <div
-      class={`lr${x.you ? ' lr--me' : ''}${cheer ? ' lr--cheer' : ''}${view ? '' : ' lr--off'}${view && isHot(view) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}${passed ? ' lr--pass' : ''}`}
+      class={`person-row${x.you ? ' person-row-me' : ''}${cheer ? ' person-row-cheer' : ''}${view ? '' : ' person-row-off'}${view && isHot(view) ? ' person-row-hot' : ''}${burst ? ' person-row-burst' : ''}${passed ? ' person-row-pass' : ''}`}
     >
-      <span class="lr__top">
+      <span class="person-row-top">
         <span
-          class={`mg__dot mg__dot--${status?.k ?? 'off'}`}
+          class={`group-meter-dot group-meter-dot-${status?.k ?? 'off'}`}
           role="img"
           aria-label={status?.label ?? 'Not sharing EXP'}
         />
         {x.host && (
-          <span class="mt-host" aria-label="Host">
+          <span class="meter-host" aria-label="Host">
             ★
           </span>
         )}
         <button
-          class="lr__nm"
+          class="person-row-name"
           type="button"
           aria-expanded={open}
           title={`${x.ign}: tap for their card`}
@@ -312,9 +312,9 @@ function Row({
               now={x.now}
               label={percentText(view.pct)}
             />
-            <span class="lr__lv">{`Lv ${view.lv}`}</span>
+            <span class="person-row-level">{`Lv ${view.lv}`}</span>
             <span
-              class="lr__ttl"
+              class="person-row-time-to-level"
               title={`Time to Lv ${view.lv + 1} at their pace`}
             >
               {!view.held && view.eta ? (
@@ -324,7 +324,7 @@ function Row({
                 </>
               ) : null}
             </span>
-            <span class="lr__rate">
+            <span class="person-row-rate">
               {view.held ||
               view.st !== 'live' ||
               view.idle ||
@@ -336,7 +336,7 @@ function Row({
             </span>
           </>
         ) : (
-          <span class="lr__off">not sharing EXP</span>
+          <span class="person-row-off-text">not sharing EXP</span>
         )}
         {menu}
       </span>
@@ -408,16 +408,16 @@ export function RoomPeople({
     lv: Object.fromEntries(rows.filter(x => x.r).map(x => [x.eid, x.r!.lv])),
   };
   return (
-    <div class="mt" ref={box}>
-      <div class="mt-bar">
+    <div class="meter" ref={box}>
+      <div class="meter-bar">
         <button
-          class="here-fold mt-here"
+          class="here-fold meter-here"
           type="button"
           aria-expanded={!folded}
           title={folded ? 'Show everyone' : 'Names only'}
           onClick={onFold}
         >{`${people.length}${size ? `/${size}` : ''} here`}</button>
-        <span class="seg mt-view" role="radiogroup" aria-label="Show">
+        <span class="segmented meter-view" role="radiogroup" aria-label="Show">
           <button
             type="button"
             role="radio"
@@ -442,7 +442,7 @@ export function RoomPeople({
           </button>
         </span>
         <select
-          class="mt-mode"
+          class="meter-mode"
           aria-label="Sort"
           value={roomSort.value}
           onChange={e =>
@@ -460,10 +460,10 @@ export function RoomPeople({
             <div
               key={`map:${group.key}`}
               data-k={`map:${group.key}`}
-              class={`mt-map${group.key === '' || group.key === '~off' ? ' mt-map--soft' : ''}`}
+              class={`meter-map${group.key === '' || group.key === '~off' ? ' meter-map-soft' : ''}`}
             >
-              <span class="mt-map__nm">{group.name}</span>
-              <span class="mt-map__n">{`${group.rows.length} here`}</span>
+              <span class="meter-map-name">{group.name}</span>
+              <span class="meter-map-count">{`${group.rows.length} here`}</span>
             </div>,
             ...group.rows.map(row => (
               <div key={row.eid} data-k={row.eid}>

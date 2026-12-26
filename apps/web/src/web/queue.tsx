@@ -133,11 +133,11 @@ function QueueHeader({
   children?: preact.ComponentChildren;
 }) {
   return (
-    <header class="appbar">
+    <header class="app-bar">
       <IconButton icon="back" label="Back to home" onClick={() => go('/')} />
       <div class="grow">
-        <div class="appbar__title ellipsis">{title}</div>
-        <div class="appbar__sub ellipsis">{sub}</div>
+        <div class="app-bar-title ellipsis">{title}</div>
+        <div class="app-bar-subtitle ellipsis">{sub}</div>
       </div>
       {children}
     </header>
@@ -210,7 +210,7 @@ function WebRoom() {
         {host && !closed && (
           <Button
             kind="outlined"
-            class="on-bar close-btn"
+            class="on-bar close-button"
             onClick={() => {
               if (confirm('Close the room for everyone?'))
                 act({a: 'set_status', status: 'closed'});
@@ -223,7 +223,7 @@ function WebRoom() {
       <StaleNotice />
       <div class="page stack">
         <section class="card room-card" aria-label="Inside the room">
-          <div class="card__head">
+          <div class="card-head">
             <h2>
               <MushroomHouse size={18} /> In the room
             </h2>
@@ -242,7 +242,7 @@ function WebRoom() {
           )}
           {inside.map(person => (
             <div
-              class={`party-row${person.me ? ' party-row--me' : ''}`}
+              class={`party-row${person.me ? ' party-row-me' : ''}`}
               key={person.eid}
               style={person.away ? {opacity: 0.7} : undefined}
             >
@@ -282,7 +282,7 @@ function WebRoom() {
                   Remove
                 </Button>
               )}
-              <div class="party-row__xp">
+              <div class="party-row-xp">
                 <ExpLine eid={person.eid} />
               </div>
             </div>

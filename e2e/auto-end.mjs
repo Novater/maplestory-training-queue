@@ -183,7 +183,7 @@ await game(A, 150);
 await A.getByRole('button', {name: /Track my EXP/}).click();
 check(
   await until(
-    async () => /Lv 72/.test(await A.locator('.xp-mine').innerText()),
+    async () => /Lv 72/.test(await A.locator('.exp-mine').innerText()),
     30000,
   ),
   'tracking',
@@ -191,19 +191,19 @@ check(
 await A.waitForTimeout(MIN + 10_000); // over a minute, so the session is kept
 await A.evaluate(() => window.__stop());
 check(
-  await until(async () => await A.locator('.xp-done').isVisible(), 45000),
+  await until(async () => await A.locator('.exp-done').isVisible(), 45000),
   'the game closes, nobody presses Finish: the session saves itself and says so',
-  await A.locator('.ov')
+  await A.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );
 check(
-  /Last session/.test(await A.locator('.xp-done').innerText()) &&
-    /\+[\d,]+/.test(await A.locator('.xp-done').innerText()),
+  /Last session/.test(await A.locator('.exp-done').innerText()) &&
+    /\+[\d,]+/.test(await A.locator('.exp-done').innerText()),
   'with what it was',
-  await A.locator('.xp-done').innerText(),
+  await A.locator('.exp-done').innerText(),
 );
-const href = await A.locator('.xp-done')
+const href = await A.locator('.exp-done')
   .getByRole('link', {name: /Open report/})
   .getAttribute('href');
 check(/\/s\/[a-z0-9]{10}$/.test(href), 'and a link to its report', href);
@@ -212,18 +212,18 @@ await A.screenshot({path: '/tmp/shots/auto-end.png'});
 await A.reload();
 await A.getByText(/Find a party/).waitFor();
 check(
-  await until(async () => await A.locator('.xp-done').isVisible(), 8000),
+  await until(async () => await A.locator('.exp-done').isVisible(), 8000),
   'still shown after reopening the overlay',
 );
 // In full for 2 minutes: Hide shrinks it to one line, whose × closes it for good.
-const hideBtn = A.locator('.xp-done').getByRole('button', {name: 'Hide'});
+const hideBtn = A.locator('.exp-done').getByRole('button', {name: 'Hide'});
 if (await hideBtn.isVisible().catch(() => false)) await hideBtn.click();
-await A.locator('.xp-done').getByRole('button', {name: 'Dismiss'}).click();
-check(!(await A.locator('.xp-done').count()), 'dismissed, it goes');
+await A.locator('.exp-done').getByRole('button', {name: 'Dismiss'}).click();
+check(!(await A.locator('.exp-done').count()), 'dismissed, it goes');
 await A.reload();
 await A.getByText(/Find a party/).waitFor();
 await A.waitForTimeout(2000);
-check(!(await A.locator('.xp-done').count()), 'and stays gone');
+check(!(await A.locator('.exp-done').count()), 'and stays gone');
 // The same in a room: the room's server saves the session of someone who went quiet.
 const H = await ov(await newCtx(), HC, 'Mayahost');
 await H.getByRole('button', {name: 'New room'}).click();
@@ -231,7 +231,7 @@ await H.getByLabel('Room name').fill('Quiet room');
 await H.getByRole('button', {name: 'Open room'}).click();
 await H.locator('.here-fold').waitFor({timeout: 8000});
 const B = await ov(await newCtx(), process.argv[4], 'Kirra');
-await B.locator('.r--room', {hasText: 'Quiet room'})
+await B.locator('.lobby-row-room', {hasText: 'Quiet room'})
   .getByRole('button')
   .click();
 await B.locator('.here-fold').waitFor({timeout: 8000});
@@ -239,7 +239,7 @@ await game(B, 150);
 await B.getByRole('button', {name: /Share my EXP|Track my EXP/}).click();
 check(
   await until(
-    async () => /Lv 72/.test(await B.locator('.xp-mine').innerText()),
+    async () => /Lv 72/.test(await B.locator('.exp-mine').innerText()),
     30000,
   ),
   'tracking in a room',
@@ -247,9 +247,9 @@ check(
 await B.waitForTimeout(MIN + 10_000);
 await B.evaluate(() => window.__stop());
 check(
-  await until(async () => await B.locator('.xp-done').isVisible(), 60000),
+  await until(async () => await B.locator('.exp-done').isVisible(), 60000),
   'in a room too, a quiet session saves itself and says so',
-  await B.locator('.ov')
+  await B.locator('.overlay')
     .innerText()
     .catch(() => ''),
 );

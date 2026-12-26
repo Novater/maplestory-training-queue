@@ -186,13 +186,13 @@ await H.locator('.here-fold').waitFor({timeout: 8000});
 
 async function joiner(code, ign, step) {
   const P = await ov(await newCtx(), code, ign);
-  await P.locator('.r--room', {hasText: 'Bishop leech'})
+  await P.locator('.lobby-row-room', {hasText: 'Bishop leech'})
     .getByRole('button', {name: 'Join'})
     .click();
   await P.locator('.here-fold').waitFor({timeout: 8000});
   await game(P, step);
   await P.getByRole('button', {name: /Share my EXP/}).click();
-  await P.locator('.xp-found')
+  await P.locator('.exp-found')
     .waitFor({timeout: 20000})
     .catch(() => {});
   return P;
@@ -200,7 +200,7 @@ async function joiner(code, ign, step) {
 const A = await joiner(AC, 'Alicat', 150); // 270k/hr
 const B = await joiner(BC, 'Bobcat', 100); // 180k/hr
 check(
-  await H.locator('.mt').isVisible(),
+  await H.locator('.meter').isVisible(),
   'the room’s people list is the meter',
 );
 check(
@@ -209,10 +209,10 @@ check(
 );
 await H.waitForTimeout(MIN + 15_000); // a minute for EXP/hr and the first bars
 
-const rows = H.locator('.lr');
+const rows = H.locator('.person-row');
 const txt = async () => (await rows.allInnerTexts()).join(' | ');
 check(
-  (await H.locator('.mt-mode').inputValue()) === 'rate',
+  (await H.locator('.meter-mode').inputValue()) === 'rate',
   'sorted by EXP/hr unless you pick another sort',
 );
 check(
@@ -224,13 +224,13 @@ check(
 );
 const ar = rows.filter({hasText: 'Alicat'});
 check(
-  (await ar.locator('.lvbar').count()) === 1 &&
-    /0\.\d\d%/.test(await ar.locator('.lvbar').getAttribute('aria-label')),
+  (await ar.locator('.level-bar').count()) === 1 &&
+    /0\.\d\d%/.test(await ar.locator('.level-bar').getAttribute('aria-label')),
   'each row has their own EXP bar (their % for screen readers)',
   await ar.innerText(),
 );
 const neu = parseFloat(
-  await ar.locator('.lvbar__new').evaluate(e => e.style.width),
+  await ar.locator('.level-bar-new').evaluate(e => e.style.width),
 );
 check(
   neu > 0,
@@ -261,20 +261,20 @@ check(
 );
 await H.screenshot({path: '/tmp/shots/m1-meter.png'});
 // It refreshes by itself: the bar keeps growing with no clicks.
-const p0 = await ar.locator('.lvbar').getAttribute('aria-label');
+const p0 = await ar.locator('.level-bar').getAttribute('aria-label');
 await H.waitForTimeout(9000);
 check(
-  (await ar.locator('.lvbar__pct').innerText()) !== p0,
+  (await ar.locator('.level-bar-percent').innerText()) !== p0,
   'rows update by themselves',
-  `${p0} → ${await ar.locator('.lvbar__pct').innerText()}`,
+  `${p0} → ${await ar.locator('.level-bar-percent').innerText()}`,
 );
 // Optional sort: Joined puts you first, then who joined first.
-await H.locator('.mt-mode').selectOption('joined');
+await H.locator('.meter-mode').selectOption('joined');
 check(
   /Alicat/.test(await rows.nth(0).innerText()) &&
     /Bobcat/.test(await rows.nth(1).innerText()) &&
     /Mayahost \(you\)/.test(await rows.nth(2).innerText()) &&
-    /Not sharing EXP/.test(await H.locator('.mt').innerText()),
+    /Not sharing EXP/.test(await H.locator('.meter').innerText()),
   'Sort: Joined goes by who joined first within each map; you (not sharing) under “Not sharing EXP”',
   await txt(),
 );
@@ -284,40 +284,42 @@ await H.getByRole('radio', {name: 'Names only'}).click();
 check(
   await until(
     async () =>
-      (await H.locator('.nchips .nchip').count()) === 3 &&
-      !(await H.locator('.lr').count()),
+      (await H.locator('.nchips .name-chip').count()) === 3 &&
+      !(await H.locator('.person-row').count()),
     3000,
   ),
   'Names only folds the list to names',
 );
 await H.getByRole('radio', {name: 'Details'}).click();
 check(
-  await until(async () => (await H.locator('.lr').count()) === 3, 3000),
+  await until(async () => (await H.locator('.person-row').count()) === 3, 3000),
   'Details brings the rows back',
 );
 
 // A player's card
-await ar.locator('.lr__nm').click();
+await ar.locator('.person-row-name').click();
 check(
   await until(
-    async () => (await H.locator('.mt-card .xgraph').count()) === 1,
+    async () => (await H.locator('.meter-card .exp-graph').count()) === 1,
     6000,
   ),
   'tapping a name shows their card with their per-minute graph',
 );
 check(
-  /this session/.test(await H.locator('.mt-card').innerText()) &&
-    /no deaths/.test(await H.locator('.mt-card').innerText()),
+  /this session/.test(await H.locator('.meter-card').innerText()) &&
+    /no deaths/.test(await H.locator('.meter-card').innerText()),
   'and their session numbers and deaths',
-  await H.locator('.mt-card').innerText(),
+  await H.locator('.meter-card').innerText(),
 );
 check(
-  /Alicat’s sessions and parses/.test(await H.locator('.mt-card').innerText()),
+  /Alicat’s sessions and parses/.test(
+    await H.locator('.meter-card').innerText(),
+  ),
   'and a link to their page',
-  await H.locator('.mt-card').innerText(),
+  await H.locator('.meter-card').innerText(),
 );
 await H.screenshot({path: '/tmp/shots/m3-card.png'});
-await ar.locator('.lr__nm').click();
+await ar.locator('.person-row-name').click();
 
 // The host's menu is still there
 await H.getByRole('button', {name: 'More for Bobcat'}).click();
@@ -329,13 +331,13 @@ await H.getByRole('button', {name: 'More for Bobcat'}).click();
 
 // Collapsed: each row fills to their level %, this session brighter
 await H.getByRole('button', {name: 'Collapse overlay'}).click();
-await H.locator('.mt-mini')
+await H.locator('.meter-mini')
   .first()
   .waitFor({timeout: 5000})
   .catch(() => {});
-const am = H.locator('.mt-mini', {hasText: 'Alicat'});
+const am = H.locator('.meter-mini', {hasText: 'Alicat'});
 check(
-  (await am.locator('.mg__fill').count()) === 2 &&
+  (await am.locator('.group-meter-fill').count()) === 2 &&
     /\d\.\d%/.test(await am.innerText()) &&
     /Lv 73 in/.test((await am.getAttribute('title')) ?? ''),
   'collapsed rows fill to their level %, with time to level in the tooltip',
@@ -350,63 +352,70 @@ await H.getByRole('button', {name: 'Expand overlay'}).click();
 check(
   await until(
     async () =>
-      /Alicat/.test(await B.locator('.lr').first().innerText()) &&
-      /Bobcat \(you\)/.test(await B.locator('.lr').nth(1).innerText()) &&
-      (await B.locator('.lr .lvbar').count()) === 2,
+      /Alicat/.test(await B.locator('.person-row').first().innerText()) &&
+      /Bobcat \(you\)/.test(
+        await B.locator('.person-row').nth(1).innerText(),
+      ) &&
+      (await B.locator('.person-row .level-bar').count()) === 2,
   ),
   'members see everyone’s bars too, fastest first',
-  await B.locator('.mt')
+  await B.locator('.meter')
     .innerText()
     .catch(() => ''),
 );
 // Reloading the overlay (an update) and sharing again carries on the same session.
-const sesBefore = await A.locator('.xm__sess b').first().innerText();
+const sesBefore = await A.locator('.exp-meter-session b').first().innerText();
 await A.reload();
 await A.locator('.here-fold').waitFor({timeout: 10000});
 await game(A, 150);
 await A.getByRole('button', {name: /Share my EXP/}).click();
-await A.locator('.xp-found')
+await A.locator('.exp-found')
   .waitFor({timeout: 20000})
   .catch(() => {});
 check(
   (await until(
     async () =>
-      /\+[\d.]+k/.test(await A.locator('.xm__sess b').first().innerText()),
+      /\+[\d.]+k/.test(
+        await A.locator('.exp-meter-session b').first().innerText(),
+      ),
     15000,
-  )) && !/^\+0$/.test(await A.locator('.xm__sess b').first().innerText()),
+  )) &&
+    !/^\+0$/.test(await A.locator('.exp-meter-session b').first().innerText()),
   'sharing again after a reload keeps the session',
-  `${sesBefore} → ${await A.locator('.xm__sess b')
+  `${sesBefore} → ${await A.locator('.exp-meter-session b')
     .first()
     .innerText()
     .catch(() => '')}`,
 );
 check(
-  !/just started/.test(await A.locator('.xm__sess').innerText()),
+  !/just started/.test(await A.locator('.exp-meter-session').innerText()),
   'and its time (not "just started")',
-  await A.locator('.xm__sess')
+  await A.locator('.exp-meter-session')
     .innerText()
     .catch(() => ''),
 );
-await A.locator('.xm__ctl').getByRole('button', {name: /Reset/}).click();
+await A.locator('.exp-meter-controls')
+  .getByRole('button', {name: /Reset/})
+  .click();
 await A.getByRole('button', {name: 'Start new'}).click();
 await A.getByRole('button', {name: /Details ▾/}).click();
 await A.getByRole('button', {name: 'Past sessions'}).click();
 check(
   await until(
-    async () => (await A.locator('.xp-past__li').count()) === 1,
+    async () => (await A.locator('.exp-past-item').count()) === 1,
     6000,
   ),
   'a finished session shows in Past sessions',
-  await A.locator('.xp-past')
+  await A.locator('.exp-past')
     .innerText()
     .catch(() => ''),
 );
 check(
   /Today[\s\S]*Bishop leech[\s\S]*\+[\d.]+k/.test(
-    await A.locator('.xp-past__li').first().innerText(),
+    await A.locator('.exp-past-item').first().innerText(),
   ),
   'with when, where and how much',
-  await A.locator('.xp-past__li')
+  await A.locator('.exp-past-item')
     .first()
     .innerText()
     .catch(() => ''),

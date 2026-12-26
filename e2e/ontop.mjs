@@ -53,7 +53,7 @@ check(
 );
 await pop.getByText(/Find a party/).waitFor({timeout: 8000});
 check(
-  !(await pop.locator('.ov__browserbar').count()),
+  !(await pop.locator('.overlay-browser-bar').count()),
   'and it doesn’t nag to pop out',
 );
 await pop.getByRole('button', {name: 'Settings'}).click();

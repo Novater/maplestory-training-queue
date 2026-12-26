@@ -26,7 +26,7 @@ function MapReport() {
   if (!open)
     return (
       <button
-        class="linkish xm__rep"
+        class="link-style exp-meter-report"
         type="button"
         onClick={e => {
           stop(e);
@@ -47,9 +47,9 @@ function MapReport() {
     } else toast('Couldn’t send it. Try again in a moment.');
   };
   return (
-    <span class="xm__repbox" onClick={stop}>
+    <span class="exp-meter-report-box" onClick={stop}>
       <textarea
-        class="xm__repnote"
+        class="exp-meter-report-note"
         rows={2}
         maxLength={1000}
         placeholder="What’s wrong? (optional) e.g. my minimap is open but it says it can’t see it"
@@ -60,9 +60,9 @@ function MapReport() {
         Sends a picture of your whole game window (it can show names and chat)
         and what the map reader saw. Only the partyquest.gg developer sees it.
       </span>
-      <span class="brow">
+      <span class="page-eyebrow">
         <button
-          class="b b--acc"
+          class="button button-accent"
           type="button"
           disabled={busy}
           onClick={() => {
@@ -71,7 +71,7 @@ function MapReport() {
         >
           {busy ? 'Sending…' : 'Send report'}
         </button>
-        <button class="linkish" type="button" onClick={() => setOpen(false)}>
+        <button class="link-style" type="button" onClick={() => setOpen(false)}>
           Cancel
         </button>
       </span>
@@ -110,9 +110,9 @@ function PastSessions() {
     return `${d.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'})} ${time}`;
   };
   return (
-    <div class="xp-past">
+    <div class="exp-past">
       <button
-        class="linkish"
+        class="link-style"
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -128,27 +128,27 @@ function PastSessions() {
             report.
           </span>
         ) : (
-          <div class="xp-past__list">
+          <div class="exp-past-list">
             {list.slice(0, 12).map(session => (
               <a
-                class="xp-past__li"
+                class="exp-past-item"
                 key={session.endedAt}
                 href={session.id ? reportLink(session.id) : undefined}
                 target="_blank"
                 rel="noopener"
               >
                 <b>{day(session.startedAt)}</b>
-                <span class="xp-past__pl">{session.place}</span>
-                <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(session.act / 60_000)))} · +${fmtExp(session.g)}${session.act >= 60_000 ? ` · ${fmtExp(Math.round((session.g / session.act) * 3_600_000))}/hr` : ''}`}</span>
+                <span class="exp-past-place">{session.place}</span>
+                <span class="exp-past-row">{`${fmtMin(Math.max(1, Math.round(session.act / 60_000)))} · +${fmtExp(session.g)}${session.act >= 60_000 ? ` · ${fmtExp(Math.round((session.g / session.act) * 3_600_000))}/hr` : ''}`}</span>
                 {session.id && (
-                  <span class="xp-past__go" aria-hidden="true">
+                  <span class="exp-past-go" aria-hidden="true">
                     ↗
                   </span>
                 )}
               </a>
             ))}
             <a
-              class="xp-past__all"
+              class="exp-past-all"
               href={myPage()}
               target="_blank"
               rel="noopener"
@@ -165,9 +165,9 @@ export function Session({r}: {r: ExpView}) {
   const mine = r.me;
   const [span, setSpan] = useState<15 | 60>(60);
   return (
-    <div class="xp-card">
-      <div class="xs__bar">
-        <span class="xs__seg" role="group" aria-label="Graph range">
+    <div class="exp-panel-card">
+      <div class="exp-stats-bar">
+        <span class="exp-stats-segmented" role="group" aria-label="Graph range">
           {([15, 60] as const).map(n => (
             <button
               type="button"
@@ -179,14 +179,14 @@ export function Session({r}: {r: ExpView}) {
             </button>
           ))}
         </span>
-        <span class="xs__key">
-          <i class="k-up" />
-          better than avg <i class="k-mid" />
-          worse <i class="k-low" />
+        <span class="exp-stats-key">
+          <i class="key-up" />
+          better than avg <i class="key-mid" />
+          worse <i class="key-low" />
           under half
         </span>
       </div>
-      <div class="xp-stats xp-stats--3">
+      <div class="exp-panel-stats exp-panel-stats-3">
         <div>
           <b>{r.now == null ? '—' : fmtRate(r.now)}</b>
           <span>last minute</span>
@@ -216,7 +216,7 @@ export function Session({r}: {r: ExpView}) {
       <PastSessions />
       <div style={{display: 'flex', gap: '12px'}}>
         <button
-          class="linkish"
+          class="link-style"
           type="button"
           onClick={() => {
             void reshareExp();
@@ -224,7 +224,7 @@ export function Session({r}: {r: ExpView}) {
         >
           Share again
         </button>
-        <button class="linkish" type="button" onClick={stopExpShare}>
+        <button class="link-style" type="button" onClick={stopExpShare}>
           Stop sharing
         </button>
         <FixLevel lv={r.lv} />
