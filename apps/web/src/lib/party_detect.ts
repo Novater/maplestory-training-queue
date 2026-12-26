@@ -5,9 +5,9 @@
 //     from your room is online).
 
 import {signal} from '@preact/signals';
-import type {PartyCut} from './partyFind';
-import {readPartyCut} from './expReader';
-import {readNames} from './mapOcr';
+import type {PartyCut} from './party_find';
+import {readPartyCut} from './exp_reader';
+import {readNames} from './map_ocr';
 
 /** The party as last read: names (the first is not necessarily you) and the leader's row, or null when no bars show. */
 export const partySeen = signal<{names: string[]; lead: number} | null>(null);

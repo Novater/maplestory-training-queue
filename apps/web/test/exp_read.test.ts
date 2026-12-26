@@ -3,7 +3,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {resolveRead} from '@tq/protocol';
-import {readBar} from '../src/lib/expRead';
+import {readBar} from '../src/lib/exp_read';
 const DIR = process.env.EXP_FIX ?? 'test/.screens';
 const load = (n: string) => ({
   ...JSON.parse(readFileSync(`${DIR}/${n}.json`, 'utf8')),

@@ -4,8 +4,8 @@ import {useEffect, useState} from 'preact/hooks';
 import type {ExpView} from '@tq/protocol';
 import {api} from '../lib/api';
 import {toast} from '../lib/store';
-import {mapSeen} from '../lib/mapDetect';
-import {reshareExp, sendMapReport, stopExpShare} from '../lib/expShare';
+import {mapSeen} from '../lib/map_detect';
+import {reshareExp, sendMapReport, stopExpShare} from '../lib/exp_share';
 import {reportLink} from '../lib/copy';
 import {
   BarGraph,

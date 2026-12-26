@@ -6,7 +6,7 @@
 import {partyPage} from './party';
 import {parseTier} from '@tq/protocol';
 import type {Env} from './env';
-import {FONT_DATA, FONT_META} from './og-font';
+import {FONT_DATA, FONT_META} from './og_font';
 import {sessionReport} from './sessions';
 
 const S = 2 / 3;

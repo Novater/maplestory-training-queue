@@ -3,7 +3,12 @@
   "workspaces": {
     ".": {"entry": ["e2e/*.mjs", "tools/**/*.mjs"]},
     "apps/web": {
-      "entry": ["src/main-web.tsx", "src/main-overlay.tsx", "scripts/*.mjs", "test/**/*.ts"],
+      "entry": [
+        "src/main_web.tsx",
+        "src/main_overlay.tsx",
+        "scripts/*.mjs",
+        "test/**/*.ts"
+      ],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "apps/worker": {

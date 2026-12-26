@@ -2,7 +2,7 @@
 // (the built-in font has no 3, so a player's 3 was read as 5 and every correction undone).
 import {existsSync, readFileSync} from 'node:fs';
 import {expect, it} from 'vitest';
-import {correctLevel, readBar, takeWrongToReport} from '../src/lib/expRead';
+import {correctLevel, readBar, takeWrongToReport} from '../src/lib/exp_read';
 const DIR = process.env.EXP_FIX ?? 'test/.screens';
 const load = (n: string) => ({
   ...JSON.parse(readFileSync(`${DIR}/${n}.json`, 'utf8')),

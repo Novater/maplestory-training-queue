@@ -16,7 +16,7 @@ import {
 import {errText, loadMe, markPicked, me, toast} from '../lib/store';
 import {Button, ClaimIgn, TextField} from '../ui/kit';
 import {LinkDiscord} from '../ui/shared';
-import {SiteNav} from './App';
+import {SiteNav} from './app';
 
 /** Start with just an IGN: no code, nothing to save. The only way in on the landing page. */
 function QuickStart({discord}: {discord: boolean}) {

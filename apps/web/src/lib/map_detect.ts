@@ -13,9 +13,9 @@
 
 import {signal} from '@preact/signals';
 import {matchMapRead} from '@tq/protocol';
-import type {MapCut} from './mapFind';
-import {frameBrightness, readMapCut} from './expReader';
-import {readCut} from './mapOcr';
+import type {MapCut} from './map_find';
+import {frameBrightness, readMapCut} from './exp_reader';
+import {readCut} from './map_ocr';
 import {api} from './api';
 
 export type MapSeen =
@@ -122,7 +122,7 @@ export function detectedMap(): string | null {
 
 /**
  * You picked a map by hand: it holds until the minimap shows another map, then detection carries on.
- * If the minimap had been read as something else, the server learns from it (see mapFixes.ts).
+ * If the minimap had been read as something else, the server learns from it (see map_fixes.ts).
  */
 export function pickedByHand(id?: string) {
   const seen = mapSeen.value;

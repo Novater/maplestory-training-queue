@@ -1,12 +1,12 @@
 // The EXP reader as the rest of the app uses it. Where the browser allows, the reading runs on a
-// background thread (expReadWorker.ts), so a slow read can never make the overlay stutter; the
+// background thread (exp_read_worker.ts), so a slow read can never make the overlay stutter; the
 // page only grabs the part of the frame to read and hands it over. Elsewhere (older browsers, or
 // if the thread fails to start) it reads here, on the page, like before.
 
 import type {RawRead} from '@tq/protocol';
-import * as R from './expRead';
-import {findMinimap, type MapCut} from './mapFind';
-import type {PartyCut} from './partyFind';
+import * as R from './exp_read';
+import {findMinimap, type MapCut} from './map_find';
+import type {PartyCut} from './party_find';
 
 type Stats = {bright: number; hash: string};
 type Extras = {
@@ -77,7 +77,7 @@ function thread(): Worker | null {
       typeof Worker === 'undefined'
     )
       throw new Error('no OffscreenCanvas');
-    const w = new Worker(new URL('./expReadWorker.ts', import.meta.url), {
+    const w = new Worker(new URL('./exp_read_worker.ts', import.meta.url), {
       type: 'module',
     });
     const store: Record<string, string | null> = {};
@@ -184,7 +184,7 @@ export async function readFrame(
 
 let mapPageCanvas: HTMLCanvasElement | null = null;
 /**
- * The minimap's title cut out of the window (see mapFind.ts), or null if it isn't showing. With
+ * The minimap's title cut out of the window (see map_find.ts), or null if it isn't showing. With
  * `hint` (where it was last time) only that corner of the window is grabbed, which is cheap enough
  * to do every second; `whole` looks at the whole window.
  */
@@ -234,7 +234,7 @@ export async function readMapCut(
 }
 
 /**
- * The party panel's names cut out of the whole window (see partyFind.ts), or null if it isn't
+ * The party panel's names cut out of the whole window (see party_find.ts), or null if it isn't
  * showing. Only on the background thread: party logs are a nice extra, not worth slowing the page.
  */
 export async function readPartyCut(

@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import {
   LEVEL_GLYPHS as lvFont,
   TEXT_GLYPHS as font,
-} from '../apps/web/src/lib/expGlyphs.ts';
+} from '../apps/web/src/lib/exp_glyphs.ts';
 const require = createRequire(import.meta.url);
 const {chromium} = require('/opt/npm-tools/node_modules/playwright');
 const [HC, AC, BC] = process.argv.slice(2);

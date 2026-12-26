@@ -22,7 +22,7 @@ import {
   toast,
 } from '../lib/store';
 import {ExpChips, ExpGauge, MyExp, expStatus, fmtExp, fmtMin} from '../ui/exp';
-import {expShare} from '../lib/expShare';
+import {expShare} from '../lib/exp_share';
 
 /** Join, bringing the session you trained on your own (the room takes it from your inbox). */
 function joinWithSession() {
@@ -46,7 +46,7 @@ function leaveRoom() {
   if (expShare.value !== 'off')
     toast('You left the room. Your session keeps going.');
 }
-import {RoomPeople} from './Meter';
+import {RoomPeople} from './meter';
 import {StatusDot} from '../ui/kit';
 import {MapSelect} from '../ui/maps';
 

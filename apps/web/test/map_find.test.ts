@@ -1,7 +1,7 @@
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {expect, it} from 'vitest';
-import {findMinimap, findMinimapDebug} from '../src/lib/mapFind';
-import {asVideo} from './videoLike';
+import {findMinimap, findMinimapDebug} from '../src/lib/map_find';
+import {asVideo} from './video_like';
 
 // Screenshots of the whole game window, kept off GitHub (they show other players): test/.screens/minimap/<name>_<w>x<h>.rgba
 const DIR = 'test/.screens/minimap';

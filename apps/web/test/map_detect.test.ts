@@ -8,7 +8,7 @@ import {
   seeMap,
   startMapWatch,
   stopMapWatch,
-} from '../src/lib/mapDetect';
+} from '../src/lib/map_detect';
 
 afterEach(() => stopMapWatch());
 const start = () => {

@@ -2,7 +2,7 @@
 // a heartbeat each time the game is read, +EXP pop-ups, and rows that slide when they swap.
 // All of it is off for people who ask their system for less motion.
 import {useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
-import {readBeat} from '../lib/expShare';
+import {readBeat} from '../lib/exp_share';
 
 export const still = () =>
   typeof matchMedia === 'function' &&

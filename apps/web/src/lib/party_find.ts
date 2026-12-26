@@ -8,7 +8,7 @@
 //
 // Each name is cut out black on white and scaled up; the row with the big gold star is the leader.
 
-import {fullRange, type Px} from './mapFind';
+import {fullRange, type Px} from './map_find';
 
 interface PartyRow {
   /** The name, black text on white, 1 byte a pixel. */

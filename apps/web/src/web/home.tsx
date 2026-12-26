@@ -5,11 +5,11 @@ import {
   openOverlayWindow,
   overlayOpen,
   overlaySupported,
-} from '../lib/overlayWindow';
+} from '../lib/overlay_window';
 import {lobby, me, roomCount, useLobbyFeed} from '../lib/store';
 import {Button} from '../ui/kit';
 import {MushroomHouse} from '../ui/brand';
-import {HeroArt} from './Account';
+import {HeroArt} from './account';
 import {go} from './router';
 import {isPhone} from '../lib/platform';
 

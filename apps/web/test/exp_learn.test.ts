@@ -1,7 +1,7 @@
-// Builds src/lib/expGlyphs.ts from the screenshots, whose text is known. Local only.
+// Builds src/lib/exp_glyphs.ts from the screenshots, whose text is known. Local only.
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {it} from 'vitest';
-import {dumpBar} from '../src/lib/expRead';
+import {dumpBar} from '../src/lib/exp_read';
 const DIR = process.env.EXP_FIX ?? 'test/.screens';
 const load = (n: string) => ({
   ...JSON.parse(readFileSync(`${DIR}/${n}.json`, 'utf8')),
@@ -79,7 +79,7 @@ it.runIf(existsSync(DIR) && process.env.EXP_LEARN)('learn the font', () => {
       '\n' + vs.map(v => v.join('\n')).join('\n--\n'),
     );
   writeFileSync(
-    'src/lib/expGlyphs.ts',
-    `// The game's status-bar font, cut from real screenshots (test/expLearn.test.ts).\n// Keys like "3~1" are extra variants of "3" (e.g. from a stretched window).\nexport const TEXT_GLYPHS: Record<string, string[]> = ${out(text)};\nexport const LEVEL_GLYPHS: Record<string, string[]> = ${out(level)};\n`,
+    'src/lib/exp_glyphs.ts',
+    `// The game's status-bar font, cut from real screenshots (test/exp_learn.test.ts).\n// Keys like "3~1" are extra variants of "3" (e.g. from a stretched window).\nexport const TEXT_GLYPHS: Record<string, string[]> = ${out(text)};\nexport const LEVEL_GLYPHS: Record<string, string[]> = ${out(level)};\n`,
   );
 });

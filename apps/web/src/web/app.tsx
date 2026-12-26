@@ -17,20 +17,20 @@ import {
 } from '../lib/store';
 import {AccountPicker, Button, Countdown, Dialog, LangToggle} from '../ui/kit';
 import {lang, setLang} from '../lib/i18n';
-import {JoinWithLink, ProfileForm, SignIn} from './Account';
-import {Admin} from './Admin';
-import {Home} from './Home';
-import {QueuePage} from './Queue';
+import {JoinWithLink, ProfileForm, SignIn} from './account';
+import {Admin} from './admin';
+import {Home} from './home';
+import {QueuePage} from './queue';
 import {go, onLink, path} from './router';
 import {MushroomHouse, Wordmark} from '../ui/brand';
 import {updateReady} from '../lib/version';
 import {isPhone, setFullSite} from '../lib/platform';
-import {ReportPage} from './Report';
-import {PartyPage} from './Party';
-import {MapPage, MapsIndex} from './Maps';
-import {PlayerPage} from './Player';
-import {SiteSearch} from './Search';
-import {openOverlayWindow, overlayOpen} from '../lib/overlayWindow';
+import {ReportPage} from './report';
+import {PartyPage} from './party';
+import {MapPage, MapsIndex} from './maps';
+import {PlayerPage} from './player';
+import {SiteSearch} from './search';
+import {openOverlayWindow, overlayOpen} from '../lib/overlay_window';
 
 // Phones open what they ask for: partyquest.gg is the website, /overlay the overlay view (the two link
 // to each other). The old "full website" choice isn't needed any more.

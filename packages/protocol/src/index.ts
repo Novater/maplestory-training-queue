@@ -7,5 +7,5 @@ export * from './invite';
 export * from './sync';
 export * from './exp';
 export * from './maps';
-export * from './mapMatch';
+export * from './map_match';
 export * from './party';

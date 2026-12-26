@@ -26,7 +26,7 @@ import {
   openOverlayWindow,
   overlayOpen,
   overlaySupported,
-} from '../lib/overlayWindow';
+} from '../lib/overlay_window';
 
 export function QueuePage({id}: {id: string}) {
   const autoJoin = new URLSearchParams(location.search).get('join') === '1';

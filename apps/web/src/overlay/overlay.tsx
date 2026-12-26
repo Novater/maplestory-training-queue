@@ -1,6 +1,6 @@
 // The game overlay: every key flow in a small see-through panel (O1–O12).
 
-import {roomRows} from './Meter';
+import {roomRows} from './meter';
 import {lang, setLang} from '../lib/i18n';
 import {insideRoom, entryOfUser} from '@tq/protocol';
 import {signal} from '@preact/signals';
@@ -29,7 +29,7 @@ import {
   tauri,
   applyTheme,
 } from '../lib/platform';
-import {openOverlayWindow, openPlainWindow} from '../lib/overlayWindow';
+import {openOverlayWindow, openPlainWindow} from '../lib/overlay_window';
 import {
   expRows,
   act,
@@ -62,7 +62,7 @@ import {
   loadLastSession,
 } from '../lib/store';
 import {AccountPicker, ClaimIgn, Icon, TextField, useTick} from '../ui/kit';
-import {canShareScreen, expShare, myExpRowId} from '../lib/expShare';
+import {canShareScreen, expShare, myExpRowId} from '../lib/exp_share';
 import {fitHeight} from '../lib/fit';
 import {
   expStatus,
@@ -77,7 +77,7 @@ import {
   PhoneCodeLazy,
   useLevelUps,
 } from '../ui/exp';
-import {RoomHost, RoomMember, RoomMenu, broughtNote} from './Room';
+import {RoomHost, RoomMember, RoomMenu, broughtNote} from './room';
 import {MushroomHouse, Wordmark, roomWhere} from '../ui/brand';
 import {playerLink} from '../lib/copy';
 import {updateReady} from '../lib/version';

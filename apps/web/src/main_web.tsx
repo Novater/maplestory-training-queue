@@ -3,7 +3,7 @@ import {watchVersion} from './lib/version';
 import {render} from 'preact';
 import './styles/web.scss';
 import {loadMe} from './lib/store';
-import {App} from './web/App';
+import {App} from './web/app';
 import {lang, startTranslator} from './lib/i18n';
 
 void loadMe();

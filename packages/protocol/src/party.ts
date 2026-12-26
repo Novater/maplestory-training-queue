@@ -12,7 +12,7 @@
 // times line up.
 
 import {type ExpRecord, PARSE_WINDOW_MIN, expMinute, rosterNames} from './exp';
-import {likeness} from './mapMatch';
+import {likeness} from './map_match';
 
 export interface PartySession {
   slug: string;

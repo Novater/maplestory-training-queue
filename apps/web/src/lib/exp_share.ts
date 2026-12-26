@@ -4,7 +4,7 @@
 
 import {effect, signal} from '@preact/signals';
 import {entryOfUser, type RawRead} from '@tq/protocol';
-import type {BarSpot} from './expRead';
+import type {BarSpot} from './exp_read';
 import {
   addSharedGlyphs,
   lastInfo,
@@ -14,7 +14,7 @@ import {
   readerWhy,
   takeGlyphsToShare,
   takeWrongToReport,
-} from './expReader';
+} from './exp_reader';
 import {api} from './api';
 import {isPhone} from './platform';
 import {
@@ -25,9 +25,9 @@ import {
   pickedByHand,
   startMapWatch,
   stopMapWatch,
-} from './mapDetect';
-import {findMinimapDebug} from './mapFind';
-import {partyRoster, startPartyWatch, stopPartyWatch} from './partyDetect';
+} from './map_detect';
+import {findMinimapDebug} from './map_find';
+import {partyRoster, startPartyWatch, stopPartyWatch} from './party_detect';
 import {
   expNote,
   expRows,

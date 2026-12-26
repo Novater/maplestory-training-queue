@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import {
   LEVEL_GLYPHS as lvFont,
   TEXT_GLYPHS as font,
-} from '../apps/web/src/lib/expGlyphs.ts';
+} from '../apps/web/src/lib/exp_glyphs.ts';
 const require = createRequire(import.meta.url);
 const {chromium} = require('/opt/npm-tools/node_modules/playwright');
 const [HC] = process.argv.slice(2);
@@ -252,7 +252,7 @@ const until = async (fn, ms = 15000) => {
 };
 const ctx = await b.newContext({viewport: null});
 // Parts that load on demand take a moment on the real site (the window must wait for them).
-await ctx.route(/sessionDetails[^/]*\.js$/, async r => {
+await ctx.route(/session_details[^/]*\.js$/, async r => {
   await new Promise(ok => setTimeout(ok, 700));
   await r.continue();
 });

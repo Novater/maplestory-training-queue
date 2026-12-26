@@ -7,7 +7,7 @@ import {api} from '../lib/api';
 import {createQueue, errText, me, toast} from '../lib/store';
 import {Button, Dialog, TextField} from './kit';
 import {MapSelect} from './maps';
-import {trainAt} from '../lib/expShare';
+import {trainAt} from '../lib/exp_share';
 
 /** New room: a name, an optional map, a size, a note. */
 export function NewQueueDialog({

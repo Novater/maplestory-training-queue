@@ -45,7 +45,7 @@ import {
 } from './env';
 import {logErr} from './log';
 import {ogImage, ogParty, partyHtml, reportPage} from './og';
-import {addMapFix, mapFixList, mapRules, setMapRule} from './mapFixes';
+import {addMapFix, mapFixList, mapRules, setMapRule} from './map_fixes';
 import {
   findPlayers,
   mapBench,

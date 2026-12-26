@@ -1,7 +1,7 @@
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {expect, it} from 'vitest';
-import {findParty} from '../src/lib/partyFind';
-import {asVideo} from './videoLike';
+import {findParty} from '../src/lib/party_find';
+import {asVideo} from './video_like';
 
 // A real screenshot with a party of two (TofuDew, the leader, and violently), kept off GitHub.
 const DIR = 'test/.screens/minimap';

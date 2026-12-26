@@ -1,7 +1,7 @@
 import {readFileSync, existsSync} from 'node:fs';
 import {expect, it} from 'vitest';
 import {resolveRead} from '@tq/protocol';
-import {readBar} from '../src/lib/expRead';
+import {readBar} from '../src/lib/exp_read';
 const load = (n: string) => ({
   ...JSON.parse(readFileSync(`test/.screens/${n}.json`, 'utf8')),
   data: new Uint8Array(readFileSync(`test/.screens/${n}.rgba`)),

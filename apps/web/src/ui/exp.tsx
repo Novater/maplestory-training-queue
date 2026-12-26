@@ -27,10 +27,10 @@ import {
   learnLevel,
   levelDigitCount,
   teachLevel,
-} from '../lib/expReader';
+} from '../lib/exp_reader';
 import {fanfare, grabFocus, loadSettings} from '../lib/platform';
-import {detectedMap, mapManual, mapSeen} from '../lib/mapDetect';
-import {partySeen, partySeenAt} from '../lib/partyDetect';
+import {detectedMap, mapManual, mapSeen} from '../lib/map_detect';
+import {partySeen, partySeenAt} from '../lib/party_detect';
 import {
   canShareScreen,
   fixLevel,
@@ -53,7 +53,7 @@ import {
   newSession,
   setTrainAt,
   trainAt,
-} from '../lib/expShare';
+} from '../lib/exp_share';
 import {Beat, Gains, Roll} from './live';
 import {playerLink, reportLink} from '../lib/copy';
 
@@ -1190,7 +1190,7 @@ function SessionLazy({r}: {r: ExpView}) {
     null,
   );
   useEffect(() => {
-    void import('./sessionDetails').then(m => setC(() => m.Session));
+    void import('./session_details').then(m => setC(() => m.Session));
   }, []);
   return C ? <C r={r} /> : null;
 }
@@ -1200,7 +1200,7 @@ export function PhoneCodeLazy({onClose}: {onClose?: () => void}) {
     null | ((p: {onClose?: () => void}) => preact.JSX.Element)
   >(null);
   useEffect(() => {
-    void import('./phoneCode').then(m => setC(() => m.PhoneCode));
+    void import('./phone_code').then(m => setC(() => m.PhoneCode));
   }, []);
   return C ? <C onClose={onClose} /> : null;
 }

@@ -1,4 +1,4 @@
-// The game's status-bar font, cut from real screenshots (test/expLearn.test.ts).
+// The game's status-bar font, cut from real screenshots (test/exp_learn.test.ts).
 // Keys like "3~1" are extra variants of "3" (e.g. from a stretched window).
 export const TEXT_GLYPHS: Record<string, string[]> = {
   '0': [

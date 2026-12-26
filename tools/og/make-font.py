@@ -1,5 +1,5 @@
 # Bakes the site's fonts (Space Grotesk and Inter, SIL Open Font License) into small antialiased
-# glyph sheets for the report picture that Discord shows (apps/worker/src/og-font.ts).
+# glyph sheets for the report picture that Discord shows (apps/worker/src/og_font.ts).
 # Run: python3 tools/og/make-font.py   (needs Pillow and fontTools)
 import base64
 import io
@@ -88,6 +88,6 @@ lines = [
     f'export const FONT_DATA = "{blob}";',
     "",
 ]
-p = os.path.join(ROOT, "apps/worker/src/og-font.ts")
+p = os.path.join(ROOT, "apps/worker/src/og_font.ts")
 open(p, "w").write("\n".join(lines))
 print(len(out), "bytes raw,", len(blob), "base64")

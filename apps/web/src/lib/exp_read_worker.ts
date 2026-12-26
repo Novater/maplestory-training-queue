@@ -3,10 +3,10 @@
 // window, and it does the pixel copying and reading, so the overlay never stutters while it works.
 // It also keeps the learned digit shapes (the page saves them, since this thread has no storage).
 
-import * as R from './expRead';
-import {findMinimap} from './mapFind';
-import {findParty} from './partyFind';
-import type {ReaderReply, ReaderRequest} from './expReader';
+import * as R from './exp_read';
+import {findMinimap} from './map_find';
+import {findParty} from './party_find';
+import type {ReaderReply, ReaderRequest} from './exp_reader';
 
 declare const self: DedicatedWorkerGlobalScope;
 

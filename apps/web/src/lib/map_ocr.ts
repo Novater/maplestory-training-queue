@@ -1,8 +1,8 @@
-// Reads the minimap's title (cut out by mapFind.ts) with Tesseract, an open-source text reader that
+// Reads the minimap's title (cut out by map_find.ts) with Tesseract, an open-source text reader that
 // runs in the browser. It's a few MB, so it's only downloaded the first time a map is looked for,
 // from our own site (/ocr/), and the browser keeps it after that. The picture never leaves this computer.
 
-import type {MapCut} from './mapFind';
+import type {MapCut} from './map_find';
 
 interface TBox {
   x0: number;

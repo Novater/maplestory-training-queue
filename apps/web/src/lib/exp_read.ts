@@ -8,7 +8,7 @@
 // pixel by pixel with the game's font.
 
 import type {RawRead} from '@tq/protocol';
-import {LEVEL_GLYPHS, TEXT_GLYPHS} from './expGlyphs';
+import {LEVEL_GLYPHS, TEXT_GLYPHS} from './exp_glyphs';
 
 export interface Img {
   width: number;

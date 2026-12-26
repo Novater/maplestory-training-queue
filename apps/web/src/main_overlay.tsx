@@ -9,7 +9,7 @@ import '@fontsource/inter/800.css';
 import './styles/overlay.scss';
 import {isPhone, isTauri, watchTheme} from './lib/platform';
 import {loadMe} from './lib/store';
-import {Overlay} from './overlay/Overlay';
+import {Overlay} from './overlay/overlay';
 import {lang, startTranslator} from './lib/i18n';
 
 // In a browser tab or popup there's no game behind the page, so use a dark backdrop.
