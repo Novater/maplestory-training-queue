@@ -1,0 +1,33 @@
+// Lists: simple lists with a header and an empty state.
+
+.list {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.list-head {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  font-size: 14px;
+  padding: 14px 18px;
+}
+
+.list-head a {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.list-head a:hover {
+  color: var(--color-text);
+}
+
+.list-empty {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  padding: 28px 18px;
+  text-align: center;
+}

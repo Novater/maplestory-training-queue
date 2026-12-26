@@ -1,0 +1,183 @@
+// Rooms: room controls, invite and link codes, notes when someone leaves or a room closes.
+
+.room-controls-dlg {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.room-controls-dlg .room-controls-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.closed-note {
+  padding: 10px 4px;
+  text-align: center;
+}
+
+.closed-note p {
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+
+.link-code {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.link-code p {
+  margin: 0;
+}
+
+.link-code-row {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.link-code-command {
+  flex: 1;
+  font-size: 12px;
+  letter-spacing: 0;
+  padding: 4px 8px;
+}
+
+.claim-ign {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-border);
+  border-color: var(--color-accent-border);
+  border-radius: 2px;
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  font-size: 11.5px;
+  gap: 5px;
+  padding: 7px 8px;
+}
+
+.room-tag {
+  align-items: center;
+  border-radius: 3px;
+  display: inline-flex;
+  font: 800 8.5px/12px var(--font-family-sans);
+  gap: 3px;
+  letter-spacing: 0.08em;
+  margin-right: 5px;
+  padding: 1px 5px 1px 3px;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.room-controls {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.room-controls-label {
+  color: var(--color-text-secondary);
+  font: 700 9.5px/1 var(--font-family-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.left-note {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent-border);
+  border-radius: 3px;
+  color: var(--color-text);
+  display: flex;
+  font-size: 11px;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 3px 4px 3px 8px;
+}
+
+.left-note span {
+  flex: 1;
+  min-width: 0;
+}
+
+.rejoin {
+  align-items: center;
+  border-radius: 4px;
+  display: flex;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 5px 6px;
+}
+
+.rejoin .room-tag {
+  margin: 0;
+}
+
+.rejoin-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rejoin-title b {
+  font: 800 12px/15px var(--font-family-sans);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rejoin-title span {
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-star {
+  color: var(--color-accent-text);
+  font-size: 11px;
+  margin-right: 4px;
+}
+
+.room-no-map {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 6px 7px;
+}
+
+.room-controls-dlg {
+  color: var(--color-text);
+}
+
+.room-tag {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-party);
+  border-color: var(--color-accent-outline);
+  color: var(--color-accent-text);
+}
+
+.rejoin {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-party);
+  border-color: var(--color-accent-outline);
+}
+
+.room-no-map {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-outline);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+  color: var(--color-text);
+  text-shadow: none;
+}
+
+.room-no-map b {
+  color: var(--color-text);
+}

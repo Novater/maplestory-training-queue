@@ -1,0 +1,84 @@
+// EXP panel: a player's level, EXP bar, rate and time to level.
+
+.exp-panel {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 6px;
+  line-height: 15px;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.exp-panel-bar {
+  border-radius: 3px;
+  flex: 1 1 60px;
+  height: 6px;
+  min-width: 50px;
+  overflow: hidden;
+}
+
+.exp-panel-bar i {
+  background: linear-gradient(
+    90deg,
+    var(--color-accent-hover),
+    var(--color-accent-hover)
+  );
+  display: block;
+  height: 100%;
+  transition: width 0.6s ease;
+}
+
+.exp-panel-percent {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.exp-panel-rate {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.exp-panel-eta {
+  font-weight: 500;
+}
+
+.exp-panel-died {
+  color: var(--color-behind-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.exp-panel-up {
+  color: var(--color-accent-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.exp-panel-total {
+  background: var(--color-ahead);
+  border-radius: 4px;
+  color: var(--color-text);
+  display: inline-block;
+  font-weight: 700;
+  margin-right: 8px;
+  padding: 0 6px;
+}
+
+.exp-panel-bar {
+  background: var(--color-surface-hover);
+}
+
+.exp-panel-percent {
+  color: var(--color-text-muted);
+}
+
+.exp-panel-eta {
+  color: var(--color-text-muted);
+}
+
+.exp-panel-rate {
+  color: var(--color-ahead-text);
+}

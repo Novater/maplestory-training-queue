@@ -1,0 +1,33 @@
+// Beat: the small dot that pulses each time an EXP reading arrives.
+
+@keyframes beat {
+  0% {
+    background: var(--color-ahead);
+    box-shadow: 0 0 var(--color-ahead);
+  }
+
+  100% {
+    background: var(--color-text-muted);
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+.beat {
+  background: var(--color-surface-hover);
+  border-radius: 50%;
+  display: inline-block;
+  height: 6px;
+  margin-right: 5px;
+  vertical-align: 1px;
+  width: 6px;
+}
+
+.beat-on {
+  animation: beat 0.7s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beat-on {
+    animation: none;
+  }
+}

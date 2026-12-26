@@ -1,0 +1,48 @@
+// Player search: the box and its results.
+
+.search-box {
+  align-items: center;
+  border-radius: 3px;
+  display: flex;
+  gap: 5px;
+  height: 22px;
+  margin: 0 0 6px;
+  padding: 0 6px;
+}
+
+.search-box input {
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  flex: 1;
+  font: 600 11px var(--font-family-sans);
+  height: 100%;
+  min-width: 0;
+  outline: 0;
+}
+
+.search-box input::placeholder {
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.search-box input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-box-close {
+  background: transparent;
+  border: 0;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.search-box {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: inset 0 -2px var(--color-accent);
+  color: var(--color-text-muted);
+}

@@ -1,0 +1,74 @@
+// Home page: the overlay card, links and lists below the hero.
+
+.overlay-nudge {
+  align-items: center;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  bottom: 16px;
+  box-shadow: 0 4px 16px var(--color-page);
+  color: var(--color-text);
+  display: flex;
+  gap: 12px;
+  left: 16px;
+  max-width: 460px;
+  padding: 12px 8px 12px 16px;
+  position: fixed;
+  z-index: 20;
+}
+
+@media (width <= 600px) {
+  .overlay-nudge {
+    right: 16px;
+  }
+}
+
+.home-list {
+  margin-top: 26px;
+}
+
+.home-overlay-card {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: 2px;
+  color: var(--color-text);
+  display: flex;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 14px;
+  text-decoration: none;
+}
+
+.home-overlay-card b {
+  display: block;
+  font: 700 16px var(--font-family-display);
+}
+
+.home-overlay-card span span {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.home-overlay-open {
+  color: var(--color-accent-text);
+  flex: none;
+  font-weight: 700;
+}
+
+.home-links {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 14px;
+}
+
+.home-links a {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  color: var(--color-text);
+  font-weight: 600;
+  padding: 14px;
+  text-decoration: none;
+}

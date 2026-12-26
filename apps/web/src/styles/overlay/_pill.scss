@@ -1,0 +1,18 @@
+// Pills: small rounded labels.
+
+.pill {
+  align-items: center;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-party);
+  border-radius: 10px;
+  color: var(--color-party);
+  display: inline-flex;
+  font-size: 10px;
+  height: 16px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.lobby-row > .pill {
+  align-self: center;
+}

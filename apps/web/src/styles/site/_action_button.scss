@@ -1,0 +1,284 @@
+// Action buttons (Button in kit.tsx): primary, outlined and text kinds.
+
+.action-button {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  justify-content: center;
+  line-height: inherit;
+  min-height: 36px;
+  min-width: 64px;
+  outline: none;
+  overflow: visible;
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
+  user-select: none;
+  vertical-align: middle;
+  will-change: transform, opacity;
+}
+
+.action-button::-moz-focus-inner {
+  border: 0;
+  padding: 0;
+}
+
+.action-button:active {
+  outline: none;
+}
+
+.action-button:hover {
+  cursor: pointer;
+}
+
+.action-button:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.action-button .action-button-icon {
+  display: inline-block;
+  font-size: 1.125rem;
+  height: 1.125rem;
+  margin-left: 0;
+  margin-right: 8px;
+  position: relative;
+  vertical-align: top;
+  width: 1.125rem;
+}
+
+[dir='rtl'] .action-button .action-button-icon {
+  margin-left: 8px;
+  margin-right: 0;
+}
+
+.action-button .action-button-icon[dir='rtl'] {
+  margin-left: 8px;
+  margin-right: 0;
+}
+
+.action-button .action-button-label {
+  position: relative;
+}
+
+.action-button-label + .action-button-icon {
+  margin-left: 8px;
+  margin-right: 0;
+}
+
+[dir='rtl'] .action-button-label + .action-button-icon {
+  margin-left: 0;
+  margin-right: 8px;
+}
+
+.action-button-label + .action-button-icon[dir='rtl'] {
+  margin-left: 0;
+  margin-right: 8px;
+}
+
+.action-button-icon {
+  fill: currentcolor;
+}
+
+.action-button {
+  padding: 0 8px;
+}
+
+.action-button-primary {
+  font-family: var(--font-family-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  padding: 0 16px;
+  text-transform: none;
+  transition: box-shadow 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.action-button-outlined {
+  border-style: solid;
+  border-width: 1px;
+  padding: 0 15px;
+  transition: border 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.action-button-text:not(:disabled) {
+  color: var(--color-behind-text);
+}
+
+.action-button {
+  height: 36px;
+}
+
+.action-button-primary .action-button-icon {
+  font-size: 1.125rem;
+  height: 1.125rem;
+  margin-left: -4px;
+  margin-right: 8px;
+  width: 1.125rem;
+}
+
+.action-button-primary {
+  border-radius: 4px;
+  height: 36px;
+}
+
+.action-button-outlined {
+  font-family: var(--font-family-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.action-button-outlined:disabled {
+  border-color: var(--color-on-accent);
+  color: var(--color-on-accent);
+}
+
+.action-button-outlined .action-button-icon {
+  font-size: 1.125rem;
+  height: 1.125rem;
+  margin-left: -4px;
+  margin-right: 8px;
+  width: 1.125rem;
+}
+
+.action-button-outlined {
+  border-radius: 4px;
+  height: 36px;
+}
+
+[dir='rtl'] .action-button-primary .action-button-icon {
+  margin-left: 8px;
+  margin-right: -4px;
+}
+
+[dir='rtl'] .action-button-outlined .action-button-icon {
+  margin-left: 8px;
+  margin-right: -4px;
+}
+
+.action-button-primary .action-button-icon[dir='rtl'] {
+  margin-left: 8px;
+  margin-right: -4px;
+}
+
+.action-button-outlined .action-button-icon[dir='rtl'] {
+  margin-left: 8px;
+  margin-right: -4px;
+}
+
+.action-button-primary .action-button-label + .action-button-icon {
+  margin-left: 8px;
+  margin-right: -4px;
+}
+
+.action-button-outlined .action-button-label + .action-button-icon {
+  margin-left: 8px;
+  margin-right: -4px;
+}
+
+[dir='rtl'] .action-button-primary .action-button-label + .action-button-icon {
+  margin-left: -4px;
+  margin-right: 8px;
+}
+
+[dir='rtl'] .action-button-outlined .action-button-label + .action-button-icon {
+  margin-left: -4px;
+  margin-right: 8px;
+}
+
+.action-button-primary .action-button-label + .action-button-icon[dir='rtl'] {
+  margin-left: -4px;
+  margin-right: 8px;
+}
+
+.action-button-outlined .action-button-label + .action-button-icon[dir='rtl'] {
+  margin-left: -4px;
+  margin-right: 8px;
+}
+
+.app-bar .action-button-outlined {
+  border-color: var(--color-text-muted);
+  color: var(--color-text);
+}
+
+.action-button.full {
+  width: 100%;
+}
+
+.action-button-you.action-button-primary {
+  background-color: var(--color-party);
+}
+
+.action-button-you:not(.action-button-primary) {
+  color: var(--color-party);
+}
+
+.action-button-icon {
+  margin-right: 8px;
+}
+
+.choice .action-button {
+  align-self: flex-start;
+}
+
+.action-button {
+  border-radius: 10px;
+  font-family: var(--font-family-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.action-button-primary:not(:disabled) {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.action-button-you.action-button-primary:not(:disabled) {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.action-button-primary:not(:disabled):hover {
+  background-color: var(--color-accent-hover);
+}
+
+.action-button-primary:disabled {
+  background-color: var(--color-surface-hover);
+  color: var(--color-text-faint);
+}
+
+.action-button-outlined:not(:disabled) {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.action-button-you.action-button-outlined {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.action-button-outlined:not(:disabled):hover {
+  background: var(--color-surface-raised);
+  border-color: var(--color-border-strong);
+}
+
+.action-button:not(.action-button-primary, .action-button-outlined, :disabled) {
+  color: var(--color-text-secondary);
+}
+
+.action-button-danger:not(.action-button-primary) {
+  color: var(--color-behind-text);
+}
+
+.action-button:disabled {
+  color: var(--color-text-faint);
+}

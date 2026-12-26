@@ -1,0 +1,91 @@
+// Player search: the box and its results.
+
+.search {
+  position: relative;
+}
+
+.search-in {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 2px;
+  box-sizing: border-box;
+  color: var(--color-text);
+  font: 13px var(--font-family-sans);
+  padding: 7px 10px;
+  width: 230px;
+}
+
+.search-in:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.search-list {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 2px;
+  box-shadow: 0 12px 30px var(--color-page);
+  display: flex;
+  flex-direction: column;
+  left: 0;
+  max-width: 90vw;
+  min-width: 100%;
+  padding: 4px 0;
+  position: absolute;
+  top: calc(100% + 4px);
+  width: 300px;
+  z-index: 30;
+}
+
+.search-label {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 8px 12px 4px;
+  text-transform: uppercase;
+}
+
+.search-hit {
+  align-items: baseline;
+  color: var(--color-text);
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  padding: 7px 12px;
+  text-decoration: none;
+}
+
+.search-hit span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-hit.is-selected {
+  background: var(--color-surface-raised);
+}
+
+.search-none {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  padding: 10px 12px;
+}
+
+.search-sheet {
+  margin: 4px 0 8px;
+}
+
+.search-sheet .search-in {
+  font-size: 15px;
+  padding: 10px 12px;
+  width: 100%;
+}
+
+.search-sheet .search-list {
+  box-shadow: none;
+  margin-top: 4px;
+  position: static;
+  width: auto;
+}

@@ -1,0 +1,14 @@
+// Page layout: widths and the small eyebrow line above a title.
+
+.page-eyebrow > * {
+  flex: 1;
+}
+
+.page-eyebrow {
+  display: flex;
+  gap: 4px;
+}
+
+.exp-panel-confirm .page-eyebrow {
+  margin: 0;
+}

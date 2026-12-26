@@ -1,0 +1,20 @@
+// A row of radio-style choices, such as the room size or theme picker.
+
+.radio-row.is-off {
+  opacity: 0.6;
+}
+
+.radio-row {
+  align-items: flex-start;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.radio-row input {
+  accent-color: var(--color-accent);
+  height: 20px;
+  margin: 2px 0 0;
+  width: 20px;
+}

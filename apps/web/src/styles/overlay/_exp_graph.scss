@@ -1,0 +1,35 @@
+// EXP graph: EXP per 15 minutes over the session.
+
+.exp-graph {
+  display: block;
+  position: relative;
+  width: 100%;
+}
+
+.exp-graph svg {
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+
+.exp-graph-empty {
+  align-items: center;
+  border: 1px dashed var(--color-border);
+  border-radius: 2px;
+  display: flex;
+  justify-content: center;
+}
+
+.exp-graph-empty span {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+
+.exp-graph {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+}

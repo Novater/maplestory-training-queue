@@ -1,0 +1,293 @@
+// EXP panel: a player's level, EXP bar, rate and time to level.
+
+.exp-panel {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 10px;
+  gap: 5px;
+  line-height: 12px;
+  margin-top: 3px;
+  min-width: 0;
+}
+
+.exp-panel-bar {
+  background: var(--color-surface-raised);
+  border-radius: 3px;
+  flex: 1 1 50px;
+  height: 5px;
+  min-width: 40px;
+  overflow: hidden;
+}
+
+.exp-panel-bar i {
+  background: linear-gradient(
+    90deg,
+    var(--color-accent-hover),
+    var(--color-accent-hover)
+  );
+  display: block;
+  height: 100%;
+  transition: width 0.6s ease;
+}
+
+.exp-panel-percent {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.exp-panel-rate {
+  color: var(--color-ahead-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.exp-panel-eta {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.exp-panel-died {
+  color: var(--color-behind-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.exp-panel-up {
+  color: var(--color-accent-text);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.exp-panel-share {
+  display: block;
+  font-size: 11px;
+  margin: 2px 0 4px;
+}
+
+.exp-panel-card p {
+  margin: 0;
+}
+
+.exp-panel-stats {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.exp-panel-stats b {
+  display: block;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-panel-stats span {
+  color: var(--color-text-secondary);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.exp-panel-warn-row {
+  align-items: center;
+  border-radius: 4px;
+  display: flex;
+  font-size: 11px;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 5px 8px;
+}
+
+.exp-panel-peek img {
+  border-radius: 3px;
+  image-rendering: pixelated;
+  width: 100%;
+}
+
+.exp-panel-report {
+  display: block;
+  font-size: 11px;
+  margin: 2px 0 4px;
+}
+
+.exp-panel-note {
+  border-radius: 3px;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 6px;
+  resize: vertical;
+  width: 100%;
+}
+
+.exp-gauge .exp-panel-up {
+  font-weight: 800;
+}
+
+.exp-gauge-bar .exp-panel-percent {
+  font: 700 9.5px/13px var(--font-family-sans);
+  font-variant-numeric: tabular-nums;
+  inset: 0;
+  position: absolute;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.exp-gauge-subtitle .exp-panel-eta {
+  font-weight: 500;
+}
+
+.exp-panel-total {
+  border-radius: 2px;
+  display: inline-block;
+  font-weight: 800;
+  margin-right: 6px;
+  padding: 0 5px;
+}
+
+.exp-panel-card {
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 8px;
+}
+
+.exp-panel-stats div {
+  border: 1px solid var(--color-text);
+  border-radius: 2px;
+  padding: 4px 6px;
+}
+
+.exp-panel-stats-3 {
+  gap: 3px;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.exp-panel-stats-3 b {
+  font-size: 12px;
+}
+
+.exp-gauge .exp-gauge-right .exp-panel-rate {
+  margin-left: 0;
+}
+
+.exp-panel-quiet {
+  font-weight: 700;
+}
+
+.exp-gauge .exp-panel-rate {
+  font-weight: 500;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.exp-panel-paused {
+  align-items: center;
+  border-radius: 3px;
+  display: flex;
+  font-size: 11px;
+  gap: 6px;
+  line-height: 1.35;
+  margin: 0 0 4px;
+  padding: 4px 7px;
+}
+
+.exp-panel-confirm {
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  gap: 5px;
+  line-height: 1.4;
+  margin: 0 0 4px;
+  padding: 7px;
+}
+
+.exp-panel-recap {
+  align-items: center;
+  border-radius: 3px;
+  display: flex;
+  font-size: 11px;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 3px 4px 3px 8px;
+}
+
+.exp-panel-warn {
+  color: var(--color-accent-text);
+}
+
+.exp-panel-warn-row {
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent-border);
+}
+
+.exp-panel-peek img {
+  border: 1px solid var(--color-border);
+}
+
+.exp-panel-note {
+  border: 1px solid var(--color-border-strong);
+}
+
+.exp-gauge .exp-panel-up {
+  color: var(--color-accent-text);
+}
+
+.exp-gauge-bar .exp-panel-percent {
+  color: var(--color-text);
+  text-shadow:
+    -1px -1px 0 var(--color-page),
+    1px -1px 0 var(--color-page),
+    -1px 1px 0 var(--color-page),
+    1px 1px 0 var(--color-page);
+}
+
+.exp-gauge-subtitle .exp-panel-eta {
+  color: var(--color-link);
+}
+
+.exp-panel-total {
+  background: var(--color-accent-tint);
+  color: var(--color-text);
+}
+
+.exp-panel-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.exp-panel-stats div {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.exp-panel-quiet {
+  color: var(--color-behind-text);
+}
+
+.exp-gauge .exp-panel-rate {
+  color: var(--color-text);
+}
+
+.exp-panel-paused {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.exp-panel-confirm {
+  background: var(--color-surface);
+  border: 1px solid var(--color-text-muted);
+}
+
+.exp-panel-recap {
+  background: var(--color-surface);
+  border: 1px solid var(--color-text-muted);
+  color: var(--color-party);
+}

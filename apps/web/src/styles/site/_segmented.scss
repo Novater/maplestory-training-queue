@@ -1,0 +1,10 @@
+// Segmented control: two or three side-by-side choices, one selected.
+
+.segmented {
+  border: 1px solid var(--color-on-accent);
+  border-color: var(--color-border-strong);
+  border-radius: 4px;
+  display: flex;
+  margin-bottom: 12px;
+  overflow: hidden;
+}

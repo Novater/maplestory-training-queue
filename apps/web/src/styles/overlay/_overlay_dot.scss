@@ -1,0 +1,116 @@
+// Status dots: the small coloured dot for training, away, paused or idle.
+
+.overlay-dot {
+  background: var(--color-surface);
+  border: 1px solid var(--color-text);
+  border-radius: 7px;
+  color: var(--color-ahead-text);
+  display: inline-block;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 11px;
+  margin-left: 4px;
+  padding: 0 4px;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.overlay-dot::before {
+  background: var(--color-ahead);
+  content: '';
+  display: inline-block;
+  height: 5px;
+  margin-right: 3px;
+  vertical-align: 1px;
+  width: 5px;
+}
+
+.overlay-dot-hand::before {
+  display: none;
+}
+
+.lobby-row-name .overlay-dot {
+  flex: none;
+  margin-left: 4px;
+}
+
+.lobby-row-meta .overlay-dot {
+  margin: 0 4px 0 0;
+  vertical-align: 1px;
+}
+
+.overlay-dot-marker {
+  border-radius: 50%;
+  flex: none;
+  height: 9px;
+  margin-left: 4px;
+  padding: 0;
+  vertical-align: 0;
+  width: 9px;
+}
+
+.overlay-dot-marker::before {
+  display: none;
+}
+
+.overlay-dot-marker.overlay-dot-hand {
+  box-sizing: border-box;
+}
+
+.overlay-dot-app {
+  background: var(--color-surface);
+  border-color: var(--color-party);
+  color: var(--color-party);
+}
+
+.overlay-dot-app::before {
+  background: var(--color-party);
+}
+
+.overlay-dot-off {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.overlay-dot-off::before {
+  background: var(--color-surface-hover);
+}
+
+.overlay-dot-hand {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-text-muted);
+}
+
+.overlay-dot-discord {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-discord);
+}
+
+.overlay-dot-discord::before {
+  background: var(--color-discord);
+}
+
+.overlay-dot-marker {
+  background: var(--color-ahead);
+}
+
+.overlay-dot-marker.overlay-dot-app {
+  background: var(--color-party);
+}
+
+.overlay-dot-marker.overlay-dot-discord {
+  background: var(--color-discord);
+}
+
+.overlay-dot-marker.overlay-dot-off {
+  background: var(--color-surface-hover);
+}
+
+.overlay-dot-marker.overlay-dot-hand {
+  background: transparent;
+  border: 1.5px dashed var(--color-border-strong);
+}

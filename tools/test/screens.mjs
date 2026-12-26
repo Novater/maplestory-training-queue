@@ -203,6 +203,10 @@ async function captureSite(page, url, name) {
   await page.waitForLoadState('networkidle').catch(() => {});
   await addPreviewStyles(page);
   await page.waitForTimeout(800);
+  if (process.env.SAVE_HTML) {
+    const html = await page.evaluate(() => document.body.innerHTML);
+    fs.writeFileSync(path.join(outputFolder, `${name}.html`), html);
+  }
   await page.screenshot({path: path.join(outputFolder, `${name}.png`)});
   console.log(`saved ${name}`);
 }

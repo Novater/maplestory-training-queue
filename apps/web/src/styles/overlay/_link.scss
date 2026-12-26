@@ -1,0 +1,17 @@
+// Text links and buttons styled as links.
+
+.link-style {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  color: var(--color-link);
+  cursor: pointer;
+  font: inherit;
+  padding: 2px 0;
+  text-decoration: none;
+}
+
+.exp-meter-party .link-style {
+  font-size: 10.5px;
+  justify-self: start;
+}

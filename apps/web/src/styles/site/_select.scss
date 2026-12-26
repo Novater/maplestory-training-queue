@@ -1,0 +1,29 @@
+// Drop-down select boxes and their labels.
+
+.select {
+  border: 1px solid var(--color-on-accent);
+  font: inherit;
+  font-size: 16px;
+  height: 56px;
+  padding: 0 12px;
+  width: 100%;
+}
+
+.select:focus {
+  outline: 2px solid var(--color-behind);
+  outline-color: var(--color-accent);
+  outline-offset: -2px;
+}
+
+.select-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  padding: 0 4px;
+}
+
+.select {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text);
+}

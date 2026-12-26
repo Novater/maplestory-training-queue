@@ -1,0 +1,45 @@
+// EXP controls: Pause, Reset and Finish.
+
+.exp-control {
+  align-items: center;
+  background: linear-gradient(var(--color-surface), var(--color-surface));
+  border: 1px solid var(--color-border-strong);
+  border-radius: 3px;
+  color: var(--color-text);
+  cursor: pointer;
+  display: inline-flex;
+  font: 700 9.5px/1 var(--font-family-sans);
+  gap: 3px;
+  height: 17px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.mini-exp-top .exp-control {
+  font-size: 8.5px;
+  height: 16px;
+  padding: 0 4px;
+}
+
+.exp-control:hover {
+  border-color: var(--color-border-strong);
+}
+
+.exp-control-on {
+  background: linear-gradient(var(--color-text), var(--color-accent-hover));
+  border-color: var(--color-accent-border);
+  color: var(--color-text-faint);
+}
+
+.exp-control-finish {
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+  color: var(--color-on-accent);
+  filter: none;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}

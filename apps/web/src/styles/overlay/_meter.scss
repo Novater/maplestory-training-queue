@@ -1,0 +1,214 @@
+// Meter: the room's ranked list of players and each player's card.
+
+.position-big {
+  align-items: baseline;
+  display: flex;
+  flex-direction: row;
+  gap: 5px;
+}
+
+.position-big b {
+  color: var(--color-danger-text);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 22px;
+  text-shadow: none;
+}
+
+.position-big span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 4px;
+}
+
+.meter-bar {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+
+.meter-mode {
+  cursor: pointer;
+  font: 700 9.5px var(--font-family-sans);
+  height: 18px;
+  padding: 0 2px;
+}
+
+.meter-host {
+  color: var(--color-accent-text);
+  margin-right: 3px;
+}
+
+.meter-more {
+  flex: none;
+  height: 18px;
+  width: 18px;
+}
+
+.meter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 4px 18px;
+  padding: 6px;
+}
+
+.meter-card-top {
+  align-items: center;
+  display: flex;
+  font-size: 11px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.meter-card-time-to-level {
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  margin-left: auto;
+}
+
+.meter-card-foot {
+  color: var(--color-text-secondary);
+  display: flex;
+  font-size: 10.5px;
+  gap: 10px;
+}
+
+.meter .meter-mode {
+  margin-left: auto;
+}
+
+.meter-map {
+  align-items: baseline;
+  display: flex;
+  font: 600 12px var(--font-family-sans);
+  gap: 8px;
+  margin: 8px 2px 3px;
+  padding-bottom: 3px;
+}
+
+.meter-map-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meter-map-count {
+  color: var(--color-text-muted);
+  flex: none;
+  font-weight: 400;
+  margin-left: auto;
+}
+
+.meter-here {
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.meter-view button {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+.meter-card-page {
+  display: block;
+  font-size: 10.5px;
+  margin: 2px 0;
+}
+
+.person-row-top .meter-more {
+  height: 18px;
+  line-height: 14px;
+  min-height: 0;
+  padding: 0;
+  width: 20px;
+}
+
+.meter-map-soft {
+  color: var(--color-text-muted);
+}
+
+.meter-here {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.meter-map {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.meter-bar {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.meter-here * {
+  color: inherit;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.meter-map * {
+  color: inherit;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.meter-mode {
+  background: linear-gradient(var(--color-surface), var(--color-surface));
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  box-shadow: none;
+  color: var(--color-text);
+  font-family: var(--font-family-sans);
+}
+
+.meter-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+}
+
+.meter-card-page {
+  color: var(--color-link);
+  text-decoration: none;
+}

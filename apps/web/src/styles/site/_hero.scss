@@ -1,0 +1,171 @@
+// Hero: the home page's top section with the headline, picture and sign-in.
+
+.hero-h1 em {
+  color: var(--color-accent-text);
+  font-style: normal;
+}
+
+.hero {
+  align-items: flex-start;
+  display: flex;
+  gap: 64px;
+  margin: 0 auto;
+  max-width: 1180px;
+  padding: 72px 40px 64px;
+}
+
+.hero-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding-top: 24px;
+}
+
+.hero-high {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.hero-h1 {
+  color: var(--color-text);
+  font-family: var(--font-family-display);
+  font-size: 64px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+}
+
+.hero-h1-medium {
+  font-size: 52px;
+  line-height: 1.05;
+}
+
+.hero-h1-small {
+  font-size: 40px;
+}
+
+.hero-lead {
+  color: var(--color-text-secondary);
+  font-size: 18px;
+  line-height: 1.5;
+  max-width: 520px;
+}
+
+.hero-note {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.hero-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.hero-row {
+  display: flex;
+  gap: 10px;
+}
+
+.hero-fine {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.hero-action {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.hero-art {
+  flex: none;
+  padding-left: 40px;
+  position: relative;
+  width: 420px;
+}
+
+.hero-shot {
+  border-radius: 10px;
+  box-shadow:
+    0 30px 80px var(--color-page),
+    0 0 0 1px var(--color-surface-hover);
+  display: block;
+  height: auto;
+  width: 380px;
+}
+
+.hero-mini {
+  border-radius: 10px;
+  box-shadow:
+    0 20px 50px var(--color-page),
+    0 0 0 1px var(--color-surface-hover);
+  height: auto;
+  left: -30px;
+  position: absolute;
+  top: 462px;
+  width: 300px;
+}
+
+.hero-home {
+  padding-top: 64px;
+}
+
+@media (width <= 1000px) {
+  .hero {
+    flex-direction: column;
+    gap: 40px;
+    padding: 40px 20px;
+  }
+}
+
+@media (width <= 1000px) {
+  .hero-art {
+    margin: 0 auto;
+    padding-left: 0;
+    width: min(380px, 100%);
+  }
+}
+
+@media (width <= 1000px) {
+  .hero-shot {
+    width: 100%;
+  }
+}
+
+@media (width <= 1000px) {
+  .hero-mini {
+    display: none;
+  }
+}
+
+@media (width <= 1000px) {
+  .hero-h1 {
+    font-size: 46px;
+  }
+}
+
+@media (width <= 1000px) {
+  .hero-h1-medium {
+    font-size: 40px;
+  }
+}
+
+@media (width <= 520px) {
+  .hero-row {
+    flex-direction: column;
+  }
+}
+
+.hero-phone .hero-text {
+  max-width: none;
+}
+
+.hero-phone .hero-text > * {
+  min-width: 0;
+}

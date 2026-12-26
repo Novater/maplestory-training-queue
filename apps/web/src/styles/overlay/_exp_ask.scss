@@ -1,0 +1,30 @@
+// EXP ask: the prompt that asks to start tracking.
+
+.exp-ask {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-outline);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0 6px;
+  text-shadow: none;
+}
+
+.exp-ask-row {
+  display: flex;
+  position: relative;
+}
+
+.exp-ask-go.button {
+  flex: 1;
+  font-size: 13px;
+  height: auto;
+  padding: 9px 10px;
+}
+
+.exp-ask b {
+  color: var(--color-text);
+}

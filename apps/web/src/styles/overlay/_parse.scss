@@ -1,0 +1,43 @@
+// Parse colours: the gold, pink, orange, purple, blue, green and grey ranks.
+
+.parse {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.parse-live {
+  background: var(--color-surface-raised);
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 15px;
+  margin-left: 5px;
+  padding: 0 4px;
+}
+
+.parse-gold {
+  color: var(--color-parse-gold);
+}
+
+.parse-pink {
+  color: var(--color-parse-pink);
+}
+
+.parse-orange {
+  color: var(--color-parse-orange);
+}
+
+.parse-purple {
+  color: var(--color-parse-purple);
+}
+
+.parse-blue {
+  color: var(--color-parse-blue);
+}
+
+.parse-green {
+  color: var(--color-parse-green);
+}
+
+.parse-grey {
+  color: var(--color-text-secondary);
+}

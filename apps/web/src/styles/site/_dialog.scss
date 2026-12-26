@@ -1,0 +1,53 @@
+// Dialogs: the scrim, the panel, its title, body and action row.
+
+.dialog-scrim {
+  background: var(--color-scrim);
+  display: grid;
+  inset: 0;
+  padding: 16px;
+  place-items: center;
+  position: fixed;
+  z-index: 7;
+}
+
+.dialog {
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  width: min(440px, 100%);
+}
+
+.dialog-title {
+  font-family: var(--font-family-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 28px;
+  padding: 24px 24px 8px;
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 24px 16px;
+}
+
+.dialog-actions {
+  border-top: 1px solid transparent;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 8px;
+}
+
+.dialog {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  box-shadow: 0 30px 80px var(--color-page);
+  color: var(--color-text);
+}
+
+.dialog-body {
+  color: var(--color-text);
+}

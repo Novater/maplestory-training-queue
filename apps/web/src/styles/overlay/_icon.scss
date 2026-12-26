@@ -1,0 +1,66 @@
+// Icon sizes and colours (Icon in kit.tsx).
+
+.icon-small {
+  height: 16px;
+  width: 16px;
+}
+
+.overlay-bar > .icon {
+  display: none;
+}
+
+.lobby-row .icon-button .icon {
+  height: 12px;
+  width: 12px;
+}
+
+.overlay-body .icon-button .icon {
+  filter: none;
+  height: 13px;
+  stroke-width: 2.4;
+  width: 13px;
+}
+
+.dialog .icon-button .icon {
+  filter: none;
+  height: 13px;
+  stroke-width: 2.4;
+  width: 13px;
+}
+
+.icon {
+  fill: none;
+  filter: none;
+  height: 18px;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  width: 18px;
+}
+
+.overlay-bar .icon-button .icon {
+  filter: none;
+  height: 11px;
+  stroke-width: 3;
+  width: 11px;
+}
+
+.section-icon-button .icon {
+  filter: none;
+  height: 12px;
+  width: 12px;
+}
+
+.search-box .icon {
+  filter: none;
+  flex: none;
+  height: 12px;
+  width: 12px;
+}
+
+.overlay-bar .icon-button.icon-button-bar .icon {
+  height: 12px;
+  stroke-width: 2.4;
+  width: 12px;
+}

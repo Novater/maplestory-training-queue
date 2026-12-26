@@ -1,0 +1,22 @@
+// Page layout: widths and the small eyebrow line above a title.
+
+.page {
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 24px;
+}
+
+.page-narrow {
+  max-width: 560px;
+}
+
+@media (width <= 900px) {
+  .page {
+    padding: 16px;
+  }
+}
+
+.page-site {
+  max-width: 1088px;
+  padding: 48px 32px 64px;
+}

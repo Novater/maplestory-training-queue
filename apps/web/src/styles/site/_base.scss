@@ -1,0 +1,321 @@
+// Page-wide basics: element defaults and small helper classes (muted, small, grow and similar).
+
+.mh {
+  flex: none;
+  vertical-align: -3px;
+}
+
+.soon {
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-left: 4px;
+  padding: 1px 6px;
+  text-transform: uppercase;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  margin: 0;
+}
+
+body {
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  line-height: 20px;
+  margin: 0;
+}
+
+h1 {
+  margin: 0;
+}
+
+h2 {
+  margin: 0;
+}
+
+h3 {
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-party);
+  outline-color: var(--color-accent);
+  outline-offset: 2px;
+}
+
+.small {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none;
+    transition: none;
+  }
+}
+
+.empty {
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.stale {
+  font-size: 14px;
+  padding: 8px 24px;
+  position: sticky;
+  text-align: center;
+  top: 64px;
+  z-index: 3;
+}
+
+.divider {
+  height: 1px;
+  margin: 8px 0;
+}
+
+.overlay-nudge .small {
+  opacity: 0.8;
+}
+
+.setup-steps .check {
+  color: var(--color-text-muted);
+  flex: none;
+  text-align: center;
+  width: 18px;
+}
+
+.setup-steps .done .check {
+  color: var(--color-ahead-text);
+  font-weight: 700;
+}
+
+.setup-steps .mono {
+  word-break: break-all;
+}
+
+.sign-in .card > .mh {
+  margin: 0 auto;
+}
+
+.sign-in .card-pad > .mh {
+  margin: 0 auto;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-family-sans);
+}
+
+body::before {
+  background: radial-gradient(
+    circle,
+    var(--color-accent-tint),
+    transparent 62%
+  );
+  border-radius: 50%;
+  content: '';
+  height: 960px;
+  pointer-events: none;
+  position: fixed;
+  right: -240px;
+  top: -300px;
+  width: 960px;
+  z-index: -1;
+}
+
+a {
+  color: var(--color-accent-text);
+}
+
+a:hover {
+  color: var(--color-accent-text);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.small.muted {
+  color: var(--color-text-muted);
+}
+
+::selection {
+  background: var(--color-accent-tint);
+}
+
+.action-button .mh {
+  margin-right: 6px;
+}
+
+.soon {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-outline);
+  color: var(--color-accent-text);
+}
+
+textarea {
+  accent-color: var(--color-accent);
+}
+
+input[type='checkbox'] {
+  accent-color: var(--color-accent);
+}
+
+.empty {
+  color: var(--color-text-muted);
+}
+
+.stale {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+}
+
+.divider {
+  background: var(--color-surface-hover);
+}
+
+.site {
+  min-height: 100vh;
+}
+
+.eyebrow {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hint {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text);
+  font: 500 16px var(--font-family-sans);
+  height: 48px;
+  outline: 0;
+  padding: 0 16px;
+  width: 280px;
+}
+
+.hint::placeholder {
+  color: var(--color-text-faint);
+}
+
+.hint:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+@media (width <= 520px) {
+  .hint {
+    width: 100%;
+  }
+}
+
+.leaderboard .count {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (width <= 640px) {
+  .leaderboard .hide {
+    display: none;
+  }
+}
+
+@media (width <= 760px) {
+  .admin-report .grow {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+.report-table .count {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.report-bar .off {
+  background: var(--color-text-faint);
+}
+
+.report-mark-label .up {
+  color: var(--color-ahead-text);
+  fill: var(--color-ahead-text);
+}
+
+.report-mark-label .down {
+  color: var(--color-accent-text);
+  fill: var(--color-accent-text);
+}
+
+.parse-lane .alone {
+  opacity: 0.45;
+}
+
+.parse-lane .off {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-hover) 0 4px,
+    var(--color-surface-hover) 4px 8px
+  );
+}
+
+.parse-legend .alone {
+  opacity: 0.45;
+}
+
+.parse-legend .off {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-hover) 0 3px,
+    var(--color-surface-hover) 3px 6px
+  );
+}
+
+.home-overlay-card .grow {
+  min-width: 0;
+}

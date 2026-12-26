@@ -1,0 +1,26 @@
+// Form fields: the wrapper around a text box with its help and error text.
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field-help {
+  font-size: 11px;
+  padding: 0 12px;
+}
+
+.field-error {
+  color: var(--color-behind-text);
+  font-size: 11px;
+  padding: 0 12px;
+}
+
+.dialog-body .field {
+  margin-top: 2px;
+}
+
+.field-help {
+  color: var(--color-text-muted);
+}

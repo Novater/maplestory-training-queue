@@ -1,0 +1,29 @@
+// Snackbar: the short message at the bottom with an optional action.
+
+.snack {
+  align-items: center;
+  background: var(--color-surface-hover);
+  border-radius: 4px;
+  bottom: 8px;
+  color: var(--color-text);
+  display: flex;
+  font-size: 12px;
+  gap: 8px;
+  left: 8px;
+  padding: 8px 12px;
+  position: fixed;
+  right: 8px;
+  text-shadow: none;
+  z-index: 8;
+}
+
+.snack-action {
+  background: none;
+  border: 0;
+  color: var(--color-accent-text);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 2px 6px;
+  text-transform: uppercase;
+}

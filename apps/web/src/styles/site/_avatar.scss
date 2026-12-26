@@ -1,0 +1,59 @@
+// Player avatars: the round initial or picture next to a name.
+
+.avatar {
+  background: var(--color-text);
+  border-radius: 14px;
+  color: var(--color-behind-text);
+  display: grid;
+  font-size: 13px;
+  font-weight: 700;
+  height: 28px;
+  place-items: center;
+  width: 28px;
+}
+
+.account-picker:not(.account-picker-ov) .avatar {
+  align-items: center;
+  background: var(--color-behind);
+  border-radius: 50%;
+  color: var(--color-text);
+  display: inline-flex;
+  flex: none;
+  font-weight: 600;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+.nav-me .avatar {
+  background: var(--color-surface-hover);
+  border-radius: 50%;
+  color: var(--color-text);
+  font-size: 12px;
+  height: 28px;
+  width: 28px;
+}
+
+.nav-item-me .avatar {
+  background: var(--color-surface-hover);
+  border-radius: 50%;
+  color: var(--color-text);
+  display: grid;
+  flex: none;
+  font-size: 13px;
+  height: 30px;
+  place-items: center;
+  width: 30px;
+}
+
+.nav-mobile .avatar {
+  background: var(--color-surface-hover);
+  border-radius: 50%;
+  color: var(--color-text);
+  display: grid;
+  flex: none;
+  font-size: 13px;
+  height: 30px;
+  place-items: center;
+  width: 30px;
+}

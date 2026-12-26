@@ -1,0 +1,58 @@
+// EXP gauge: progress towards the next level with time left.
+
+.exp-gauge-bar {
+  background: linear-gradient(var(--color-surface-hover), var(--color-surface));
+  border: 1px solid var(--color-on-accent);
+  border-radius: 3px;
+  display: block;
+  height: 13px;
+  overflow: hidden;
+  position: relative;
+}
+
+.exp-gauge-bar i {
+  background: linear-gradient(
+    var(--color-accent-hover),
+    var(--color-accent) 45%,
+    var(--color-accent)
+  );
+  bottom: 0;
+  left: 0;
+  position: absolute;
+  top: 0;
+  transition: width 0.6s ease;
+}
+
+.exp-gauge-right {
+  align-items: center;
+  display: inline-flex;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.exp-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.exp-gauge-subtitle {
+  align-items: center;
+  color: var(--color-text-secondary);
+  display: flex;
+  font-size: 10.5px;
+  gap: 6px;
+  justify-content: space-between;
+  line-height: 13px;
+  min-height: 13px;
+}
+
+.exp-gauge-left {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}

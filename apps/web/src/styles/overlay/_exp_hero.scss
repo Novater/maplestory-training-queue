@@ -1,0 +1,159 @@
+// EXP hero: the big EXP/hr number at the top of the overlay.
+
+@keyframes exp-hero-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+.exp-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.exp-hero-row {
+  align-items: flex-end;
+  display: flex;
+  gap: 8px;
+}
+
+.exp-hero-label {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.exp-hero-big {
+  color: var(--color-text);
+  font: 700 40px/0.95 var(--font-family-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  transition: color 0.4s;
+}
+
+.exp-hero-unit {
+  color: var(--color-text-secondary);
+  font: 800 12px var(--font-family-sans);
+  padding-bottom: 4px;
+}
+
+.exp-hero-versus {
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  line-height: 1.2;
+  margin-left: auto;
+  padding-bottom: 2px;
+  text-align: right;
+}
+
+.exp-hero-versus b {
+  display: block;
+  font: 800 15px var(--font-family-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-hero-big {
+    transition: none;
+  }
+}
+
+.exp-hero-wait {
+  animation: exp-hero-breathe 1.6s ease-in-out infinite;
+}
+
+.exp-hero-in {
+  align-self: flex-end;
+  font: 500 14px var(--font-family-sans);
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 8px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-hero-wait {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.exp-hero-time-to-level {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+  margin-left: auto;
+  text-align: right;
+}
+
+.exp-hero-time-to-level b {
+  font: 700 30px/1 var(--font-family-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.exp-hero-time-to-level span {
+  font: 600 11px var(--font-family-sans);
+  margin-top: 3px;
+}
+
+.exp-hero-under {
+  align-items: baseline;
+  display: flex;
+  font-size: 11.5px;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.exp-hero-under .exp-hero-versus {
+  font-size: 11.5px;
+  line-height: inherit;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.exp-hero-under .exp-hero-versus b {
+  display: inline;
+  font: 700 12px var(--font-family-sans);
+}
+
+.exp-hero-up {
+  color: var(--color-ahead-text);
+}
+
+.exp-hero-dn {
+  color: var(--color-behind-text);
+}
+
+.pace-bar .exp-hero-up {
+  background: var(--color-ahead);
+}
+
+.pace-bar .exp-hero-dn {
+  background: var(--color-behind);
+}
+
+.exp-hero-wait {
+  color: var(--color-text-faint);
+}
+
+.exp-hero-in {
+  color: var(--color-text-muted);
+}
+
+.exp-hero-time-to-level span {
+  color: var(--color-accent-text);
+}
+
+.exp-hero-under {
+  color: var(--color-text-muted);
+}
+
+.exp-hero-time-to-level b {
+  color: var(--color-accent-text);
+}

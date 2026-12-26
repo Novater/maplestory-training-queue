@@ -1,0 +1,29 @@
+// The wordmark and slogan.
+
+.wordmark {
+  color: var(--color-text);
+  font-family: var(--font-family-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+}
+
+.wordmark-tld {
+  color: var(--color-accent-text);
+}
+
+.card .wordmark-tld {
+  color: var(--color-accent-text);
+}
+
+.brand-slogan {
+  color: var(--color-text-secondary);
+  font-size: 17px;
+  font-style: normal;
+  margin: 0;
+}
+
+.brand-slogan em {
+  color: var(--color-accent-text);
+  font-style: normal;
+}

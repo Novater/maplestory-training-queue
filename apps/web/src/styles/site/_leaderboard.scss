@@ -1,0 +1,73 @@
+// Leaderboard: the ranked table of players on a map.
+
+.leaderboard {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-collapse: collapse;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  width: 100%;
+}
+
+.leaderboard-plain {
+  background: none;
+  border: 0;
+  margin-top: 8px;
+}
+
+.leaderboard th {
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.leaderboard td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 9px 10px;
+}
+
+.leaderboard tbody tr {
+  cursor: pointer;
+}
+
+.leaderboard tbody tr:hover {
+  background: var(--color-surface-raised);
+}
+
+.leaderboard .is-selected td {
+  background: var(--color-surface-raised);
+}
+
+.leaderboard tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.leaderboard-row {
+  color: var(--color-text-muted);
+  width: 36px;
+}
+
+.leaderboard-name {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+// Plain links in the table; the player name link has its own style.
+// stylelint-disable-next-line selector-no-qualifying-type
+.leaderboard a:not(.leaderboard-name) {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.leaderboard a:hover {
+  text-decoration: underline;
+}
+
+.leaderboard td a {
+  overflow-wrap: anywhere;
+}

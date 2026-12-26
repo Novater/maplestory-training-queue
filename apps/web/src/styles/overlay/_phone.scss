@@ -1,0 +1,125 @@
+// Phone view: the card that offers the phone link and the phone page itself.
+
+.phone-tip {
+  align-items: center;
+  display: flex;
+  font: 12px var(--font-family-sans);
+  gap: 8px;
+  margin: 6px 0 2px;
+  padding: 6px 10px;
+}
+
+.phone-tip svg {
+  flex: none;
+}
+
+.phone-tip-close {
+  flex: none;
+}
+
+.phone-card {
+  align-items: center;
+  border-radius: 3px;
+  display: flex;
+  font: 12px var(--font-family-sans);
+  gap: 12px;
+  margin: 6px 0 2px;
+  padding: 12px;
+}
+
+.phone-card-qr-code {
+  background: var(--color-surface);
+  border-radius: 2px;
+  flex: none;
+  height: 110px;
+  overflow: hidden;
+  position: relative;
+  width: 110px;
+}
+
+.phone-card-qr-code img {
+  display: block;
+  height: 110px;
+  image-rendering: pixelated;
+  width: 110px;
+}
+
+.phone-card-blur {
+  background: repeating-conic-gradient(
+      var(--color-surface) 0% 25%,
+      var(--color-surface) 0% 50%
+    )
+    0 0/14px 14px;
+  filter: blur(5px);
+  inset: 0;
+  opacity: 0.6;
+  position: absolute;
+}
+
+.phone-card-show {
+  background: var(--color-accent);
+  border: 0;
+  border-radius: 2px;
+  color: var(--color-text);
+  cursor: pointer;
+  font: 700 12px var(--font-family-sans);
+  left: 8px;
+  padding: 10px 0;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.phone-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.phone-card-top {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.phone-card-top b {
+  font-size: 13px;
+}
+
+.phone-card-close {
+  margin-left: auto;
+}
+
+.phone-tip svg {
+  color: var(--color-accent-text);
+}
+
+.phone-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.phone-card-top b {
+  color: var(--color-text);
+}
+
+.phone-card-muted b {
+  color: var(--color-text);
+}
+
+.phone-card-muted {
+  color: var(--color-text-muted);
+}
+
+.phone-tip {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-outline);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+  color: var(--color-text);
+  text-shadow: none;
+}

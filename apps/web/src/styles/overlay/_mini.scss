@@ -1,0 +1,60 @@
+// Mini view: the overlay folded down to one line of EXP numbers.
+
+.mini {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 6px;
+  min-height: 22px;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.mini-exp {
+  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 24px;
+}
+
+.mini-exp-top {
+  align-items: center;
+  display: flex;
+  font-size: 11px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.mini-exp-control {
+  font-size: 10px;
+  margin-left: auto;
+}
+
+.mini-exp-big {
+  font: 700 28px/1 var(--font-family-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-exp-unit {
+  color: var(--color-text-secondary);
+  font: 800 9.5px/1.15 var(--font-family-sans);
+}
+
+.mini-exp-side {
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.mini-exp-side b {
+  font-weight: 800;
+}

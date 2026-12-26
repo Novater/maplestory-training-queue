@@ -1,0 +1,36 @@
+// Pace bar: this session's EXP/hr against the player's average, under the big number.
+
+.pace-bar {
+  background: var(--color-surface-raised);
+  border-radius: 999px;
+  height: 8px;
+  position: relative;
+}
+
+.pace-bar i {
+  background: var(--color-surface-hover);
+  border-radius: 999px;
+  bottom: 0;
+  left: 0;
+  position: absolute;
+  top: 0;
+  transition:
+    width 0.6s ease,
+    background-color 0.4s;
+}
+
+.pace-bar u {
+  background: var(--color-text);
+  bottom: -3px;
+  box-shadow: 0 0 0 1px var(--color-scrim);
+  margin-left: -1.5px;
+  position: absolute;
+  top: -3px;
+  width: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pace-bar i {
+    transition: none;
+  }
+}

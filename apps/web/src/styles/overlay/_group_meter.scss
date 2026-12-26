@@ -1,0 +1,189 @@
+// Group meter: everyone's EXP/hr side by side in a room.
+
+.group-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 0;
+}
+
+.group-meter-header {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  font: 700 8.5px/11px var(--font-family-sans);
+  gap: 5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.group-meter-count {
+  flex: 1;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.group-meter-rate {
+  flex: none;
+  text-align: right;
+  width: 46px;
+}
+
+.group-meter-row {
+  align-items: center;
+  color: var(--color-text);
+  display: flex;
+  font: 500 11px/18px var(--font-family-sans);
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.group-meter-key {
+  border-radius: 2px;
+  box-sizing: border-box;
+  color: var(--color-text);
+  flex: none;
+  font: 800 9.5px/16px var(--font-family-sans);
+  height: 16px;
+  min-width: 18px;
+  padding: 0 3px;
+  text-align: center;
+}
+
+.group-meter-dot {
+  border-radius: 50%;
+  flex: none;
+  height: 7px;
+  width: 7px;
+}
+
+.group-meter-name {
+  flex: 1;
+  font-size: 11.5px;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-meter-more {
+  align-self: flex-start;
+  font-size: 10.5px;
+  padding: 0 2px;
+}
+
+.group-meter-dot-off {
+  box-sizing: border-box;
+}
+
+.group-meter-away {
+  align-items: center;
+  display: flex;
+  font: 500 10.5px/16px var(--font-family-sans);
+  gap: 5px;
+  margin-top: 2px;
+  padding: 1px 0 0;
+  white-space: nowrap;
+}
+
+.group-meter-away-label {
+  flex: none;
+  font-weight: 700;
+}
+
+.group-meter-away-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-meter-star {
+  flex: none;
+  font-size: 10px;
+  text-align: center;
+  width: 10px;
+}
+
+.group-meter-row-bar {
+  border-radius: 2px;
+  overflow: hidden;
+  padding: 2px 4px;
+  position: relative;
+}
+
+.group-meter-fill {
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+}
+
+.group-meter-row-bar > :not(.group-meter-fill) {
+  position: relative;
+}
+
+.group-meter-label {
+  flex: none;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  width: 42px;
+}
+
+.group-meter-dot-tr {
+  background: var(--color-ahead);
+}
+
+.group-meter-dot-id {
+  background: var(--color-accent-hover);
+}
+
+.group-meter-dot-aw {
+  background: var(--color-surface-hover);
+}
+
+.group-meter-dot-off {
+  background: transparent;
+  border: 1.5px solid var(--color-border-strong);
+}
+
+.group-meter-away {
+  border-top: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.group-meter-star {
+  color: var(--color-accent-text);
+}
+
+.group-meter-dot-pa {
+  background: var(--color-party);
+}
+
+.group-meter-row-bar {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.group-meter-fill {
+  background: linear-gradient(
+    90deg,
+    var(--color-accent-tint),
+    var(--color-accent-tint)
+  );
+  border-right: 2px solid var(--color-accent);
+}
+
+.group-meter-label {
+  color: var(--color-text-secondary);
+}
+
+.group-meter-fill-old {
+  background: var(--color-text-faint);
+  border-right: 0;
+}

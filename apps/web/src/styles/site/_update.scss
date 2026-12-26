@@ -1,0 +1,16 @@
+// The 'new version is live' notice.
+
+.update-web {
+  align-items: center;
+  background: var(--color-accent);
+  border-bottom: 0;
+  color: var(--color-on-accent);
+  display: flex;
+  font-size: 14px;
+  gap: 10px;
+  padding: 8px 16px;
+}
+
+.update-web b {
+  font-weight: 700;
+}

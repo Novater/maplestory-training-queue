@@ -92,9 +92,16 @@ From the Google CSS guide (Prettier and Stylelint enforce these):
 
 ### Files
 
-One SCSS file per component, named after it: `styles/components/_pace_bar.scss` holds
-`.pace-bar` and nothing else. Each file opens with a one-line comment that says what the
-component is and where it appears.
+One SCSS file per component, named after it: `styles/overlay/_pace_bar.scss` holds
+`.pace-bar` and nothing else. Overlay components live in `styles/overlay/`, website
+components in `styles/site/`, and components both use in `styles/components/`. Element
+defaults and small helper classes go in each folder's `_base.scss`. Each file opens with a
+one-line comment that says what the component is and where it appears.
+
+A rule belongs to the file of the element it styles: `.dialog .icon-button` is in
+`_icon_button.scss`. The entry files (`overlay.scss`, `web.scss`) list the files in cascade
+order; when two rules of equal weight style the same element, the later file wins. Prefer
+fixing such a tie in the selector over depending on the order.
 
 ```scss
 // Pace bar: this session's EXP/hr against the player's average, under the big number.

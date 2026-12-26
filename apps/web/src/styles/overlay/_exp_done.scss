@@ -1,0 +1,66 @@
+// Session done: the summary shown after Finish.
+
+.exp-done {
+  overflow: hidden;
+  position: relative;
+}
+
+.exp-done-hide {
+  font-size: 12px;
+  margin-left: auto;
+}
+
+.exp-done-big {
+  align-items: baseline;
+  color: var(--color-text-muted);
+  display: flex;
+  font-size: 12px;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+.exp-done-big b {
+  color: var(--color-text);
+  font: 700 20px var(--font-family-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-done-big a {
+  font-size: 12px;
+}
+
+.exp-done-line a {
+  font-size: 12px;
+}
+
+.exp-done-clock {
+  bottom: 0;
+  height: 3px;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.exp-done-clock i {
+  background: var(--color-accent);
+  display: block;
+  height: 3px;
+  transition: width 1s linear;
+}
+
+.exp-done-line {
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-color: var(--color-border);
+  border-radius: 3px;
+  color: var(--color-text-muted);
+  display: flex;
+  font: 12px var(--font-family-sans);
+  gap: 10px;
+  margin: 6px 0;
+  padding: 6px 10px;
+}
+
+.exp-done-clock {
+  background: var(--color-surface-raised);
+}

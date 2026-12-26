@@ -1,0 +1,106 @@
+// Map page: one map's rankings and stats.
+
+.map-page-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 4px 0 14px;
+}
+
+.map-page-meta {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.map-page-tabs {
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.map-page-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font: 600 15px var(--font-family-sans);
+  height: 42px;
+  padding: 0 16px;
+}
+
+.map-page-tabs .is-selected {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.map-page-filter {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.map-page-pick {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  color: var(--color-text);
+  font: 14px var(--font-family-sans);
+  height: 40px;
+  max-width: 100%;
+  min-width: 320px;
+  padding: 0 10px;
+}
+
+.map-page-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (width <= 900px) {
+  .map-page-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.map-page-history {
+  align-items: flex-end;
+  display: flex;
+  gap: 4px;
+  height: 160px;
+  margin: 14px 0 26px;
+  position: relative;
+}
+
+.map-page-header-bar {
+  align-items: flex-end;
+  display: flex;
+  flex: 1;
+  height: 100%;
+}
+
+.map-page-header-bar i {
+  background: var(--color-text-muted);
+  border-radius: 3px 3px 0 0;
+  display: block;
+  min-height: 2px;
+  width: 100%;
+}
+
+.map-page-header-bar:hover i {
+  background: var(--color-accent);
+}
+
+.map-page-header-extra {
+  bottom: -20px;
+  color: var(--color-text-muted);
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  left: 0;
+  position: absolute;
+  right: 0;
+}

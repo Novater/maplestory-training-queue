@@ -1,0 +1,64 @@
+// Status dots: the small coloured dot for training, away, paused or idle.
+
+.overlay-dot {
+  background: var(--color-text);
+  border-radius: 8px;
+  color: var(--color-ahead-text);
+  display: inline-block;
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  margin-left: 6px;
+  padding: 0 6px;
+  vertical-align: 2px;
+}
+
+.overlay-dot::before {
+  background: var(--color-ahead);
+  border-radius: 50%;
+  content: '';
+  display: inline-block;
+  height: 6px;
+  margin-right: 4px;
+  vertical-align: 1px;
+  width: 6px;
+}
+
+.overlay-dot-app {
+  background: var(--color-text);
+  color: var(--color-party);
+}
+
+.overlay-dot-app::before {
+  background: var(--color-party);
+}
+
+.overlay-dot-off {
+  background: var(--color-text);
+  color: var(--color-text-faint);
+}
+
+.overlay-dot-off::before {
+  background: var(--color-text-muted);
+}
+
+.overlay-dot-hand {
+  background: var(--color-text);
+  border: 1px dashed var(--color-text-muted);
+  color: var(--color-text-muted);
+}
+
+.overlay-dot-hand::before {
+  display: none;
+}
+
+.overlay-dot-discord {
+  background: var(--color-text);
+  border-color: var(--color-party);
+  color: var(--color-party);
+}
+
+.overlay-dot-discord::before {
+  background: var(--color-discord);
+}

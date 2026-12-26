@@ -1,0 +1,142 @@
+// EXP bars: bars above or below your average, with the current one highlighted.
+
+.exp-bars-bar-on {
+  stroke: var(--color-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.exp-bars-mark {
+  font: 700 10px/12px var(--font-family-sans);
+  font-style: normal;
+  margin-left: -6px;
+  pointer-events: none;
+  position: absolute;
+  text-align: center;
+  top: -12px;
+  width: 12px;
+}
+
+.exp-bars-tip {
+  border-radius: 3px;
+  font: 500 10px/1.3 var(--font-family-sans);
+  padding: 3px 6px;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.meter-card .exp-bars {
+  margin-top: 12px;
+}
+
+.exp-bars {
+  border-radius: 2px;
+  box-sizing: border-box;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.exp-bars-average {
+  stroke: var(--color-party);
+  stroke-width: 1.2;
+}
+
+.exp-bars-label {
+  font: 600 8px/9px var(--font-family-sans);
+  pointer-events: none;
+  position: absolute;
+}
+
+.exp-bars-label-average {
+  padding: 0 2px;
+  right: 3px;
+  transform: translateY(-100%);
+}
+
+.exp-bars-label-up {
+  left: 3px;
+  top: 1px;
+}
+
+.exp-bars-label-down {
+  bottom: 1px;
+  left: 3px;
+}
+
+.exp-bars-bar {
+  transition:
+    x 0.6s ease,
+    y 0.45s ease,
+    height 0.45s ease;
+}
+
+.exp-bars-bar-current {
+  filter: drop-shadow(0 0 2px var(--color-accent));
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-bars-bar {
+    transition: none;
+  }
+}
+
+.exp-bars-bar-up {
+  fill: var(--color-accent-text);
+}
+
+.exp-bars-bar-low {
+  fill: var(--color-behind-text);
+}
+
+.exp-bars-mark-d {
+  color: var(--color-behind-text);
+}
+
+.exp-bars-mark-l {
+  color: var(--color-accent-text);
+}
+
+.exp-bars-tip {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.exp-bars-died-tip {
+  color: var(--color-danger-text);
+}
+
+.exp-bars-level-up-tip {
+  color: var(--color-accent-text);
+}
+
+.exp-bars {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.exp-bars-bar-mid {
+  fill: var(--color-text-muted);
+}
+
+.exp-bars-label-average {
+  background: var(--color-surface);
+  color: var(--color-party);
+}
+
+.exp-bars-label-up {
+  color: var(--color-accent-text);
+}
+
+.exp-bars-label-down {
+  color: var(--color-text-muted);
+}
+
+.exp-bars-bar-current {
+  fill: var(--color-accent-text);
+  stroke: var(--color-accent-text);
+}

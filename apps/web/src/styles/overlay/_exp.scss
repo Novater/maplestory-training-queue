@@ -1,0 +1,113 @@
+// EXP odds and ends: your own numbers, the 'found your EXP bar' note and the EXP popup.
+
+@keyframes exp-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+.exp-found {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-text);
+  border-color: var(--color-accent-border);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  margin: 4px 0;
+  padding: 5px 8px;
+}
+
+.exp-time-to-level {
+  border-radius: 2px;
+  flex: none;
+  font: 500 10.5px/15px var(--font-family-sans);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.exp-mine {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 3px;
+  height: auto;
+  margin: 2px 0;
+  padding: 5px 7px;
+  position: relative;
+  text-align: left;
+  width: 100%;
+}
+
+.exp-popup {
+  animation: exp-pop 1s ease-out forwards;
+  font: 800 12px var(--font-family-sans);
+  pointer-events: none;
+  position: absolute;
+  right: 10px;
+  top: 62px;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-popup {
+    animation: none;
+  }
+}
+
+.exp-mine-mirror {
+  cursor: default;
+}
+
+.overlay-fill .exp-mine {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.exp-mine:hover {
+  border-color: var(--color-border);
+}
+
+.exp-time-to-level {
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.exp-popup {
+  color: var(--color-ahead-text);
+  text-shadow: 0 1px 0 var(--color-surface-hover);
+}
+
+.exp-mine-dn {
+  box-shadow:
+    inset 4px 0 var(--color-behind),
+    0 0 0 1px var(--color-accent-tint);
+}
+
+.exp-dim {
+  color: var(--color-text-faint);
+}
+
+.exp-hero-time-to-level .exp-dim {
+  color: var(--color-text-faint);
+}
+
+.exp-mine {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+  color: var(--color-text);
+}

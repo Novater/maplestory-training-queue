@@ -1,0 +1,53 @@
+// Name chips: the compact names-only view of a room.
+
+.nchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0 2px;
+}
+
+.name-chip {
+  align-items: center;
+  background: var(--color-surface);
+  border-radius: 3px;
+  color: var(--color-text);
+  display: inline-flex;
+  font: 600 10.5px/17px var(--font-family-sans);
+  gap: 4px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.name-chip-dot {
+  border-radius: 50%;
+  flex: none;
+  height: 6px;
+  width: 6px;
+}
+
+.name-chip-dot-off {
+  box-sizing: border-box;
+}
+
+.name-chip-dot-tr {
+  background: var(--color-ahead);
+}
+
+.name-chip-dot-id {
+  background: var(--color-accent-hover);
+}
+
+.name-chip-dot-aw {
+  background: var(--color-surface-hover);
+}
+
+.name-chip-dot-off {
+  background: transparent;
+  border: 1.5px solid var(--color-border-strong);
+}
+
+.name-chip-dot-pa {
+  background: var(--color-party);
+}

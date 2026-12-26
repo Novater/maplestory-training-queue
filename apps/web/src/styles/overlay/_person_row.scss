@@ -1,0 +1,110 @@
+// Person rows: one player in the room list, with their EXP bar behind the row.
+
+.person-row-off {
+  opacity: 0.7;
+}
+
+.person-row-name {
+  cursor: pointer;
+  flex: 1;
+  font: 700 11.5px var(--font-family-sans);
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.person-row-name:hover {
+  text-decoration: underline;
+}
+
+.person-row-level {
+  font: 700 10px/15px var(--font-family-sans);
+  padding: 0 4px;
+}
+
+.person-row-rate {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.person-row-me {
+  transition: box-shadow 0.4s ease;
+}
+
+.person-row {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 8px;
+  position: relative;
+}
+
+.person-row-top {
+  align-items: center;
+  display: flex;
+  font-size: 11px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.person-row-time-to-level {
+  flex: none;
+  font: 600 11px var(--font-family-sans);
+  min-width: 0;
+  text-align: right;
+  width: auto;
+}
+
+.person-row-time-to-level i {
+  font-style: normal;
+  font-weight: 500;
+}
+
+.person-row-off-text {
+  color: var(--color-text-secondary);
+  font-size: 10.5px;
+  margin-left: auto;
+}
+
+.person-row-time-to-level {
+  color: var(--color-accent-text);
+}
+
+.person-row-time-to-level i {
+  color: var(--color-text-muted);
+}
+
+.person-row-me {
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent-outline);
+  border-color: var(--color-accent-outline);
+  box-shadow: none;
+}
+
+.person-row-level {
+  background: var(--color-surface-hover);
+  border: 0;
+  border-radius: var(--radius-small);
+  color: var(--color-text);
+  text-shadow: none;
+}
+
+.person-row-time-to-level b {
+  color: var(--color-accent-text);
+}
+
+.person-row-name {
+  background: none;
+  border: 0;
+  color: var(--color-text);
+}
+
+.person-row-rate {
+  color: var(--color-text);
+}

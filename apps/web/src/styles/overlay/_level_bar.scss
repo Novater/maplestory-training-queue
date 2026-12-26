@@ -1,0 +1,64 @@
+// Level bar: a player's EXP towards the next level, this session brighter.
+
+.level-bar {
+  border-radius: 2px;
+  flex: 1;
+  height: 11px;
+  overflow: hidden;
+  position: relative;
+}
+
+.level-bar-old {
+  background: linear-gradient(var(--color-text), var(--color-accent-hover));
+  bottom: 0;
+  left: 0;
+  position: absolute;
+  top: 0;
+}
+
+.level-bar-new {
+  background: linear-gradient(
+    var(--color-text),
+    var(--color-accent) 45%,
+    var(--color-accent)
+  );
+  bottom: 0;
+  position: absolute;
+  top: 0;
+}
+
+.level-bar-tick {
+  background: var(--color-surface);
+  bottom: -1px;
+  box-shadow: 0 0 0 1px var(--color-scrim);
+  margin-left: -1px;
+  position: absolute;
+  top: -1px;
+  width: 2px;
+}
+
+.level-bar-percent {
+  color: var(--color-text);
+  font: 700 8.5px/11px var(--font-family-sans);
+  inset: 0;
+  position: absolute;
+  text-align: center;
+  text-shadow:
+    0 0 2px var(--color-page),
+    0 0 2px var(--color-page);
+}
+
+.person-row-top .level-bar {
+  flex: none;
+  height: 8px;
+  width: 40px;
+}
+
+.person-row-top .level-bar-percent {
+  display: none;
+}
+
+.level-bar {
+  background: var(--color-track);
+  border: 1px solid var(--color-on-accent);
+}

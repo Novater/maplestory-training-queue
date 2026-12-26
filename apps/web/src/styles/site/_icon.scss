@@ -1,0 +1,17 @@
+// Icon sizes and colours (Icon in kit.tsx).
+
+.icon {
+  fill: none;
+  flex: none;
+  height: 24px;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  width: 24px;
+}
+
+.icon-small {
+  height: 18px;
+  width: 18px;
+}

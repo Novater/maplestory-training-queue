@@ -1,0 +1,60 @@
+// Buttons that show only an icon, round or square.
+
+.round-icon-button {
+  background: transparent;
+  border: 0;
+  border-radius: 24px;
+  cursor: pointer;
+  display: inline-grid;
+  flex: none;
+  height: 48px;
+  place-items: center;
+  transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  width: 48px;
+}
+
+.round-icon-button:disabled {
+  background: transparent;
+  cursor: default;
+  opacity: 0.38;
+}
+
+.overlay-nudge .round-icon-button {
+  color: var(--color-text);
+}
+
+.level-up-stack-web .icon-button {
+  background: transparent;
+  border: 1px solid var(--color-accent-border);
+  border-color: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.app-bar .close-button {
+  border-color: var(--color-text-muted);
+  margin-right: 4px;
+}
+
+.round-icon-button {
+  color: var(--color-text-muted);
+}
+
+.round-icon-button:hover {
+  background: var(--color-surface-raised);
+}
+
+.round-icon-button.is-selected {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+}
+
+.app-bar .round-icon-button {
+  color: var(--color-text);
+}
+
+.app-bar .close-button {
+  color: var(--color-text);
+}

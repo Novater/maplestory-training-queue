@@ -1,0 +1,337 @@
+// Level-up moment: the banner and effects shown when a player gains a level.
+
+@keyframes level-up-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes level-up-pop {
+  0%,
+  100% {
+    transform: scale(1) rotate(0);
+  }
+
+  40% {
+    transform: scale(1.35) rotate(-12deg);
+  }
+}
+
+@keyframes level-up-effect-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes level-up-effect-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes level-up-effect-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes level-up-effect-leaf {
+  0% {
+    opacity: 0;
+    transform: translate(-50%) translateY(12px) scale(0.6);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(-50%);
+  }
+}
+
+@keyframes level-up-mini-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes level-up-mini-glow {
+  50% {
+    box-shadow: 0 0 10px 2px var(--color-accent-hover);
+  }
+}
+
+.level-up-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 4px;
+}
+
+.level-up {
+  align-items: center;
+  animation: level-up-in 0.5s ease-out;
+  background: linear-gradient(
+    90deg,
+    var(--color-accent-tint),
+    var(--color-accent-hover)
+  );
+  border: 1px solid var(--color-accent-border);
+  box-shadow: 0 0 0 2px var(--color-accent-tint);
+  color: var(--color-accent-text);
+  display: flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.level-up-burst {
+  animation: level-up-pop 1s ease-out 2;
+  font-size: 18px;
+}
+
+.level-up-effect {
+  animation:
+    level-up-effect-in 0.35s ease-out,
+    level-up-effect-out 0.6s ease-in 7.4s forwards;
+  height: 224px;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 30px;
+  z-index: 6;
+}
+
+.level-up-effect-rays {
+  animation: level-up-effect-spin 18s linear infinite;
+  background: repeating-conic-gradient(
+    var(--color-text-faint) 0deg 6deg,
+    transparent 6deg 18deg
+  );
+  border-radius: 50%;
+  height: 460px;
+  left: 50%;
+  margin-left: -230px;
+  mask: radial-gradient(circle, var(--color-page) 18%, transparent 62%);
+  position: absolute;
+  top: -78px;
+  width: 460px;
+}
+
+.level-up-effect-leaf {
+  animation: level-up-effect-leaf 0.7s ease-out;
+  filter: drop-shadow(0 0 10px var(--color-text))
+    drop-shadow(0 0 22px var(--color-accent-hover));
+  height: 120px;
+  left: 50%;
+  position: absolute;
+  top: 92px;
+  transform: translate(-50%);
+  width: 120px;
+}
+
+.level-up-effect .level-up {
+  animation: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-surface-raised) 14% 86%,
+    transparent
+  );
+  border: 0;
+  box-shadow: none;
+  color: var(--color-text);
+  display: block;
+  left: 0;
+  padding: 10px 0 9px;
+  position: absolute;
+  right: 0;
+  text-align: center;
+  top: 14px;
+  z-index: 1;
+}
+
+.level-up-effect .level-up::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-surface-hover) 50%,
+    transparent
+  );
+  box-shadow: 0 0 8px var(--color-text-faint);
+  content: '';
+  height: 2px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.level-up-effect .level-up::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-surface-hover) 50%,
+    transparent
+  );
+  bottom: 0;
+  box-shadow: 0 0 8px var(--color-text-faint);
+  content: '';
+  height: 2px;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.level-up-level {
+  color: var(--color-text);
+  font: 800 34px/1 var(--font-family-sans);
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 0 10px var(--color-text-faint),
+    0 2px 0 var(--color-scrim);
+}
+
+.level-up-gold {
+  color: var(--color-accent-text);
+  font: 700 13px var(--font-family-sans);
+  margin-top: 3px;
+  text-shadow: 0 1px 0 var(--color-scrim);
+}
+
+.level-up-effect .level-up-congrats {
+  height: 22px;
+  margin-top: 6px;
+  padding: 0 10px;
+  pointer-events: auto;
+}
+
+.level-up-close {
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  cursor: pointer;
+  font: 700 13px/18px var(--font-family-sans);
+  height: 18px;
+  padding: 0;
+  pointer-events: auto;
+  position: absolute;
+  right: 10px;
+  top: 4px;
+  width: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up-effect {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up-effect-rays {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up-effect-leaf {
+    animation: none;
+  }
+}
+
+.level-ask-row {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.level-ask-in {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 2px;
+  box-sizing: border-box;
+  font: 600 13px var(--font-family-sans);
+  height: 24px;
+  padding: 0 7px;
+  width: 70px;
+}
+
+.level-up-mini {
+  align-items: center;
+  animation:
+    level-up-mini-in 0.35s ease-out,
+    level-up-mini-glow 1.2s ease-in-out 2;
+  border-radius: 3px;
+  display: flex;
+  font: 500 11px/1.3 var(--font-family-sans);
+  gap: 6px;
+  margin: 0 0 4px;
+  overflow: hidden;
+  padding: 4px 6px;
+  position: relative;
+  white-space: nowrap;
+}
+
+.level-up-mini b {
+  font-weight: 800;
+}
+
+.level-up-mini-star {
+  font-size: 14px;
+}
+
+.level-up-mini .level-up-close {
+  cursor: pointer;
+  font-size: 14px;
+  position: static;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up-mini {
+    animation: none;
+  }
+}
+
+.level-up-close:hover {
+  background: var(--color-surface-raised);
+}
+
+.level-up-mini {
+  background: linear-gradient(var(--color-text), var(--color-accent-hover));
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-on-accent);
+}
+
+.level-up-mini b {
+  color: var(--color-accent-text);
+}
+
+.level-up-mini-star {
+  color: var(--color-accent-text);
+  text-shadow: 0 0 6px var(--color-accent-hover);
+}
+
+.level-up-mini .level-up-close {
+  background: none;
+  border: 0;
+  color: var(--color-accent-text);
+}

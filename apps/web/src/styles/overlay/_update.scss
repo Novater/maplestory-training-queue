@@ -1,0 +1,51 @@
+// The 'new version is live' notice.
+
+@keyframes update-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.update {
+  align-items: center;
+  animation: update-in 0.35s ease-out;
+  background: linear-gradient(var(--color-accent-hover), var(--color-accent));
+  border: 1px solid var(--color-accent);
+  border-color: var(--color-accent-border);
+  border-radius: 3px;
+  box-shadow: 0 2px 8px var(--color-scrim);
+  color: var(--color-on-accent);
+  display: flex;
+  font: 500 11px/1.35 var(--font-family-sans);
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 4px 6px;
+}
+
+.update b {
+  font-weight: 800;
+}
+
+.update-icon {
+  font-size: 13px;
+}
+
+.update-go.button-mini {
+  background: var(--color-on-accent);
+  border: 0;
+  color: var(--color-accent-text);
+  font-weight: 800;
+  padding: 2px 9px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update {
+    animation: none;
+  }
+}

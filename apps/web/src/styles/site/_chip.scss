@@ -1,0 +1,41 @@
+// Chips: small filter buttons, such as party size and days on the maps page.
+
+.chip {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.party-row .chip {
+  margin-right: 4px;
+}
+
+.chip-tag {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+}
+
+.chip {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  font: 500 13.5px var(--font-family-sans);
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+}
+
+.chip.is-selected {
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent-outline);
+  color: var(--color-accent-text);
+}
+
+.chip-count {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

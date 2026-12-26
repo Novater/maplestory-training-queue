@@ -1,0 +1,15 @@
+// Settings: the settings panel's rows and its link to your own page.
+
+.set-mine {
+  display: flex;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.room-set-header {
+  align-items: center;
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  margin: 2px 0 4px;
+}

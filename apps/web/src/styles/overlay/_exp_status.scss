@@ -1,0 +1,63 @@
+// EXP status: training, away, paused or idle next to a player.
+
+.exp-status {
+  align-items: center;
+  border-radius: 2px;
+  display: inline-flex;
+  flex: none;
+  font: 700 9.5px/14px var(--font-family-sans);
+  gap: 3px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.exp-status i {
+  border-radius: 50%;
+  display: inline-block;
+  height: 6px;
+  width: 6px;
+}
+
+.lobby-row-name .overlay-dot + .exp-status {
+  margin-left: 2px;
+}
+
+.exp-status-tr {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.exp-status-tr i {
+  background: var(--color-ahead);
+}
+
+.exp-status-id {
+  background: var(--color-accent-tint);
+  border: 1px solid var(--color-accent-border);
+  color: var(--color-accent-text);
+}
+
+.exp-status-id i {
+  background: var(--color-accent-hover);
+}
+
+.exp-status-aw {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.exp-status-aw i {
+  background: var(--color-surface-hover);
+}
+
+.exp-status-pa {
+  background: var(--color-surface);
+  border: 1px solid var(--color-text-muted);
+  color: var(--color-party);
+}
+
+.exp-status-pa i {
+  background: var(--color-party);
+}

@@ -1,0 +1,95 @@
+// EXP stats: the per-period bars and their key (up, average, down).
+
+.exp-stats-bar {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.exp-stats-segmented {
+  display: inline-flex;
+  overflow: hidden;
+}
+
+.exp-stats-segmented button {
+  background: var(--color-surface);
+  border: 0;
+  color: var(--color-text);
+  cursor: pointer;
+  font: 700 10px/16px var(--font-family-sans);
+  padding: 0 7px;
+}
+
+.exp-stats-key {
+  align-items: center;
+  display: inline-flex;
+  font-size: 9.5px;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.exp-stats-key i {
+  border-radius: 50%;
+  display: inline-block;
+  height: 8px;
+  margin-left: 4px;
+  width: 8px;
+}
+
+.room-controls .exp-stats-segmented button {
+  padding: 0 6px;
+}
+
+.exp-stats-key .key-up {
+  display: inline-block;
+  height: 7px;
+  margin: 0 2px 0 4px;
+  vertical-align: 0;
+  width: 7px;
+}
+
+.exp-stats-key .key-low {
+  display: inline-block;
+  height: 7px;
+  margin: 0 2px 0 4px;
+  vertical-align: 0;
+  width: 7px;
+}
+
+.exp-stats-key .key-mid {
+  display: inline-block;
+  height: 7px;
+  margin: 0 2px 0 4px;
+  vertical-align: 0;
+  width: 7px;
+}
+
+.exp-stats-segmented .is-selected {
+  background: var(--color-party);
+  color: var(--color-text);
+}
+
+.exp-stats-key .key-up {
+  background: var(--color-accent);
+}
+
+.exp-stats-key .key-low {
+  background: var(--color-behind);
+}
+
+.exp-stats-key .key-mid {
+  background: var(--color-surface-hover);
+}
+
+.exp-stats-segmented {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+}
+
+.exp-stats-key {
+  color: var(--color-text-muted);
+  letter-spacing: 0;
+  text-transform: none;
+}

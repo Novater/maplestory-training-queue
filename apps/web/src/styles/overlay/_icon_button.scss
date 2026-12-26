@@ -1,0 +1,216 @@
+// Buttons that show only an icon, round or square.
+
+.icon-button {
+  cursor: pointer;
+  display: inline-grid;
+  flex: none;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  width: 28px;
+}
+
+.icon-button:disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+
+.round-icon-button {
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  color: var(--color-text);
+  cursor: pointer;
+  display: inline-grid;
+  height: 28px;
+  place-items: center;
+  width: 28px;
+}
+
+.party-row .icon-button {
+  height: 18px;
+  width: 18px;
+}
+
+.lobby-row .icon-button {
+  height: 18px;
+  width: 18px;
+}
+
+.overlay-browser-bar .icon-button {
+  height: 20px;
+  width: 20px;
+}
+
+.overlay-bar .icon-button {
+  height: 17px;
+  width: 17px;
+}
+
+.overlay-bar .icon-button:first-of-type {
+  background: var(--color-party);
+  border: 1px solid var(--color-party);
+  box-shadow: inset 0 1px var(--color-surface-hover);
+  color: var(--color-text);
+  height: 17px;
+  width: 17px;
+}
+
+.lobby-row > .icon-button {
+  align-self: center;
+}
+
+.overlay-body .icon-button {
+  height: 22px;
+  width: 22px;
+}
+
+.dialog .icon-button {
+  height: 22px;
+  width: 22px;
+}
+
+.section-icon-button {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  height: 17px;
+  justify-content: center;
+  padding: 0;
+  width: 20px;
+}
+
+.room-menu + .icon-button {
+  margin-left: 0;
+}
+
+.room-menu ~ .icon-button-bar {
+  margin-left: 0;
+}
+
+.overlay-bar .icon-button:hover {
+  background: var(--color-party);
+}
+
+.party-row .icon-button {
+  color: var(--color-text-secondary);
+}
+
+.overlay-body .icon-button {
+  color: var(--color-text);
+}
+
+.dialog .icon-button {
+  color: var(--color-text);
+}
+
+.overlay-body .icon-button[aria-label^='Remove'] {
+  color: var(--color-behind-text);
+}
+
+.overlay-body .icon-button[aria-label^='Remove']:hover:not(:disabled) {
+  background: linear-gradient(var(--color-surface), var(--color-accent-tint));
+  border-color: var(--color-behind);
+  color: var(--color-behind-text);
+}
+
+.overlay-browser-bar .icon-button {
+  color: var(--color-accent-text);
+}
+
+.overlay-browser-bar .icon-button:hover {
+  background: var(--color-surface-hover);
+}
+
+.overlay-bar .icon-button {
+  background: var(--color-party);
+  border: 1px solid var(--color-party);
+  box-shadow: inset 0 1px var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.overlay-body .icon-button:hover:not(:disabled) {
+  background: linear-gradient(
+    var(--color-surface),
+    var(--color-surface-raised)
+  );
+  border-color: var(--color-party);
+  color: var(--color-party);
+}
+
+.overlay-bar .icon-button:focus-visible {
+  background: var(--color-party);
+}
+
+.section-icon-button:hover {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.overlay-bar .icon-button.icon-button-bar {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-color: var(--color-border);
+  box-shadow: none;
+  color: var(--color-text);
+}
+
+.overlay-bar .icon-button.icon-button-bar:first-of-type {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-color: var(--color-border);
+  box-shadow: none;
+  color: var(--color-text);
+}
+
+.overlay-bar .icon-button.icon-button-bar:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.overlay-bar .icon-button.icon-button-bar:focus-visible {
+  background: var(--color-surface-hover);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.icon-button {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  box-shadow: none;
+  color: var(--color-text);
+  filter: none;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.icon-button-bar {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  box-shadow: none;
+  color: var(--color-text);
+  filter: none;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.section-icon-button {
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  box-shadow: none;
+  color: var(--color-text);
+  filter: none;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.icon-button:hover {
+  background: var(--color-surface-hover);
+}

@@ -1,0 +1,60 @@
+// Level-up moment: the banner and effects shown when a player gains a level.
+
+// file per component with readable class names (see STYLE.md).
+@keyframes level-up-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes level-up-pop {
+  0%,
+  100% {
+    transform: scale(1) rotate(0);
+  }
+
+  40% {
+    transform: scale(1.35) rotate(-12deg);
+  }
+}
+
+.level-up-stack-web {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  left: 50%;
+  position: fixed;
+  top: 76px;
+  transform: translate(-50%);
+  width: min(440px, 100vw - 24px);
+  z-index: 50;
+}
+
+.level-up-stack-web .level-up {
+  align-items: center;
+  animation: level-up-in 0.5s ease-out;
+  background: linear-gradient(
+    90deg,
+    var(--color-text),
+    var(--color-accent-hover)
+  );
+  border: 1px solid var(--color-accent-border);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px var(--color-on-accent);
+  color: var(--color-on-accent);
+  display: flex;
+  font-weight: 600;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.level-up-stack-web .level-up-burst {
+  animation: level-up-pop 1s ease-out 2;
+  font-size: 22px;
+}

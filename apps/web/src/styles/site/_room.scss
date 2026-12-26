@@ -1,0 +1,85 @@
+// Rooms: room controls, invite and link codes, notes when someone leaves or a room closes.
+
+.room-controls-dlg {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.room-controls-dlg .room-controls-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.room-tag {
+  align-items: center;
+  border: 1px solid var(--color-party);
+  border-radius: 4px;
+  display: inline-flex;
+  font-size: 10px;
+  font-weight: 800;
+  gap: 3px;
+  letter-spacing: 0.08em;
+  margin-right: 6px;
+  padding: 1px 6px 1px 4px;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.code-input input {
+  font-family: var(--font-family-mono);
+  font-size: 20px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+.link-code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.link-code-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.link-code-command {
+  flex: 1;
+  font-size: 16px;
+  letter-spacing: 0;
+  padding: 8px 12px;
+}
+
+.claim-ign {
+  align-items: flex-start;
+  border: 1px solid var(--color-accent-border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.have-code > summary {
+  color: var(--color-text-faint);
+  cursor: pointer;
+  margin: 4px 0 8px;
+}
+
+.have-code[open] > summary {
+  margin-bottom: 12px;
+}
+
+.claim-ign {
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent-outline);
+  color: var(--color-text);
+}
+
+.room-tag {
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent-outline);
+  color: var(--color-accent-text);
+}

@@ -1,0 +1,44 @@
+// Segmented control: two or three side-by-side choices, one selected.
+
+.segmented {
+  display: inline-flex;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+
+.segmented button {
+  border-left: 1px solid var(--color-text-muted);
+  cursor: pointer;
+  padding: 3px 9px;
+}
+
+.segmented button:first-child {
+  border-left: 0;
+}
+
+.segmented {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  gap: 2px;
+  padding: 2px;
+}
+
+.segmented button {
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-small);
+  color: var(--color-text-muted);
+  font: var(--font-weight-medium) var(--font-size-small) var(--font-family-sans);
+  text-shadow: none;
+}
+
+.segmented .is-selected {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.segmented button[aria-checked='true'] {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}

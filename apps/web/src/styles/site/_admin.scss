@@ -1,0 +1,35 @@
+// Admin page: the two-column layout and key boxes.
+
+.key-box {
+  background: var(--color-accent-tint);
+  border-radius: 10px;
+  color: var(--color-accent-text);
+  font-family: var(--font-family-mono);
+  font-size: 28px;
+  letter-spacing: 6px;
+  padding: 16px;
+  text-align: center;
+  user-select: all;
+}
+
+.admin-two {
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (width <= 760px) {
+  .admin-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (width <= 760px) {
+  .admin-report {
+    flex-wrap: wrap;
+  }
+}
+
+@media (width <= 760px) {
+  .admin-report img {
+    width: 100%;
+  }
+}

@@ -1,0 +1,51 @@
+// Cards: boxed sections with a header.
+
+.card-pad {
+  padding: 16px;
+}
+
+.card-title {
+  font-family: var(--font-family-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.card-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 8px;
+}
+
+.card-head h2 {
+  flex: 1;
+  font-family: var(--font-family-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.room-card .card-head h2 {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.center-card {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 96px auto 0;
+  max-width: 440px;
+  padding: 0 16px;
+  text-align: center;
+}

@@ -1,0 +1,56 @@
+// Party size picker and party rows.
+
+.room-controls-dlg .party-size {
+  align-items: center;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 4px;
+  display: inline-flex;
+  overflow: hidden;
+}
+
+.room-controls-dlg .party-size-button {
+  border: 0;
+  cursor: pointer;
+  font-size: 14px;
+  height: 24px;
+  width: 26px;
+}
+
+.room-controls-dlg .party-size-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.room-controls-dlg .party-size b {
+  min-width: 26px;
+  text-align: center;
+}
+
+.party-row {
+  align-items: baseline;
+  border-top: 1px solid var(--color-on-accent);
+  border-top-color: var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 8px;
+  padding: 8px 16px;
+}
+
+.party-row-xp {
+  flex: 1 0 100%;
+}
+
+.party-row-xp:empty {
+  display: none;
+}
+
+.room-controls-dlg .party-size {
+  background: var(--color-surface-raised);
+  border-color: var(--color-border-strong);
+}
+
+.room-controls-dlg .party-size-button {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}

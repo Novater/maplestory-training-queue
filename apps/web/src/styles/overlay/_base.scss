@@ -1,0 +1,255 @@
+// Page-wide basics: element defaults and small helper classes (muted, small, grow and similar).
+
+.soon {
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-left: 4px;
+  padding: 1px 6px;
+  text-transform: uppercase;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: transparent;
+  margin: 0;
+  overflow: hidden;
+}
+
+h1 {
+  margin: 0;
+}
+
+h2 {
+  margin: 0;
+}
+
+h3 {
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font-family: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none;
+  }
+}
+
+.small {
+  font-size: 11px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.row {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+input[type='range'] {
+  accent-color: var(--color-party);
+  width: 100%;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+}
+
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body {
+  font-size: 12px;
+  -webkit-font-smoothing: antialiased;
+  line-height: 15px;
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-party);
+  outline-offset: 1px;
+}
+
+.screen-reader {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.row-menu {
+  border: 1px solid var(--color-text-muted);
+  border-radius: 0 0 3px 3px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: -4px;
+  padding: 3px 4px;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.mh {
+  flex: none;
+  vertical-align: -2px;
+}
+
+.overlay-bar .mh {
+  margin-right: 2px;
+}
+
+.room-controls .grow {
+  flex: 1;
+}
+
+.page-eyebrow .grow {
+  flex: 1;
+}
+
+.level-up-mini .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update .grow {
+  min-width: 0;
+}
+
+.roll {
+  font-variant-numeric: tabular-nums;
+  transition: color 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll {
+    transition: none;
+  }
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface),
+    var(--color-surface-raised)
+  );
+  border: 1px solid var(--color-border-strong);
+}
+
+.pip {
+  background: var(--color-surface-hover);
+}
+
+.browser {
+  background: var(--color-surface-hover);
+}
+
+.row-menu {
+  background: var(--color-surface);
+  border-top: 0;
+}
+
+a {
+  color: var(--color-link);
+}
+
+.soon {
+  background: var(--color-accent-tint);
+  color: var(--color-accent-text);
+}
+
+input[type='text'] {
+  background-color: var(--color-surface-raised);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+input:not([type]) {
+  background-color: var(--color-surface-raised);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+textarea {
+  background-color: var(--color-surface-raised);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+option {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+optgroup {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+body {
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-family-sans);
+}
+
+select {
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  box-shadow: none;
+  color: var(--color-text);
+  font-family: var(--font-family-sans);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.small {
+  color: var(--color-text-muted);
+}
+
+input[type='checkbox'] {
+  accent-color: var(--color-accent-border);
+}

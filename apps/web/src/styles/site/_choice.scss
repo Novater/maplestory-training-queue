@@ -1,0 +1,19 @@
+// Choices: large option boxes with a heading.
+
+.choice {
+  border: 1px solid var(--color-on-accent);
+  border-color: var(--color-border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+.choice-head {
+  align-items: center;
+  display: flex;
+  font-size: 16px;
+  gap: 8px;
+  justify-content: space-between;
+}

@@ -1,0 +1,91 @@
+// Lobby: the list of open rooms and who is in them.
+
+.lobby-row[draggable='true'] {
+  cursor: grab;
+}
+
+.lobby-row-edge {
+  align-self: stretch;
+  background: var(--color-accent-hover);
+  border-radius: 2px;
+  flex: none;
+  width: 3px;
+}
+
+.lobby-row {
+  align-items: stretch;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  box-shadow: none;
+  display: flex;
+  gap: 6px;
+  min-height: 0;
+  padding: 0 4px 0 0;
+}
+
+.lobby-row-main {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+}
+
+.lobby-row-meta {
+  font-size: 11px;
+  line-height: 14px;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.lobby-row-right {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lobby-row > .lobby-row-right {
+  align-self: center;
+  flex: 0 0 52px;
+  line-height: 13px;
+  text-align: right;
+  white-space: normal;
+}
+
+.lobby-row-name {
+  align-items: center;
+  color: var(--color-text);
+  display: flex;
+  font-size: 12.5px;
+  font-weight: 700;
+  gap: 4px;
+  line-height: 16px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-row-ign {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-row:has(.exp-status-aw) {
+  opacity: 0.75;
+}
+
+.lobby-row-meta {
+  color: var(--color-text-secondary);
+}
+
+.lobby-row-right {
+  color: var(--color-text-secondary);
+}
+
+.lobby-row-edge-room {
+  background: var(--color-accent);
+}
