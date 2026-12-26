@@ -870,9 +870,7 @@ function MiniGroup({
                     {who.host ? '★' : ''}
                   </span>
                 ) : (
-                  <span
-                    class={`group-meter-key ${isYou ? 'key-pink' : who.host ? 'key-yellow' : 'key-blue'}`}
-                  >
+                  <span class="group-meter-key">
                     {who.host ? '★' : ids.indexOf(id) + 1}
                   </span>
                 )}

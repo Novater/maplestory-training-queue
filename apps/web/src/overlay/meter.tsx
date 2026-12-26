@@ -1,6 +1,6 @@
 import {playerLink} from '../lib/copy';
 import {signal} from '@preact/signals';
-import {useEffect, useRef, useState} from 'preact/hooks';
+import {useRef, useState} from 'preact/hooks';
 import type {ExpView} from '@tq/protocol';
 import {expRows} from '../lib/store';
 import {
@@ -214,53 +214,24 @@ function PlayerCard({row}: {row: RoomRow}) {
 }
 
 /** One person: name, level, EXP/hr; their EXP bar and time to level; what they got this session. */
-/** Two good minutes in a row: last minute well over their session average, and the 3-minute rate too. */
-const isHot = (r: ExpView) =>
-  r.st === 'live' &&
-  !r.idle &&
-  !r.held &&
-  !!r.now &&
-  !!r.ses?.avg &&
-  r.now > r.ses.avg * 1.25 &&
-  (r.rate ?? 0) > r.ses.avg * 1.1;
-
-/** Your row shimmers for a few seconds on a big moment: a level-up or a new peak. */
-function useCheer(view: ExpView | null | undefined, levelUp: boolean) {
-  const [cheering, setCheering] = useState(false);
-  const best = useRef<number | null>(null);
-  const peak = view?.me?.best ?? null;
-  useEffect(() => {
-    const previousBest = best.current;
-    best.current = peak;
-    if (!levelUp && !(previousBest && peak && peak > previousBest)) return;
-    setCheering(true);
-    const t = setTimeout(() => setCheering(false), 4000);
-    return () => clearTimeout(t);
-  }, [peak, levelUp]);
-  return cheering;
-}
-
 function Row({
   x,
   open,
   onOpen,
   menu,
   passed,
-  burst,
 }: {
   x: RoomRow;
   open: boolean;
   onOpen: () => void;
   menu?: preact.ComponentChildren;
   passed?: boolean;
-  burst?: boolean;
 }) {
   const view = x.r;
   const status = view ? expStatus(view) : null;
-  const cheer = useCheer(x.you ? view : null, !!burst && !!x.you);
   return (
     <div
-      class={`person-row${x.you ? ' person-row-me' : ''}${cheer ? ' person-row-cheer' : ''}${view ? '' : ' person-row-off'}${view && isHot(view) ? ' person-row-hot' : ''}${burst ? ' person-row-burst' : ''}${passed ? ' person-row-pass' : ''}`}
+      class={`person-row${x.you ? ' person-row-me' : ''}${view ? '' : ' person-row-off'}${passed ? ' person-row-pass' : ''}`}
     >
       <span class="person-row-top">
         <span
@@ -347,45 +318,28 @@ export function RoomPeople({
   const rows = roomRows(people);
   const [open, setOpen] = useState<string | null>(null);
   const box = useSlide<HTMLDivElement>();
-  // Moments: someone levels (a burst on their row), or overtakes you on EXP/hr ("passed you", 30 s).
-  const previous = useRef<{lv: Record<string, number>; rank: string[]}>({
-    lv: {},
-    rank: [],
-  });
-  const effects = useRef<Record<string, {burst?: number; pass?: number}>>({});
+  // Someone overtakes you on EXP/hr: "passed you" for 30 s.
+  const previousRank = useRef<string[]>([]);
+  const passedUntil = useRef<Record<string, number>>({});
   const now = Date.now();
   const rank = rows
     .filter(x => x.r?.st === 'live' && x.r.now != null)
     .sort((a, b) => b.r!.now! - a.r!.now!)
     .map(x => x.eid);
   const mine = rows.find(x => x.you)?.eid;
-  const previousRank = previous.current.rank;
-  if (mine && rank.join() !== previousRank.join())
+  const lastRank = previousRank.current;
+  if (mine && rank.join() !== lastRank.join())
     for (const entryId of rank) {
       if (
         entryId !== mine &&
-        previousRank.includes(entryId) &&
-        previousRank.includes(mine) &&
-        previousRank.indexOf(entryId) > previousRank.indexOf(mine) &&
+        lastRank.includes(entryId) &&
+        lastRank.includes(mine) &&
+        lastRank.indexOf(entryId) > lastRank.indexOf(mine) &&
         rank.indexOf(entryId) < rank.indexOf(mine)
       )
-        effects.current[entryId] = {
-          ...effects.current[entryId],
-          pass: now + 30_000,
-        };
+        passedUntil.current[entryId] = now + 30_000;
     }
-  for (const row of rows) {
-    const previousLevel = previous.current.lv[row.eid];
-    if (row.r && previousLevel && row.r.lv > previousLevel)
-      effects.current[row.eid] = {
-        ...effects.current[row.eid],
-        burst: now + 1300,
-      };
-  }
-  previous.current = {
-    rank,
-    lv: Object.fromEntries(rows.filter(x => x.r).map(x => [x.eid, x.r!.lv])),
-  };
+  previousRank.current = rank;
   return (
     <div class="meter" ref={box}>
       <div class="meter-bar">
@@ -451,8 +405,7 @@ export function RoomPeople({
                   open={open === row.eid}
                   onOpen={() => setOpen(open === row.eid ? null : row.eid)}
                   menu={menu?.(row.eid)}
-                  passed={(effects.current[row.eid]?.pass ?? 0) > now}
-                  burst={(effects.current[row.eid]?.burst ?? 0) > now}
+                  passed={(passedUntil.current[row.eid] ?? 0) > now}
                 />
                 {under?.(row.eid)}
                 {open === row.eid && <PlayerCard row={row} />}
