@@ -100,24 +100,26 @@ export function PlayerPage({ign}: {ign: string}) {
       </div>
       <div class="player-page-tiles map-page-tiles">
         <div class="player-page-key">
-          <i>EXP gained</i>
-          <b>{`+${fmtFull(total)}`}</b>
-          <s>in saved sessions</s>
+          <i class="player-page-key-label">EXP gained</i>
+          <b class="player-page-key-value">{`+${fmtFull(total)}`}</b>
+          <s class="player-page-key-note">in saved sessions</s>
         </div>
         <div class="player-page-key">
-          <i>Time</i>
-          <b>{fmtMin(Math.round(mins))}</b>
-          <s>training, pauses left out</s>
+          <i class="player-page-key-label">Time</i>
+          <b class="player-page-key-value">{fmtMin(Math.round(mins))}</b>
+          <s class="player-page-key-note">training, pauses left out</s>
         </div>
         <div class="player-page-key">
-          <i>Average</i>
-          <b>{mins >= 1 ? fmtFull((total / mins) * 60) : '—'}</b>
-          <s>EXP/hr overall</s>
+          <i class="player-page-key-label">Average</i>
+          <b class="player-page-key-value">
+            {mins >= 1 ? fmtFull((total / mins) * 60) : '—'}
+          </b>
+          <s class="player-page-key-note">EXP/hr overall</s>
         </div>
         <div class="player-page-key">
-          <i>Maps</i>
-          <b>{best.size}</b>
-          <s>with a parse</s>
+          <i class="player-page-key-label">Maps</i>
+          <b class="player-page-key-value">{best.size}</b>
+          <s class="player-page-key-note">with a parse</s>
         </div>
       </div>
       {best.size > 0 && (

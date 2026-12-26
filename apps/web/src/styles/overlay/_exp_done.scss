@@ -19,7 +19,7 @@
   margin: var(--space-2) 0 var(--space-3);
 }
 
-.exp-done-big b {
+.exp-done-gained {
   color: var(--color-text);
   font: 700 var(--font-size-9) var(--font-family-display);
   font-variant-numeric: tabular-nums;
@@ -41,7 +41,7 @@
   right: 0;
 }
 
-.exp-done-clock i {
+.exp-done-clock-fill {
   background: var(--color-accent);
   display: block;
   height: 3px;

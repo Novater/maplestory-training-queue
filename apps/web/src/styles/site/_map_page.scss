@@ -82,7 +82,7 @@
   height: 100%;
 }
 
-.map-page-header-bar i {
+.map-page-header-bar-fill {
   background: var(--color-text-muted);
   border-radius: var(--radius-small) var(--radius-small) 0 0;
   display: block;
@@ -90,7 +90,7 @@
   width: 100%;
 }
 
-.map-page-header-bar:hover i {
+.map-page-header-bar:hover .map-page-header-bar-fill {
   background: var(--color-accent);
 }
 

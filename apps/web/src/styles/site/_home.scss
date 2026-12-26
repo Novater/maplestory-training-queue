@@ -40,12 +40,12 @@
   text-decoration: none;
 }
 
-.home-overlay-card b {
+.home-overlay-card-title {
   display: block;
   font: 700 var(--font-size-7) var(--font-family-display);
 }
 
-.home-overlay-card span span {
+.home-overlay-card-text {
   color: var(--color-text-muted);
   font-size: var(--font-size-5);
 }

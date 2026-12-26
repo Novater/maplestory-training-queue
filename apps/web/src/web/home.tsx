@@ -71,8 +71,10 @@ export function Home() {
           <h1 class="hero-h1 hero-h1-medium">{`Welcome back, ${account.profile!.ign}`}</h1>
           <a class="home-overlay-card" href="/overlay">
             <span class="grow">
-              <b>Overlay view</b>
-              <span>Your EXP and your room, live, made for a phone</span>
+              <b class="home-overlay-card-title">Overlay view</b>
+              <span class="home-overlay-card-text">
+                Your EXP and your room, live, made for a phone
+              </span>
             </span>
             <span class="home-overlay-open">Open →</span>
           </a>
@@ -148,7 +150,7 @@ function PhoneSteps() {
         <img src={source} alt="" loading="lazy" />
       </span>
       <figcaption>
-        <b>{number}</b>
+        <b class="phone-steps-number">{number}</b>
         {` ${text}`}
       </figcaption>
     </figure>

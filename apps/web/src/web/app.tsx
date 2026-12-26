@@ -238,7 +238,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             aria-expanded={menu}
             onClick={() => setMenu(!menu)}
           >
-            <span />
+            <span class="nav-menu-lines" />
           </button>
         </span>
         <nav class="nav-links">
@@ -305,7 +305,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
                   : overlayOpen.value
                     ? 'Overlay open'
                     : 'Open overlay'}
-                <small>
+                <small class="nav-item-detail">
                   {isPhone() ? 'made for a phone' : 'on top of the game'}
                 </small>
               </button>
@@ -342,7 +342,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
                 <span class="avatar">{account.profile.ign[0]}</span>
                 <span>
                   {account.profile.ign}
-                  <small>Your profile</small>
+                  <small class="nav-item-detail">Your profile</small>
                 </span>
               </a>
             )}
@@ -365,7 +365,9 @@ export function SiteNav({home}: {home?: boolean} = {}) {
               onClick={() => setLang(isVietnamese ? 'en' : 'vi')}
             >
               {isVietnamese ? 'Language' : 'Language'}
-              <small>{isVietnamese ? 'Tiếng Việt' : 'English'}</small>
+              <small class="nav-item-detail">
+                {isVietnamese ? 'Tiếng Việt' : 'English'}
+              </small>
             </button>
           </nav>
         </>
@@ -373,7 +375,8 @@ export function SiteNav({home}: {home?: boolean} = {}) {
       {updateReady.value && (
         <div class="update update-web" role="status">
           <span class="grow">
-            <b>New version of partyquest.gg</b> · reload to get it
+            <b class="update-title">New version of partyquest.gg</b> · reload to
+            get it
           </span>
           <button
             class="button button-mini"
@@ -649,7 +652,7 @@ function OpenOverlayLanding() {
           <Wordmark />
         </h1>
         <p class="brand-slogan">
-          Hang out, <em>train together.</em>
+          Hang out, <em class="brand-slogan-highlight">train together.</em>
         </p>
         <p class="muted">
           {opened

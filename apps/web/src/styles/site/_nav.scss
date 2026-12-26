@@ -148,7 +148,7 @@
   width: 40px;
 }
 
-.nav-menu span {
+.nav-menu-lines {
   background: var(--color-text);
   display: block;
   height: 2px;
@@ -157,7 +157,7 @@
   width: 16px;
 }
 
-.nav-menu span::before {
+.nav-menu-lines::before {
   background: var(--color-text);
   content: '';
   display: block;
@@ -169,7 +169,7 @@
   width: 16px;
 }
 
-.nav-menu span::after {
+.nav-menu-lines::after {
   background: var(--color-text);
   content: '';
   display: block;
@@ -236,7 +236,7 @@
   border-left-color: var(--color-accent);
 }
 
-.nav-item small {
+.nav-item-detail {
   color: var(--color-text-muted);
   font-size: var(--font-size-5);
   font-weight: 400;
@@ -254,7 +254,7 @@
   justify-content: flex-start;
 }
 
-.nav-item-me small {
+.nav-item-me .nav-item-detail {
   display: block;
 }
 

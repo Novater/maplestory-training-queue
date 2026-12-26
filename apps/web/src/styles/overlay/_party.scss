@@ -18,7 +18,7 @@
   opacity: 0.4;
 }
 
-.room-controls-dlg .party-size b {
+.room-controls-dlg .party-size-number {
   min-width: 26px;
   text-align: center;
 }
@@ -53,7 +53,7 @@
   overflow: hidden;
 }
 
-.party-size b {
+.party-size-number {
   color: var(--color-text);
   font-size: var(--font-size-3);
   min-width: 18px;

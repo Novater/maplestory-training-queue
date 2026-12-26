@@ -7,18 +7,13 @@
   gap: var(--space-2);
 }
 
-.position-big b {
+.position-big-key {
   color: var(--color-danger-text);
   font-size: var(--font-size-9);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   line-height: 22px;
   text-shadow: none;
-}
-
-.position-big span {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-4);
 }
 
 .meter {

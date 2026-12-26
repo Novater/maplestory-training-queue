@@ -452,7 +452,7 @@ export function MapPage({id}: {id: string}) {
           <LevelChips d={mapData} pick={pickLevel} />
           {mapData.you && (
             <div class="maps-page-you">
-              <b>You</b>
+              <b class="maps-page-you-label">You</b>
               <span>{`#${mapData.you.rank} of ${mapData.players ?? mapData.top.length}`}</span>
               {mapData.you.parse !== null ? (
                 <ParseNumber p={mapData.you.parse} />
@@ -545,24 +545,30 @@ export function MapPage({id}: {id: string}) {
           <LevelChips d={mapData} pick={pickLevel} />
           <div class="player-page-tiles map-page-tiles">
             <div class="player-page-key">
-              <i>Median</i>
-              <b>{current ? fmtFull(current.median) : '—'}</b>
-              <s>{`EXP/hr, ${range}`}</s>
+              <i class="player-page-key-label">Median</i>
+              <b class="player-page-key-value">
+                {current ? fmtFull(current.median) : '—'}
+              </b>
+              <s class="player-page-key-note">{`EXP/hr, ${range}`}</s>
             </div>
             <div class="player-page-key">
-              <i>Top 25%</i>
-              <b>{current ? fmtFull(current.p75) : '—'}</b>
-              <s>EXP/hr or faster</s>
+              <i class="player-page-key-label">Top 25%</i>
+              <b class="player-page-key-value">
+                {current ? fmtFull(current.p75) : '—'}
+              </b>
+              <s class="player-page-key-note">EXP/hr or faster</s>
             </div>
             <div class="player-page-key">
-              <i>Fastest</i>
-              <b>{current ? fmtFull(current.best) : '—'}</b>
-              <s>EXP/hr</s>
+              <i class="player-page-key-label">Fastest</i>
+              <b class="player-page-key-value">
+                {current ? fmtFull(current.best) : '—'}
+              </b>
+              <s class="player-page-key-note">EXP/hr</s>
             </div>
             <div class="player-page-key">
-              <i>Sessions</i>
-              <b>{current?.n ?? 0}</b>
-              <s>{`${current?.players ?? 0} player${current?.players === 1 ? '' : 's'}`}</s>
+              <i class="player-page-key-label">Sessions</i>
+              <b class="player-page-key-value">{current?.n ?? 0}</b>
+              <s class="player-page-key-note">{`${current?.players ?? 0} player${current?.players === 1 ? '' : 's'}`}</s>
             </div>
           </div>
           {current && (
@@ -646,7 +652,10 @@ function Hist({h}: {h: Bucket['hist']}) {
           key={i}
           title={`${fmtExp(h.lo + i * width)}–${fmtExp(h.lo + (i + 1) * width)}/hr: ${k} session${k === 1 ? '' : 's'}`}
         >
-          <i style={{height: `${(k / top) * 100}%`}} />
+          <i
+            class="map-page-header-bar-fill"
+            style={{height: `${(k / top) * 100}%`}}
+          />
         </div>
       ))}
       <div class="map-page-header-extra">

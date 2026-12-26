@@ -45,10 +45,6 @@
   font-size: var(--font-size-7);
 }
 
-.player-page-parse span .parse {
-  font: 800 var(--font-size-5) var(--font-family-sans);
-}
-
 .parse-roster {
   align-items: center;
   color: var(--color-text-muted);
@@ -71,7 +67,7 @@
   text-decoration: none;
 }
 
-.parse-who small {
+.parse-who-note {
   color: var(--color-text-muted);
   font-weight: 400;
 }
@@ -119,7 +115,7 @@
   min-width: 0;
 }
 
-.parse-names small {
+.parse-names-map {
   font-size: var(--font-size-4);
   font-weight: 600;
 }
@@ -130,7 +126,7 @@
   white-space: nowrap;
 }
 
-.parse-people b {
+.parse-people-name {
   font-weight: 600;
 }
 
@@ -162,14 +158,14 @@
   position: relative;
 }
 
-.parse-lane u {
+.parse-lane-segment {
   bottom: 0;
   position: absolute;
   text-decoration: none;
   top: 0;
 }
 
-.parse-lane u span {
+.parse-lane-label {
   color: var(--color-on-accent);
   font: 700 var(--font-size-2) / 1 var(--font-family-sans);
   left: 3px;
@@ -189,7 +185,7 @@
   margin: var(--space-4) 0 0 130px;
 }
 
-.parse-legend i {
+.parse-legend-swatch {
   display: inline-block;
   height: 10px;
   margin-right: var(--space-2);
@@ -217,7 +213,7 @@
 }
 
 @media (width <= 640px) {
-  .parse-names small {
+  .parse-names-map {
     display: block;
   }
 }

@@ -7,7 +7,7 @@
   position: relative;
 }
 
-.pace-bar i {
+.pace-bar-fill {
   background: var(--color-surface-hover);
   border-radius: var(--radius-full);
   bottom: 0;
@@ -19,7 +19,7 @@
     background-color var(--duration-medium);
 }
 
-.pace-bar u {
+.pace-bar-average {
   background: var(--color-text);
   bottom: -3px;
   box-shadow: 0 0 0 1px var(--color-scrim);
@@ -30,7 +30,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pace-bar i {
+  .pace-bar-fill {
     transition: none;
   }
 }

@@ -342,8 +342,8 @@ export function RoomHost({s}: {s: QueueState}) {
       {!s.settings.mapId && (
         <div class="room-no-map" role="status">
           <span>
-            ⚠ <b>Set the room’s map</b> for everyone’s reports and the map
-            rankings.
+            ⚠ <b class="room-no-map-title">Set the room’s map</b> for everyone’s
+            reports and the map rankings.
           </span>
           <MapSelect
             class="exp-meter-location-select exp-meter-location-select-want"
@@ -390,7 +390,10 @@ export function RoomHost({s}: {s: QueueState}) {
               >
                 −
               </button>
-              <b aria-label={room.size ? `${room.size} people` : 'No limit'}>
+              <b
+                class="party-size-number"
+                aria-label={room.size ? `${room.size} people` : 'No limit'}
+              >
                 {room.size ?? '∞'}
               </b>
               <button
@@ -640,7 +643,7 @@ export function RoomMenu() {
                 const r = view.state.settings.room!;
                 const l = awayLimit(r);
                 return (
-                  <small>{`${r.size ? `${r.size} people` : 'No size limit'} · away ${l === null ? 'never' : l === 60 ? '1 h' : `${l} min`}`}</small>
+                  <small class="room-menu-detail">{`${r.size ? `${r.size} people` : 'No size limit'} · away ${l === null ? 'never' : l === 60 ? '1 h' : `${l} min`}`}</small>
                 );
               })()}
             </button>
@@ -681,7 +684,8 @@ export function RoomMenu() {
                 aria-live="polite"
                 onClick={pick(() => act({a: 'set_status', status: 'closed'}))}
               >
-                Close for everyone?<small>Tap again to close it</small>
+                Close for everyone?
+                <small class="room-menu-detail">Tap again to close it</small>
               </button>
             ) : (
               <button
@@ -690,7 +694,7 @@ export function RoomMenu() {
                 class="room-menu-close"
                 onClick={() => setArmed(true)}
               >
-                Close room<small>for everyone</small>
+                Close room<small class="room-menu-detail">for everyone</small>
               </button>
             ))}
         </span>

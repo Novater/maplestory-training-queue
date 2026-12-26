@@ -132,7 +132,7 @@ export function ExpChips({eid}: {eid?: string}) {
   if (!r || !status) return null;
   return (
     <span class={`exp-status exp-status-${status.k}`}>
-      <i aria-hidden="true" />
+      <i class="exp-status-dot" aria-hidden="true" />
       {status.label}
     </span>
   );
@@ -173,7 +173,10 @@ export function ExpLine({eid}: {eid?: string}) {
       title="EXP read from their game, checked by the server"
     >
       <span class="exp-panel-bar">
-        <i style={{width: `${Math.min(100, view.pct / 100)}%`}} />
+        <i
+          class="exp-panel-bar-fill"
+          style={{width: `${Math.min(100, view.pct / 100)}%`}}
+        />
       </span>
       <span class="exp-panel-percent">{percentText(view.pct)}</span>
       <span
@@ -225,7 +228,10 @@ export function ExpGauge({eid, gz}: {eid?: string; gz?: string}) {
         role="img"
         aria-label={`EXP ${percentText(view.pct)}`}
       >
-        <i style={{width: `${Math.min(100, view.pct / 100)}%`}} />
+        <i
+          class="exp-gauge-fill"
+          style={{width: `${Math.min(100, view.pct / 100)}%`}}
+        />
         <span class="exp-panel-percent">{percentText(view.pct)}</span>
       </span>
       <div class="exp-gauge-subtitle">
@@ -407,7 +413,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
           ★
         </span>
         <span class="grow">
-          <b>{`Level ${x.lv}!`}</b>
+          <b class="level-up-mini-title">{`Level ${x.lv}!`}</b>
           {x.me ? ' Your level increased.' : ` ${x.name}’s level increased.`}
         </span>
         {!x.me && (
@@ -649,7 +655,7 @@ function LevelAsk() {
       }}
     >
       <b>What level are you?</b>
-      <p class="small">
+      <p class="exp-panel-note small">
         Your EXP number is hidden, so the overlay needs to learn your level’s
         digits once. After that it reads them by itself.
       </p>
@@ -672,7 +678,7 @@ function LevelAsk() {
           Set level
         </button>
       </div>
-      {error && <p class="small exp-panel-warn">{error}</p>}
+      {error && <p class="exp-panel-note small exp-panel-warn">{error}</p>}
     </form>
   );
 }
@@ -949,6 +955,7 @@ function MyExpHere({eid}: {eid: string}) {
           </button>
           <span class="exp-meter-level-bar" aria-hidden="true">
             <i
+              class="exp-meter-level-bar-fill"
               style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
             />
           </span>
@@ -1057,10 +1064,11 @@ function PartyHint({eid}: {eid: string}) {
     return null;
   return (
     <span class="exp-meter-party" onClick={e => e.stopPropagation()}>
-      <b>Can’t see your party</b>
+      <b class="exp-meter-party-emphasis">Can’t see your party</b>
       <span>
-        Partied in the game? Turn on <b>Display HP</b> so your party log knows
-        who’s with you.
+        Partied in the game? Turn on{' '}
+        <b class="exp-meter-party-emphasis">Display HP</b> so your party log
+        knows who’s with you.
       </span>
       <button
         class="link-style"
@@ -1311,6 +1319,7 @@ export function ExpMirror({eid = 'solo'}: {eid?: string}) {
         <span class="level-badge">{`Lv ${view.lv}`}</span>
         <span class="exp-meter-level-bar" aria-hidden="true">
           <i
+            class="exp-meter-level-bar-fill"
             style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
           />
         </span>
@@ -1324,7 +1333,7 @@ export function ExpMirror({eid = 'solo'}: {eid?: string}) {
         </span>
       )}
       <span class={`exp-meter-mirror${away ? ' exp-meter-mirror-away' : ''}`}>
-        <i aria-hidden="true" />
+        <i class="exp-meter-mirror-mark" aria-hidden="true" />
         {view.held
           ? 'Paused on your computer'
           : away
@@ -1390,19 +1399,24 @@ function PaceHero({r}: {r: ExpView}) {
           class="exp-hero-time-to-level"
           title="Time to your next level, at your pace over the last few minutes"
         >
-          <b class={!r.held && r.eta ? '' : 'exp-dim'}>
+          <b
+            class={`exp-hero-time-to-level-value ${!r.held && r.eta ? '' : 'exp-dim'}`}
+          >
             {!r.held && r.eta ? fmtMin(r.eta) : '—'}
           </b>
-          <span>{`to Lv ${r.lv + 1}`}</span>
+          <span class="exp-hero-time-to-level-label">{`to Lv ${r.lv + 1}`}</span>
         </span>
       </span>
       {pace.avg && (
         <span class="pace-bar" aria-hidden="true">
           <i
-            class={`exp-hero-${pace.tone}`}
+            class={`pace-bar-fill exp-hero-${pace.tone}`}
             style={{width: `${Math.min(100, ((pace.now ?? 0) / top) * 100)}%`}}
           />
-          <u style={{left: `${(pace.avg / top) * 100}%`}} />
+          <u
+            class="pace-bar-average"
+            style={{left: `${(pace.avg / top) * 100}%`}}
+          />
         </span>
       )}
       <span class="exp-hero-under">
@@ -1410,7 +1424,7 @@ function PaceHero({r}: {r: ExpView}) {
           {pace.diff !== null ? (
             <>
               <b
-                class={`exp-hero-${pace.tone}`}
+                class={`exp-hero-change exp-hero-${pace.tone}`}
               >{`${pace.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(pace.diff) * 100)}%`}</b>
               {` vs avg ${fmtExp(pace.avg!)}`}
             </>
@@ -1440,13 +1454,15 @@ function SessionLine({r}: {r: ExpView}) {
       class="exp-meter-session"
       title="This session (since you started, or since Reset). Deaths aren’t taken off."
     >
-      <b>
+      <b class="exp-meter-session-value">
         <Roll v={mine.g} fmt={plusK} />
       </b>
       {' EXP · '}
-      <b>{`+${mine.gainedPct.toFixed(1)}%`}</b>
+      <b class="exp-meter-session-value">{`+${mine.gainedPct.toFixed(1)}%`}</b>
       {' · '}
-      <b>{mins < 1 ? 'just started' : fmtMin(mins)}</b>
+      <b class="exp-meter-session-value">
+        {mins < 1 ? 'just started' : fmtMin(mins)}
+      </b>
     </span>
   );
 }
@@ -1521,7 +1537,9 @@ export function BarGraph({
   if (!average || all.filter(b => b !== null).length < 2)
     return (
       <div class="exp-graph exp-graph-empty" style={{height: `${h}px`}}>
-        <span>The graph starts after a couple of minutes</span>
+        <span class="exp-graph-empty-text">
+          The graph starts after a couple of minutes
+        </span>
       </div>
     );
   // The 30-second view adds the slot that's still running, as a bar that grows live (where this
@@ -1770,7 +1788,7 @@ export function MiniExpLine({eid}: {eid?: string | null}) {
                 {pace.diff !== null && (
                   <>
                     <b
-                      class={`exp-hero-${pace.tone}`}
+                      class={`mini-exp-change exp-hero-${pace.tone}`}
                     >{`${pace.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(pace.diff) * 100)}%`}</b>
                     {' vs avg'}
                     <br />
@@ -1895,7 +1913,7 @@ function SessionDone({ended}: {ended?: boolean}) {
   return (
     <div class="exp-panel-card exp-done" role="status">
       <span class="exp-last-top">
-        <b>Last session</b>
+        <b class="exp-last-title">Last session</b>
         <span class="exp-last-when">
           {[fmtMin(mins), where].filter(Boolean).join(' · ')}
         </span>
@@ -1904,7 +1922,7 @@ function SessionDone({ended}: {ended?: boolean}) {
         </button>
       </span>
       <span class="exp-done-big">
-        <b>{`+${session.g.toLocaleString('en-US')}`}</b>
+        <b class="exp-done-gained">{`+${session.g.toLocaleString('en-US')}`}</b>
         <span>
           {[
             average ? `${fmtExp(average)}/hr` : '',
@@ -1940,6 +1958,7 @@ function SessionDone({ended}: {ended?: boolean}) {
       )}
       <span class="exp-done-clock" aria-hidden="true">
         <i
+          class="exp-done-clock-fill"
           style={{
             width: `${Math.max(0, Math.min(100, (left / DONE_FULL_MS) * 100))}%`,
           }}
@@ -1971,22 +1990,22 @@ function ExpPeek() {
       {expPeek.value ? (
         <img src={expPeek.value} alt="The bottom of the shared window" />
       ) : (
-        <p class="small muted">Waiting for a picture…</p>
+        <p class="exp-panel-note small muted">Waiting for a picture…</p>
       )}
-      <p class="small">
+      <p class="exp-panel-note small">
         Window: {diagnostics?.size ?? '…'} · read {diagnostics?.reads ?? 0}{' '}
         times · sent {diagnostics?.sent ?? 0}
       </p>
       {diagnostics?.why ? (
-        <p class="small exp-panel-warn">{`Not found: ${diagnostics.why}.`}</p>
+        <p class="exp-panel-note small exp-panel-warn">{`Not found: ${diagnostics.why}.`}</p>
       ) : null}
       {read ? (
-        <p class="small">{`Read: Lv ${read.lv[0] ?? '?'} · ${read.exp[0] ?? '(no number)'} · ${read.pct[0] ?? '?'}%`}</p>
+        <p class="exp-panel-note small">{`Read: Lv ${read.lv[0] ?? '?'} · ${read.exp[0] ?? '(no number)'} · ${read.pct[0] ?? '?'}%`}</p>
       ) : null}
       {read && expNote.value ? (
-        <p class="small">{`Server: ${expNote.value}.`}</p>
+        <p class="exp-panel-note small">{`Server: ${expNote.value}.`}</p>
       ) : null}
-      <p class="small muted">
+      <p class="exp-panel-note small muted">
         The bar should be along the bottom of this picture. If it shows
         something else, Stop and share the game window itself. This picture
         stays on your computer.
@@ -2030,7 +2049,7 @@ export function ExpReport() {
   return (
     <div class="exp-panel-card">
       <b>Report a problem with EXP reading</b>
-      <p class="small muted">
+      <p class="exp-panel-note small muted">
         Sends a picture of the bottom of your game window (the status bar, maybe
         chat above it), what the overlay read, and your window size and browser.
       </p>

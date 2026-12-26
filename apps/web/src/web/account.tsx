@@ -159,7 +159,7 @@ export function SignIn({note}: {note?: string} = {}) {
             <h1 class="hero-h1">
               Hang out,
               <br />
-              <em>train together.</em>
+              <em class="hero-h1-highlight">train together.</em>
             </h1>
             <p class="hero-lead">
               A small window on top of your game. Live EXP/hr, time to your next

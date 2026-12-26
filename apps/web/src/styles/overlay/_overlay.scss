@@ -73,7 +73,7 @@
   padding: var(--space-1) var(--space-3);
 }
 
-.overlay-section > span:first-child {
+.overlay-section-title {
   border-bottom: 0;
   border-radius: 0;
   display: inline;
@@ -82,7 +82,7 @@
   padding: 0;
 }
 
-.overlay-section > span + span {
+.overlay-section-title + .overlay-section-row {
   align-items: center;
   display: inline-flex;
   flex-wrap: wrap;
@@ -202,7 +202,7 @@
   color: var(--color-text);
 }
 
-.overlay-section > span:first-child {
+.overlay-section-title {
   background: none;
   border: 0;
   color: var(--color-text-muted);

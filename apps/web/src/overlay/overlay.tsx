@@ -974,7 +974,7 @@ function Body({
         <RoomMember v={view.state} />
       ) : (
         <div class="closed-note">
-          <p>
+          <p class="closed-note-text">
             <b>
               {view.state.settings.room
                 ? 'This room is closed.'
@@ -1040,7 +1040,7 @@ function UpdateBar() {
         ★
       </span>
       <span class="grow">
-        <b>New version of partyquest.gg</b>
+        <b class="update-title">New version of partyquest.gg</b>
         {sharing
           ? ' · reload when you’re ready (you’ll share EXP again)'
           : ' · reload to get it'}
@@ -1105,7 +1105,7 @@ function OverlayProfile() {
       }}
     >
       <div class="overlay-section">
-        <span>Welcome! One quick step</span>
+        <span class="overlay-section-title">Welcome! One quick step</span>
       </div>
       <p class="small muted">Use your in-game name so leaders can find you.</p>
       <TextField
@@ -1224,7 +1224,12 @@ function OverlaySignIn() {
       <div class="sign-in">
         <p>Your sign-in key. Save it now; it’s shown only once:</p>
         <p class="position-big">
-          <b style={{fontSize: '24px', letterSpacing: '3px'}}>{newKey}</b>
+          <b
+            class="position-big-key"
+            style={{fontSize: '24px', letterSpacing: '3px'}}
+          >
+            {newKey}
+          </b>
         </p>
         <button
           class="button button-accent"
@@ -1295,7 +1300,7 @@ function OverlaySignIn() {
         }}
       >
         <div class="overlay-section">
-          <span>Join partyquest.gg</span>
+          <span class="overlay-section-title">Join partyquest.gg</span>
         </div>
         <p class="small muted">Just your IGN. Nothing to remember.</p>
         <TextField
@@ -1416,7 +1421,7 @@ function LeftRoomCard() {
   return (
     <>
       <div class="left-note" role="status">
-        <span>
+        <span class="left-note-text">
           You left <b>{leftRoomInfo.name}</b> after{' '}
           {leftRoomInfo.away === 60 ? '1 hour' : `${leftRoomInfo.away} min`}{' '}
           away.
@@ -1437,8 +1442,8 @@ function LeftRoomCard() {
             Room
           </span>
           <span class="rejoin-title">
-            <b>{leftRoomInfo.name}</b>
-            <span>{`Your last room · ${roomCount(lobbyRoom!)}`}</span>
+            <b class="rejoin-name">{leftRoomInfo.name}</b>
+            <span class="rejoin-detail">{`Your last room · ${roomCount(lobbyRoom!)}`}</span>
           </span>
           <button
             class="button button-room"
@@ -1507,7 +1512,7 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
       {canShareScreen() && (
         <>
           <div class="overlay-section">
-            <span>Your EXP</span>
+            <span class="overlay-section-title">Your EXP</span>
           </div>
           <MyExp eid="solo" />
         </>
@@ -1515,7 +1520,7 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
       {!canShareScreen() && soloExp.value && (
         <>
           <div class="overlay-section">
-            <span>Your EXP</span>
+            <span class="overlay-section-title">Your EXP</span>
           </div>
           <ExpMirror eid="solo" />
         </>

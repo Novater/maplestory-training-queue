@@ -104,7 +104,7 @@ export function SiteSearch({class: className = ''}: {class?: string}) {
         }}
       >
         <b>{hit.k === 'p' ? hit.ign : hit.name}</b>
-        <span>{hit.sub}</span>
+        <span class="search-hit-detail">{hit.sub}</span>
       </a>
     );
   };

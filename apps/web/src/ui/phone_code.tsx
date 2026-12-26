@@ -71,7 +71,7 @@ export function PhoneCode({onClose}: {onClose?: () => void}) {
       </div>
       <div class="phone-card-text">
         <span class="phone-card-top">
-          <b>Your EXP on your phone</b>
+          <b class="phone-card-title">Your EXP on your phone</b>
           {onClose && (
             <button
               class="icon-button phone-card-close"
@@ -88,7 +88,7 @@ export function PhoneCode({onClose}: {onClose?: () => void}) {
           <span class="phone-card-muted">{`Works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.`}</span>
         )}
         <span class="phone-card-muted">
-          Or open <b>partyquest.gg/overlay</b>
+          Or open <b class="phone-card-address">partyquest.gg/overlay</b>
         </span>
       </div>
     </div>

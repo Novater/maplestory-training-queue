@@ -298,7 +298,7 @@ function Row({
             >
               {!view.held && view.eta ? (
                 <>
-                  <i>{`→ ${view.lv + 1} in`}</i>
+                  <i class="person-row-next-level">{`→ ${view.lv + 1} in`}</i>
                   {` ${fmtMin(view.eta)}`}
                 </>
               ) : null}

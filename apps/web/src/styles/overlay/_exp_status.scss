@@ -11,7 +11,7 @@
   white-space: nowrap;
 }
 
-.exp-status i {
+.exp-status-dot {
   border-radius: 50%;
   display: inline-block;
   height: 6px;
@@ -28,7 +28,7 @@
   color: var(--color-accent-text);
 }
 
-.exp-status-tr i {
+.exp-status-tr .exp-status-dot {
   background: var(--color-ahead);
 }
 
@@ -38,7 +38,7 @@
   color: var(--color-accent-text);
 }
 
-.exp-status-id i {
+.exp-status-id .exp-status-dot {
   background: var(--color-accent-hover);
 }
 
@@ -48,7 +48,7 @@
   color: var(--color-text-secondary);
 }
 
-.exp-status-aw i {
+.exp-status-aw .exp-status-dot {
   background: var(--color-surface-hover);
 }
 
@@ -58,6 +58,6 @@
   color: var(--color-party);
 }
 
-.exp-status-pa i {
+.exp-status-pa .exp-status-dot {
   background: var(--color-party);
 }

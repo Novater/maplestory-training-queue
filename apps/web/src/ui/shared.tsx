@@ -92,7 +92,12 @@ export function NewQueueDialog({
           >
             −
           </button>
-          <b aria-label={size ? `${size} people` : 'No limit'}>{size ?? '∞'}</b>
+          <b
+            class="party-size-number"
+            aria-label={size ? `${size} people` : 'No limit'}
+          >
+            {size ?? '∞'}
+          </b>
           <button
             class="party-size-button"
             type="button"
@@ -182,7 +187,7 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
   }
   return (
     <div class="link-code">
-      <p class="small">In your Discord server, type:</p>
+      <p class="link-code-note small">In your Discord server, type:</p>
       <div class="link-code-row">
         <span class="key-box mono link-code-command" data-notranslate>
           {command}
@@ -195,7 +200,7 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
           <Button onClick={copy}>Copy</Button>
         )}
       </div>
-      <p class="small muted">
+      <p class="link-code-note small muted">
         Works for 10 minutes. After that, the bot knows this character is you
         and DMs you when you’re called.
       </p>

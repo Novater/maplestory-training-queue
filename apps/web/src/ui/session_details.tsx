@@ -180,36 +180,44 @@ export function Session({r}: {r: ExpView}) {
           ))}
         </span>
         <span class="exp-stats-key">
-          <i class="key-up" />
-          better than avg <i class="key-mid" />
-          worse <i class="key-low" />
+          <i class="exp-stats-key-swatch key-up" />
+          better than avg <i class="exp-stats-key-swatch key-mid" />
+          worse <i class="exp-stats-key-swatch key-low" />
           under half
         </span>
       </div>
       <div class="exp-panel-stats exp-panel-stats-3">
-        <div>
-          <b>{r.now == null ? '—' : fmtRate(r.now)}</b>
-          <span>last minute</span>
+        <div class="exp-panel-stat">
+          <b class="exp-panel-stat-value">
+            {r.now == null ? '—' : fmtRate(r.now)}
+          </b>
+          <span class="exp-panel-stat-label">last minute</span>
         </div>
-        <div>
-          <b>{mine?.avg ? fmtRate(mine.avg) : '—'}</b>
-          <span>average</span>
+        <div class="exp-panel-stat">
+          <b class="exp-panel-stat-value">
+            {mine?.avg ? fmtRate(mine.avg) : '—'}
+          </b>
+          <span class="exp-panel-stat-label">average</span>
         </div>
-        <div>
-          <b>{mine?.best ? fmtRate(mine.best) : '—'}</b>
-          <span>best 5 min</span>
+        <div class="exp-panel-stat">
+          <b class="exp-panel-stat-value">
+            {mine?.best ? fmtRate(mine.best) : '—'}
+          </b>
+          <span class="exp-panel-stat-label">best 5 min</span>
         </div>
-        <div>
-          <b>{mine ? `+${mine.gainedPct.toFixed(1)}%` : '—'}</b>
-          <span>
+        <div class="exp-panel-stat">
+          <b class="exp-panel-stat-value">
+            {mine ? `+${mine.gainedPct.toFixed(1)}%` : '—'}
+          </b>
+          <span class="exp-panel-stat-label">
             {mine
               ? `gained · ${fmtMin(Math.round((Date.now() - mine.since) / 60_000))}`
               : 'gained'}
           </span>
         </div>
-        <div>
-          <b>{r.eta ? fmtMin(r.eta) : '—'}</b>
-          <span>{`to Lv ${r.lv + 1}`}</span>
+        <div class="exp-panel-stat">
+          <b class="exp-panel-stat-value">{r.eta ? fmtMin(r.eta) : '—'}</b>
+          <span class="exp-panel-stat-label">{`to Lv ${r.lv + 1}`}</span>
         </div>
       </div>
       {mine && <BarGraph m={mine} h={88} span={span} labels />}

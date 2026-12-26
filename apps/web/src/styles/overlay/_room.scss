@@ -16,7 +16,7 @@
   text-align: center;
 }
 
-.closed-note p {
+.closed-note-text {
   font-size: var(--font-size-4);
   margin: 0 0 var(--space-4);
 }
@@ -27,7 +27,7 @@
   gap: var(--space-2);
 }
 
-.link-code p {
+.link-code-note {
   margin: 0;
 }
 
@@ -97,7 +97,7 @@
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
 }
 
-.left-note span {
+.left-note-text {
   flex: 1;
   min-width: 0;
 }
@@ -122,14 +122,14 @@
   min-width: 0;
 }
 
-.rejoin-title b {
+.rejoin-name {
   font: 800 var(--font-size-4) / 15px var(--font-family-sans);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.rejoin-title span {
+.rejoin-detail {
   color: var(--color-text-secondary);
   font-size: var(--font-size-3);
   overflow: hidden;
@@ -178,6 +178,6 @@
   text-shadow: none;
 }
 
-.room-no-map b {
+.room-no-map-title {
   color: var(--color-text);
 }

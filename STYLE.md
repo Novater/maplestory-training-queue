@@ -59,7 +59,10 @@ Rules:
 
 - Hyphens only. No `__`, `--` or camelCase in class names.
 - Style classes, never IDs or bare element selectors inside a component
-  (`.pace-bar span` hides what the span is; give it a class).
+  (`.pace-bar i` hides what the `i` is; call it `.pace-bar-fill`). Stylelint rejects
+  `b`, `i`, `u`, `s`, `span`, `small`, `em`, `p`, `div` and `strong` after a class. Tags
+  that say what they are (`td`, `a`, `button`, `input`, `img`, `svg`) may be styled by tag
+  inside their component.
 - `is-` classes are only styled together with their component class, so `.is-open` on
   one component can never affect another.
 - No tag before a class (`.chip`, not `button.chip`). The class already says what the

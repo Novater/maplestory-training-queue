@@ -61,7 +61,7 @@
   width: auto;
 }
 
-.person-row-time-to-level i {
+.person-row-next-level {
   font-style: normal;
   font-weight: 500;
 }
@@ -76,7 +76,7 @@
   color: var(--color-accent-text);
 }
 
-.person-row-time-to-level i {
+.person-row-next-level {
   color: var(--color-text-muted);
 }
 
@@ -93,10 +93,6 @@
   border-radius: var(--radius-medium);
   color: var(--color-text);
   text-shadow: none;
-}
-
-.person-row-time-to-level b {
-  color: var(--color-accent-text);
 }
 
 .person-row-name {

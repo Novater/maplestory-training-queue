@@ -84,7 +84,7 @@
   gap: var(--space-4);
 }
 
-.phone-card-top b {
+.phone-card-title {
   font-size: var(--font-size-5);
 }
 
@@ -103,11 +103,11 @@
   color: var(--color-text-secondary);
 }
 
-.phone-card-top b {
+.phone-card-title {
   color: var(--color-text);
 }
 
-.phone-card-muted b {
+.phone-card-address {
   color: var(--color-text);
 }
 

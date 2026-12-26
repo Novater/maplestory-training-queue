@@ -55,6 +55,14 @@
       {
         "message": "Use a token from _tokens.scss (STYLE.md)"
       }
+    ],
+    "selector-disallowed-list": [
+      [
+        "/\\.[\\w-]+[^,]*[\\s>+~](b|i|u|s|span|small|em|p|div|strong)(?=$|[\\s:.\\[>+~)])/"
+      ],
+      {
+        "message": "Give the element a class instead of styling it by tag (STYLE.md)"
+      }
     ]
   },
   "overrides": [

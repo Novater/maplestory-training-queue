@@ -215,7 +215,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
         {d.others.map(o => (
           <span key={o} class="parse-who parse-who-off">
             {o}
-            <small>not on partyquest.gg</small>
+            <small class="parse-who-note">not on partyquest.gg</small>
           </span>
         ))}
         <span class="parse-source">From the game’s party HP bars</span>
@@ -223,39 +223,39 @@ function PartyBody({d, id}: {d: Log; id: string}) {
 
       <div class="report-tiles">
         <div class="report-key">
-          <i>Party EXP</i>
-          <b>{`+${fmtFull(total)}`}</b>
-          <s>{`${d.players.reduce((a, p) => a + (p.toLv - p.lv), 0)} level-ups · ${d.players.reduce((a, p) => a + p.deaths, 0)} deaths`}</s>
+          <i class="report-key-label">Party EXP</i>
+          <b class="report-key-value">{`+${fmtFull(total)}`}</b>
+          <s class="report-key-note">{`${d.players.reduce((a, p) => a + (p.toLv - p.lv), 0)} level-ups · ${d.players.reduce((a, p) => a + p.deaths, 0)} deaths`}</s>
         </div>
         <div class="report-key">
-          <i>Best group</i>
+          <i class="report-key-label">Best group</i>
           {topGroup ? (
-            <b class={`parse-${parseTier(topGroup.parse!)}`}>
+            <b class={`report-key-value parse-${parseTier(topGroup.parse!)}`}>
               {topGroup.parse}
             </b>
           ) : (
-            <b>–</b>
+            <b class="report-key-value">–</b>
           )}
-          <s>
+          <s class="report-key-note">
             {topGroup
               ? `${topGroup.who.length} together at ${topGroup.name}`
               : 'no group parse yet'}
           </s>
         </div>
         <div class="report-key">
-          <i>Grouped up</i>
-          <b>{durationLabel(groupedMins.size)}</b>
-          <s>{`of ${durationLabel(minuteCount)} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</s>
+          <i class="report-key-label">Grouped up</i>
+          <b class="report-key-value">{durationLabel(groupedMins.size)}</b>
+          <s class="report-key-note">{`of ${durationLabel(minuteCount)} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</s>
         </div>
         <div class="report-key">
-          <i>Players</i>
-          <b>
+          <i class="report-key-label">Players</i>
+          <b class="report-key-value">
             {sessions.length}
             {d.others.length ? (
               <span class="parse-plus">{` +${d.others.length}`}</span>
             ) : null}
           </b>
-          <s>
+          <s class="report-key-note">
             {d.others.length
               ? `${d.others.join(', ')} not on partyquest.gg`
               : 'all on partyquest.gg'}
@@ -309,17 +309,25 @@ function PartyBody({d, id}: {d: Log; id: string}) {
                   {group.who.map((w, j) => (
                     <span key={w}>
                       {j ? <span class="parse-plus-more"> + </span> : null}
-                      <b style={{color: col.get(w)}}>{nameOf.get(w)}</b>
+                      <b class="parse-people-name" style={{color: col.get(w)}}>
+                        {nameOf.get(w)}
+                      </b>
                     </span>
                   ))}
                 </span>
-                <small style={{color: mcol.get(group.map)}}>{group.name}</small>
+                <small
+                  class="report-name-detail parse-names-map"
+                  style={{color: mcol.get(group.map)}}
+                >
+                  {group.name}
+                </small>
               </span>
             </span>
             <span class="report-amount">
               <span class="report-bar">
                 {group.parts.map(([a, b]) => (
                   <u
+                    class="report-bar-segment"
                     key={a}
                     style={{
                       left: `${((a - firstMinute) / minuteCount) * 100}%`,
@@ -360,7 +368,8 @@ function PartyBody({d, id}: {d: Log; id: string}) {
           <div class="report-row report-row-off">
             <span class="report-parse-number">–</span>
             <span class="report-name">
-              Solo stretches<small>{soloWho.join(', ')}</small>
+              Solo stretches
+              <small class="report-name-detail">{soloWho.join(', ')}</small>
             </span>
             <span class="report-amount">
               <span class="report-value">
@@ -408,7 +417,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
                 {segs.map(([start, end, mapName, groupTag]) => (
                   <u
                     key={start}
-                    class={`${mapName ? '' : 'off'}${groupTag ? '' : ' alone'}${selection && !inSelection(session.slug, start) ? ' dim' : ''}`}
+                    class={`parse-lane-segment ${mapName ? '' : 'off'}${groupTag ? '' : ' alone'}${selection && !inSelection(session.slug, start) ? ' dim' : ''}`}
                     style={{
                       left: `${(start / minuteCount) * 100}%`,
                       width: `${((end - start) / minuteCount) * 100}%`,
@@ -417,7 +426,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
                     title={`${mapName ? (mapById(mapName)?.name ?? mapName) : 'Town or no map'}${groupTag ? ` · group ${groupTag}` : mapName ? ' · alone' : ''}`}
                   >
                     {groupTag && (end - start) / minuteCount > 0.06 ? (
-                      <span>{groupTag}</span>
+                      <span class="parse-lane-label">{groupTag}</span>
                     ) : null}
                   </u>
                 ))}
@@ -430,7 +439,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
             <span class="parse-lane-count muted">{other}</span>
             <span class="parse-lane">
               <u
-                class="external"
+                class="parse-lane-segment external"
                 style={{left: 0, width: '100%'}}
                 title="In the party, not on partyquest.gg (map unknown)"
               />
@@ -440,16 +449,19 @@ function PartyBody({d, id}: {d: Log; id: string}) {
         <div class="parse-legend">
           {[...mcol.entries()].map(([mapName, c]) => (
             <span key={mapName}>
-              <i style={{background: c}} />
+              <i class="parse-legend-swatch" style={{background: c}} />
               {mapById(mapName)?.name ?? mapName}
             </span>
           ))}
           <span>
-            <i class="alone" style={{background: '#7d9cff'}} />
+            <i
+              class="parse-legend-swatch alone"
+              style={{background: '#7d9cff'}}
+            />
             Paler: alone on that map
           </span>
           <span>
-            <i class="off" />
+            <i class="parse-legend-swatch off" />
             Town
           </span>
         </div>
@@ -493,11 +505,12 @@ function PartyBody({d, id}: {d: Log; id: string}) {
                 >
                   {player.ign}
                 </a>
-                <small>{`Lv ${player.lv}${player.toLv > player.lv ? ` → ${player.toLv}` : ''}${player.deaths ? ` · ${player.deaths} death${player.deaths === 1 ? '' : 's'}` : ''}`}</small>
+                <small class="report-name-detail">{`Lv ${player.lv}${player.toLv > player.lv ? ` → ${player.toLv}` : ''}${player.deaths ? ` · ${player.deaths} death${player.deaths === 1 ? '' : 's'}` : ''}`}</small>
               </span>
               <span class="report-amount">
                 <span class="report-bar">
                   <u
+                    class="report-bar-segment"
                     style={{
                       left: 0,
                       width: `${(player.g / maxG) * 100}%`,
@@ -507,7 +520,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
                 </span>
                 <span class="report-value">
                   {`+${fmtFull(player.g)}`}
-                  <s>
+                  <s class="report-value-share">
                     {total ? `${((player.g / total) * 100).toFixed(0)}%` : ''}
                   </s>
                 </span>
@@ -529,7 +542,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
             <span class="report-parse-number">–</span>
             <span class="report-name">
               {other}
-              <small>not on partyquest.gg</small>
+              <small class="report-name-detail">not on partyquest.gg</small>
             </span>
             <span class="report-amount">
               <span class="report-value">not tracked</span>
@@ -821,7 +834,7 @@ function PartyGraph({
           {ss.map(session => {
             const spot = at(session, tip);
             return (
-              <div key={session.slug}>
+              <div class="report-tip-row" key={session.slug}>
                 <span style={{color: col.get(session.slug)}}>
                   {session.ign}
                 </span>{' '}

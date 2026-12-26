@@ -122,17 +122,17 @@
   position: relative;
 }
 
-.report-ticks span {
+.report-tick {
   position: absolute;
   transform: translate(-50%);
   white-space: nowrap;
 }
 
-.report-ticks span:first-child {
+.report-tick:first-child {
   transform: none;
 }
 
-.report-ticks span:last-child {
+.report-tick:last-child {
   transform: translate(-100%);
 }
 
@@ -146,7 +146,7 @@
   margin-top: var(--space-8);
 }
 
-.report-scope b {
+.report-scope-name {
   color: var(--color-text);
   font-weight: 600;
 }
@@ -183,21 +183,21 @@
   padding: var(--space-6) var(--space-6);
 }
 
-.report-key i {
+.report-key-label {
   color: var(--color-text-muted);
   display: block;
   font-size: var(--font-size-4);
   font-style: normal;
 }
 
-.report-key b {
+.report-key-value {
   display: block;
   font: 500 var(--font-size-10) / 1.2 var(--font-family-display);
   font-variant-numeric: tabular-nums;
   margin-top: var(--space-1);
 }
 
-.report-key s {
+.report-key-note {
   color: var(--color-text-muted);
   display: block;
   font-size: var(--font-size-4);
@@ -303,7 +303,7 @@
   text-decoration: underline;
 }
 
-.report-name small {
+.report-name-detail {
   color: var(--color-text-muted);
   font-size: var(--font-size-4);
   font-weight: 400;
@@ -325,7 +325,7 @@
   position: relative;
 }
 
-.report-bar u {
+.report-bar-segment {
   bottom: 0;
   position: absolute;
   text-decoration: none;
@@ -338,7 +338,7 @@
   white-space: nowrap;
 }
 
-.report-value s {
+.report-value-share {
   color: var(--color-text-muted);
   font-size: var(--font-size-4);
   margin-left: var(--space-3);
@@ -451,7 +451,7 @@
 }
 
 @media (width <= 640px) {
-  .report-name small {
+  .report-name-detail {
     display: none;
   }
 }
@@ -473,7 +473,7 @@
 }
 
 @media (width <= 640px) {
-  .report-amount .report-value s {
+  .report-amount .report-value-share {
     margin-left: var(--space-2);
   }
 }
@@ -486,7 +486,7 @@
 }
 
 @media (width <= 640px) {
-  .report-key s {
+  .report-key-note {
     white-space: normal;
   }
 }
@@ -550,7 +550,7 @@
   width: 12px;
 }
 
-.report-mark-label b {
+.report-mark-label-icon {
   font-weight: 400;
   margin-right: var(--space-2);
 }
@@ -636,7 +636,7 @@
   grid-template-columns: 48px minmax(150px, 1.1fr) minmax(220px, 2fr) 104px 80px;
 }
 
-.report-tip div {
+.report-tip-row {
   white-space: nowrap;
 }
 

@@ -329,7 +329,11 @@ function ReportBody({
           </div>
           <div class="report-ticks">
             {ticks(minuteCount).map(t => (
-              <span key={t} style={{left: `${(t / minuteCount) * 100}%`}}>
+              <span
+                class="report-tick"
+                key={t}
+                style={{left: `${(t / minuteCount) * 100}%`}}
+              >
                 {t ? durationLabel(t) : time}
               </span>
             ))}
@@ -340,7 +344,7 @@ function ReportBody({
       <div class="report-scope">
         {selectedMap ? (
           <>
-            Showing <b>{selectedMap.name}</b>
+            Showing <b class="report-scope-name">{selectedMap.name}</b>
             {` · ${durationLabel(selectedMap.mins)}`}
             <button
               class="report-chip"
@@ -352,7 +356,7 @@ function ReportBody({
           </>
         ) : (
           <>
-            Showing <b>the whole session</b>
+            Showing <b class="report-scope-name">the whole session</b>
             {maps.length > 1 ? ' · pick a map to see just that one' : ''}
           </>
         )}
@@ -360,9 +364,9 @@ function ReportBody({
       <div class="report-tiles">
         {tiles.map(([i, b, s]) => (
           <div class="report-key" key={i}>
-            <i>{i}</i>
-            <b>{b}</b>
-            <s>{s}</s>
+            <i class="report-key-label">{i}</i>
+            <b class="report-key-value">{b}</b>
+            <s class="report-key-note">{s}</s>
           </div>
         ))}
       </div>
@@ -412,7 +416,7 @@ function ReportBody({
                   >
                     {mapRow.name}
                   </a>
-                  <small>
+                  <small class="report-name-detail">
                     {mapRow.parts.length > 1
                       ? `${mapRow.street} · ${mapRow.parts.length} visits`
                       : mapRow.street}
@@ -422,6 +426,7 @@ function ReportBody({
                   <span class="report-bar">
                     {mapRow.parts.map(([a, b]) => (
                       <u
+                        class="report-bar-segment"
                         key={a}
                         style={{
                           left: `${(a / minuteCount) * 100}%`,
@@ -433,7 +438,7 @@ function ReportBody({
                   </span>
                   <span class="report-value">
                     {durationLabel(mapRow.mins)}
-                    <s>{`${Math.round((mapRow.mins / minuteCount) * 100)}%`}</s>
+                    <s class="report-value-share">{`${Math.round((mapRow.mins / minuteCount) * 100)}%`}</s>
                   </span>
                 </span>
                 <span class="count">
@@ -452,7 +457,9 @@ function ReportBody({
               <span class="report-parse-number">–</span>
               <span class="report-name">
                 Town or no map
-                <small>{offVisits > 1 ? `${offVisits} times` : ' '}</small>
+                <small class="report-name-detail">
+                  {offVisits > 1 ? `${offVisits} times` : ' '}
+                </small>
               </span>
               <span class="report-amount">
                 <span class="report-bar">
@@ -461,7 +468,7 @@ function ReportBody({
                     .map(([a, b]) => (
                       <u
                         key={a}
-                        class="off"
+                        class="report-bar-segment off"
                         style={{
                           left: `${(a / minuteCount) * 100}%`,
                           width: `${((b - a) / minuteCount) * 100}%`,
@@ -471,7 +478,7 @@ function ReportBody({
                 </span>
                 <span class="report-value">
                   {durationLabel(offMin)}
-                  <s>{`${Math.round((offMin / minuteCount) * 100)}%`}</s>
+                  <s class="report-value-share">{`${Math.round((offMin / minuteCount) * 100)}%`}</s>
                 </span>
               </span>
               <span class="count report-dim">–</span>
@@ -499,12 +506,12 @@ function ReportBody({
           )}
           {r.rec.sm.some(([, k]) => k === 'l') && (
             <span class="report-mark-label">
-              <b class="up">▲</b> level up
+              <b class="report-mark-label-icon up">▲</b> level up
             </span>
           )}
           {r.deaths > 0 && (
             <span class="report-mark-label">
-              <b class="down">✕</b> died
+              <b class="report-mark-label-icon down">✕</b> died
             </span>
           )}
         </div>
