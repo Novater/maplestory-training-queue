@@ -813,7 +813,7 @@ async function handleInteraction(
       language,
       user,
       discordId,
-      field('ign'),
+      field('ign') ?? '',
       field('guild') ?? null,
       parts.slice(1),
       false,
