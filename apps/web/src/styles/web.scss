@@ -1,15 +1,3 @@
-// Web app: GM2 components, re-skinned dark in _site.scss.
-@use '@material/theme' with (
-  $primary: #b84d00,
-  $secondary: #1a73e8,
-  $on-primary: #ffffff,
-  $on-secondary: #ffffff,
-  $surface: #ffffff,
-  $background: #f5f5f5,
-  $error: #b00020
-);
-@use 'fonts';
-@use 'components';
-@use 'app';
-@use 'site-fonts';
-@use 'site';
+// The website's styles. Colours, fonts and sizes come from the tokens (see STYLE.md).
+@use 'tokens';
+@use 'site/merged';

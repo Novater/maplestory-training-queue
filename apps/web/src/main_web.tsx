@@ -1,6 +1,12 @@
 import {movedHome} from './lib/home';
 import {watchVersion} from './lib/version';
 import {render} from 'preact';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/700.css';
 import './styles/web.scss';
 import {loadMe} from './lib/store';
 import {App} from './web/app';
