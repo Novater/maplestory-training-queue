@@ -2,7 +2,7 @@
 
 import type {ComponentChildren, JSX} from 'preact';
 import type {OnStatus} from '@tq/protocol';
-import {useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
+import {useEffect, useRef, useState} from 'preact/hooks';
 import {grabFocus, releaseFocus} from '../lib/platform';
 
 // ---------- icons (one inline set, only the icons used) ----------
@@ -103,6 +103,13 @@ export function IconButton(props: {
 // ---------- buttons ----------
 
 type ButtonKind = 'contained' | 'outlined' | 'text';
+const BUTTON_KIND_CLASS: Record<ButtonKind, string> = {
+  contained: 'action-button-primary',
+  outlined: 'action-button-outlined',
+  text: 'action-button-text',
+};
+
+/** A labelled button: gold (contained), outlined, or text only. With `href` it's a link. */
 export function Button(props: {
   kind?: ButtonKind;
   children: ComponentChildren;
@@ -117,16 +124,11 @@ export function Button(props: {
   class?: string;
   title?: string;
 }) {
-  const kind = props.kind ?? 'contained';
   const className = [
-    'mdc-button',
-    kind === 'contained'
-      ? 'mdc-button--unelevated'
-      : kind === 'outlined'
-        ? 'mdc-button--outlined'
-        : '',
-    props.you ? 'mdc-button--you' : '',
-    props.danger ? 'mdc-button--danger' : '',
+    'action-button',
+    BUTTON_KIND_CLASS[props.kind ?? 'contained'],
+    props.you ? 'action-button-you' : '',
+    props.danger ? 'action-button-danger' : '',
     props.full ? 'full' : '',
     props.class ?? '',
   ]
@@ -134,13 +136,12 @@ export function Button(props: {
     .join(' ');
   const inner = (
     <>
-      <span class="mdc-button__ripple" />
       {props.icon && (
-        <span class="mdc-button__icon">
+        <span class="action-button-icon">
           <Icon name={props.icon} small />
         </span>
       )}
-      <span class="mdc-button__label">{props.children}</span>
+      <span class="action-button-label">{props.children}</span>
     </>
   );
   if (props.href)
@@ -162,9 +163,11 @@ export function Button(props: {
   );
 }
 
-// ---------- outlined text field ----------
+// ---------- text field ----------
 
 let fieldIds = 0;
+
+/** A text box with its label in the top edge of the outline, plus help or error text. */
 export function TextField(props: {
   label: string;
   value: string;
@@ -182,25 +185,9 @@ export function TextField(props: {
   /** In the overlay, take focus from the game while this field is open (O10). */
   grabsFocus?: boolean;
 }) {
-  const [id] = useState(() => `tf${++fieldIds}`);
+  const [id] = useState(() => `text-field-${++fieldIds}`);
   const [focused, setFocused] = useState(false);
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const [notch, setNotch] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => {
-    // The notch in the outline fits the floated label (already drawn at 12 px) plus padding. Measure
-    // again once the bundled Roboto has loaded, since it's wider than the fallback font.
-    let live = true;
-    const measure = () => {
-      if (live && labelRef.current)
-        setNotch(labelRef.current.getBoundingClientRect().width + 8);
-    };
-    measure();
-    void document.fonts?.ready.then(measure);
-    return () => {
-      live = false;
-    };
-  }, [props.label]);
   useEffect(() => {
     if (props.autoFocus) {
       if (props.grabsFocus)
@@ -209,11 +196,9 @@ export function TextField(props: {
     }
   }, []);
   const className = [
-    'mdc-text-field',
-    'mdc-text-field--outlined',
-    'mdc-text-field--label-floating',
-    focused ? 'mdc-text-field--focused' : '',
-    props.error ? 'mdc-text-field--invalid' : '',
+    'text-field',
+    focused ? 'is-focused' : '',
+    props.error ? 'is-invalid' : '',
     props.class ?? '',
   ]
     .filter(Boolean)
@@ -221,27 +206,13 @@ export function TextField(props: {
   return (
     <div class="field">
       <label class={className}>
-        <span class="mdc-notched-outline mdc-notched-outline--notched">
-          <span class="mdc-notched-outline__leading" />
-          <span
-            class="mdc-notched-outline__notch"
-            style={{width: `${notch}px`}}
-          >
-            <span
-              ref={labelRef}
-              class="mdc-floating-label mdc-floating-label--float-above"
-              id={`${id}-l`}
-            >
-              {props.label}
-            </span>
-          </span>
-          <span class="mdc-notched-outline__trailing" />
-        </span>
         <input
           ref={inputRef}
-          class="mdc-text-field__input"
-          aria-labelledby={`${id}-l`}
-          aria-describedby={props.help || props.error ? `${id}-h` : undefined}
+          class="text-field-input"
+          aria-labelledby={`${id}-label`}
+          aria-describedby={
+            props.help || props.error ? `${id}-help` : undefined
+          }
           aria-invalid={props.error ? 'true' : undefined}
           type={props.type ?? 'text'}
           value={props.value}
@@ -257,13 +228,19 @@ export function TextField(props: {
           }}
           onBlur={() => setFocused(false)}
         />
+        <span class="text-field-label" id={`${id}-label`}>
+          {props.label}
+        </span>
+        <fieldset class="text-field-outline" aria-hidden="true">
+          <legend>{props.label}</legend>
+        </fieldset>
       </label>
       {props.error ? (
-        <span id={`${id}-h`} class="field-error">
+        <span id={`${id}-help`} class="field-error">
           {props.error}
         </span>
       ) : props.help ? (
-        <span id={`${id}-h`} class="field-help">
+        <span id={`${id}-help`} class="field-help">
           {props.help}
         </span>
       ) : null}

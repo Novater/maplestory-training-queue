@@ -88,7 +88,11 @@
   --font-family-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
 
   --font-size-small: 11px;
+  // Labels on text boxes and other controls.
+  --font-size-label: 12px;
   --font-size-body: 13px;
+  // Typing in text boxes. 16px stops phones zooming in on focus.
+  --font-size-input: 16px;
   --font-size-large: 15px;
   --font-size-heading: 19px;
   --font-size-title: 28px;
@@ -123,6 +127,8 @@
 
   // Height of the pace bar and level bars.
   --size-bar: 8px;
+  // Height of a text box.
+  --size-text-field: 56px;
   // Height of the overlay title bar.
   --size-title-bar: 32px;
   // Width of the overlay when it opens in a browser tab.
