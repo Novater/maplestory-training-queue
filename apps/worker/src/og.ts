@@ -1,6 +1,6 @@
 // The picture Discord (and others) show for a report link: partyquest.gg/og/s/<id>.png, 800×420
 // (laid out on a 1200×630 grid and scaled by S, so it's quick to draw and compress).
-// Drawn here pixel by pixel (no browser in a Worker) with fonts baked by tools/og/make-font.py,
+// Drawn here pixel by pixel (no browser in a Worker) with fonts baked by tools/og/make_font.py,
 // and encoded as a PNG. Report pages get the matching <meta> tags so the link unfurls.
 
 import {partyPage} from './party';

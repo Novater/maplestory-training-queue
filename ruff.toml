@@ -1,5 +1,7 @@
 # Python in tools/: Google Python Style Guide. See STYLE.md.
 line-length = 80
+# Generates the old dark theme; deleted when the stylesheets are rebuilt on the tokens.
+extend-exclude = ["tools/theme/make-dark.py"]
 
 [lint]
 select = ["E", "F", "W", "I", "N", "D", "UP", "B"]
