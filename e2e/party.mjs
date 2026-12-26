@@ -465,7 +465,7 @@ check(
 // Pebbleton isn't tracked, so their name is shown as read (small game text can be misspelt).
 const off = await RA.locator('.pq__roster .pq__who--off').allInnerTexts();
 check(
-  off.length === 1 && /not on party\.quest/.test(off[0]),
+  off.length === 1 && /not on partyquest\.gg/.test(off[0]),
   'Pebbleton is in the party but not on partyquest.gg (one outsider, no misread extras)',
   JSON.stringify(off),
 );
