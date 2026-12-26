@@ -1,0 +1,8 @@
+**/node_modules/
+**/dist/
+**/.wrangler/
+**/target/
+**/gen/
+apps/web/public/
+apps/web/test/.screens/
+pnpm-lock.yaml

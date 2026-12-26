@@ -1,0 +1,178 @@
+// Design tokens: every colour, font, size, space, radius, shadow and duration used by the
+// website, the overlay and the report pages.
+//
+// Components read these variables and never contain raw values (see STYLE.md). Tokens are
+// named by role, so "the accent" can change here without touching any component.
+//
+// Dark is the default theme. Light mode overrides only the colour tokens, in the block at
+// the end of this file.
+
+// Colours, dark theme.
+
+:root {
+  color-scheme: dark;
+
+  // Surfaces, from the page background up to raised controls.
+  --color-page: #0f1318;
+  --color-surface: #171c23;
+  --color-surface-raised: #1e242d;
+  --color-surface-hover: #2a313b;
+
+  // The overlay panel over the game. The player sets how see-through it is (20-100%).
+  --color-overlay-panel: rgb(15 19 24 / var(--overlay-opacity, 0.9));
+
+  // Lines between and around things.
+  --color-border: #2a313b;
+  --color-border-strong: #3a424d;
+
+  // Text, from most to least prominent.
+  --color-text: #f4efe6;
+  --color-text-secondary: #c9ced5;
+  --color-text-muted: #9aa3ae;
+  --color-text-faint: #5b6470;
+
+  // The accent: gold. Main buttons, the selected option, the time to the next level.
+  --color-accent: #ffd400;
+  --color-accent-hover: #ffe24d;
+  --color-accent-border: #c9a600;
+  --color-accent-text: #ffd76a;
+  --color-accent-tint: rgb(255 212 0 / 0.08);
+  --color-accent-outline: rgb(255 212 0 / 0.35);
+  --color-on-accent: #14181f;
+
+  // Links.
+  --color-link: #ffd76a;
+  --color-link-hover: #ffe9a8;
+
+  // Meaning. Each colour has one job; never use one for decoration.
+  // Ahead: above your average, level gained, live.
+  --color-ahead: #2fb344;
+  --color-ahead-text: #7fdc9a;
+  // Behind: below your average. Used only on the pace bar.
+  --color-behind: #e0473a;
+  --color-behind-text: #e48177;
+  // Party: other players and their links.
+  --color-party: #7aa7e0;
+  // Neutral: no comparison yet, away, paused or off.
+  --color-neutral: #2a313b;
+  // Danger: actions that end something for everyone, such as Close room.
+  --color-danger-text: #d9a0a0;
+
+  // Bars: the empty part of the pace bar and level bars.
+  --color-track: #1e242d;
+
+  // Keyboard focus ring.
+  --color-focus: #ffd400;
+
+  // Shadows: only for things that float above the page, such as menus.
+  --shadow-menu: 0 6px 18px rgb(0 0 0 / 0.5);
+
+  // Fonts. Inter for everything; Space Grotesk only for big numbers and the wordmark.
+
+  --font-family-sans: 'Inter', system-ui, sans-serif;
+  --font-family-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  --font-size-small: 11px;
+  --font-size-body: 13px;
+  --font-size-large: 15px;
+  --font-size-heading: 19px;
+  --font-size-title: 28px;
+  // The EXP/hr number in the overlay.
+  --font-size-hero: 40px;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.2;
+  --line-height-body: 1.45;
+
+  // Spacing, on a 4-pixel grid. Use these for padding, margins and gaps.
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  // Corners. Small by default; "full" is only for bars and round avatars.
+
+  --radius-small: 4px;
+  --radius-medium: 6px;
+  --radius-large: 8px;
+  --radius-full: 999px;
+
+  // Fixed sizes.
+
+  // Height of the pace bar and level bars.
+  --size-bar: 8px;
+  // Height of the overlay title bar.
+  --size-title-bar: 32px;
+  // Width of the overlay when it opens in a browser tab.
+  --size-overlay-width: 380px;
+
+  // Motion. Durations become 0 for players who ask for less motion (see below).
+
+  --duration-fast: 120ms;
+  --duration-medium: 400ms;
+  --duration-slow: 600ms;
+  --easing-standard: ease;
+}
+
+// Colours, light theme. Only colours change; sizes, fonts and motion stay the same.
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-page: #f4f1ea;
+  --color-surface: #fff;
+  --color-surface-raised: #ebe7df;
+  --color-surface-hover: #dfdad0;
+
+  --color-overlay-panel: rgb(244 241 234 / var(--overlay-opacity, 0.94));
+
+  --color-border: #d4cec2;
+  --color-border-strong: #b9b2a5;
+
+  --color-text: #2d2a26;
+  --color-text-secondary: #4a443d;
+  --color-text-muted: #6b5f52;
+  --color-text-faint: #9a9083;
+
+  --color-accent: #ffd400;
+  --color-accent-hover: #ffe24d;
+  --color-accent-border: #c9a600;
+  --color-accent-text: #8a6d00;
+  --color-accent-tint: rgb(255 212 0 / 0.16);
+  --color-accent-outline: rgb(201 166 0 / 0.5);
+  --color-on-accent: #14181f;
+
+  --color-link: #33669f;
+  --color-link-hover: #234d7c;
+
+  --color-ahead: #2fb344;
+  --color-ahead-text: #1d7a2d;
+  --color-behind: #e0473a;
+  --color-behind-text: #b3352a;
+  --color-party: #33669f;
+  --color-neutral: #c9c2b5;
+  --color-danger-text: #a83a32;
+
+  --color-track: #e3ddd2;
+
+  --color-focus: #33669f;
+
+  --shadow-menu: 0 6px 18px rgb(0 0 0 / 0.15);
+}
+
+// Less motion: animations and transitions finish at once.
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-medium: 0ms;
+    --duration-slow: 0ms;
+  }
+}

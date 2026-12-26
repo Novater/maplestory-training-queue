@@ -1,0 +1,44 @@
+{
+  "extends": ["stylelint-config-standard-scss"],
+  "plugins": ["stylelint-order"],
+  "ignoreFiles": ["**/node_modules/**", "**/dist/**", "**/target/**"],
+  "rules": {
+    "order/properties-alphabetical-order": true,
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      {
+        "message": "Class names are lowercase words joined by hyphens (STYLE.md)"
+      }
+    ],
+    "selector-max-id": 0,
+    "selector-no-qualifying-type": true,
+    "declaration-no-important": true,
+    "color-hex-length": "short",
+    "length-zero-no-unit": true,
+    "color-no-hex": [true, {"message": "Use a colour token (STYLE.md)"}],
+    "color-named": "never",
+    "function-disallowed-list": [
+      ["rgb", "rgba", "hsl", "hsla"],
+      {"message": "Use a colour token (STYLE.md)"}
+    ],
+    "font-family-no-missing-generic-family-keyword": null,
+    "alpha-value-notation": "number",
+    "custom-property-empty-line-before": null,
+    "scss/double-slash-comment-empty-line-before": null,
+    "scss/comment-no-empty": null,
+    "declaration-property-value-disallowed-list": [
+      {"font-family": ["/^(?!var\\()/"]},
+      {"message": "Use a font token (STYLE.md)"}
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["**/_tokens.scss"],
+      "rules": {
+        "color-no-hex": null,
+        "function-disallowed-list": null,
+        "declaration-property-value-disallowed-list": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Python in tools/: Google Python Style Guide. See STYLE.md.
+line-length = 80
+
+[lint]
+select = ["E", "F", "W", "I", "N", "D", "UP", "B"]
+
+[lint.pydocstyle]
+convention = "google"
