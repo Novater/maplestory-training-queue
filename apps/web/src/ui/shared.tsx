@@ -172,13 +172,9 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
       .then(() => toast('Copied. Paste it in Discord.'));
   if (!linkCode) {
     return overlay ? (
-      <button
-        class="button button-out"
-        type="button"
-        onClick={() => void get()}
-      >
+      <Button kind="outlined" size="medium" onClick={() => void get()}>
         Link Discord
-      </button>
+      </Button>
     ) : (
       <Button kind="outlined" onClick={() => void get()}>
         Link Discord
@@ -193,9 +189,9 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
           {command}
         </span>
         {overlay ? (
-          <button class="button button-accent" type="button" onClick={copy}>
+          <Button size="medium" onClick={copy}>
             Copy
-          </button>
+          </Button>
         ) : (
           <Button onClick={copy}>Copy</Button>
         )}

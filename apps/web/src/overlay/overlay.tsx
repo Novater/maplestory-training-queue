@@ -61,7 +61,14 @@ import {
   soloExp,
   loadLastSession,
 } from '../lib/store';
-import {AccountPicker, ClaimIgn, Icon, TextField, useTick} from '../ui/kit';
+import {
+  AccountPicker,
+  ClaimIgn,
+  Icon,
+  TextField,
+  useTick,
+  Button,
+} from '../ui/kit';
 import {canShareScreen, expShare, myExpRowId} from '../lib/exp_share';
 import {fitHeight} from '../lib/fit';
 import {
@@ -984,9 +991,9 @@ function Body({
               ? ' Everyone in it was told.'
               : ' Train together in a room.'}
           </p>
-          <button class="button button-accent" type="button" onClick={back}>
+          <Button size="medium" onClick={back}>
             Back
-          </button>
+          </Button>
         </div>
       )}
     </>
@@ -1045,13 +1052,14 @@ function UpdateBar() {
           ? ' · reload when you’re ready (you’ll share EXP again)'
           : ' · reload to get it'}
       </span>
-      <button
-        class="button button-mini update-go"
-        type="button"
+      <Button
+        kind="outlined"
+        size="small"
+        class="update-go"
         onClick={() => location.reload()}
       >
         Reload now
-      </button>
+      </Button>
     </div>
   );
 }
@@ -1132,13 +1140,13 @@ function OverlayProfile() {
           </p>
         )
       )}
-      <button
-        class="button button-accent"
+      <Button
+        size="medium"
         type="submit"
         disabled={busy || !/^[A-Za-z0-9]{2,12}$/.test(ign)}
       >
         Save and start
-      </button>
+      </Button>
     </form>
   );
 }
@@ -1231,13 +1239,9 @@ function OverlaySignIn() {
             {newKey}
           </b>
         </p>
-        <button
-          class="button button-accent"
-          type="button"
-          onClick={() => void done()}
-        >
+        <Button size="medium" onClick={() => void done()}>
           I’ve saved it
-        </button>
+        </Button>
       </div>
     );
   }
@@ -1252,16 +1256,15 @@ function OverlaySignIn() {
           grabsFocus
           placeholder="https://partyquest.gg"
         />
-        <button
-          class="button button-accent"
-          type="button"
+        <Button
+          size="medium"
           onClick={() => {
             saveSettings({...loadSettings(), apiBase: api});
             setApi(api + '');
           }}
         >
           Connect
-        </button>
+        </Button>
       </div>
     );
   }
@@ -1316,13 +1319,9 @@ function OverlaySignIn() {
           <div class="claim-ign" role="alert">
             <p class="small">{`${ign} signs in with Discord (so nobody else can use that name).`}</p>
             {prov.discord && (
-              <button
-                class="button button-you"
-                type="button"
-                onClick={() => discordPopup()}
-              >
+              <Button size="medium" you onClick={() => discordPopup()}>
                 Sign in with Discord
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -1332,13 +1331,9 @@ function OverlaySignIn() {
             </p>
           )
         )}
-        <button
-          class="button button-accent"
-          type="submit"
-          disabled={busy || !ok}
-        >
+        <Button size="medium" type="submit" disabled={busy || !ok}>
           Start
-        </button>
+        </Button>
         {codeOk && (
           <button
             class="link-style small"
@@ -1366,41 +1361,37 @@ function OverlaySignIn() {
         maxLength={11}
         grabsFocus
       />
-      <button
-        class="button button-accent"
+      <Button
+        size="medium"
         type="submit"
         disabled={busy || code.replace(/[\s-]/g, '').length !== 8}
       >
         Sign in
-      </button>
+      </Button>
       {isTauri && prov?.google && (
-        <button
-          class="button button-out"
-          type="button"
+        <Button
+          kind="outlined"
+          size="medium"
           disabled={busy}
           onClick={() => void withProvider('google')}
         >
           Continue with Google
-        </button>
+        </Button>
       )}
       {isTauri && prov?.discord && (
-        <button
-          class="button button-out"
-          type="button"
+        <Button
+          kind="outlined"
+          size="medium"
           disabled={busy}
           onClick={() => void withProvider('discord')}
         >
           Continue with Discord
-        </button>
+        </Button>
       )}
       {!isTauri && prov?.discord && (
-        <button
-          class="button button-you"
-          type="button"
-          onClick={() => discordPopup()}
-        >
+        <Button size="medium" you onClick={() => discordPopup()}>
           Sign in with Discord
-        </button>
+        </Button>
       )}
       <p class="small muted">
         New? Use your invite code. After that, the same code (or the key you
@@ -1445,9 +1436,8 @@ function LeftRoomCard() {
             <b class="rejoin-name">{leftRoomInfo.name}</b>
             <span class="rejoin-detail">{`Your last room · ${roomCount(lobbyRoom!)}`}</span>
           </span>
-          <button
-            class="button button-room"
-            type="button"
+          <Button
+            size="medium"
             disabled={roomFull(lobbyRoom!)}
             onClick={() => {
               setLeftRoom(null);
@@ -1456,7 +1446,7 @@ function LeftRoomCard() {
             }}
           >
             {roomFull(lobbyRoom!) ? 'Full' : 'Rejoin'}
-          </button>
+          </Button>
         </div>
       )}
     </>
@@ -1618,9 +1608,8 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
                       .join(' · ')}
                   </div>
                 </div>
-                <button
-                  class="button button-room"
-                  type="button"
+                <Button
+                  size="medium"
                   disabled={full}
                   onClick={() => {
                     openQueue(x.id);
@@ -1632,18 +1621,18 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
                     : soloExp.value?.me?.g
                       ? 'Join with my session'
                       : 'Join'}
-                </button>
+                </Button>
               </div>
             );
           })}
           <div class="page-eyebrow">
-            <button
-              class="button button-out button-room-out"
-              type="button"
+            <Button
+              kind="outlined"
+              size="medium"
               onClick={() => setDlg({k: 'new'})}
             >
               <MushroomHouse size={13} /> New room
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -1703,13 +1692,14 @@ function SetPhone() {
   return open ? (
     <PhoneCodeLazy onClose={() => setOpen(false)} />
   ) : (
-    <button
-      class="button button-out set-mine"
-      type="button"
+    <Button
+      kind="outlined"
+      size="medium"
+      class="set-mine"
       onClick={() => setOpen(true)}
     >
       Your EXP on your phone
-    </button>
+    </Button>
   );
 }
 
@@ -1837,14 +1827,16 @@ function SettingsDialog({
             </span>
           </div>
           {me.value?.profile && (
-            <a
-              class="button button-out set-mine"
+            <Button
+              kind="outlined"
+              size="medium"
+              class="set-mine"
               href={playerLink(me.value.profile.ign)}
               target="_blank"
               rel="noopener"
             >
               My sessions and parses ↗
-            </a>
+            </Button>
           )}
           {me.value?.profile && !phone && <SetPhone />}
           <label class="row" data-notranslate style={{gap: '8px'}}>
@@ -1911,28 +1903,29 @@ function SettingsDialog({
           )}
           {me.value && <LinkDiscord overlay />}
           {me.value && accounts.value.length > 1 && (
-            <button
-              class="button button-out"
-              type="button"
+            <Button
+              kind="outlined"
+              size="medium"
               onClick={() => {
                 switchCharacter();
                 onClose();
               }}
             >
               Switch character
-            </button>
+            </Button>
           )}
           {me.value && (
-            <button
-              class="button button-error"
-              type="button"
+            <Button
+              kind="outlined"
+              size="medium"
+              danger
               onClick={() => {
                 void signOut();
                 onClose();
               }}
             >
               Sign out
-            </button>
+            </Button>
           )}
           <p class="small muted">
             Use the game in windowed or borderless mode; no overlay can draw
@@ -1941,9 +1934,8 @@ function SettingsDialog({
           </p>
         </div>
         <div class="dialog-actions">
-          <button
-            class="button button-accent"
-            type="button"
+          <Button
+            size="medium"
             onClick={() => {
               if (isTauri && api !== settings.apiBase) {
                 update({apiBase: api});
@@ -1954,7 +1946,7 @@ function SettingsDialog({
             }}
           >
             Done
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -2023,13 +2015,9 @@ function BrowserBar() {
       {canPopOut ? (
         <>
           <span class="grow">Keep this on top of the game</span>
-          <button
-            class="button button-accent"
-            type="button"
-            onClick={() => void popOut()}
-          >
+          <Button size="medium" onClick={() => void popOut()}>
             Pop out
-          </button>
+          </Button>
         </>
       ) : (
         <span class="grow">

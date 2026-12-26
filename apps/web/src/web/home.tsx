@@ -113,7 +113,7 @@ export function Home() {
         <div class="hero-action">
           <Button
             icon="expand"
-            class="button-big"
+            size="xlarge"
             onClick={() => void openOverlayWindow()}
           >
             {open ? 'Show the overlay' : 'Open the overlay'}

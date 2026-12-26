@@ -16,6 +16,7 @@ import {
   fmtRate,
   myPage,
 } from './exp';
+import {Button} from './kit';
 
 /** "Map wrong?": send the developer a picture of the game window and what the map reader saw. */
 function MapReport() {
@@ -61,16 +62,15 @@ function MapReport() {
         and what the map reader saw. Only the partyquest.gg developer sees it.
       </span>
       <span class="page-eyebrow">
-        <button
-          class="button button-accent"
-          type="button"
+        <Button
+          size="medium"
           disabled={busy}
           onClick={() => {
             void send();
           }}
         >
           {busy ? 'Sending…' : 'Send report'}
-        </button>
+        </Button>
         <button class="link-style" type="button" onClick={() => setOpen(false)}>
           Cancel
         </button>

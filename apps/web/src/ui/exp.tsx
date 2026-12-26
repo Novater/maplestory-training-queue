@@ -56,6 +56,7 @@ import {
 } from '../lib/exp_share';
 import {Beat, Gains, Roll} from './live';
 import {playerLink, reportLink} from '../lib/copy';
+import {Button} from './kit';
 
 /** Your own page on the website. */
 export const myPage = () => playerLink(me.value?.profile?.ign ?? '');
@@ -252,14 +253,14 @@ export function ExpGauge({eid, gz}: {eid?: string; gz?: string}) {
             >{`−${view.died.lostPct}% died`}</span>
           )}
           {leveledRecently && gz && (
-            <button
-              class="button button-mini"
-              type="button"
+            <Button
+              kind="outlined"
+              size="small"
               title="Copies a congrats to paste in game chat"
               onClick={() => copyCongrats(gz)}
             >
               GZ
-            </button>
+            </Button>
           )}
         </span>
         <span class="exp-gauge-right">
@@ -380,14 +381,13 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
                 : `${x.name} reached Lv ${x.lv}!`}
             </span>
             {!x.me && (
-              <button
-                class="button button-accent"
-                type="button"
+              <Button
+                size="medium"
                 title="Copies a congrats to paste in game chat"
                 onClick={() => copyCongrats(x.name)}
               >
                 gz
-              </button>
+              </Button>
             )}
             <button
               class="icon-button"
@@ -417,14 +417,14 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
           {x.me ? ' Your level increased.' : ` ${x.name}’s level increased.`}
         </span>
         {!x.me && (
-          <button
-            class="button button-mini"
-            type="button"
+          <Button
+            kind="outlined"
+            size="small"
             title="Copies a congrats to paste in game chat"
             onClick={() => copyCongrats(x.name)}
           >
             gz
-          </button>
+          </Button>
         )}
         <button
           class="level-up-close"
@@ -453,12 +453,12 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
           {x.me ? 'Your level increased.' : `${x.name}’s level increased.`}
         </div>
         {!x.me && (
-          <button
-            class="button button-accent level-up-congrats"
-            type="button"
+          <Button
+            size="medium"
+            class="level-up-congrats"
             title="Copies a congrats to paste in game chat"
             onClick={() => copyCongrats(x.name)}
-          >{`gz ${x.name}! ▸`}</button>
+          >{`gz ${x.name}! ▸`}</Button>
         )}
         <button
           class="level-up-close"
@@ -607,9 +607,9 @@ export function FixLevel({
           setValue((e.target as HTMLInputElement).value.replace(/\D/g, ''))
         }
       />
-      <button class="button button-accent" type="submit" disabled={!value}>
+      <Button size="medium" type="submit" disabled={!value}>
         Fix
-      </button>
+      </Button>
       <button
         class="link-style"
         type="button"
@@ -674,9 +674,9 @@ function LevelAsk() {
             setError('');
           }}
         />
-        <button class="button button-accent" type="submit" disabled={!value}>
+        <Button size="medium" type="submit" disabled={!value}>
           Set level
-        </button>
+        </Button>
       </div>
       {error && <p class="exp-panel-note small exp-panel-warn">{error}</p>}
     </form>
@@ -765,9 +765,9 @@ function MyExpHere({eid}: {eid: string}) {
     return (
       <div class="exp-ask">
         <span class="exp-ask-row">
-          <button
-            class="button button-accent exp-ask-go"
-            type="button"
+          <Button
+            size="large"
+            class="exp-ask-go"
             title={
               solo
                 ? 'Nobody sees your screen: the EXP bar is read on your computer. Your browser asks you to pick the game window.'
@@ -778,7 +778,7 @@ function MyExpHere({eid}: {eid: string}) {
             }}
           >
             {solo ? 'Track my EXP' : 'Share my EXP'}
-          </button>
+          </Button>
         </span>
         {shareState === 'denied' && (
           <p class="small exp-panel-warn">
@@ -798,15 +798,15 @@ function MyExpHere({eid}: {eid: string}) {
     return (
       <div class="exp-panel-warn-row">
         <span class="grow">The game window closed.</span>
-        <button
-          class="button button-out"
-          type="button"
+        <Button
+          kind="outlined"
+          size="medium"
           onClick={() => {
             void startExpShare(true);
           }}
         >
           Share it again
-        </button>
+        </Button>
       </div>
     );
   if (!view)
@@ -913,23 +913,24 @@ function MyExpHere({eid}: {eid: string}) {
           <b>Start a new session?</b>
           <span>{`Your total (${view.me ? `+${fmtExp(view.me.g)}` : 'so far'}), graph, average and peak go back to zero. The party keeps seeing your level and bar.`}</span>
           <span class="page-eyebrow">
-            <button
-              class="button button-error"
-              type="button"
+            <Button
+              kind="outlined"
+              size="medium"
+              danger
               onClick={() => {
                 setConfirmReset(false);
                 resetExp();
               }}
             >
               Start new
-            </button>
-            <button
-              class="button button-out"
-              type="button"
+            </Button>
+            <Button
+              kind="outlined"
+              size="medium"
               onClick={() => setConfirmReset(false)}
             >
               Cancel
-            </button>
+            </Button>
           </span>
         </div>
       )}
@@ -1867,20 +1868,12 @@ function SessionDone({ended}: {ended?: boolean}) {
       <div class="exp-panel-card exp-ended">
         <b>Session saved</b>
         <span class="page-eyebrow">
-          <button
-            class="button button-accent"
-            type="button"
-            onClick={newSession}
-          >
+          <Button size="medium" onClick={newSession}>
             Start a new session
-          </button>
-          <button
-            class="button button-out"
-            type="button"
-            onClick={stopExpShare}
-          >
+          </Button>
+          <Button kind="outlined" size="medium" onClick={stopExpShare}>
             Stop sharing
-          </button>
+          </Button>
         </span>
       </div>
     );
@@ -1940,20 +1933,12 @@ function SessionDone({ended}: {ended?: boolean}) {
       </span>
       {ended && (
         <span class="page-eyebrow">
-          <button
-            class="button button-accent"
-            type="button"
-            onClick={newSession}
-          >
+          <Button size="medium" onClick={newSession}>
             Start a new session
-          </button>
-          <button
-            class="button button-out"
-            type="button"
-            onClick={stopExpShare}
-          >
+          </Button>
+          <Button kind="outlined" size="medium" onClick={stopExpShare}>
             Stop sharing
-          </button>
+          </Button>
         </span>
       )}
       <span class="exp-done-clock" aria-hidden="true">
@@ -2010,15 +1995,14 @@ function ExpPeek() {
         something else, Stop and share the game window itself. This picture
         stays on your computer.
       </p>
-      <button
-        class="button button-accent"
-        type="button"
+      <Button
+        size="medium"
         onClick={() => {
           void reshareExp();
         }}
       >
         Share again (pick the window)
-      </button>
+      </Button>
       <button
         class="link-style"
         type="button"
@@ -2062,9 +2046,8 @@ export function ExpReport() {
         onInput={e => setNote((e.target as HTMLTextAreaElement).value)}
       />
       <div style={{display: 'flex', gap: '6px'}}>
-        <button
-          class="button button-accent"
-          type="button"
+        <Button
+          size="medium"
           disabled={busy}
           style={{flex: 1}}
           onClick={async () => {
@@ -2079,14 +2062,10 @@ export function ExpReport() {
           }}
         >
           {busy ? 'Sending…' : 'Send report'}
-        </button>
-        <button
-          class="button button-out"
-          type="button"
-          onClick={() => setOpen(false)}
-        >
+        </Button>
+        <Button kind="outlined" size="medium" onClick={() => setOpen(false)}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );

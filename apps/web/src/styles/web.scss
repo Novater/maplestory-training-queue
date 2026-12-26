@@ -1,9 +1,9 @@
 // The website's styles, one file per component. Colours, fonts and sizes come from the
 // tokens (see STYLE.md). Files are listed in cascade order: later files win ties.
 @use 'tokens';
+@use 'components/button';
 @use 'site/base';
 @use 'site/level_up';
-@use 'site/action_button';
 @use 'site/room';
 @use 'site/party';
 @use 'site/radio_row';
@@ -15,7 +15,7 @@
 @use 'site/lobby';
 @use 'site/card';
 @use 'site/chip';
-@use 'site/button';
+@use 'site/button_placement';
 @use 'site/banner';
 @use 'site/alert';
 @use 'site/field';

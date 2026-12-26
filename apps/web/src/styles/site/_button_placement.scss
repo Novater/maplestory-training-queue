@@ -1,0 +1,26 @@
+// Buttons placed in website components, and rows of buttons. The buttons themselves are
+// in components/_button.scss.
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.button-row > * {
+  flex: 1;
+}
+
+.app-bar .button-outlined {
+  border-color: var(--color-text-muted);
+}
+
+.choice .button {
+  align-self: flex-start;
+}
+
+.update-web .button {
+  background: var(--color-on-accent);
+  border-color: var(--color-on-accent);
+  color: var(--color-accent-text);
+}

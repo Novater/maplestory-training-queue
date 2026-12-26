@@ -36,12 +36,10 @@
   font-size: var(--font-size-5);
 }
 
-.update-go.button-mini {
+.update-go.button {
   background: var(--color-on-accent);
-  border: 0;
+  border-color: var(--color-on-accent);
   color: var(--color-accent-text);
-  font-weight: 800;
-  padding: var(--space-1) var(--space-4);
 }
 
 @media (prefers-reduced-motion: reduce) {

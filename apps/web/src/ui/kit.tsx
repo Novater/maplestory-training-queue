@@ -102,63 +102,79 @@ export function IconButton(props: {
 
 // ---------- buttons ----------
 
-type ButtonKind = 'contained' | 'outlined' | 'text';
-const BUTTON_KIND_CLASS: Record<ButtonKind, string> = {
-  contained: 'action-button-primary',
-  outlined: 'action-button-outlined',
-  text: 'action-button-text',
-};
+type ButtonKind = 'primary' | 'outlined' | 'text';
+type ButtonSize = 'small' | 'medium' | 'large' | 'xlarge';
 
-/** A labelled button: gold (contained), outlined, or text only. With `href` it's a link. */
-export function Button(props: {
+/**
+ * A button (see styles/components/_button.scss): gold (primary), outlined or text only,
+ * in four sizes. Danger shows red text; "you" uses the player's party colour. With
+ * `href` it is a link that looks like a button. Other attributes go on the element.
+ */
+export function Button({
+  kind = 'primary',
+  size = 'large',
+  you,
+  danger,
+  full,
+  icon,
+  href,
+  target,
+  rel,
+  class: extraClass,
+  type = 'button',
+  children,
+  ...attributes
+}: Omit<JSX.IntrinsicElements['button'], 'size' | 'icon' | 'type' | 'class'> & {
   kind?: ButtonKind;
-  children: ComponentChildren;
-  onClick?: (e: MouseEvent) => void;
-  type?: 'button' | 'submit';
-  disabled?: boolean;
+  size?: ButtonSize;
   you?: boolean;
   danger?: boolean;
   full?: boolean;
   icon?: string;
   href?: string;
+  /** For links: where to open it, such as "_blank". */
+  target?: string;
+  rel?: string;
   class?: string;
-  title?: string;
+  type?: 'button' | 'submit';
+  children: ComponentChildren;
 }) {
   const className = [
-    'action-button',
-    BUTTON_KIND_CLASS[props.kind ?? 'contained'],
-    props.you ? 'action-button-you' : '',
-    props.danger ? 'action-button-danger' : '',
-    props.full ? 'full' : '',
-    props.class ?? '',
+    'button',
+    `button-${kind}`,
+    `button-${size}`,
+    you ? 'button-you' : '',
+    danger ? 'button-danger' : '',
+    full ? 'button-full' : '',
+    extraClass ?? '',
   ]
     .filter(Boolean)
     .join(' ');
-  const inner = (
+  const content = (
     <>
-      {props.icon && (
-        <span class="action-button-icon">
-          <Icon name={props.icon} small />
+      {icon && (
+        <span class="button-icon">
+          <Icon name={icon} small />
         </span>
       )}
-      <span class="action-button-label">{props.children}</span>
+      {children}
     </>
   );
-  if (props.href)
+  if (href)
     return (
-      <a class={className} href={props.href} title={props.title}>
-        {inner}
+      <a
+        class={className}
+        href={href}
+        target={target}
+        rel={rel}
+        title={attributes.title as string | undefined}
+      >
+        {content}
       </a>
     );
   return (
-    <button
-      type={props.type ?? 'button'}
-      class={className}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      title={props.title}
-    >
-      {inner}
+    <button {...attributes} type={type} class={className}>
+      {content}
     </button>
   );
 }
@@ -531,12 +547,11 @@ export function ClaimIgn({
   return (
     <div class="claim-ign" role="alert">
       <span>{`Is ${ign} you, on another device or an earlier invite?`}</span>
-      <button
-        class="button button-accent"
-        type="button"
+      <Button
+        size="medium"
         disabled={busy}
         onClick={onClaim}
-      >{`Yes, that’s me: use ${ign}`}</button>
+      >{`Yes, that’s me: use ${ign}`}</Button>
       <span class="small muted">Your old account gives up the name.</span>
     </div>
   );

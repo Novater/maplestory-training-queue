@@ -66,7 +66,7 @@ function QuickStart({discord}: {discord: boolean}) {
           spellcheck={false}
           onInput={e => setIgn((e.target as HTMLInputElement).value)}
         />
-        <Button type="submit" class="button-big" disabled={!ok || busy}>
+        <Button type="submit" size="xlarge" disabled={!ok || busy}>
           Start
         </Button>
       </div>

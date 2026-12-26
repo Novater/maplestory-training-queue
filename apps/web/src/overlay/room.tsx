@@ -47,7 +47,7 @@ function leaveRoom() {
     toast('You left the room. Your session keeps going.');
 }
 import {RoomPeople} from './meter';
-import {StatusDot} from '../ui/kit';
+import {StatusDot, Button} from '../ui/kit';
 import {MapSelect} from '../ui/maps';
 
 const fmtFor = (since: number | null) => {
@@ -298,9 +298,8 @@ export function RoomMember({v}: {v: MemberView}) {
         <div class="page-eyebrow">
           {v.status === 'open' ? (
             <>
-              <button
-                class="button button-room"
-                type="button"
+              <Button
+                size="medium"
                 disabled={full}
                 title={full ? 'The room is full' : undefined}
                 onClick={joinWithSession}
@@ -310,15 +309,15 @@ export function RoomMember({v}: {v: MemberView}) {
                   : soloExp.value?.me?.g
                     ? 'Join with my session'
                     : 'Join room'}
-              </button>
-              <button class="button button-out" type="button" onClick={back}>
+              </Button>
+              <Button kind="outlined" size="medium" onClick={back}>
                 Back
-              </button>
+              </Button>
             </>
           ) : (
-            <button class="button button-out" type="button" onClick={back}>
+            <Button kind="outlined" size="medium" onClick={back}>
               This room closed · Back
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -418,9 +417,9 @@ export function RoomHost({s}: {s: QueueState}) {
               {room.size ? 'No limit' : 'Set a limit'}
             </button>
             <span class="grow" />
-            <button
-              class="button button-mini"
-              type="button"
+            <Button
+              kind="outlined"
+              size="small"
               title="Copy a link that opens this room"
               onClick={() =>
                 void navigator.clipboard
@@ -430,7 +429,7 @@ export function RoomHost({s}: {s: QueueState}) {
               }
             >
               Copy invite
-            </button>
+            </Button>
           </div>
           <AwaySetting room={room} />
         </>
@@ -493,35 +492,36 @@ export function RoomHost({s}: {s: QueueState}) {
     if (!entry || menu !== entry.id) return null;
     return (
       <div class="row-menu">
-        <button
-          class="button button-out"
-          type="button"
+        <Button
+          kind="outlined"
+          size="medium"
           onClick={() => copyName(entry.ign, 'w')}
         >
           Copy /w
-        </button>
+        </Button>
         {entry.userId && (
-          <button
-            class="button button-out"
-            type="button"
+          <Button
+            kind="outlined"
+            size="medium"
             onClick={() => {
               setMenu(null);
               act({a: 'transfer_leader', entryId: entry.id});
             }}
           >
             Make host
-          </button>
+          </Button>
         )}
-        <button
-          class="button button-error"
-          type="button"
+        <Button
+          kind="outlined"
+          size="medium"
+          danger
           onClick={() => {
             setMenu(null);
             act({a: 'remove', entryId: entry.id});
           }}
         >
           Remove from room
-        </button>
+        </Button>
       </div>
     );
   }
@@ -551,35 +551,36 @@ export function RoomHost({s}: {s: QueueState}) {
         />
         {menu === entry.id && (
           <div class="row-menu">
-            <button
-              class="button button-out"
-              type="button"
+            <Button
+              kind="outlined"
+              size="medium"
               onClick={() => copyName(entry.ign, 'w')}
             >
               Copy /w
-            </button>
+            </Button>
             {entry.userId && (
-              <button
-                class="button button-out"
-                type="button"
+              <Button
+                kind="outlined"
+                size="medium"
                 onClick={() => {
                   setMenu(null);
                   act({a: 'transfer_leader', entryId: entry.id});
                 }}
               >
                 Make host
-              </button>
+              </Button>
             )}
-            <button
-              class="button button-error"
-              type="button"
+            <Button
+              kind="outlined"
+              size="medium"
+              danger
               onClick={() => {
                 setMenu(null);
                 act({a: 'remove', entryId: entry.id});
               }}
             >
               Remove from room
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -619,15 +620,16 @@ export function RoomMenu() {
   };
   return (
     <span class="room-menu" ref={box}>
-      <button
-        class="button button-mini room-menu-button"
-        type="button"
+      <Button
+        kind="outlined"
+        size="small"
+        class="room-menu-button"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         Room ▾
-      </button>
+      </Button>
       {open && (
         <span class="room-menu-list" role="menu">
           {host && (

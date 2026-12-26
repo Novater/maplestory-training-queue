@@ -1,19 +1,19 @@
 // The overlay's styles, one file per component. Colours, fonts and sizes come from the
 // tokens (see STYLE.md). Files are listed in cascade order: later files win ties.
 @use 'tokens';
+@use 'components/button';
 @use 'overlay/level_up';
 @use 'overlay/beat';
 @use 'overlay/exp';
 @use 'overlay/update';
 @use 'overlay/exp_hero';
-@use 'overlay/action_button';
 @use 'overlay/room';
 @use 'overlay/party';
 @use 'overlay/radio_row';
 @use 'overlay/base';
 @use 'overlay/icon_button';
 @use 'overlay/icon';
-@use 'overlay/button';
+@use 'overlay/button_placement';
 @use 'overlay/page';
 @use 'overlay/dialog';
 @use 'overlay/field';

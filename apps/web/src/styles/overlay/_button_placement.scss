@@ -1,0 +1,25 @@
+// Buttons placed in overlay components. The buttons themselves are in
+// components/_button.scss.
+
+.button kbd {
+  font: inherit;
+  opacity: 0.75;
+}
+
+.exp-panel-card .button {
+  align-self: stretch;
+}
+
+.level-up .button {
+  padding: var(--space-1) var(--space-5);
+}
+
+.lobby-row > .button {
+  align-self: center;
+}
+
+.banner .button-outlined {
+  background: var(--color-surface-hover);
+  border-color: var(--color-on-accent);
+  color: inherit;
+}

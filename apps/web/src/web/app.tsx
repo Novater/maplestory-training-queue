@@ -378,13 +378,13 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             <b class="update-title">New version of partyquest.gg</b> · reload to
             get it
           </span>
-          <button
-            class="button button-mini"
-            type="button"
+          <Button
+            kind="outlined"
+            size="small"
             onClick={() => location.reload()}
           >
             Reload now
-          </button>
+          </Button>
         </div>
       )}
       {choose && <OverlayChoice onClose={() => setChoose(false)} />}
@@ -659,7 +659,7 @@ function OpenOverlayLanding() {
             ? 'The overlay is open. Enter your IGN there if it asks, then keep it on top of the game.'
             : 'Opens a small window that stays on top of the game.'}
         </p>
-        <Button icon="expand" class="button-big" onClick={() => void open()}>
+        <Button icon="expand" size="xlarge" onClick={() => void open()}>
           {opened ? 'Open it again' : 'Open the overlay'}
         </Button>
         <button class="link-style small" type="button" onClick={leaveLanding}>
