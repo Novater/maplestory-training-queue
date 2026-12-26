@@ -1,0 +1,14 @@
+// EXP header: the top line of your EXP panel, with the map you're on, the session timer, the
+// reading light and the Reset and Finish buttons.
+
+.exp-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.exp-header .exp-meter-location {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}

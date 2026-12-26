@@ -236,7 +236,7 @@ check(
     .catch(() => ''),
 );
 await A.waitForTimeout(MIN + 10_000); // a minute for EXP/hr and a session total
-const g1 = await A.locator('.exp-meter-session-value').first().innerText();
+const g1 = await A.locator('.level-progress-gained').getAttribute('title');
 check(
   /\d+(\.\d)?k/.test(await A.locator('.exp-hero-big').innerText()) &&
     /\/hr/.test(await A.locator('.exp-hero').innerText()),
@@ -245,7 +245,7 @@ check(
     .innerText()
     .catch(() => ''),
 );
-check(/^\+[\d.]+k$/.test(g1), 'and the session total', g1);
+check(/\+[\d.]+k EXP/.test(g1), 'and the session total', g1);
 // This fake game has no minimap: the card says so, and you can pick the map by hand.
 check(
   await until(
@@ -339,7 +339,7 @@ await A.screenshot({path: '/tmp/shots/solo-room.png'});
 // 3. Leaving: the session carries on, on your own.
 await A.waitForTimeout(6000);
 const inRoom = kOf(
-  await A.locator('.exp-meter-session-value').first().innerText(),
+  await A.locator('.level-progress-gained').getAttribute('title'),
 );
 await A.getByRole('button', {name: 'Room ▾'}).click();
 await A.getByRole('menuitem', {name: 'Leave room'}).click();
@@ -368,7 +368,7 @@ check(
 );
 await A.waitForTimeout(6000);
 const after = kOf(
-  await A.locator('.exp-meter-session-value').first().innerText(),
+  await A.locator('.level-progress-gained').getAttribute('title'),
 );
 check(
   after >= inRoom,
@@ -391,7 +391,7 @@ await A.getByRole('button', {name: 'Open room'}).click();
 await A.locator('.here-fold').waitFor({timeout: 8000});
 await A.waitForTimeout(4000);
 const own = kOf(
-  await A.locator('.exp-meter-session-value').first().innerText(),
+  await A.locator('.level-progress-gained').getAttribute('title'),
 );
 check(
   own >= after && own > 0,
@@ -420,9 +420,9 @@ check(
 );
 await A.waitForTimeout(4000);
 check(
-  kOf(await A.locator('.exp-meter-session-value').first().innerText()) >= own,
+  kOf(await A.locator('.level-progress-gained').getAttribute('title')) >= own,
   'still the same session',
-  await A.locator('.exp-meter-session-value').first().innerText(),
+  await A.locator('.level-progress-gained').getAttribute('title'),
 );
 
 // 4. End session: saved with a report anyone can open from its link.
@@ -497,10 +497,10 @@ check(
   'without picking the window again',
 );
 check(
-  /just started/.test(
-    await A.locator('.exp-meter-session')
+  /^0:00:/.test(
+    await A.locator('.session-timer')
       .innerText()
-      .catch(() => 'just started'),
+      .catch(() => '0:00:00'),
   ),
   'as a new session',
 );

@@ -1,4 +1,5 @@
-// EXP hero: the big EXP/hr number at the top of the overlay.
+// EXP hero: the speedometer with your EXP/hr in it, and beside it the time to your next
+// level and how you compare with your average and the map's median.
 
 @keyframes exp-hero-breathe {
   0%,
@@ -12,114 +13,67 @@
 }
 
 .exp-hero {
+  align-items: center;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.exp-hero-row {
-  align-items: flex-end;
-  display: flex;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .exp-hero-label {
-  align-items: flex-end;
+  align-items: baseline;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .exp-hero-big {
   color: var(--color-text);
-  font: 700 var(--font-size-13) / 0.95 var(--font-family-display);
+  font: 700 var(--font-size-11) / 1 var(--font-family-display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  transition: color var(--duration-medium);
 }
 
 .exp-hero-unit {
-  color: var(--color-text-secondary);
-  font: 800 var(--font-size-4) var(--font-family-sans);
-  padding-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font: 600 var(--font-size-4) var(--font-family-sans);
 }
 
-.exp-hero-versus {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-3);
-  line-height: 1.2;
-  margin-left: auto;
-  padding-bottom: var(--space-1);
+.exp-hero-side {
+  align-items: flex-end;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
   text-align: right;
-}
-
-.exp-hero-change {
-  display: block;
-  font: 800 var(--font-size-7) var(--font-family-sans);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .exp-hero-big {
-    transition: none;
-  }
-}
-
-.exp-hero-wait {
-  animation: exp-hero-breathe 1.6s ease-in-out infinite;
-}
-
-.exp-hero-countdown {
-  align-self: flex-end;
-  font: 500 var(--font-size-6) var(--font-family-sans);
-  font-variant-numeric: tabular-nums;
-  margin: 0 0 var(--space-4) var(--space-4);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .exp-hero-wait {
-    animation: none;
-    opacity: 0.6;
-  }
 }
 
 .exp-hero-time-to-level {
   align-items: flex-end;
   display: flex;
   flex-direction: column;
-  margin-left: auto;
-  text-align: right;
+  margin-bottom: var(--space-2);
 }
 
 .exp-hero-time-to-level-value {
-  font: 700 var(--font-size-11) / 1 var(--font-family-display);
+  color: var(--color-accent-text);
+  font: 700 var(--font-size-10) / 1 var(--font-family-display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 
 .exp-hero-time-to-level-label {
+  color: var(--color-text-muted);
   font: 600 var(--font-size-3) var(--font-family-sans);
   margin-top: var(--space-1);
 }
 
-.exp-hero-under {
-  align-items: baseline;
-  display: flex;
-  font-size: var(--font-size-4);
-  gap: var(--space-4);
+.exp-hero-versus {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-3);
   white-space: nowrap;
 }
 
-.exp-hero-under .exp-hero-versus {
-  font-size: var(--font-size-4);
-  line-height: inherit;
-  margin: 0;
-  padding: 0;
-  text-align: left;
-}
-
-.exp-hero-under .exp-hero-change {
-  display: inline;
-  font: 700 var(--font-size-4) var(--font-family-sans);
+.exp-hero-change {
+  font-weight: 700;
 }
 
 .exp-hero-up {
@@ -130,30 +84,21 @@
   color: var(--color-behind-text);
 }
 
-.pace-bar .exp-hero-up {
-  background: var(--color-ahead);
-}
-
-.pace-bar .exp-hero-down {
-  background: var(--color-behind);
-}
-
+// Before the first minute's reading: a dash that breathes, and the countdown to the number.
 .exp-hero-wait {
+  animation: exp-hero-breathe 1.6s ease-in-out infinite;
   color: var(--color-text-faint);
 }
 
 .exp-hero-countdown {
   color: var(--color-text-muted);
+  font: 500 var(--font-size-4) var(--font-family-sans);
+  font-variant-numeric: tabular-nums;
 }
 
-.exp-hero-time-to-level-label {
-  color: var(--color-accent-text);
-}
-
-.exp-hero-under {
-  color: var(--color-text-muted);
-}
-
-.exp-hero-time-to-level-value {
-  color: var(--color-accent-text);
+@media (prefers-reduced-motion: reduce) {
+  .exp-hero-wait {
+    animation: none;
+    opacity: 0.6;
+  }
 }

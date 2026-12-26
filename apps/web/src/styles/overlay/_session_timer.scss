@@ -1,0 +1,11 @@
+// Session timer: time in this session as h:mm:ss, ticking each second (SessionTimer).
+
+.session-timer {
+  color: var(--color-text);
+  font: 600 var(--font-size-5) var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-timer.is-paused {
+  color: var(--color-text-muted);
+}

@@ -57,6 +57,7 @@ import {
 import {Beat, Gains, Roll} from './live';
 import {playerLink, reportLink} from '../lib/copy';
 import {Button} from './kit';
+import {LevelProgress, SessionTimer, SpeedDial, useMapMedian} from './exp_dial';
 
 /** Your own page on the website. */
 export const myPage = () => playerLink(me.value?.profile?.ign ?? '');
@@ -700,6 +701,10 @@ export function MyExp({eid}: {eid: string}) {
 
 function MyExpHere({eid}: {eid: string}) {
   const view = rowOf(eid) as ExpView;
+  const median = useMapMedian(
+    whereNow() || view?.map || '',
+    partySeen.value?.names.length ?? 1,
+  );
   const solo = eid === 'solo';
   const shareState = expShare.value;
   // Sharing is on by default: in a party, the share card shows straight away (one tap), unless
@@ -941,31 +946,9 @@ function MyExpHere({eid}: {eid: string}) {
         class={`exp-mine${view.held ? ' exp-mine-held' : ''}${paceOf(view).tone ? ` exp-mine-${paceOf(view).tone}` : ''}`}
         onClick={() => setOpen(!open)}
       >
-        <span class="exp-meter-top">
-          <button
-            class="level-badge level-badge-edit"
-            type="button"
-            title="Wrong level? Tap to fix it"
-            aria-label={`Lv ${view.lv}. Wrong level? Fix it`}
-            onClick={e => {
-              e.stopPropagation();
-              setFixing(!fixing);
-            }}
-          >
-            {`Lv ${view.lv}`}
-            <span class="level-badge-edit" aria-hidden="true">
-              ✎
-            </span>
-          </button>
-          <span class="exp-meter-level-bar" aria-hidden="true">
-            <i
-              class="exp-meter-level-bar-fill"
-              style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
-            />
-          </span>
-          <b class="exp-meter-percent">
-            <Roll v={view.pct} fmt={percentText} />
-          </b>
+        <span class="exp-header">
+          <TrainingAt />
+          {view.me && <SessionTimer since={view.me.since} held={view.held} />}
           {!view.held && expShare.value === 'on' && <Beat />}
           <span class="exp-meter-controls" onClick={e => e.stopPropagation()}>
             {view.held && (
@@ -1002,22 +985,42 @@ function MyExpHere({eid}: {eid: string}) {
           </span>
         </span>
         <Gains g={view.me?.g} fmt={fmtExp} />
-        <PaceHero r={view} />
-        <TrainingAt
-          right={
+        <PaceHero r={view} median={median} />
+        <LevelProgress
+          percent={view.pct / 100}
+          gainedPercent={view.me?.gainedPct ?? null}
+          gainedExp={view.me ? `+${fmtExp(view.me.g)}` : undefined}
+          badge={
             <button
-              class="exp-meter-more"
+              class="level-badge level-badge-edit"
               type="button"
-              aria-expanded={open}
+              title="Wrong level? Tap to fix it"
+              aria-label={`Lv ${view.lv}. Wrong level? Fix it`}
               onClick={e => {
                 e.stopPropagation();
-                setOpen(!open);
+                setFixing(!fixing);
               }}
             >
-              {open ? 'Hide ▴' : 'Details ▾'}
+              {`Lv ${view.lv}`}
+              <span class="level-badge-edit" aria-hidden="true">
+                ✎
+              </span>
             </button>
           }
-        />
+        >
+          <button
+            class="exp-meter-more"
+            type="button"
+            aria-expanded={open}
+            onClick={e => {
+              e.stopPropagation();
+              setOpen(!open);
+            }}
+          >
+            {open ? 'Hide ▴' : 'Details ▾'}
+          </button>
+        </LevelProgress>
+        <TrainingAtHint />
         <PartyHint eid={eid} />
         {view.quiet ? (
           <span class="exp-meter-subtitle" onClick={e => e.stopPropagation()}>
@@ -1107,7 +1110,7 @@ const HIDDEN_HINT = {
  * "Training at": the map read off your minimap ("auto"), in town, or one you pick by hand.
  * Picking by hand turns the minimap reader off until you move to another map.
  */
-function TrainingAt({right}: {right?: preact.ComponentChildren}) {
+function TrainingAt() {
   const [changing, setChanging] = useState(false);
   const seenMap = mapSeen.value;
   const manual = mapManual.value;
@@ -1185,15 +1188,21 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
     );
   }
   return (
+    <span class="exp-meter-location" onClick={e => e.stopPropagation()}>
+      {seenMap.st === 'town' && !trainAt.value && (
+        <span class="exp-meter-location-label">Now</span>
+      )}
+      {body}
+    </span>
+  );
+}
+
+/** Why your map isn't found by itself, under your level (only while that's so). */
+function TrainingAtHint() {
+  const seenMap = mapSeen.value;
+  return (
     <>
-      <span class="exp-meter-location" onClick={e => e.stopPropagation()}>
-        {seenMap.st === 'town' && !trainAt.value && (
-          <span class="exp-meter-location-label">Now</span>
-        )}
-        {body}
-        {right && <span class="exp-meter-location-right">{right}</span>}
-      </span>
-      {seenMap.st === 'hidden' && !manual && (
+      {seenMap.st === 'hidden' && !mapManual.value && (
         <span
           class="exp-meter-location-hint small"
           onClick={e => e.stopPropagation()}
@@ -1315,27 +1324,30 @@ function PhoneTip() {
  */
 export function ExpMirror({eid = 'solo'}: {eid?: string}) {
   const view = rowOf(eid);
+  const median = useMapMedian(
+    view?.map ?? '',
+    partySeen.value?.names.length ?? 1,
+  );
   if (!view) return null;
   const away = view.st === 'lost' || (view.st === 'paused' && !view.held);
   return (
     <div class={`exp-mine exp-mine-mirror${view.held ? ' exp-mine-held' : ''}`}>
-      <span class="exp-meter-top">
-        <span class="level-badge">{`Lv ${view.lv}`}</span>
-        <span class="exp-meter-level-bar" aria-hidden="true">
-          <i
-            class="exp-meter-level-bar-fill"
-            style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
-          />
+      <span class="exp-header">
+        <span class="exp-meter-location">
+          <span class="exp-meter-location-value">
+            {view.map ? mapName(view.map) : 'Town or no map'}
+          </span>
         </span>
-        <b class="exp-meter-percent">{percentText(view.pct)}</b>
+        {view.me && <SessionTimer since={view.me.since} held={view.held} />}
       </span>
       <Gains g={view.me?.g} fmt={fmtExp} />
-      <PaceHero r={view} />
-      {view.map && (
-        <span class="exp-meter-location">
-          <span class="exp-meter-location-value">{mapName(view.map)}</span>
-        </span>
-      )}
+      <PaceHero r={view} median={median} />
+      <LevelProgress
+        percent={view.pct / 100}
+        gainedPercent={view.me?.gainedPct ?? null}
+        gainedExp={view.me ? `+${fmtExp(view.me.g)}` : undefined}
+        badge={<span class="level-badge">{`Lv ${view.lv}`}</span>}
+      />
       <span class={`exp-meter-mirror${away ? ' exp-meter-mirror-away' : ''}`}>
         <i class="exp-meter-mirror-mark" aria-hidden="true" />
         {view.held
@@ -1374,20 +1386,28 @@ function FirstReading({since}: {since?: number}) {
   );
 }
 
-function PaceHero({r}: {r: ExpView}) {
+function PaceHero({r, median}: {r: ExpView; median: number | null}) {
   const pace = paceOf(r);
-  const top = Math.max((pace.avg ?? 0) * 1.6, (pace.now ?? 0) * 1.05, 1);
+  const versusMedian =
+    pace.now !== null && median ? pace.now / median - 1 : null;
+  const signed = (diff: number) =>
+    `${diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(diff) * 100)}%`;
   return (
     <span class="exp-hero">
-      <span class="exp-hero-row">
+      <SpeedDial
+        rate={pace.now}
+        average={pace.avg}
+        median={median}
+        tone={pace.tone}
+      >
         <span
           class="exp-hero-label"
-          title="EXP/hr over the last minute. Green: faster than your session average; red: slower."
+          title="EXP/hr over the last minute. The dot is green when you're faster than your session average, red when slower."
         >
           {!r.held && pace.now === null && r.st === 'live' ? (
             <FirstReading since={r.me?.since} />
           ) : (
-            <span class={`exp-hero-big exp-hero-${pace.tone}`}>
+            <span class="exp-hero-big">
               {r.held ? (
                 'paused'
               ) : pace.now === null ? (
@@ -1399,6 +1419,8 @@ function PaceHero({r}: {r: ExpView}) {
           )}
           {pace.now !== null && <span class="exp-hero-unit">/hr</span>}
         </span>
+      </SpeedDial>
+      <span class="exp-hero-side">
         <span
           class="exp-hero-time-to-level"
           title="Time to your next level, at your pace over the last few minutes"
@@ -1410,63 +1432,30 @@ function PaceHero({r}: {r: ExpView}) {
           </b>
           <span class="exp-hero-time-to-level-label">{`to Lv ${r.lv + 1}`}</span>
         </span>
+        {pace.diff !== null ? (
+          <span class="exp-hero-versus">
+            <b class={`exp-hero-change exp-hero-${pace.tone}`}>
+              {signed(pace.diff)}
+            </b>
+            {` vs your avg ${fmtExp(pace.avg!)}`}
+          </span>
+        ) : pace.avg ? (
+          <span class="exp-hero-versus">{`your avg ${fmtExp(pace.avg)}`}</span>
+        ) : null}
+        {versusMedian !== null && (
+          <span
+            class="exp-hero-versus"
+            title="The map's median: half the players' best 10 minutes here are faster"
+          >
+            <b
+              class={`exp-hero-change exp-hero-${versusMedian >= 0 ? 'up' : 'down'}`}
+            >
+              {signed(versusMedian)}
+            </b>
+            {` vs map median ${fmtExp(median!)}`}
+          </span>
+        )}
       </span>
-      {pace.avg && (
-        <span class="pace-bar" aria-hidden="true">
-          <i
-            class={`pace-bar-fill exp-hero-${pace.tone}`}
-            style={{width: `${Math.min(100, ((pace.now ?? 0) / top) * 100)}%`}}
-          />
-          <u
-            class="pace-bar-average"
-            style={{left: `${(pace.avg / top) * 100}%`}}
-          />
-        </span>
-      )}
-      <span class="exp-hero-under">
-        <span class="exp-hero-versus">
-          {pace.diff !== null ? (
-            <>
-              <b
-                class={`exp-hero-change exp-hero-${pace.tone}`}
-              >{`${pace.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(pace.diff) * 100)}%`}</b>
-              {` vs avg ${fmtExp(pace.avg!)}`}
-            </>
-          ) : pace.avg ? (
-            `avg ${fmtExp(pace.avg)}`
-          ) : null}
-        </span>
-        {r.me && <SessionLine r={r} />}
-      </span>
-    </span>
-  );
-}
-
-/** Minutes of this session (paused time left out). */
-const sessionMin = (r: ExpView) =>
-  r.me
-    ? Math.max(0, Math.round(((r.held ?? serverNow()) - r.me.since) / 60_000))
-    : 0;
-
-const plusK = (n: number) => `+${fmtExp(n)}`;
-/** This session in one line: EXP gained, % of a level gained, and time. */
-function SessionLine({r}: {r: ExpView}) {
-  const mine = r.me!;
-  const mins = sessionMin(r);
-  return (
-    <span
-      class="exp-meter-session"
-      title="This session (since you started, or since Reset). Deaths aren’t taken off."
-    >
-      <b class="exp-meter-session-value">
-        <Roll v={mine.g} fmt={plusK} />
-      </b>
-      {' EXP · '}
-      <b class="exp-meter-session-value">{`+${mine.gainedPct.toFixed(1)}%`}</b>
-      {' · '}
-      <b class="exp-meter-session-value">
-        {mins < 1 ? 'just started' : fmtMin(mins)}
-      </b>
     </span>
   );
 }

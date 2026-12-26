@@ -310,20 +310,20 @@ check(
 );
 check(
   await until(
-    async () => (await A.locator('.pace-bar-average').count()) === 1,
+    async () => (await A.locator('.speed-dial-average').count()) === 1,
     20000,
   ),
-  'with a pace bar marking your average',
+  'with a speedometer marking your average',
   await A.locator('.exp-mine')
     .innerText()
     .catch(() => ''),
 );
 check(
-  /avg \d/.test(await A.locator('.exp-hero-under').innerText()) &&
+  /avg \d/.test(await A.locator('.exp-hero-side').innerText()) &&
     !/3 min/.test(await A.locator('.exp-mine').innerText()) &&
-    !/…/.test(await A.locator('.exp-hero-under').innerText()),
-  'with how you compare to your average under it, and no 3-minute rate',
-  await A.locator('.exp-hero-under')
+    !/…/.test(await A.locator('.exp-hero-side').innerText()),
+  'with how you compare to your average beside it, and no 3-minute rate',
+  await A.locator('.exp-hero-side')
     .innerText()
     .catch(() => ''),
 );
@@ -341,7 +341,7 @@ check(
 );
 await A.screenshot({path: '/tmp/shots/x3e-hero.png'});
 // The graph (in Your session): one bar per 30 s, in three colours, with a tooltip for each.
-await A.locator('.exp-meter-session').click();
+await A.locator('.exp-hero').click();
 await A.locator('.exp-stats-segmented')
   .getByRole('button', {name: '15m'})
   .click();
@@ -389,18 +389,30 @@ check(
 );
 await A.screenshot({path: '/tmp/shots/x3d-bars.png'});
 await A.mouse.move(5, 5);
-await A.locator('.exp-meter-session').click(); // close Your session again
+await A.locator('.exp-hero').click(); // close Your session again
 // This session's total, and Reset.
 check(
-  /^\+[\d.]+[kM]? EXP · \+[\d.]+% · \S/.test(
-    await A.locator('.exp-meter-session')
+  /^\+[\d.]+%$/.test(
+    await A.locator('.level-progress-gained')
       .innerText()
       .catch(() => ''),
-  ),
-  'your card shows EXP gained, level gained and session time on one line',
-  await A.locator('.exp-meter-session')
+  ) &&
+    /\+[\d.]+[kM]? EXP/.test(
+      (await A.locator('.level-progress-gained')
+        .getAttribute('title')
+        .catch(() => '')) ?? '',
+    ) &&
+    /^\d+:\d\d:\d\d$/.test(
+      await A.locator('.session-timer')
+        .innerText()
+        .catch(() => ''),
+    ),
+  'your card shows level gained by the level bar (EXP in its tooltip) and a ticking session time',
+  `${await A.locator('.level-progress')
     .innerText()
-    .catch(() => ''),
+    .catch(() => '')} | ${await A.locator('.session-timer')
+    .innerText()
+    .catch(() => '')}`,
 );
 check(
   !(await A.locator('.exp-meter-controls')
@@ -434,13 +446,13 @@ await A.locator('.exp-mine')
   .waitFor({timeout: 10000})
   .catch(() => {});
 check(
-  /just started/.test(
-    await A.locator('.exp-meter-session')
+  /^0:00:/.test(
+    await A.locator('.session-timer')
       .innerText()
       .catch(() => ''),
   ),
   'and the card starts over at once',
-  await A.locator('.exp-meter-session')
+  await A.locator('.session-timer')
     .innerText()
     .catch(() => ''),
 );
@@ -464,7 +476,7 @@ check(
 await A.evaluate(() => {
   window.__freeze = false;
 });
-await A.locator('.exp-meter-session').click();
+await A.locator('.exp-hero').click();
 check(
   /last minute/i.test(await A.locator('.exp-panel-card').innerText()),
   'tapping your own EXP opens your session',
@@ -507,7 +519,7 @@ await L.getByRole('button', {name: 'Expand overlay'}).click();
 await A.getByRole('button', {name: 'Expand overlay'}).click();
 await A.waitForTimeout(800);
 if (!(await A.locator('.exp-stats-segmented').count()))
-  await A.locator('.exp-meter-session').click();
+  await A.locator('.exp-hero').click();
 
 // A level-up: 🎉 for everyone, with gz to copy a congrats.
 // TofuDew has the overlay collapsed when it happens: the celebration still shows (a slim band).
@@ -545,7 +557,7 @@ await A.screenshot({path: '/tmp/shots/x7-levelup-mini.png'});
 await A.getByRole('button', {name: 'Expand overlay'}).click();
 await A.waitForTimeout(600);
 if (!(await A.locator('.exp-stats-segmented').count()))
-  await A.locator('.exp-meter-session').click();
+  await A.locator('.exp-hero').click();
 await L.screenshot({path: '/tmp/shots/x7-levelup.png'});
 await A.evaluate(() => {
   window.__freeze = false;

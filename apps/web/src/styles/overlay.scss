@@ -7,6 +7,10 @@
 @use 'overlay/exp';
 @use 'overlay/update';
 @use 'overlay/exp_hero';
+@use 'overlay/exp_header';
+@use 'overlay/speed_dial';
+@use 'overlay/session_timer';
+@use 'overlay/level_progress';
 @use 'overlay/room';
 @use 'overlay/party';
 @use 'overlay/radio_row';
@@ -49,7 +53,6 @@
 @use 'overlay/brand';
 @use 'overlay/parse';
 @use 'overlay/settings';
-@use 'overlay/pace_bar';
 @use 'overlay/exp_ask';
 @use 'overlay/exp_done';
 @use 'overlay/phone';

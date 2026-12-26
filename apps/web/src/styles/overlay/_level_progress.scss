@@ -1,0 +1,48 @@
+// Level progress: your level bar with this session's part in gold, the % into the level and
+// the same gold part as a number (LevelProgress).
+
+.level-progress {
+  align-items: center;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.level-progress .level-badge {
+  flex: none;
+}
+
+.level-progress-track {
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-full);
+  flex: 1;
+  height: var(--size-bar);
+  overflow: hidden;
+  position: relative;
+}
+
+.level-progress-before,
+.level-progress-session {
+  inset: 0 auto 0 0;
+  position: absolute;
+  transition: width var(--duration-slow) var(--easing-standard);
+}
+
+.level-progress-before {
+  background: var(--color-text-faint);
+}
+
+.level-progress-session {
+  background: var(--color-accent);
+}
+
+.level-progress-percent,
+.level-progress-gained {
+  font-size: var(--font-size-4);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.level-progress-gained {
+  color: var(--color-accent-text);
+}

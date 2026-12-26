@@ -364,9 +364,12 @@ check(
     .catch(() => ''),
 );
 // Reloading the overlay (an update) and sharing again carries on the same session.
-const sesBefore = await A.locator('.exp-meter-session-value')
-  .first()
-  .innerText();
+const sesBefore = await A.locator('.level-progress-gained').getAttribute(
+  'title',
+);
+const seconds = text =>
+  text.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+const timeBefore = seconds(await A.locator('.session-timer').innerText());
 await A.reload();
 await A.locator('.here-fold').waitFor({timeout: 10000});
 await game(A, 150);
@@ -378,23 +381,22 @@ check(
   (await until(
     async () =>
       /\+[\d.]+k/.test(
-        await A.locator('.exp-meter-session-value').first().innerText(),
+        await A.locator('.level-progress-gained').getAttribute('title'),
       ),
     15000,
   )) &&
     !/^\+0$/.test(
-      await A.locator('.exp-meter-session-value').first().innerText(),
+      await A.locator('.level-progress-gained').getAttribute('title'),
     ),
   'sharing again after a reload keeps the session',
-  `${sesBefore} → ${await A.locator('.exp-meter-session-value')
-    .first()
-    .innerText()
+  `${sesBefore} → ${await A.locator('.level-progress-gained')
+    .getAttribute('title')
     .catch(() => '')}`,
 );
 check(
-  !/just started/.test(await A.locator('.exp-meter-session').innerText()),
-  'and its time (not "just started")',
-  await A.locator('.exp-meter-session')
+  seconds(await A.locator('.session-timer').innerText()) > timeBefore,
+  'and its time carries on (not back to 0:00:00)',
+  await A.locator('.session-timer')
     .innerText()
     .catch(() => ''),
 );

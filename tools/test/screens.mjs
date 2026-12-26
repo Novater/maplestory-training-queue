@@ -186,6 +186,11 @@ async function captureOverlay(page, name) {
       document.documentElement.dataset.theme = value;
     }, theme);
     await page.waitForTimeout(150);
+    // A proposed layout (PREVIEW_JS): the script rebuilds part of the page just before
+    // each shot, since the app may re-render in between.
+    if (process.env.PREVIEW_JS) {
+      await page.evaluate(fs.readFileSync(process.env.PREVIEW_JS, 'utf8'));
+    }
     await page
       .locator('.overlay')
       .first()
@@ -193,6 +198,8 @@ async function captureOverlay(page, name) {
   }
   await page.evaluate(() => {
     document.documentElement.dataset.theme = 'dark';
+    // Undo the preview so the next steps can use the real page.
+    window.previewCleanup?.();
   });
   console.log(`saved ${name}`);
 }

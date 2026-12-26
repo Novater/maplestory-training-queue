@@ -1,0 +1,70 @@
+// Speed dial: the half-circle speedometer for EXP/hr (SpeedDial in exp_dial.tsx). The grey
+// arc fills to your rate, the dot marks it, the gold tick is the map's median and the white
+// tick your session average.
+
+.speed-dial {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  position: relative;
+}
+
+.speed-dial-track,
+.speed-dial-fill {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 9px;
+}
+
+.speed-dial-track {
+  stroke: var(--color-surface-hover);
+}
+
+.speed-dial-fill {
+  stroke: var(--color-text-faint);
+  transition: d var(--duration-slow) var(--easing-standard);
+}
+
+.speed-dial-median,
+.speed-dial-average {
+  stroke-linecap: round;
+}
+
+.speed-dial-median {
+  stroke: var(--color-accent);
+  stroke-width: 2.5px;
+}
+
+.speed-dial-average {
+  stroke: var(--color-text);
+  stroke-width: 1.5px;
+}
+
+.speed-dial-median-label {
+  dominant-baseline: middle;
+  fill: var(--color-accent-text);
+  font: 600 var(--font-size-2) var(--font-family-sans);
+  text-anchor: middle;
+}
+
+.speed-dial-marker {
+  fill: var(--color-page);
+  stroke: var(--color-text-muted);
+  stroke-width: 3px;
+}
+
+.speed-dial-marker-up {
+  stroke: var(--color-ahead);
+}
+
+.speed-dial-marker-down {
+  stroke: var(--color-behind);
+}
+
+// The number, inside the arc.
+.speed-dial-value {
+  bottom: var(--space-3);
+  left: 50%;
+  position: absolute;
+  transform: translateX(-50%);
+}
