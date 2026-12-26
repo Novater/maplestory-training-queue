@@ -25,9 +25,12 @@ const prof = (id: string): Profile => ({
   ign: `P${id}`,
   guild: null,
 });
-let t = 1_000_000;
-let n = 0;
-const ctx = (): EngineCtx => ({now: (t += 1000), newId: () => `id${++n}`});
+let clock = 1_000_000;
+let counter = 0;
+const ctx = (): EngineCtx => ({
+  now: (clock += 1000),
+  newId: () => `id${++counter}`,
+});
 const room = (size: number | null = 3): QueueState =>
   createQueue(
     'r1',
@@ -50,20 +53,20 @@ describe('rooms', () => {
     });
   });
   it('anyone walks straight in, up to the size', () => {
-    let s = room(3);
-    const a = run(s, 'a', {a: 'join'});
-    expect(a.ok).toBe(true);
-    if (!a.ok) return;
-    s = a.state;
-    const b = run(s, 'b', {a: 'join'});
-    expect(b.ok).toBe(true);
-    if (!b.ok) return;
-    s = b.state;
-    expect(insideRoom(s).map(e => e.ign)).toEqual(['Phost', 'Pa', 'Pb']);
+    let state = room(3);
+    const firstJoin = run(state, 'a', {a: 'join'});
+    expect(firstJoin.ok).toBe(true);
+    if (!firstJoin.ok) return;
+    state = firstJoin.state;
+    const secondJoin = run(state, 'b', {a: 'join'});
+    expect(secondJoin.ok).toBe(true);
+    if (!secondJoin.ok) return;
+    state = secondJoin.state;
+    expect(insideRoom(state).map(e => e.ign)).toEqual(['Phost', 'Pa', 'Pb']);
     expect(
-      Object.values(s.entries).every(e => e.state === 'party' && !e.slotId),
+      Object.values(state.entries).every(e => e.state === 'party' && !e.slotId),
     ).toBe(true);
-    const c = run(s, 'c', {a: 'join'});
+    const c = run(state, 'c', {a: 'join'});
     expect(c.ok ? 'ok' : c.error).toBe('room_full');
   });
   it('no limit means no limit', () => {
@@ -76,62 +79,66 @@ describe('rooms', () => {
     expect(insideRoom(s)).toHaveLength(6);
   });
   it('members see everyone inside, with the host marked', () => {
-    let s = room();
-    const r = run(s, 'a', {a: 'join'});
-    if (!r.ok) throw new Error();
-    s = r.state;
-    const v = memberView(s, {
+    let state = room();
+    const result = run(state, 'a', {a: 'join'});
+    if (!result.ok) throw new Error();
+    state = result.state;
+    const view = memberView(state, {
       userId: 'a',
-      now: t,
+      now: clock,
       ign: null,
       watchParty: false,
       isSubscriber: false,
     });
-    expect(v.board.inside?.map(x => [x.ign, !!x.host, !!x.me])).toEqual([
+    expect(view.board.inside?.map(x => [x.ign, !!x.host, !!x.me])).toEqual([
       ['Phost', true, false],
       ['Pa', false, true],
     ]);
   });
   it('when the host leaves, whoever was inside longest takes over; an empty room closes', () => {
-    let s = room(null);
-    for (const u of ['a', 'b']) {
-      const r = run(s, u, {a: 'join'});
-      if (r.ok) s = r.state;
+    let state = room(null);
+    for (const user of ['a', 'b']) {
+      const r = run(state, user, {a: 'join'});
+      if (r.ok) state = r.state;
     }
-    let r = run(s, 'host', {a: 'leave'});
-    if (!r.ok) throw new Error(r.error);
-    s = r.state;
-    expect(s.leaderId).toBe('a');
-    expect(s.status).toBe('open');
-    r = run(s, 'b', {a: 'leave'});
-    if (!r.ok) throw new Error(r.error);
-    s = r.state;
-    r = run(s, 'a', {a: 'leave'});
-    if (!r.ok) throw new Error(r.error);
-    s = r.state;
-    expect(s.status).toBe('closed');
+    let result = run(state, 'host', {a: 'leave'});
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+    expect(state.leaderId).toBe('a');
+    expect(state.status).toBe('open');
+    result = run(state, 'b', {a: 'leave'});
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+    result = run(state, 'a', {a: 'leave'});
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+    expect(state.status).toBe('closed');
   });
   it('the host can rename, resize (not below who is inside), hand over and remove', () => {
-    let s = room(null);
-    for (const u of ['a', 'b']) {
-      const r = run(s, u, {a: 'join'});
-      if (r.ok) s = r.state;
+    let state = room(null);
+    for (const user of ['a', 'b']) {
+      const r = run(state, user, {a: 'join'});
+      if (r.ok) state = r.state;
     }
-    let r = run(s, 'host', {a: 'room_update', name: 'Night grind', size: 4});
-    if (!r.ok) throw new Error(r.error);
-    s = r.state;
-    expect(s.settings.room).toEqual({name: 'Night grind', size: 4});
-    const small = run(s, 'host', {a: 'room_update', size: 2});
+    let result = run(state, 'host', {
+      a: 'room_update',
+      name: 'Night grind',
+      size: 4,
+    });
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+    expect(state.settings.room).toEqual({name: 'Night grind', size: 4});
+    const small = run(state, 'host', {a: 'room_update', size: 2});
     expect(small.ok ? 'ok' : small.error).toBe('room_too_small');
-    expect(run(s, 'a', {a: 'room_update', size: 6}).ok).toBe(false); // only the host
-    r = run(s, 'host', {a: 'transfer_leader', entryId: 'u:a'});
-    if (!r.ok) throw new Error(r.error);
-    s = r.state;
-    expect(s.leaderId).toBe('a');
-    r = run(s, 'a', {a: 'remove', entryId: 'u:b'});
-    if (!r.ok) throw new Error(r.error);
-    s = r.state;
-    expect(insideRoom(s).map(e => e.ign)).toEqual(['Phost', 'Pa']);
+    expect(run(state, 'a', {a: 'room_update', size: 6}).ok).toBe(false); // only the host
+    result = run(state, 'host', {a: 'transfer_leader', entryId: 'u:a'});
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+    expect(state.leaderId).toBe('a');
+    result = run(state, 'a', {a: 'remove', entryId: 'u:b'});
+    if (!result.ok) throw new Error(result.error);
+    state = result.state;
+    expect(insideRoom(state).map(e => e.ign)).toEqual(['Phost', 'Pa']);
   });
 
   describe('away', () => {
@@ -152,23 +159,31 @@ describe('rooms', () => {
       return s;
     };
     it('only the room itself can mark someone away', () => {
-      const s = fill(null, ['a']);
-      const r = run(s, 'host', {a: 'room_away', entryId: 'u:a', since: t});
-      expect(r.ok ? 'ok' : r.error).toBe('not_leader');
-      const r2 = self(s, {a: 'room_away', entryId: 'u:a', since: t});
-      expect(r2.ok).toBe(true);
-      if (!r2.ok) return;
-      expect(r2.state.entries['u:a'].awayAt).toBe(t - 1000);
-      const v = memberView(r2.state, {
+      const state = fill(null, ['a']);
+      const result = run(state, 'host', {
+        a: 'room_away',
+        entryId: 'u:a',
+        since: clock,
+      });
+      expect(result.ok ? 'ok' : result.error).toBe('not_leader');
+      const selfResult = self(state, {
+        a: 'room_away',
+        entryId: 'u:a',
+        since: clock,
+      });
+      expect(selfResult.ok).toBe(true);
+      if (!selfResult.ok) return;
+      expect(selfResult.state.entries['u:a'].awayAt).toBe(clock - 1000);
+      const view = memberView(selfResult.state, {
         userId: 'host',
-        now: t,
+        now: clock,
         ign: null,
         watchParty: false,
         isSubscriber: false,
       });
-      expect(v.board.inside?.find(x => x.eid === 'u:a')?.away).toBeTruthy();
-      expect(summary(r2.state)).toMatchObject({party: 2, away: 1});
-      const back = self(r2.state, {
+      expect(view.board.inside?.find(x => x.eid === 'u:a')?.away).toBeTruthy();
+      expect(summary(selfResult.state)).toMatchObject({party: 2, away: 1});
+      const back = self(selfResult.state, {
         a: 'room_away',
         entryId: 'u:a',
         since: null,
@@ -178,7 +193,7 @@ describe('rooms', () => {
     it('away people free their seat', () => {
       let s = fill(3, ['a', 'b']);
       expect(run(s, 'c', {a: 'join'}).ok).toBe(false);
-      const r = self(s, {a: 'room_away', entryId: 'u:b', since: t});
+      const r = self(s, {a: 'room_away', entryId: 'u:b', since: clock});
       if (!r.ok) throw new Error(r.error);
       s = r.state;
       expect(hereInRoom(s)).toHaveLength(2);
@@ -186,7 +201,7 @@ describe('rooms', () => {
     });
     it('the host passes to the longest-inside person who is here', () => {
       let s = fill(null, ['a', 'b']);
-      const r = self(s, {a: 'room_away', entryId: 'u:a', since: t});
+      const r = self(s, {a: 'room_away', entryId: 'u:a', since: clock});
       if (!r.ok) throw new Error(r.error);
       s = r.state;
       const l = run(s, 'host', {a: 'leave'});
@@ -194,15 +209,15 @@ describe('rooms', () => {
       expect(l.state.leaderId).toBe('b');
     });
     it('moved out after being away tells them why', () => {
-      const s = fill(null, ['a']);
-      const r = apply(
-        s,
+      const state = fill(null, ['a']);
+      const result = apply(
+        state,
         {userId: 'a', profile: prof('a')},
         {a: 'leave', away: 20},
         ctx(),
       );
-      if (!r.ok) throw new Error(r.error);
-      expect(r.effects).toContainEqual(
+      if (!result.ok) throw new Error(result.error);
+      expect(result.effects).toContainEqual(
         expect.objectContaining({
           e: 'notify',
           userIds: ['a'],
@@ -213,7 +228,7 @@ describe('rooms', () => {
           }),
         }),
       );
-      expect(JSON.stringify(r.state.log)).toContain('after 20 min away');
+      expect(JSON.stringify(result.state.log)).toContain('after 20 min away');
     });
     it('hosts choose how long away people stay', () => {
       const s = room();

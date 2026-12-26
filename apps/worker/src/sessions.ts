@@ -11,7 +11,7 @@ import {
   type ExpRecord,
   type ExpSummary,
   type MapRun,
-  lvBucket,
+  levelBucket,
   mainOf,
   mapById,
   mapRuns,
@@ -19,34 +19,34 @@ import {
 } from '@tq/protocol';
 import type {Env} from './env';
 import {randomId} from './env';
-import {logErr} from './log';
+import {logError} from './log';
 import {partyLinks, updatePartyLogs} from './party';
 
 const SESSION_KEEP_MS = 365 * 86_400_000;
 
 const runInserts = (
   env: Env,
-  o: {slug: string; uid: string; ign: string | null; endedAt: number},
+  session: {slug: string; uid: string; ign: string | null; endedAt: number},
   runs: MapRun[],
 ) =>
   runs
     .filter(r => mapById(r.map))
-    .map(r =>
+    .map(run =>
       env.DB.prepare(
         'INSERT INTO exp_runs (slug, user_id, ign, map_id, lv, mins, g, avg, best, best_at, ended_at, psize) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       ).bind(
-        o.slug,
-        o.uid,
-        o.ign,
-        r.map,
-        r.lv,
-        r.mins,
-        r.g,
-        r.avg,
-        r.best,
-        r.bestAt,
-        o.endedAt,
-        r.psize,
+        session.slug,
+        session.uid,
+        session.ign,
+        run.map,
+        run.lv,
+        run.mins,
+        run.g,
+        run.avg,
+        run.best,
+        run.bestAt,
+        session.endedAt,
+        run.psize,
       ),
     );
 
@@ -57,7 +57,7 @@ const runInserts = (
 export function saveSession(
   env: Env,
   wait: (p: Promise<unknown>) => void,
-  o: {
+  session: {
     uid: string;
     ign?: string | null;
     sum: ExpSummary;
@@ -67,16 +67,16 @@ export function saveSession(
 ): string {
   const id = randomId(10);
   const now = Date.now();
-  const s = o.sum;
-  const map = mainOf(o.rec.mp ?? [], o.rec.mn.length) || null;
-  const runs = mapRuns(o.rec, s.fromLv);
+  const summary = session.sum;
+  const map = mainOf(session.rec.mp ?? [], session.rec.mn.length) || null;
+  const runs = mapRuns(session.rec, summary.fromLv);
   wait(
     (async () => {
       const ign =
-        o.ign ??
+        session.ign ??
         (
           await env.DB.prepare('SELECT ign FROM users WHERE id = ?')
-            .bind(o.uid)
+            .bind(session.uid)
             .first<{ign: string | null}>()
         )?.ign ??
         null;
@@ -84,35 +84,39 @@ export function saveSession(
         env.DB.prepare(
           'INSERT INTO exp_sessions (user_id, started_at, ended_at, act_ms, g, gained_pct, lv_from, lv_to, deaths, place, slug, ign, avg, best, rec, map_id, runs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         ).bind(
-          o.uid,
-          s.since ?? now - s.ms,
+          session.uid,
+          summary.since ?? now - summary.ms,
           now,
-          s.act ?? s.ms,
-          s.g ?? 0,
-          s.gainedPct,
-          s.fromLv,
-          s.toLv,
-          s.deaths ?? 0,
-          o.place,
+          summary.act ?? summary.ms,
+          summary.g ?? 0,
+          summary.gainedPct,
+          summary.fromLv,
+          summary.toLv,
+          summary.deaths ?? 0,
+          session.place,
           id,
           ign,
-          s.avg,
-          s.best,
-          JSON.stringify(o.rec),
+          summary.avg,
+          summary.best,
+          JSON.stringify(session.rec),
           map,
           runs.length,
         ),
-        ...runInserts(env, {slug: id, uid: o.uid, ign, endedAt: now}, runs),
+        ...runInserts(
+          env,
+          {slug: id, uid: session.uid, ign, endedAt: now},
+          runs,
+        ),
         env.DB.prepare(
           'DELETE FROM exp_sessions WHERE user_id = ? AND ended_at < ?',
-        ).bind(o.uid, now - SESSION_KEEP_MS),
+        ).bind(session.uid, now - SESSION_KEEP_MS),
         env.DB.prepare(
           'DELETE FROM exp_runs WHERE user_id = ? AND ended_at < ?',
-        ).bind(o.uid, now - SESSION_KEEP_MS),
+        ).bind(session.uid, now - SESSION_KEEP_MS),
       ]);
       // Partied in the game (by its own bars or the others'): build or grow its party logs.
-      await updatePartyLogs(env, id).catch(logErr('party logs'));
-    })().catch(logErr('session save')),
+      await updatePartyLogs(env, id).catch(logError('party logs'));
+    })().catch(logError('session save')),
   );
   return id;
 }
@@ -121,7 +125,7 @@ export function saveSession(
 let runsDone = false;
 async function ensureRuns(env: Env) {
   if (runsDone) return;
-  const r = await env.DB.prepare(
+  const result = await env.DB.prepare(
     'SELECT slug, user_id AS uid, ign, lv_from AS fromLv, ended_at AS endedAt, rec FROM exp_sessions WHERE runs IS NULL AND slug IS NOT NULL LIMIT 200',
   ).all<{
     slug: string;
@@ -131,25 +135,27 @@ async function ensureRuns(env: Env) {
     endedAt: number;
     rec: string | null;
   }>();
-  const list = r.results ?? [];
+  const list = result.results ?? [];
   if (!list.length) {
     runsDone = true;
     return;
   }
   const stmts = [];
-  for (const s of list) {
+  for (const row of list) {
     let runs: MapRun[] = [];
     try {
-      runs = s.rec ? mapRuns(JSON.parse(s.rec) as ExpRecord, s.fromLv) : [];
+      runs = row.rec
+        ? mapRuns(JSON.parse(row.rec) as ExpRecord, row.fromLv)
+        : [];
     } catch {
       /* a broken record: no runs */
     }
     stmts.push(
-      env.DB.prepare('DELETE FROM exp_runs WHERE slug = ?').bind(s.slug),
-      ...runInserts(env, s, runs),
+      env.DB.prepare('DELETE FROM exp_runs WHERE slug = ?').bind(row.slug),
+      ...runInserts(env, row, runs),
       env.DB.prepare('UPDATE exp_sessions SET runs = ? WHERE slug = ?').bind(
         runs.length,
-        s.slug,
+        row.slug,
       ),
     );
   }
@@ -164,34 +170,34 @@ async function ensureRuns(env: Env) {
 async function pool(
   env: Env,
   map: string,
-  lv: number | null,
+  level: number | null,
   but?: string,
   psize = 1,
 ): Promise<number[]> {
-  const b = lv === null ? null : lvBucket(lv);
-  const r = await env.DB.prepare(
-    `SELECT best FROM exp_runs WHERE map_id = ? AND best IS NOT NULL AND COALESCE(psize, 1) = ?${b === null ? '' : ' AND lv >= ? AND lv < ?'} AND slug != ? ORDER BY ended_at DESC LIMIT 5000`,
+  const bucket = level === null ? null : levelBucket(level);
+  const result = await env.DB.prepare(
+    `SELECT best FROM exp_runs WHERE map_id = ? AND best IS NOT NULL AND COALESCE(psize, 1) = ?${bucket === null ? '' : ' AND lv >= ? AND lv < ?'} AND slug != ? ORDER BY ended_at DESC LIMIT 5000`,
   )
     .bind(
-      ...(b === null
+      ...(bucket === null
         ? [map, psize, but ?? '']
-        : [map, psize, b, b + 5, but ?? '']),
+        : [map, psize, bucket, bucket + 5, but ?? '']),
     )
     .all<{best: number}>();
-  return (r.results ?? []).map(x => x.best);
+  return (result.results ?? []).map(x => x.best);
 }
 
 /** The parse pools for a map near a level (kept for the overlay's live parse). */
-export async function mapBench(env: Env, map: string, lv: number) {
+export async function mapBench(env: Env, map: string, level: number) {
   if (!mapById(map)) return null;
   await ensureRuns(env);
   const [all, near] = await Promise.all([
     pool(env, map, null),
-    pool(env, map, lv),
+    pool(env, map, level),
   ]);
   return {
     map,
-    lv: lvBucket(lv),
+    lv: levelBucket(level),
     pool: all.sort((a, b) => a - b),
     lvPool: near.sort((a, b) => a - b),
   };
@@ -213,31 +219,31 @@ async function runsWithParses(env: Env, runs: MapRun[], slug: string) {
   return Promise.all(
     runs
       .filter(r => mapById(r.map))
-      .map(async r => {
-        const m = mapById(r.map)!;
-        const base = {...r, name: m.name, street: m.street};
-        if (r.best === null)
+      .map(async run => {
+        const gameMap = mapById(run.map)!;
+        const base = {...run, name: gameMap.name, street: gameMap.street};
+        if (run.best === null)
           return {
             ...base,
             parse: null as RunParse | null,
             why: 'short' as NoParse | null,
           };
         const [all, near] = await Promise.all([
-          pool(env, r.map, null, slug, r.psize),
-          pool(env, r.map, r.lv, slug, r.psize),
+          pool(env, run.map, null, slug, run.psize),
+          pool(env, run.map, run.lv, slug, run.psize),
         ]);
-        const p = parseOf(r.best, all);
+        const percentile = parseOf(run.best, all);
         return {
           ...base,
           parse: {
-            p,
+            p: percentile,
             n: all.length,
-            lvP: parseOf(r.best, near),
+            lvP: parseOf(run.best, near),
             lvN: near.length,
-            lv: lvBucket(r.lv),
-            size: r.psize,
+            lv: levelBucket(run.lv),
+            size: run.psize,
           } as RunParse | null,
-          why: (p === null ? 'few' : null) as NoParse | null,
+          why: (percentile === null ? 'few' : null) as NoParse | null,
         };
       }),
   );
@@ -249,7 +255,7 @@ export async function sessionReport(
   slug: string,
   viewer?: string | null,
 ) {
-  const r = await env.DB.prepare(
+  const result = await env.DB.prepare(
     'SELECT user_id AS uid, ign, started_at AS startedAt, ended_at AS endedAt, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, deaths, place, avg, best, rec, map_id AS map FROM exp_sessions WHERE slug = ?',
   )
     .bind(slug)
@@ -270,24 +276,24 @@ export async function sessionReport(
       rec: string | null;
       map: string | null;
     }>();
-  if (!r) return null;
+  if (!result) return null;
   await ensureRuns(env);
-  const {uid, ...rest} = r;
-  const rec = r.rec
-    ? (JSON.parse(r.rec) as ExpRecord)
+  const {uid, ...rest} = result;
+  const record = result.rec
+    ? (JSON.parse(result.rec) as ExpRecord)
     : {mn: [], sm: [], pl: []};
-  const maps = await runsWithParses(env, mapRuns(rec, r.fromLv), slug);
+  const maps = await runsWithParses(env, mapRuns(record, result.fromLv), slug);
   // The header's parse: the map with the most minutes.
   const main = maps[0] ?? null;
   const parties = await partyLinks(env, slug).catch(() => []);
   return {
     ...rest,
-    rec,
+    rec: record,
     maps,
     parties,
     mine: !!viewer && viewer === uid,
-    map: main?.map ?? r.map,
-    mapName: main?.name ?? mapById(r.map)?.name ?? null,
+    map: main?.map ?? result.map,
+    mapName: main?.name ?? mapById(result.map)?.name ?? null,
     parse: main?.parse ?? null,
     why: main ? main.why : ('map' as NoParse),
   };
@@ -297,32 +303,36 @@ export async function sessionReport(
 export async function setSessionMap(
   env: Env,
   slug: string,
-  uid: string,
+  userId: string,
   map: string,
 ) {
   if (!mapById(map)) return 'bad_map';
-  const r = await env.DB.prepare(
+  const result = await env.DB.prepare(
     'SELECT rec, ign, lv_from AS fromLv, ended_at AS endedAt FROM exp_sessions WHERE slug = ? AND user_id = ?',
   )
-    .bind(slug, uid)
+    .bind(slug, userId)
     .first<{
       rec: string | null;
       ign: string | null;
       fromLv: number;
       endedAt: number;
     }>();
-  if (!r) return 'not_found';
-  const rec = r.rec
-    ? (JSON.parse(r.rec) as ExpRecord)
+  if (!result) return 'not_found';
+  const record = result.rec
+    ? (JSON.parse(result.rec) as ExpRecord)
     : {mn: [], sm: [], pl: []};
-  rec.mp = [[0, map]];
-  const runs = mapRuns(rec, r.fromLv);
+  record.mp = [[0, map]];
+  const runs = mapRuns(record, result.fromLv);
   await env.DB.batch([
     env.DB.prepare(
       'UPDATE exp_sessions SET map_id = ?, rec = ?, runs = ? WHERE slug = ? AND user_id = ?',
-    ).bind(map, JSON.stringify(rec), runs.length, slug, uid),
+    ).bind(map, JSON.stringify(record), runs.length, slug, userId),
     env.DB.prepare('DELETE FROM exp_runs WHERE slug = ?').bind(slug),
-    ...runInserts(env, {slug, uid, ign: r.ign, endedAt: r.endedAt}, runs),
+    ...runInserts(
+      env,
+      {slug, uid: userId, ign: result.ign, endedAt: result.endedAt},
+      runs,
+    ),
   ]);
   return null;
 }
@@ -347,13 +357,13 @@ interface Row {
 export async function mapPage(
   env: Env,
   map: string,
-  lv: number | null,
+  level: number | null,
   size = 1,
   days = 0,
   me = '',
 ) {
-  const m = mapById(map);
-  if (!m) return null;
+  const gameMap = mapById(map);
+  if (!gameMap) return null;
   await ensureRuns(env);
   const psize = size >= 4 ? 4 : size >= 2 ? 2 : 1;
   const since = days > 0 ? Date.now() - days * 86_400_000 : 0;
@@ -363,54 +373,54 @@ export async function mapPage(
     .bind(map, psize, since)
     .all<Row>();
   const rows = all.results ?? [];
-  const q = (xs: number[], f: number) =>
-    xs[Math.min(xs.length - 1, Math.floor(f * xs.length))];
-  const stat = (b: number | null, xs: Row[]) => {
-    const v = xs.map(x => x.best).sort((a, c) => a - c);
+  const quantile = (values: number[], f: number) =>
+    values[Math.min(values.length - 1, Math.floor(f * values.length))];
+  const stat = (bucket: number | null, bucketRows: Row[]) => {
+    const bests = bucketRows.map(x => x.best).sort((a, c) => a - c);
     return {
-      lv: b,
-      n: v.length,
-      players: new Set(xs.map(x => x.uid)).size,
-      median: q(v, 0.5),
-      p75: q(v, 0.75),
-      best: v[v.length - 1],
-      hist: hist(v),
+      lv: bucket,
+      n: bests.length,
+      players: new Set(bucketRows.map(x => x.uid)).size,
+      median: quantile(bests, 0.5),
+      p75: quantile(bests, 0.75),
+      best: bests[bests.length - 1],
+      hist: hist(bests),
     };
   };
-  const byB = new Map<number, Row[]>();
-  for (const r of rows) {
-    const b = lvBucket(r.lv);
-    byB.set(b, [...(byB.get(b) ?? []), r]);
+  const byBucket = new Map<number, Row[]>();
+  for (const row of rows) {
+    const b = levelBucket(row.lv);
+    byBucket.set(b, [...(byBucket.get(b) ?? []), row]);
   }
-  const buckets = [...byB.entries()]
+  const buckets = [...byBucket.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([b, xs]) => stat(b, xs));
-  const pick = lv === null ? null : lvBucket(lv);
-  const inSet = pick === null ? rows : (byB.get(pick) ?? []);
-  const pl = inSet.map(x => x.best);
+    .map(([b, bucketRows]) => stat(b, bucketRows));
+  const pick = level === null ? null : levelBucket(level);
+  const inSet = pick === null ? rows : (byBucket.get(pick) ?? []);
+  const bests = inSet.map(x => x.best);
   const seen = new Set<string>();
   const each = inSet.filter(r =>
     seen.has(r.uid) ? false : (seen.add(r.uid), true),
   );
-  const view = (r: Row) => ({
-    id: r.slug,
-    ign: r.ign,
-    best: r.best,
-    avg: r.avg,
-    mins: r.mins,
-    g: r.g,
-    lv: r.lv,
-    at: r.at,
-    parse: parseOf(r.best, without(pl, r.best)),
+  const view = (row: Row) => ({
+    id: row.slug,
+    ign: row.ign,
+    best: row.best,
+    avg: row.avg,
+    mins: row.mins,
+    g: row.g,
+    lv: row.lv,
+    at: row.at,
+    parse: parseOf(row.best, without(bests, row.best)),
   });
   const top = each.slice(0, 100).map(view);
   // Where a player stands (their best here), for "You" above the table.
-  const at = me
+  const myIndex = me
     ? each.findIndex(r => (r.ign ?? '').toLowerCase() === me.toLowerCase())
     : -1;
-  const you = at >= 0 ? {...view(each[at]), rank: at + 1} : null;
+  const you = myIndex >= 0 ? {...view(each[myIndex]), rank: myIndex + 1} : null;
   return {
-    map: m,
+    map: gameMap,
     lv: pick,
     size: psize,
     days,
@@ -424,26 +434,26 @@ export async function mapPage(
 }
 
 /** The pool without one run (itself). */
-function without(pl: number[], v: number) {
-  const i = pl.indexOf(v);
-  return i < 0 ? pl : [...pl.slice(0, i), ...pl.slice(i + 1)];
+function without(values: number[], v: number) {
+  const i = values.indexOf(v);
+  return i < 0 ? values : [...values.slice(0, i), ...values.slice(i + 1)];
 }
 
 /** Ten bars from the slowest to the fastest. */
 function hist(v: number[]) {
   if (!v.length) return {lo: 0, hi: 0, n: [] as number[]};
-  const lo = v[0],
-    hi = v[v.length - 1],
-    w = (hi - lo) / 10 || 1;
+  const lowest = v[0],
+    highest = v[v.length - 1],
+    w = (highest - lowest) / 10 || 1;
   const n = Array.from({length: 10}, () => 0);
-  for (const x of v) n[Math.min(9, Math.floor((x - lo) / w))]++;
-  return {lo, hi, n};
+  for (const x of v) n[Math.min(9, Math.floor((x - lowest) / w))]++;
+  return {lo: lowest, hi: highest, n};
 }
 
 /** A player's page: their sessions, newest first, each with a parse for each of its maps. */
 export async function playerPage(env: Env, ign: string) {
   await ensureRuns(env);
-  const r = await env.DB.prepare(
+  const result = await env.DB.prepare(
     'SELECT slug AS id, started_at AS at, act_ms AS act, g, gained_pct AS gainedPct, lv_from AS fromLv, lv_to AS toLv, avg, place, map_id AS map FROM exp_sessions WHERE ign = ? COLLATE NOCASE AND slug IS NOT NULL ORDER BY ended_at DESC LIMIT 100',
   )
     .bind(ign)
@@ -459,7 +469,7 @@ export async function playerPage(env: Env, ign: string) {
       place: string;
       map: string | null;
     }>();
-  const list = r.results ?? [];
+  const list = result.results ?? [];
   if (!list.length) return null;
   const name =
     (
@@ -489,37 +499,37 @@ export async function playerPage(env: Env, ign: string) {
   // One pool per map (everyone's best 10 minutes there).
   const pools = new Map<string, number[]>();
   const sessions = [];
-  for (const s of list) {
+  for (const row of list) {
     const maps = [];
-    for (const x of bySlug.get(s.id) ?? []) {
-      const m = mapById(x.map);
-      if (!m) continue;
+    for (const x of bySlug.get(row.id) ?? []) {
+      const gameMap = mapById(x.map);
+      if (!gameMap) continue;
       let parse: number | null = null;
-      let why: NoParse | null = null;
-      if (x.best === null) why = 'short';
+      let reason: NoParse | null = null;
+      if (x.best === null) reason = 'short';
       else {
         const k = `${x.map}:${x.psize}`;
         if (!pools.has(k))
           pools.set(k, await pool(env, x.map, null, undefined, x.psize));
         parse = parseOf(x.best, without(pools.get(k)!, x.best));
-        if (parse === null) why = 'few';
+        if (parse === null) reason = 'few';
       }
       maps.push({
         map: x.map,
-        name: m.name,
+        name: gameMap.name,
         mins: x.mins,
         best: x.best,
         parse,
-        why,
+        why: reason,
         size: x.psize,
       });
     }
     const main = maps[0];
     sessions.push({
-      ...s,
+      ...row,
       maps,
-      map: main?.map ?? s.map,
-      mapName: main?.name ?? mapById(s.map)?.name ?? null,
+      map: main?.map ?? row.map,
+      mapName: main?.name ?? mapById(row.map)?.name ?? null,
       parse: main?.parse ?? null,
       why: main ? main.why : ('map' as NoParse),
     });
@@ -537,7 +547,7 @@ export async function mapIndex(env: Env, size = 1, days = 0) {
   await ensureRuns(env);
   const psize = size >= 4 ? 4 : size >= 2 ? 2 : 1;
   const since = days > 0 ? Date.now() - days * 86_400_000 : 0;
-  const r = await env.DB.prepare(
+  const result = await env.DB.prepare(
     'SELECT map_id AS map, user_id AS uid, ign, lv, best, ended_at AS at FROM exp_runs WHERE best IS NOT NULL AND COALESCE(psize, 1) = ? AND ended_at >= ? ORDER BY best DESC LIMIT 20000',
   )
     .bind(psize, since)
@@ -550,36 +560,36 @@ export async function mapIndex(env: Env, size = 1, days = 0) {
       at: number;
     }>();
   // Each player's best on each map.
-  const by = new Map<
+  const byMap = new Map<
     string,
     Map<string, {ign: string | null; lv: number; best: number; at: number}>
   >();
-  for (const x of r.results ?? []) {
+  for (const x of result.results ?? []) {
     if (!mapById(x.map)) continue;
-    const m = by.get(x.map) ?? new Map();
-    by.set(x.map, m);
+    const m = byMap.get(x.map) ?? new Map();
+    byMap.set(x.map, m);
     if (!m.has(x.uid)) m.set(x.uid, x);
   }
-  const maps = [...by.entries()]
-    .map(([id, ps]) => {
-      const v = [...ps.values()];
-      const bests = v.map(x => x.best).sort((a, b) => a - b);
-      const lvs = v.map(x => x.lv).sort((a, b) => a - b);
-      const top = v.reduce((a, b) => (b.best > a.best ? b : a));
-      const g = mapById(id)!;
+  const maps = [...byMap.entries()]
+    .map(([id, players]) => {
+      const list = [...players.values()];
+      const bests = list.map(x => x.best).sort((a, b) => a - b);
+      const levels = list.map(x => x.lv).sort((a, b) => a - b);
+      const top = list.reduce((a, b) => (b.best > a.best ? b : a));
+      const gameMap = mapById(id)!;
       return {
         map: id,
-        name: g.name,
-        street: g.street,
-        region: g.region,
-        players: v.length,
+        name: gameMap.name,
+        street: gameMap.street,
+        region: gameMap.region,
+        players: list.length,
         median: bests[Math.floor(bests.length / 2)],
         best: top.best,
         top: top.ign,
-        lvMin: lvs[0],
-        lvMax: lvs[lvs.length - 1],
-        lvMid: lvs[Math.floor(lvs.length / 2)],
-        last: Math.max(...v.map(x => x.at)),
+        lvMin: levels[0],
+        lvMax: levels[levels.length - 1],
+        lvMid: levels[Math.floor(levels.length / 2)],
+        last: Math.max(...list.map(x => x.at)),
       };
     })
     .sort((a, b) => b.players - a.players);

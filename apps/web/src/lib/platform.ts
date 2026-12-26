@@ -2,20 +2,23 @@ import {t} from './i18n';
 // What differs between the browser and the Tauri overlay app: where the API is,
 // how the session is kept, notifications, sound, click-through and focus.
 
-type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type Invoke = <T>(
+  command: string,
+  args?: Record<string, unknown>,
+) => Promise<T>;
 
 interface TauriGlobal {
   core: {invoke: Invoke};
   event: {
     listen: (
       name: string,
-      cb: (e: {payload: unknown}) => void,
+      callback: (e: {payload: unknown}) => void,
     ) => Promise<() => void>;
   };
 }
 
-const w = window as unknown as {__TAURI__?: TauriGlobal};
-export const tauri: TauriGlobal | null = w.__TAURI__ ?? null;
+const tauriWindow = window as unknown as {__TAURI__?: TauriGlobal};
+export const tauri: TauriGlobal | null = tauriWindow.__TAURI__ ?? null;
 export const isTauri = !!tauri;
 
 const SETTINGS_KEY = 'tq.settings';
@@ -52,7 +55,7 @@ export function watchTheme() {
 
 /** v2: the overlay opens in the expanded view; a compact choice saved since then is kept. */
 export function loadSettings(): LocalSettings {
-  const d: LocalSettings = {
+  const defaults: LocalSettings = {
     apiBase: import.meta.env.VITE_API_BASE ?? '',
     opacity: 0.5,
     expanded: true,
@@ -64,9 +67,9 @@ export function loadSettings(): LocalSettings {
       localStorage.getItem(SETTINGS_KEY) ?? '{}',
     ) as Partial<LocalSettings>;
     if (saved.v !== 2) delete saved.expanded;
-    return {...d, ...saved, v: 2};
+    return {...defaults, ...saved, v: 2};
   } catch {
-    return d;
+    return defaults;
   }
 }
 export function saveSettings(s: LocalSettings) {
@@ -121,20 +124,20 @@ export function chime() {
   if (!loadSettings().sound) return;
   try {
     audio ??= new AudioContext();
-    const t = audio.currentTime;
-    for (const [f, at] of [
+    const now = audio.currentTime;
+    for (const [frequency, offset] of [
       [880, 0],
       [1320, 0.14],
     ] as const) {
       const o = audio.createOscillator();
       const g = audio.createGain();
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t + at);
-      g.gain.exponentialRampToValueAtTime(0.25, t + at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.25);
+      o.frequency.value = frequency;
+      g.gain.setValueAtTime(0.0001, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.25, now + offset + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.25);
       o.connect(g).connect(audio.destination);
-      o.start(t + at);
-      o.stop(t + at + 0.3);
+      o.start(now + offset);
+      o.stop(now + offset + 0.3);
     }
   } catch {
     /* no audio */
@@ -146,23 +149,23 @@ export function fanfare() {
   if (!loadSettings().sound) return;
   try {
     audio ??= new AudioContext();
-    const t = audio.currentTime;
-    for (const [f, at, len] of [
+    const now = audio.currentTime;
+    for (const [frequency, offset, length] of [
       [523, 0, 0.12],
       [659, 0.11, 0.12],
       [784, 0.22, 0.12],
       [1047, 0.33, 0.45],
     ] as const) {
-      const o = audio.createOscillator();
+      const oscillator = audio.createOscillator();
       const g = audio.createGain();
-      o.type = 'triangle';
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t + at);
-      g.gain.exponentialRampToValueAtTime(0.22, t + at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-      o.connect(g).connect(audio.destination);
-      o.start(t + at);
-      o.stop(t + at + len + 0.05);
+      oscillator.type = 'triangle';
+      oscillator.frequency.value = frequency;
+      g.gain.setValueAtTime(0.0001, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + length);
+      oscillator.connect(g).connect(audio.destination);
+      oscillator.start(now + offset);
+      oscillator.stop(now + offset + length + 0.05);
     }
   } catch {
     /* no audio */
@@ -175,8 +178,8 @@ export function callAlarm() {
   try {
     audio ??= new AudioContext();
     void audio.resume?.();
-    const t = audio.currentTime;
-    for (const [f, at] of [
+    const now = audio.currentTime;
+    for (const [frequency, offset] of [
       [660, 0],
       [880, 0.18],
       [1175, 0.36],
@@ -184,16 +187,16 @@ export function callAlarm() {
       [880, 0.88],
       [1175, 1.06],
     ] as const) {
-      const o = audio.createOscillator();
+      const oscillator = audio.createOscillator();
       const g = audio.createGain();
-      o.type = 'triangle';
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t + at);
-      g.gain.exponentialRampToValueAtTime(0.5, t + at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.22);
-      o.connect(g).connect(audio.destination);
-      o.start(t + at);
-      o.stop(t + at + 0.25);
+      oscillator.type = 'triangle';
+      oscillator.frequency.value = frequency;
+      g.gain.setValueAtTime(0.0001, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.5, now + offset + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
+      oscillator.connect(g).connect(audio.destination);
+      oscillator.start(now + offset);
+      oscillator.stop(now + offset + 0.25);
     }
   } catch {
     /* no audio */
@@ -254,8 +257,11 @@ export async function setOnTop(on: boolean) {
 export async function hideOverlay() {
   if (isTauri) await tauri!.core.invoke('hide_overlay').catch(() => undefined);
 }
-export function onTauriEvent(name: string, cb: (payload: unknown) => void) {
-  if (isTauri) void tauri!.event.listen(name, e => cb(e.payload));
+export function onTauriEvent(
+  name: string,
+  callback: (payload: unknown) => void,
+) {
+  if (isTauri) void tauri!.event.listen(name, e => callback(e.payload));
 }
 
 /** A phone (or small touch tablet): the site shows the overlay's view, full-screen. */

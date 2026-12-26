@@ -10,11 +10,11 @@ import type {ReaderReply, ReaderRequest} from './exp_reader';
 
 declare const self: DedicatedWorkerGlobalScope;
 
-let mem: Record<string, string | null> = {};
+let memory: Record<string, string | null> = {};
 R.useStore({
-  get: k => mem[k] ?? null,
+  get: k => memory[k] ?? null,
   set: (k, v) => {
-    mem[k] = v;
+    memory[k] = v;
     post({t: 'store', k, v});
   },
 });
@@ -30,43 +30,48 @@ const extras = () => ({
   digits: R.levelDigitCount(),
 });
 
-self.onmessage = async (e: MessageEvent<ReaderRequest>) => {
-  const m = e.data;
-  switch (m.t) {
+self.onmessage = async (event: MessageEvent<ReaderRequest>) => {
+  const request = event.data;
+  switch (request.t) {
     case 'init':
-      mem = m.store;
+      memory = request.store;
       R.useStore({
-        get: k => mem[k] ?? null,
+        get: k => memory[k] ?? null,
         set: (k, v) => {
-          mem[k] = v;
+          memory[k] = v;
           post({t: 'store', k, v});
         },
       });
       post({t: 'ready'});
       break;
     case 'shared':
-      R.addSharedGlyphs(m.g);
+      R.addSharedGlyphs(request.g);
       break;
     case 'learn':
-      R.learnLevel(m.lv);
+      R.learnLevel(request.lv);
       post({t: 'state', ...extras()});
       break;
     case 'correct':
-      R.correctLevel(m.lv);
+      R.correctLevel(request.lv);
       post({t: 'state', ...extras()});
       break;
     case 'teach':
-      post({t: 'teach', id: m.id, ok: R.teachLevel(m.lv), ...extras()});
+      post({
+        t: 'teach',
+        id: request.id,
+        ok: R.teachLevel(request.lv),
+        ...extras(),
+      });
       break;
     case 'strip': {
       // The exact pixels last read, for a problem report.
-      const bmp = canvas ? await createImageBitmap(canvas) : null;
-      post({t: 'strip', id: m.id, bmp}, bmp ? [bmp] : []);
+      const bitmap = canvas ? await createImageBitmap(canvas) : null;
+      post({t: 'strip', id: request.id, bmp: bitmap}, bitmap ? [bitmap] : []);
       break;
     }
     case 'map': {
       // The whole window, to find the minimap's title (every few seconds).
-      const {bmp, hint, id} = m;
+      const {bmp, hint, id} = request;
       if (
         !mapCanvas ||
         mapCanvas.width !== bmp.width ||
@@ -90,7 +95,7 @@ self.onmessage = async (e: MessageEvent<ReaderRequest>) => {
     }
     case 'party': {
       // The whole window, to find the party's HP bars (every few seconds).
-      const {bmp, hint, id} = m;
+      const {bmp, hint, id} = request;
       if (
         !mapCanvas ||
         mapCanvas.width !== bmp.width ||
@@ -113,11 +118,11 @@ self.onmessage = async (e: MessageEvent<ReaderRequest>) => {
       break;
     }
     case 'read': {
-      const {bmp, hint, id} = m;
-      const W = bmp.width;
-      const h = bmp.height;
-      if (!canvas || canvas.width !== W || canvas.height !== h)
-        canvas = new OffscreenCanvas(W, h);
+      const {bmp, hint, id} = request;
+      const width = bmp.width;
+      const height = bmp.height;
+      if (!canvas || canvas.width !== width || canvas.height !== height)
+        canvas = new OffscreenCanvas(width, height);
       const ctx = canvas.getContext('2d', {willReadFrequently: true});
       if (!ctx) {
         bmp.close();
@@ -134,15 +139,15 @@ self.onmessage = async (e: MessageEvent<ReaderRequest>) => {
       }
       ctx.drawImage(bmp, 0, 0);
       bmp.close();
-      const img = ctx.getImageData(0, 0, W, h);
-      const r = R.readBar(img, hint);
+      const image = ctx.getImageData(0, 0, width, height);
+      const result = R.readBar(image, hint);
       post({
         t: 'read',
         id,
-        r,
-        why: R.why,
+        r: result,
+        why: R.rejectReason,
         info: {...R.lastInfo},
-        stats: R.frameStats(img.data, W * h),
+        stats: R.frameStats(image.data, width * height),
         ...extras(),
       });
       break;

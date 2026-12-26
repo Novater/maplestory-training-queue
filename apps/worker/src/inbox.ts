@@ -3,13 +3,13 @@
 
 import {DurableObject} from 'cloudflare:workers';
 import {
-  type ClientMsg,
+  type ClientMessage,
   EXP_END_IDLE_MS,
   EXP_HOLD_MAX_MS,
   EXP_PAUSE_MS,
   type ExpSummary,
   type ExpTrack,
-  type InboxMsg,
+  type InboxMessage,
   type InboxNote,
   expFreshTrack,
   expHold,
@@ -27,7 +27,7 @@ import {expParty, setExpMinute} from '@tq/protocol';
 import {saveSession} from './sessions';
 import type {Env, Viewer} from './env';
 import {randomId} from './env';
-import {logErr} from './log';
+import {logError} from './log';
 
 /** Notes newer than this are replayed to a socket that connects late. */
 const REPLAY_MS = 5 * 60_000;
@@ -75,9 +75,9 @@ export class InboxObject extends DurableObject<Env> {
     return this.notes;
   }
 
-  async fetch(req: Request): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname === '/exp/take' && req.method === 'POST') {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === '/exp/take' && request.method === 'POST') {
       // A room takes your session: it travels with you, and readings go to the room now.
       const t = await this.loadTrack();
       this.track = null;
@@ -86,8 +86,8 @@ export class InboxObject extends DurableObject<Env> {
       this.sendAll({t: 'exp', rows: {solo: null}, full: true});
       return Response.json({track: t});
     }
-    if (url.pathname === '/exp/give' && req.method === 'POST') {
-      const {track, userId} = (await req.json()) as {
+    if (url.pathname === '/exp/give' && request.method === 'POST') {
+      const {track, userId} = (await request.json()) as {
         track: ExpTrack | null;
         userId?: string;
       };
@@ -104,16 +104,19 @@ export class InboxObject extends DurableObject<Env> {
       this.armSweep();
       return new Response('ok');
     }
-    if (url.pathname === '/note' && req.method === 'POST') {
-      const note = (await req.json()) as InboxNote;
+    if (url.pathname === '/note' && request.method === 'POST') {
+      const note = (await request.json()) as InboxNote;
       const item: Stored = {id: randomId(10), at: Date.now(), note};
       const notes = [...(await this.list()), item].slice(-KEEP);
       this.notes = notes;
       await this.ctx.storage.put('notes', notes);
-      const msg = JSON.stringify({t: 'note', ...item} satisfies InboxMsg);
+      const message = JSON.stringify({
+        t: 'note',
+        ...item,
+      } satisfies InboxMessage);
       for (const ws of this.ctx.getWebSockets())
         try {
-          ws.send(msg);
+          ws.send(message);
         } catch {
           /* closing */
         }
@@ -122,30 +125,32 @@ export class InboxObject extends DurableObject<Env> {
     if (url.pathname === '/online')
       return Response.json({online: this.ctx.getWebSockets().length > 0});
     if (url.pathname === '/ws') {
-      if (req.headers.get('upgrade') !== 'websocket')
+      if (request.headers.get('upgrade') !== 'websocket')
         return new Response('expected websocket', {status: 426});
-      const uid =
-        (JSON.parse(req.headers.get('x-viewer') ?? '{}') as Partial<Viewer>)
+      const userId =
+        (JSON.parse(request.headers.get('x-viewer') ?? '{}') as Partial<Viewer>)
           .userId ?? null;
       const pair = new WebSocketPair();
       const first = this.ctx.getWebSockets().length === 0;
       this.ctx.acceptWebSocket(pair[1]);
-      pair[1].serializeAttachment({uid});
-      if (uid) this.uid = uid;
-      const t = await this.loadTrack();
-      if (t)
+      pair[1].serializeAttachment({uid: userId});
+      if (userId) this.uid = userId;
+      const track = await this.loadTrack();
+      if (track)
         pair[1].send(
           JSON.stringify({
             t: 'exp',
-            rows: {solo: expView(t, Date.now(), true)},
+            rows: {solo: expView(track, Date.now(), true)},
             full: true,
-          } satisfies InboxMsg),
+          } satisfies InboxMessage),
         );
-      if (first && uid) this.ctx.waitUntil(this.announce(uid, true));
+      if (first && userId) this.ctx.waitUntil(this.announce(userId, true));
       const now = Date.now();
       for (const n of await this.list())
         if (now - n.at < replayFor(n.note))
-          pair[1].send(JSON.stringify({t: 'note', ...n} satisfies InboxMsg));
+          pair[1].send(
+            JSON.stringify({t: 'note', ...n} satisfies InboxMessage),
+          );
       return new Response(null, {status: 101, webSocket: pair[0]});
     }
     return new Response('not found', {status: 404});
@@ -155,13 +160,13 @@ export class InboxObject extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     if (typeof data !== 'string') return;
-    let msg: ClientMsg;
+    let message: ClientMessage;
     try {
-      msg = JSON.parse(data) as ClientMsg;
+      message = JSON.parse(data) as ClientMessage;
     } catch {
       return;
     }
-    if (msg.t !== 'exp') return;
+    if (message.t !== 'exp') return;
     const now = Date.now();
     if (!this.uid)
       this.uid =
@@ -169,11 +174,11 @@ export class InboxObject extends DurableObject<Env> {
     // In a room: its own track is the one that counts. (If it never comes back, start over here.)
     if (this.moved && now - this.moved < MOVED_MS) return;
     this.moved = 0;
-    let t = await this.loadTrack();
-    if (msg.off || msg.end) {
-      if (!t) return;
-      const sum = expSummary(t, now);
-      this.keep(sum, t);
+    let track = await this.loadTrack();
+    if (message.off || message.end) {
+      if (!track) return;
+      const sum = expSummary(track, now);
+      this.keep(sum, track);
       this.track = null;
       await this.saveTrack();
       this.flush();
@@ -181,51 +186,63 @@ export class InboxObject extends DurableObject<Env> {
       if (sum) this.sendAll({t: 'exp_done', sum}); // End or Stop sharing: the overlay shows where its report is
       return;
     }
-    if (msg.hold || msg.resume || msg.reset) {
-      if (!t) return;
-      if (msg.reset || (msg.resume && t.held && now - t.held > EXP_HOLD_MAX_MS))
+    if (message.hold || message.resume || message.reset) {
+      if (!track) return;
+      if (
+        message.reset ||
+        (message.resume && track.held && now - track.held > EXP_HOLD_MAX_MS)
+      )
         await this.restart(now, true);
-      else if (msg.hold) expHold(t, now);
-      else expResume(t, now);
+      else if (message.hold) expHold(track, now);
+      else expResume(track, now);
       await this.saveTrack();
       this.flush();
       this.armSweep();
       return;
     }
-    if (msg.fix && msg.r?.lv.length === 1 && /^\d{1,3}$/.test(msg.r.lv[0])) {
+    if (
+      message.fix &&
+      message.r?.lv.length === 1 &&
+      /^\d{1,3}$/.test(message.r.lv[0])
+    ) {
       if (now - this.fixAt < 10_000) return;
       this.fixAt = now;
-      this.track = t = newTrack(now);
+      this.track = track = newTrack(now);
       this.lastRead = 0;
     }
     if (now - this.lastRead < 800) return;
     this.lastRead = now;
-    if (!t) this.track = t = newTrack(now);
-    if (t.held && msg.r) {
-      if (now - t.held > EXP_HOLD_MAX_MS) {
+    if (!track) this.track = track = newTrack(now);
+    if (track.held && message.r) {
+      if (now - track.held > EXP_HOLD_MAX_MS) {
         await this.restart(now, true);
-        t = this.track!;
-      } else expResume(t, now);
+        track = this.track!;
+      } else expResume(track, now);
     }
-    const was = t.cur ? {lv: t.cur.lv, d: t.death?.at} : null;
+    const before = track.cur ? {lv: track.cur.lv, d: track.death?.at} : null;
     let changed: boolean;
-    if (msg.lost) {
-      changed = !t.lost;
-      t.lost = true;
-      t.lastMsg = now;
-    } else changed = trackRead(t, msg.r ?? null, now);
-    if (t.first) expMap(t, now, mapById(msg.map)?.id ?? '', msg.map === '');
-    if (t.first && msg.party !== undefined) expParty(t, now, msg.party);
-    await this.armIdleEnd(t.lastMsg);
+    if (message.lost) {
+      changed = !track.lost;
+      track.lost = true;
+      track.lastMsg = now;
+    } else changed = trackRead(track, message.r ?? null, now);
+    if (track.first)
+      expMap(track, now, mapById(message.map)?.id ?? '', message.map === '');
+    if (track.first && message.party !== undefined)
+      expParty(track, now, message.party);
+    await this.armIdleEnd(track.lastMsg);
     if (changed) this.mark();
-    const why =
-      t.cur && !t.why?.startsWith('the EXP number') ? '' : (t.why ?? '');
-    if (why !== this.why) {
-      this.why = why;
-      this.sendAll({t: 'exp_note', why});
+    const reason =
+      track.cur && !track.why?.startsWith('the EXP number')
+        ? ''
+        : (track.why ?? '');
+    if (reason !== this.why) {
+      this.why = reason;
+      this.sendAll({t: 'exp_note', why: reason});
     }
-    const big = !was || was.lv !== t.cur?.lv || was.d !== t.death?.at;
-    if (big || now - this.savedAt > 30_000) await this.saveTrack();
+    const isMilestone =
+      !before || before.lv !== track.cur?.lv || before.d !== track.death?.at;
+    if (isMilestone || now - this.savedAt > 30_000) await this.saveTrack();
     this.armSweep();
   }
 
@@ -239,7 +256,7 @@ export class InboxObject extends DurableObject<Env> {
     else await this.ctx.storage.delete('exp');
     this.savedAt = Date.now();
   }
-  private sendAll(m: InboxMsg) {
+  private sendAll(m: InboxMessage) {
     const s = JSON.stringify(m);
     for (const ws of this.ctx.getWebSockets())
       try {
@@ -288,16 +305,16 @@ export class InboxObject extends DurableObject<Env> {
     return Number(this.env.EXP_IDLE_MS ?? '') || EXP_END_IDLE_MS;
   }
   async alarm() {
-    const t = this.track ?? (this.track = await this.loadTrack());
-    if (!t?.cur) return;
+    const track = this.track ?? (this.track = await this.loadTrack());
+    if (!track?.cur) return;
     const now = Date.now();
-    if (now - t.lastMsg < this.idleMs()) {
-      await this.ctx.storage.setAlarm(t.lastMsg + this.idleMs());
+    if (now - track.lastMsg < this.idleMs()) {
+      await this.ctx.storage.setAlarm(track.lastMsg + this.idleMs());
       return;
     }
     this.uid ??= (await this.ctx.storage.get<string>('uid')) ?? null;
-    const sum = expSummary(t, now);
-    this.keep(sum, t);
+    const sum = expSummary(track, now);
+    this.keep(sum, track);
     this.track = null;
     await this.saveTrack();
     this.flush();
@@ -326,9 +343,9 @@ export class InboxObject extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket) {
-    const uid = (ws.deserializeAttachment() as {uid?: string} | null)?.uid;
-    if (uid && this.ctx.getWebSockets().filter(x => x !== ws).length === 0)
-      await this.announce(uid, false);
+    const userId = (ws.deserializeAttachment() as {uid?: string} | null)?.uid;
+    if (userId && this.ctx.getWebSockets().filter(x => x !== ws).length === 0)
+      await this.announce(userId, false);
   }
 
   /** Tell the open queues this player is in whether they have the app open (for the leader's view). */
@@ -345,7 +362,7 @@ export class InboxObject extends DurableObject<Env> {
             method: 'POST',
             body: JSON.stringify({userId, online}),
           })
-          .catch(logErr('presence')),
+          .catch(logError('presence')),
       ),
     );
   }

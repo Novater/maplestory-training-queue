@@ -3,7 +3,7 @@
 
 import {applyOps} from './diff';
 import {apply, entryOfUser} from './engine';
-import type {Action, ErrorCode, ServerMsg} from './messages';
+import type {Action, ErrorCode, ServerMessage} from './messages';
 import type {MemberView, Presence, Profile, QueueState} from './types';
 
 export type Shown =
@@ -30,7 +30,7 @@ export class QueueSync {
 
   constructor(
     private me: {userId: string; profile: Profile | null},
-    private nowFn: () => number = Date.now,
+    private clock: () => number = Date.now,
   ) {}
 
   get version() {
@@ -43,49 +43,49 @@ export class QueueSync {
     return this.pending.length;
   }
   serverNow() {
-    return this.nowFn() + this.clockOffset;
+    return this.clock() + this.clockOffset;
   }
 
   /**
    * Feed a server message. Returns 'resync' when the client missed a delta and must
    * ask for a fresh snapshot, an error code when one of our actions was rejected.
    */
-  receive(msg: ServerMsg): {
+  receive(message: ServerMessage): {
     resync?: true;
     rejected?: ErrorCode;
     changed: boolean;
   } {
-    switch (msg.t) {
+    switch (message.t) {
       case 'snap':
-        this.v = msg.v;
-        this.clockOffset = msg.now - this.nowFn();
+        this.v = message.v;
+        this.clockOffset = message.now - this.clock();
         this.confirmed =
-          msg.role === 'leader'
+          message.role === 'leader'
             ? {
                 role: 'leader',
-                state: msg.state,
-                subscribers: msg.subscribers,
-                presence: msg.presence ?? {overlay: [], app: []},
+                state: message.state,
+                subscribers: message.subscribers,
+                presence: message.presence ?? {overlay: [], app: []},
               }
-            : {role: 'member', state: msg.state};
+            : {role: 'member', state: message.state};
         return {changed: true};
       case 'delta': {
-        if (!this.confirmed || msg.from !== this.v)
+        if (!this.confirmed || message.from !== this.v)
           return {resync: true, changed: false};
-        this.v = msg.v;
+        this.v = message.v;
         // Ops are paths into the whole view ({ role, state, subscribers }), see projectFor.
-        this.confirmed = applyOps(this.confirmed, msg.ops);
+        this.confirmed = applyOps(this.confirmed, message.ops);
         return {changed: true};
       }
       case 'ack': {
         // The confirmed state already includes this action: stop predicting it on top.
         const before = this.pending.length;
-        this.pending = this.pending.filter(p => p.seq !== msg.seq);
+        this.pending = this.pending.filter(p => p.seq !== message.seq);
         return {changed: this.pending.length !== before};
       }
       case 'nack':
-        this.pending = this.pending.filter(p => p.seq !== msg.seq);
-        return {rejected: msg.error, changed: true};
+        this.pending = this.pending.filter(p => p.seq !== message.seq);
+        return {rejected: message.error, changed: true};
       default:
         return {changed: false};
     }
@@ -99,8 +99,8 @@ export class QueueSync {
   }
 
   /** Forget one pending action that was never sent (undo). */
-  cancel(seq: number) {
-    this.pending = this.pending.filter(p => p.seq !== seq);
+  cancel(sequence: number) {
+    this.pending = this.pending.filter(p => p.seq !== sequence);
   }
 
   /** Drop pending actions, e.g. after a reconnect (the server never saw them). */
@@ -111,33 +111,34 @@ export class QueueSync {
   /** Confirmed state with our pending actions applied on top. */
   shown(): Shown | null {
     if (!this.confirmed) return null;
-    let cur = this.confirmed;
-    for (const p of this.pending) cur = this.predict(cur, p.act);
-    return cur;
+    let current = this.confirmed;
+    for (const p of this.pending) current = this.predict(current, p.act);
+    return current;
   }
 
-  private predict(cur: Shown, act: Action): Shown {
+  private predict(current: Shown, act: Action): Shown {
     const now = this.serverNow();
-    if (cur.role === 'leader') {
-      const r = apply(cur.state, this.me, act, {
+    if (current.role === 'leader') {
+      const r = apply(current.state, this.me, act, {
         now,
         newId: () => `tmp${Math.random().toString(36).slice(2, 8)}`,
         isSubscriber: false,
       });
-      return r.ok ? {...cur, state: r.state} : cur;
+      return r.ok ? {...current, state: r.state} : current;
     }
     // Members get a small, safe prediction of their own actions.
-    const s = cur.state;
+    const view = current.state;
     switch (act.a) {
       case 'join':
-        if (s.claim) return cur; // claiming a hand-added entry: wait for the server
-        if (s.me || s.status !== 'open' || !this.me.profile) return cur;
+        if (view.claim) return current; // claiming a hand-added entry: wait for the server
+        if (view.me || view.status !== 'open' || !this.me.profile)
+          return current;
         return {
           role: 'member',
           state: {
-            ...s,
-            myPos: s.counts.waiting + 1,
-            counts: {...s.counts, waiting: s.counts.waiting + 1},
+            ...view,
+            myPos: view.counts.waiting + 1,
+            counts: {...view.counts, waiting: view.counts.waiting + 1},
             me: {
               id: `u:${this.me.userId}`,
               userId: this.me.userId,
@@ -160,27 +161,28 @@ export class QueueSync {
           },
         };
       case 'leave':
-        if (!s.me) return cur;
+        if (!view.me) return current;
         return {
           role: 'member',
           state: {
-            ...s,
+            ...view,
             me: null,
             myPos: null,
             myCalledTag: null,
             counts: {
-              ...s.counts,
-              waiting: s.counts.waiting - (s.me.state === 'waiting' ? 1 : 0),
+              ...view.counts,
+              waiting:
+                view.counts.waiting - (view.me.state === 'waiting' ? 1 : 0),
             },
           },
         };
       case 'ack':
-        if (!s.me || s.me.state !== 'called') return cur;
-        return {role: 'member', state: {...s, me: {...s.me, ack: true}}};
+        if (!view.me || view.me.state !== 'called') return current;
+        return {role: 'member', state: {...view, me: {...view.me, ack: true}}};
       case 'accept_fill':
-        return {role: 'member', state: {...s, ping: null}};
+        return {role: 'member', state: {...view, ping: null}};
       default:
-        return cur;
+        return current;
     }
   }
 }

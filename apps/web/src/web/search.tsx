@@ -14,28 +14,28 @@ type Hit =
   | {k: 'p'; ign: string; sub: string; href: string}
   | {k: 'm'; name: string; sub: string; href: string};
 
-export function SiteSearch({class: cls = ''}: {class?: string}) {
-  const [q, setQ] = useState('');
+export function SiteSearch({class: className = ''}: {class?: string}) {
+  const [query, setQuery] = useState('');
   const [players, setPlayers] = useState<Player[]>([]);
   const [open, setOpen] = useState(false);
-  const [at, setAt] = useState(0);
+  const [highlighted, setHighlighted] = useState(0);
   const box = useRef<HTMLDivElement>(null);
-  const t = q.trim();
+  const trimmed = query.trim();
   useEffect(() => {
-    if (t.length < 2) {
+    if (trimmed.length < 2) {
       setPlayers([]);
       return;
     }
     const h = setTimeout(() => {
       void api<{players: Player[]}>(
-        `/api/search?q=${encodeURIComponent(t)}`,
+        `/api/search?q=${encodeURIComponent(trimmed)}`,
       ).then(
         r => setPlayers(r.players),
         () => setPlayers([]),
       );
     }, 200);
     return () => clearTimeout(h);
-  }, [t]);
+  }, [trimmed]);
   // Close when clicking anywhere else.
   useEffect(() => {
     const off = (e: MouseEvent) => {
@@ -44,15 +44,15 @@ export function SiteSearch({class: cls = ''}: {class?: string}) {
     document.addEventListener('mousedown', off);
     return () => document.removeEventListener('mousedown', off);
   }, []);
-  const low = t.toLowerCase();
+  const lower = trimmed.toLowerCase();
   const maps =
-    t.length < 2
+    trimmed.length < 2
       ? []
-      : MAPS.filter(m => m.name.toLowerCase().includes(low))
+      : MAPS.filter(m => m.name.toLowerCase().includes(lower))
           .sort(
             (a, b) =>
-              Number(!a.name.toLowerCase().startsWith(low)) -
-              Number(!b.name.toLowerCase().startsWith(low)),
+              Number(!a.name.toLowerCase().startsWith(lower)) -
+              Number(!b.name.toLowerCase().startsWith(lower)),
           )
           .slice(0, 5);
   const hits: Hit[] = [
@@ -71,70 +71,70 @@ export function SiteSearch({class: cls = ''}: {class?: string}) {
   ];
   const pick = (h: Hit) => {
     setOpen(false);
-    setQ('');
+    setQuery('');
     go(h.href);
   };
-  const key = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setAt(a => Math.min(hits.length - 1, a + 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setAt(a => Math.max(0, a - 1));
-    } else if (e.key === 'Enter' && hits[at]) {
-      e.preventDefault();
-      pick(hits[at]);
-    } else if (e.key === 'Escape') setOpen(false);
+  const key = (event: KeyboardEvent) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setHighlighted(a => Math.min(hits.length - 1, a + 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setHighlighted(a => Math.max(0, a - 1));
+    } else if (event.key === 'Enter' && hits[highlighted]) {
+      event.preventDefault();
+      pick(hits[highlighted]);
+    } else if (event.key === 'Escape') setOpen(false);
   };
-  const ps = hits.filter(h => h.k === 'p'),
+  const playerHits = hits.filter(h => h.k === 'p'),
     ms = hits.filter(h => h.k === 'm');
-  const row = (h: Hit) => {
-    const i = hits.indexOf(h);
+  const row = (hit: Hit) => {
+    const i = hits.indexOf(hit);
     return (
       <a
-        key={h.href}
-        class={`srch__hit${i === at ? ' on' : ''}`}
-        href={h.href}
+        key={hit.href}
+        class={`srch__hit${i === highlighted ? ' on' : ''}`}
+        href={hit.href}
         role="option"
-        aria-selected={i === at}
-        onMouseEnter={() => setAt(i)}
+        aria-selected={i === highlighted}
+        onMouseEnter={() => setHighlighted(i)}
         onClick={e => {
           e.preventDefault();
-          pick(h);
+          pick(hit);
         }}
       >
-        <b>{h.k === 'p' ? h.ign : h.name}</b>
-        <span>{h.sub}</span>
+        <b>{hit.k === 'p' ? hit.ign : hit.name}</b>
+        <span>{hit.sub}</span>
       </a>
     );
   };
   return (
-    <div class={`srch ${cls}`} ref={box}>
+    <div class={`srch ${className}`} ref={box}>
       <input
         class="srch__in"
         type="search"
         placeholder="Search players and maps"
         aria-label="Search players and maps"
-        value={q}
+        value={query}
         role="combobox"
-        aria-expanded={open && t.length >= 2}
+        aria-expanded={open && trimmed.length >= 2}
         aria-controls="srch-list"
         onInput={e => {
-          setQ((e.target as HTMLInputElement).value);
+          setQuery((e.target as HTMLInputElement).value);
           setOpen(true);
-          setAt(0);
+          setHighlighted(0);
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={key}
       />
-      {open && t.length >= 2 && (
+      {open && trimmed.length >= 2 && (
         <div class="srch__list" id="srch-list" role="listbox">
-          {ps.length > 0 && <span class="srch__lab">Players</span>}
-          {ps.map(row)}
+          {playerHits.length > 0 && <span class="srch__lab">Players</span>}
+          {playerHits.map(row)}
           {ms.length > 0 && <span class="srch__lab">Maps</span>}
           {ms.map(row)}
           {!hits.length && (
-            <span class="srch__none">{`No player or map called “${t}”`}</span>
+            <span class="srch__none">{`No player or map called “${trimmed}”`}</span>
           )}
         </div>
       )}

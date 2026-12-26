@@ -1,10 +1,10 @@
 // One object holding a summary card per open queue, pushed live to lobby viewers.
 
 import {DurableObject} from 'cloudflare:workers';
-import type {LobbyMsg, QueueSummary} from '@tq/protocol';
+import type {LobbyMessage, QueueSummary} from '@tq/protocol';
 import type {Env} from './env';
 import {api} from './discord';
-import {logErr} from './log';
+import {logError} from './log';
 
 /** Private ("Only you can see this") bot replies to delete later: interaction token + when. */
 type Expiring = {token: string; at: number};
@@ -40,7 +40,7 @@ export class LobbyObject extends DurableObject<Env> {
       .all<Row>()
       // Before migration 0015 has run: the list without room names (rooms fill in as they check in).
       .catch(e => {
-        logErr('lobby load rooms')(e);
+        logError('lobby load rooms')(e);
         return this.env.DB.prepare(
           `SELECT ${cols}, NULL AS room FROM queues q WHERE q.status != 'closed' AND q.updated_at > ?`,
         )
@@ -69,8 +69,8 @@ export class LobbyObject extends DurableObject<Env> {
     return [...this.queues.values()].filter(q => now - q.updatedAt < STALE_MS);
   }
 
-  private broadcast(msg: LobbyMsg) {
-    const s = JSON.stringify(msg);
+  private broadcast(message: LobbyMessage) {
+    const s = JSON.stringify(message);
     for (const ws of this.ctx.getWebSockets())
       try {
         ws.send(s);
@@ -79,11 +79,11 @@ export class LobbyObject extends DurableObject<Env> {
       }
   }
 
-  async fetch(req: Request): Promise<Response> {
+  async fetch(request: Request): Promise<Response> {
     await this.ensure();
-    const url = new URL(req.url);
-    if (url.pathname === '/put' && req.method === 'POST') {
-      const q = (await req.json()) as QueueSummary;
+    const url = new URL(request.url);
+    if (url.pathname === '/put' && request.method === 'POST') {
+      const q = (await request.json()) as QueueSummary;
       if (q.status === 'closed') {
         if (this.queues.delete(q.id)) this.broadcast({t: 'del', id: q.id});
       } else {
@@ -93,21 +93,22 @@ export class LobbyObject extends DurableObject<Env> {
       return new Response('ok');
     }
     if (url.pathname === '/list') return Response.json(this.fresh(Date.now()));
-    if (url.pathname === '/expire' && req.method === 'POST') {
+    if (url.pathname === '/expire' && request.method === 'POST') {
       // Tidy up Discord: delete a private bot reply after a while (its token works for 15 minutes).
-      const e = (await req.json()) as Expiring;
+      const expiring = (await request.json()) as Expiring;
       const list = (
         (await this.ctx.storage.get<Expiring[]>('expire')) ?? []
       ).filter(x => x.at > Date.now() - 10 * 60_000);
-      list.push(e);
+      list.push(expiring);
       await this.ctx.storage.put('expire', list);
-      const cur = await this.ctx.storage.getAlarm();
+      const currentAlarm = await this.ctx.storage.getAlarm();
       const next = Math.min(...list.map(x => x.at));
-      if (!cur || cur > next) await this.ctx.storage.setAlarm(next);
+      if (!currentAlarm || currentAlarm > next)
+        await this.ctx.storage.setAlarm(next);
       return new Response('ok');
     }
     if (url.pathname === '/ws') {
-      if (req.headers.get('upgrade') !== 'websocket')
+      if (request.headers.get('upgrade') !== 'websocket')
         return new Response('expected websocket', {status: 426});
       const pair = new WebSocketPair();
       this.ctx.acceptWebSocket(pair[1]);
@@ -115,7 +116,7 @@ export class LobbyObject extends DurableObject<Env> {
         JSON.stringify({
           t: 'lobby',
           queues: this.fresh(Date.now()),
-        } satisfies LobbyMsg),
+        } satisfies LobbyMessage),
       );
       return new Response(null, {status: 101, webSocket: pair[0]});
     }
@@ -135,7 +136,7 @@ export class LobbyObject extends DurableObject<Env> {
             method: 'DELETE',
             headers: {authorization: `Bot ${this.env.DISCORD_BOT_TOKEN}`},
           },
-        ).catch(logErr('discord cleanup')),
+        ).catch(logError('discord cleanup')),
       ),
     );
     await this.ctx.storage.put('expire', rest);

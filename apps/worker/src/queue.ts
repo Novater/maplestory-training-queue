@@ -7,7 +7,7 @@ import {
   type Action,
   type Entry,
   type Presence,
-  type ClientMsg,
+  type ClientMessage,
   type Effect,
   type ErrorCode,
   type InboxNote,
@@ -15,7 +15,7 @@ import {
   type MapPreset,
   type Profile,
   type QueueState,
-  type ServerMsg,
+  type ServerMessage,
   VIEW_DIFF_DEPTH,
   apply,
   createQueue,
@@ -51,8 +51,8 @@ import type {Env, Viewer} from './env';
 import {randomId} from './env';
 import {
   type Lang,
-  boardMsg,
-  roomMsg,
+  boardMessage,
+  roomMessage,
   botReady,
   botSettings,
   calledDm,
@@ -64,9 +64,9 @@ import {
   post,
   row,
   timeUpDm,
-  tx,
+  textFor,
 } from './discord';
-import {logErr} from './log';
+import {logError} from './log';
 import {saveSession} from './sessions';
 
 /** A Discord DM or post the bot may edit later. */
@@ -202,7 +202,7 @@ export class QueueObject extends DurableObject<Env> {
   }
 
   /** Save only what changed: one row per changed entry, one per changed top-level field. */
-  private save(prev: QueueState | null, next: QueueState) {
+  private save(previous: QueueState | null, next: QueueState) {
     const sql = this.ctx.storage.sql;
     const put = (k: string, v: unknown) =>
       sql.exec(
@@ -210,10 +210,10 @@ export class QueueObject extends DurableObject<Env> {
         k,
         JSON.stringify(v),
       );
-    for (const op of diff(prev ?? {}, next, 2)) {
-      const [top, key] = op.p;
+    for (const operation of diff(previous ?? {}, next, 2)) {
+      const [top, key] = operation.p;
       if (top === 'entries' && key) {
-        if ('d' in op) sql.exec('DELETE FROM entries WHERE id = ?', key);
+        if ('d' in operation) sql.exec('DELETE FROM entries WHERE id = ?', key);
         else
           sql.exec(
             'INSERT OR REPLACE INTO entries (id, v) VALUES (?, ?)',
@@ -245,11 +245,11 @@ export class QueueObject extends DurableObject<Env> {
 
   // ---------- HTTP from the Worker ----------
 
-  async fetch(req: Request): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname === '/init' && req.method === 'POST') {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === '/init' && request.method === 'POST') {
       if (this.state) return new Response('exists', {status: 409});
-      const b = (await req.json()) as {
+      const payload = (await request.json()) as {
         id: string;
         leader: Profile;
         preset: MapPreset;
@@ -261,99 +261,105 @@ export class QueueObject extends DurableObject<Env> {
         autoCall?: boolean;
         room?: {name: string; size: number | null};
       };
-      const s = createQueue(
-        b.id,
-        b.leader,
-        b.preset,
+      const state = createQueue(
+        payload.id,
+        payload.leader,
+        payload.preset,
         {
-          world: b.world,
-          channel: b.channel,
-          note: b.note,
-          leaderTakesSpot: b.leaderTakesSpot !== false,
-          leaderInParty: b.leaderInParty !== false,
-          autoCall: b.autoCall !== false,
-          room: b.room,
+          world: payload.world,
+          channel: payload.channel,
+          note: payload.note,
+          leaderTakesSpot: payload.leaderTakesSpot !== false,
+          leaderInParty: payload.leaderInParty !== false,
+          autoCall: payload.autoCall !== false,
+          room: payload.room,
         },
         {now: Date.now(), newId: () => randomId(8)},
       );
       this.v = 1;
-      this.save(null, s);
-      this.state = s;
-      await this.afterChange(null, s);
+      this.save(null, state);
+      this.state = state;
+      await this.afterChange(null, state);
       // A new room: its host brings the session they were tracking on their own (as when joining one).
-      if (s.settings.room)
-        for (const e of Object.values(s.entries))
+      if (state.settings.room)
+        for (const e of Object.values(state.entries))
           if (e.userId && e.state === 'party' && !this.exp.has(e.id))
             await this.expTakeFrom(e.id, e.userId);
-      return Response.json(summary(s));
+      return Response.json(summary(state));
     }
-    if (url.pathname === '/presence' && req.method === 'POST') {
-      const b = (await req.json()) as {userId: string; online: boolean};
+    if (url.pathname === '/presence' && request.method === 'POST') {
+      const payload = (await request.json()) as {
+        userId: string;
+        online: boolean;
+      };
       if (this.state) {
-        const prev = this.presence();
-        this.appOpen.set(b.userId, !!b.online);
+        const previous = this.presence();
+        this.appOpen.set(payload.userId, !!payload.online);
         this.broadcast(
           this.state,
           this.state,
           Date.now(),
           this.subscribers,
-          prev,
+          previous,
         );
-        if (b.online && this.state.settings.room)
-          this.ctx.waitUntil(this.roomSweep().catch(logErr('room sweep')));
+        if (payload.online && this.state.settings.room)
+          this.ctx.waitUntil(this.roomSweep().catch(logError('room sweep')));
       }
       return new Response('ok');
     }
-    if (url.pathname === '/subscribers' && req.method === 'POST') {
-      const b = (await req.json()) as {
+    if (url.pathname === '/subscribers' && request.method === 'POST') {
+      const payload = (await request.json()) as {
         userId: string;
         on: boolean;
         count: number;
       };
-      const prevSubs = this.subscribers;
-      this.subscribers = b.count;
+      const previousSubscribers = this.subscribers;
+      this.subscribers = payload.count;
       this.ctx.storage.sql.exec(
         'INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)',
         '_subs',
-        JSON.stringify(b.count),
+        JSON.stringify(payload.count),
       );
       for (const ws of this.ctx.getWebSockets()) {
-        const att = ws.deserializeAttachment() as Attachment;
-        if (att.userId === b.userId) {
-          att.isSubscriber = b.on;
-          ws.serializeAttachment(att);
+        const attachment = ws.deserializeAttachment() as Attachment;
+        if (attachment.userId === payload.userId) {
+          attachment.isSubscriber = payload.on;
+          ws.serializeAttachment(attachment);
         }
       }
       if (this.state)
-        this.broadcast(this.state, this.state, Date.now(), prevSubs);
+        this.broadcast(this.state, this.state, Date.now(), previousSubscribers);
       return new Response('ok');
     }
-    if (url.pathname === '/act' && req.method === 'POST') {
+    if (url.pathname === '/act' && request.method === 'POST') {
       // An action from the Discord bot, on behalf of a player. Same rules and the same live
       // updates to every open overlay as an action sent from the app.
       if (!this.state) return Response.json({ok: false, error: 'no_queue'});
-      const b = (await req.json()) as {
+      const payload = (await request.json()) as {
         userId: string;
         profile: Profile | null;
         act: Action;
         via?: 'discord';
       };
-      const r = await this.run(
-        {userId: b.userId, profile: b.profile},
-        b.act,
+      const result = await this.run(
+        {userId: payload.userId, profile: payload.profile},
+        payload.act,
         Date.now(),
         false,
-        b.via,
+        payload.via,
       );
       return Response.json(
-        r.ok
-          ? {ok: true, view: this.viewFor(b.userId, b.profile)}
-          : {ok: false, error: r.error},
+        result.ok
+          ? {ok: true, view: this.viewFor(payload.userId, payload.profile)}
+          : {ok: false, error: result.error},
       );
     }
     if (url.pathname === '/status') {
       if (!this.state) return Response.json({ok: false, error: 'no_queue'});
-      const b = (await req.json()) as {userId: string; profile: Profile | null};
+      const b = (await request.json()) as {
+        userId: string;
+        profile: Profile | null;
+      };
       return Response.json({ok: true, view: this.viewFor(b.userId, b.profile)});
     }
     if (url.pathname === '/summary') {
@@ -362,35 +368,35 @@ export class QueueObject extends DurableObject<Env> {
         : new Response('not found', {status: 404});
     }
     if (url.pathname === '/ws') {
-      if (req.headers.get('upgrade') !== 'websocket')
+      if (request.headers.get('upgrade') !== 'websocket')
         return new Response('expected websocket', {status: 426});
       if (!this.state) return new Response('not found', {status: 404});
-      const viewer = JSON.parse(req.headers.get('x-viewer')!) as Viewer;
-      const isSubscriber = req.headers.get('x-subscriber') === '1';
+      const viewer = JSON.parse(request.headers.get('x-viewer')!) as Viewer;
+      const isSubscriber = request.headers.get('x-subscriber') === '1';
       const pair = new WebSocketPair();
-      const att: Attachment = {
+      const attachment: Attachment = {
         ...viewer,
         watchParty: false,
         isSubscriber,
         sentV: 0,
         role: 'member',
-        overlay: req.headers.get('x-client') === 'overlay',
+        overlay: request.headers.get('x-client') === 'overlay',
       };
-      const prev = this.presence();
+      const previous = this.presence();
       this.ctx.acceptWebSocket(pair[1]);
       if (this.state?.settings.room)
-        this.ctx.waitUntil(this.roomSweep().catch(logErr('room sweep')));
+        this.ctx.waitUntil(this.roomSweep().catch(logError('room sweep')));
       await this.armHeartbeat();
-      this.sendSnap(pair[1], att, Date.now());
+      this.sendSnap(pair[1], attachment, Date.now());
       this.broadcast(
         this.state,
         this.state,
         Date.now(),
         this.subscribers,
-        prev,
+        previous,
       );
       // The leader just connected: check who has the app open.
-      if (att.userId === this.state.leaderId)
+      if (attachment.userId === this.state.leaderId)
         this.ctx.waitUntil(
           this.checkApps(
             Object.values(this.state.entries)
@@ -405,31 +411,31 @@ export class QueueObject extends DurableObject<Env> {
 
   // ---------- sockets ----------
 
-  private send(ws: WebSocket, msg: ServerMsg) {
+  private send(ws: WebSocket, message: ServerMessage) {
     try {
-      ws.send(JSON.stringify(msg));
+      ws.send(JSON.stringify(message));
     } catch {
       /* socket closing */
     }
   }
 
-  private sendSnap(ws: WebSocket, att: Attachment, now: number) {
-    const s = this.state!;
+  private sendSnap(ws: WebSocket, attachment: Attachment, now: number) {
+    const state = this.state!;
     const proj = projectFor(
-      s,
+      state,
       {
-        userId: att.userId,
-        ign: att.profile?.ign ?? null,
-        watchParty: att.watchParty,
-        isSubscriber: att.isSubscriber,
+        userId: attachment.userId,
+        ign: attachment.profile?.ign ?? null,
+        watchParty: attachment.watchParty,
+        isSubscriber: attachment.isSubscriber,
         now,
       },
       this.subscribers,
       this.presence(),
     );
-    att.role = proj.role;
-    att.sentV = this.v;
-    ws.serializeAttachment(att);
+    attachment.role = proj.role;
+    attachment.sentV = this.v;
+    ws.serializeAttachment(attachment);
     this.send(
       ws,
       proj.role === 'leader'
@@ -444,10 +450,10 @@ export class QueueObject extends DurableObject<Env> {
           }
         : {t: 'snap', v: this.v, now, role: 'member', state: proj.state},
     );
-    if (this.exp.size && this.expSees(att))
+    if (this.exp.size && this.expSees(attachment))
       this.send(ws, {
         t: 'exp',
-        rows: this.expRows([...this.exp.keys()], att.userId, now),
+        rows: this.expRows([...this.exp.keys()], attachment.userId, now),
         full: true,
       });
   }
@@ -459,22 +465,22 @@ export class QueueObject extends DurableObject<Env> {
    */
   private presence(except?: WebSocket): Presence {
     const overlay = new Set<string>();
-    const app = new Set<string>();
+    const appOpenIds = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
-      const att = ws.deserializeAttachment() as Attachment | null;
-      if (!att) continue;
-      if (att.overlay) overlay.add(att.userId);
-      else app.add(att.userId);
+      const attachment = ws.deserializeAttachment() as Attachment | null;
+      if (!attachment) continue;
+      if (attachment.overlay) overlay.add(attachment.userId);
+      else appOpenIds.add(attachment.userId);
     }
-    for (const [u, on] of this.appOpen) if (on) app.add(u);
-    for (const u of overlay) app.delete(u);
+    for (const [userId, on] of this.appOpen) if (on) appOpenIds.add(userId);
+    for (const u of overlay) appOpenIds.delete(u);
     const discord = [...this.discordLinked]
-      .filter(u => !overlay.has(u) && !app.has(u))
+      .filter(u => !overlay.has(u) && !appOpenIds.has(u))
       .sort();
     return {
       overlay: [...overlay].sort(),
-      app: [...app].sort(),
+      app: [...appOpenIds].sort(),
       ...(discord.length ? {discord} : {}),
     };
   }
@@ -483,7 +489,7 @@ export class QueueObject extends DurableObject<Env> {
   private async checkApps(userIds: string[]) {
     const todo = [...new Set(userIds)];
     if (!todo.length || !this.state) return;
-    const res = await Promise.all(
+    const results = await Promise.all(
       todo.map(async u => {
         try {
           const r = await this.env.INBOX.get(
@@ -499,47 +505,63 @@ export class QueueObject extends DurableObject<Env> {
       ? await discordLinks(this.env, todo).catch(() => new Map())
       : new Map();
     if (!this.state) return;
-    const prev = this.presence();
-    for (const [u, on] of res) this.appOpen.set(u, on);
-    for (const u of todo) {
-      if (links.has(u)) this.discordLinked.add(u);
-      else this.discordLinked.delete(u);
+    const previous = this.presence();
+    for (const [userId, on] of results) this.appOpen.set(userId, on);
+    for (const userId of todo) {
+      if (links.has(userId)) this.discordLinked.add(userId);
+      else this.discordLinked.delete(userId);
     }
-    this.broadcast(this.state, this.state, Date.now(), this.subscribers, prev);
+    this.broadcast(
+      this.state,
+      this.state,
+      Date.now(),
+      this.subscribers,
+      previous,
+    );
   }
 
   private broadcast(
-    prev: QueueState,
+    previous: QueueState,
     next: QueueState,
     now: number,
-    prevSubs = this.subscribers,
-    prevPresence?: Presence,
+    previousSubscribers = this.subscribers,
+    previousPresence?: Presence,
     except?: WebSocket,
   ) {
     const presence = this.presence(except);
-    const before0 = prevPresence ?? presence;
+    const before0 = previousPresence ?? presence;
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
-      const att = ws.deserializeAttachment() as Attachment | null;
-      if (!att) continue;
-      const vc = {
-        userId: att.userId,
-        ign: att.profile?.ign ?? null,
-        watchParty: att.watchParty,
-        isSubscriber: att.isSubscriber,
+      const attachment = ws.deserializeAttachment() as Attachment | null;
+      if (!attachment) continue;
+      const viewerContext = {
+        userId: attachment.userId,
+        ign: attachment.profile?.ign ?? null,
+        watchParty: attachment.watchParty,
+        isSubscriber: attachment.isSubscriber,
         now,
       };
-      const before = projectFor(prev, vc, prevSubs, before0);
-      const after = projectFor(next, vc, this.subscribers, presence);
-      if (before.role !== after.role || att.role !== after.role) {
-        this.sendSnap(ws, att, now);
+      const before = projectFor(
+        previous,
+        viewerContext,
+        previousSubscribers,
+        before0,
+      );
+      const after = projectFor(next, viewerContext, this.subscribers, presence);
+      if (before.role !== after.role || attachment.role !== after.role) {
+        this.sendSnap(ws, attachment, now);
         continue;
       }
-      const ops = diff(before, after, VIEW_DIFF_DEPTH);
-      if (!ops.length) continue;
-      this.send(ws, {t: 'delta', from: att.sentV, v: this.v, ops});
-      att.sentV = this.v;
-      ws.serializeAttachment(att);
+      const operations = diff(before, after, VIEW_DIFF_DEPTH);
+      if (!operations.length) continue;
+      this.send(ws, {
+        t: 'delta',
+        from: attachment.sentV,
+        v: this.v,
+        ops: operations,
+      });
+      attachment.sentV = this.v;
+      ws.serializeAttachment(attachment);
     }
   }
 
@@ -552,58 +574,63 @@ export class QueueObject extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     if (typeof raw !== 'string' || raw.length > 4096) return;
-    let msg: ClientMsg;
+    let message: ClientMessage;
     try {
-      msg = JSON.parse(raw);
+      message = JSON.parse(raw);
     } catch {
       return;
     }
-    const att = ws.deserializeAttachment() as Attachment;
+    const attachment = ws.deserializeAttachment() as Attachment;
     const now = Date.now();
     if (!this.state) {
       this.send(ws, {t: 'gone'});
       return;
     }
 
-    switch (msg.t) {
+    switch (message.t) {
       case 'ping':
         this.send(ws, {t: 'pong', now});
         return;
       case 'sync':
-        this.sendSnap(ws, att, now);
+        this.sendSnap(ws, attachment, now);
         return;
       case 'watch_party': {
-        const ov = this.presence();
-        const prevProj = projectFor(
+        const presenceBefore = this.presence();
+        const previousProjection = projectFor(
           this.state,
-          {...att, ign: att.profile?.ign ?? null, now},
+          {...attachment, ign: attachment.profile?.ign ?? null, now},
           this.subscribers,
-          ov,
+          presenceBefore,
         );
-        att.watchParty = !!msg.on;
+        attachment.watchParty = !!message.on;
         const nextProj = projectFor(
           this.state,
-          {...att, ign: att.profile?.ign ?? null, now},
+          {...attachment, ign: attachment.profile?.ign ?? null, now},
           this.subscribers,
-          ov,
+          presenceBefore,
         );
-        const ops = diff(prevProj, nextProj, VIEW_DIFF_DEPTH);
-        if (ops.length) {
-          this.send(ws, {t: 'delta', from: att.sentV, v: this.v, ops});
+        const operations = diff(previousProjection, nextProj, VIEW_DIFF_DEPTH);
+        if (operations.length) {
+          this.send(ws, {
+            t: 'delta',
+            from: attachment.sentV,
+            v: this.v,
+            ops: operations,
+          });
         }
-        att.sentV = this.v;
-        ws.serializeAttachment(att);
+        attachment.sentV = this.v;
+        ws.serializeAttachment(attachment);
         return;
       }
       case 'exp':
-        this.onExp(ws, att, msg, now);
+        this.onExp(ws, attachment, message, now);
         return;
       case 'act': {
         if (this.limited(ws, now)) {
-          this.send(ws, {t: 'nack', seq: msg.seq, error: 'rate_limited'});
+          this.send(ws, {t: 'nack', seq: message.seq, error: 'rate_limited'});
           return;
         }
-        await this.act(ws, att, msg.seq, msg.act, now);
+        await this.act(ws, attachment, message.seq, message.act, now);
         return;
       }
     }
@@ -611,21 +638,22 @@ export class QueueObject extends DurableObject<Env> {
 
   private async act(
     ws: WebSocket,
-    att: Attachment,
-    seq: number,
+    attachment: Attachment,
+    sequence: number,
     act: Action,
     now: number,
   ) {
-    const r = await this.run(
-      {userId: att.userId, profile: att.profile},
+    const result = await this.run(
+      {userId: attachment.userId, profile: attachment.profile},
       act,
       now,
-      att.isSubscriber,
+      attachment.isSubscriber,
       undefined,
       ws,
-      seq,
+      sequence,
     );
-    if (!r.ok) this.send(ws, {t: 'nack', seq, error: r.error});
+    if (!result.ok)
+      this.send(ws, {t: 'nack', seq: sequence, error: result.error});
   }
 
   /** Run one action: check the rules, save, send every viewer their update, then side effects. */
@@ -636,7 +664,7 @@ export class QueueObject extends DurableObject<Env> {
     subscriberHint: boolean,
     via?: 'discord',
     ws?: WebSocket,
-    seq?: number,
+    sequence?: number,
   ): Promise<{ok: true} | {ok: false; error: ErrorCode}> {
     // Look up the facts the rules need before running them.
     let isSubscriber = subscriberHint;
@@ -651,15 +679,15 @@ export class QueueObject extends DurableObject<Env> {
         .first<Profile>();
     // Re-read: another message may have changed the queue while we waited on the database.
     const base = this.state!;
-    const r = apply(base, actor, act, {
+    const result = apply(base, actor, act, {
       now,
       newId: () => randomId(8),
       isSubscriber,
       memberProfile,
     });
-    if (!r.ok) return {ok: false, error: r.error};
-    let next = r.state;
-    const prevPresence = this.presence(); // before marking anyone reachable on Discord, so the change is sent
+    if (!result.ok) return {ok: false, error: result.error};
+    let next = result.state;
+    const previousPresence = this.presence(); // before marking anyone reachable on Discord, so the change is sent
     if (via) {
       // Joined through the bot: mark the entry so the leader sees they're reached on Discord.
       const e = entryOfUser(next, actor.userId);
@@ -672,31 +700,31 @@ export class QueueObject extends DurableObject<Env> {
       this.discordLinked.add(actor.userId);
     }
     this.v += 1;
-    const effects = r.effects;
+    const effects = result.effects;
     this.save(base, next);
     this.state = next;
     // EXP sessions that just ended: the summary goes out before the overlay hears they left.
     // In a room your session is yours, not the room's: leaving hands it back, and it carries on.
     for (const id of [...this.exp.keys()]) {
       const e = next.entries[id];
-      const uid = base.entries[id]?.userId;
+      const userId = base.entries[id]?.userId;
       if (!e || e.state !== 'party' || next.status === 'closed') {
-        if (next.settings.room && uid) this.expGiveBack(id, uid);
-        else this.expEnd(id, true, uid);
+        if (next.settings.room && userId) this.expGiveBack(id, userId);
+        else this.expEnd(id, true, userId);
       }
     }
     // Walked into a room: bring the session you were training on your own.
     if (next.settings.room && next.status !== 'closed')
-      for (const e of Object.values(next.entries))
+      for (const entry of Object.values(next.entries))
         if (
-          e.userId &&
-          e.state === 'party' &&
-          base.entries[e.id]?.state !== 'party' &&
-          !this.exp.has(e.id)
+          entry.userId &&
+          entry.state === 'party' &&
+          base.entries[entry.id]?.state !== 'party' &&
+          !this.exp.has(entry.id)
         )
-          await this.expTakeFrom(e.id, e.userId);
-    this.broadcast(base, next, now, this.subscribers, prevPresence);
-    if (ws && seq !== undefined) this.send(ws, {t: 'ack', seq});
+          await this.expTakeFrom(entry.id, entry.userId);
+    this.broadcast(base, next, now, this.subscribers, previousPresence);
+    if (ws && sequence !== undefined) this.send(ws, {t: 'ack', seq: sequence});
     await this.runEffects(effects);
     await this.afterChange(base, next);
     const joined = Object.values(next.entries)
@@ -726,8 +754,8 @@ export class QueueObject extends DurableObject<Env> {
   // ---------- EXP sharing ----------
 
   /** Everyone viewing this queue sees the EXP rows (the party list is visible to them too). */
-  private expSees(att: Attachment): boolean {
-    return !!this.state && !!att;
+  private expSees(attachment: Attachment): boolean {
+    return !!this.state && !!attachment;
   }
   private expRows(ids: string[], viewer: string, now: number) {
     const rows: Record<string, ReturnType<typeof expView>> = {};
@@ -747,92 +775,102 @@ export class QueueObject extends DurableObject<Env> {
 
   private onExp(
     ws: WebSocket,
-    att: Attachment,
-    msg: Extract<ClientMsg, {t: 'exp'}>,
+    attachment: Attachment,
+    message: Extract<ClientMessage, {t: 'exp'}>,
     now: number,
   ) {
-    const s = this.state!;
-    const e = entryOfUser(s, att.userId);
-    if (!e || e.state !== 'party' || s.status === 'closed') return;
-    if (msg.off) {
-      this.expEnd(e.id, true, att.userId);
+    const state = this.state!;
+    const entry = entryOfUser(state, attachment.userId);
+    if (!entry || entry.state !== 'party' || state.status === 'closed') return;
+    if (message.off) {
+      this.expEnd(entry.id, true, attachment.userId);
       return;
     } // Stop sharing: saved, and the player is told
     // End session: saved, and the player gets the summary with its report link.
-    if (msg.end) {
-      this.expEnd(e.id, true, att.userId);
+    if (message.end) {
+      this.expEnd(entry.id, true, attachment.userId);
       return;
     }
     // Pause, resume, new session (the player's own buttons).
-    if (msg.hold || msg.resume || msg.reset) {
-      const t0 = this.exp.get(e.id);
-      if (!t0) return;
+    if (message.hold || message.resume || message.reset) {
+      const existingTrack = this.exp.get(entry.id);
+      if (!existingTrack) return;
       if (
-        msg.reset ||
-        (msg.resume && t0.held && now - t0.held > EXP_HOLD_MAX_MS)
+        message.reset ||
+        (message.resume &&
+          existingTrack.held &&
+          now - existingTrack.held > EXP_HOLD_MAX_MS)
       )
-        this.expRestart(e.id, att.userId, now);
-      else if (msg.hold) expHold(t0, now);
-      else expResume(t0, now);
-      this.expMark(e.id);
-      this.expSave(e.id);
+        this.expRestart(entry.id, attachment.userId, now);
+      else if (message.hold) expHold(existingTrack, now);
+      else expResume(existingTrack, now);
+      this.expMark(entry.id);
+      this.expSave(entry.id);
       this.expArmSweep();
       return;
     }
     // The player corrected their level: start the session over from this reading (once per 10 s).
-    if (msg.fix && msg.r?.lv.length === 1 && /^\d{1,3}$/.test(msg.r.lv[0])) {
-      if (now - (this.expFixAt.get(e.id) ?? 0) < 10_000) return;
-      this.expFixAt.set(e.id, now);
-      this.exp.set(e.id, newTrack(now));
+    if (
+      message.fix &&
+      message.r?.lv.length === 1 &&
+      /^\d{1,3}$/.test(message.r.lv[0])
+    ) {
+      if (now - (this.expFixAt.get(entry.id) ?? 0) < 10_000) return;
+      this.expFixAt.set(entry.id, now);
+      this.exp.set(entry.id, newTrack(now));
       this.expLast.delete(ws);
     }
     // At most one reading every 0.8 s per connection (the overlay reads once a second).
     if (now - (this.expLast.get(ws) ?? 0) < 800) return;
     this.expLast.set(ws, now);
-    let t = this.exp.get(e.id);
-    if (!t) {
-      t = newTrack(now);
-      this.exp.set(e.id, t);
+    let track = this.exp.get(entry.id);
+    if (!track) {
+      track = newTrack(now);
+      this.exp.set(entry.id, track);
     }
-    if (!t.pl?.length && t.first) this.expHere(t, now);
+    if (!track.pl?.length && track.first) this.expHere(track, now);
     // The map: where the player's overlay says they are (read off their minimap, or picked), else the room's.
-    if (t.first)
+    if (track.first)
       expMap(
-        t,
+        track,
         now,
-        msg.map !== undefined
-          ? (mapById(msg.map)?.id ?? '')
-          : (mapById(s.settings.mapId)?.id ?? ''),
-        msg.map === '',
+        message.map !== undefined
+          ? (mapById(message.map)?.id ?? '')
+          : (mapById(state.settings.mapId)?.id ?? ''),
+        message.map === '',
       );
-    if (t.first && msg.party !== undefined) expParty(t, now, msg.party);
+    if (track.first && message.party !== undefined)
+      expParty(track, now, message.party);
     // Readings while paused (the overlay was reloaded, or shared again): that's a resume.
-    if (t.held && msg.r) {
-      if (now - t.held > EXP_HOLD_MAX_MS) {
-        this.expRestart(e.id, att.userId, now);
-        t = this.exp.get(e.id)!;
-      } else expResume(t, now);
+    if (track.held && message.r) {
+      if (now - track.held > EXP_HOLD_MAX_MS) {
+        this.expRestart(entry.id, attachment.userId, now);
+        track = this.exp.get(entry.id)!;
+      } else expResume(track, now);
     }
-    const was = t.cur ? {lv: t.cur.lv, d: t.death?.at} : null;
+    const before = track.cur ? {lv: track.cur.lv, d: track.death?.at} : null;
     let changed: boolean;
-    if (msg.lost) {
-      changed = !t.lost;
-      t.lost = true;
-      t.lastMsg = now;
-    } else changed = trackRead(t, msg.r ?? null, now);
-    if (changed) this.expMark(e.id);
+    if (message.lost) {
+      changed = !track.lost;
+      track.lost = true;
+      track.lastMsg = now;
+    } else changed = trackRead(track, message.r ?? null, now);
+    if (changed) this.expMark(entry.id);
     // Tell the player why nothing shows yet (or that it's fine now), when that changes.
-    const why =
-      t.cur && !t.why?.startsWith('the EXP number') ? '' : (t.why ?? '');
-    if (this.expWhy.get(ws) !== why) {
-      this.expWhy.set(ws, why);
-      this.send(ws, {t: 'exp_note', why});
+    const reason =
+      track.cur && !track.why?.startsWith('the EXP number')
+        ? ''
+        : (track.why ?? '');
+    if (this.expWhy.get(ws) !== reason) {
+      this.expWhy.set(ws, reason);
+      this.send(ws, {t: 'exp_note', why: reason});
     }
     // Saved every 30 s, and at once on level-ups and deaths.
-    const big = !was || was.lv !== t.cur?.lv || was.d !== t.death?.at;
-    if (big || now - (this.expSaved.get(e.id) ?? 0) > 30_000)
-      this.expSave(e.id);
-    void this.armExpIdle(t.lastMsg + this.idleMs());
+    const isMilestone =
+      !before || before.lv !== track.cur?.lv || before.d !== track.death?.at;
+    if (isMilestone || now - (this.expSaved.get(entry.id) ?? 0) > 30_000)
+      this.expSave(entry.id);
+    void this.armExpIdle(track.lastMsg + this.idleMs());
     this.expArmSweep();
   }
 
@@ -861,9 +899,12 @@ export class QueueObject extends DurableObject<Env> {
     if (!ids.length || !this.state) return;
     const now = Date.now();
     for (const ws of this.ctx.getWebSockets()) {
-      const att = ws.deserializeAttachment() as Attachment | null;
-      if (att && this.expSees(att))
-        this.send(ws, {t: 'exp', rows: this.expRows(ids, att.userId, now)});
+      const attachment = ws.deserializeAttachment() as Attachment | null;
+      if (attachment && this.expSees(attachment))
+        this.send(ws, {
+          t: 'exp',
+          rows: this.expRows(ids, attachment.userId, now),
+        });
     }
   }
   /** Rows go "paused" when readings stop: check while anyone is sharing. */
@@ -873,8 +914,8 @@ export class QueueObject extends DurableObject<Env> {
       this.expSweep = null;
       const now = Date.now();
       let live = false;
-      for (const [id, t] of this.exp) {
-        const quiet = now - t.lastMsg > EXP_PAUSE_MS;
+      for (const [id, track] of this.exp) {
+        const quiet = now - track.lastMsg > EXP_PAUSE_MS;
         if (quiet && !this.expQuiet.has(id)) {
           this.expQuiet.add(id);
           this.expMark(id);
@@ -884,7 +925,7 @@ export class QueueObject extends DurableObject<Env> {
           live = true;
           // The rate and time-to-level move with time even when the EXP doesn't (standing still,
           // slow kills): refresh live rows every 2 s, not only when a reading changes.
-          if (t.cur) this.expMark(id);
+          if (track.cur) this.expMark(id);
         }
       }
       if (live) this.expArmSweep();
@@ -899,20 +940,20 @@ export class QueueObject extends DurableObject<Env> {
   private async armExpIdle(at: number) {
     if (at - this.expIdleAt < 60_000) return;
     this.expIdleAt = at;
-    const cur = await this.ctx.storage.getAlarm();
-    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+    const currentAlarm = await this.ctx.storage.getAlarm();
+    if (!currentAlarm || currentAlarm > at) await this.ctx.storage.setAlarm(at);
   }
   private expIdleEnd() {
     const now = Date.now();
     let next = 0;
-    for (const [id, t] of [...this.exp]) {
-      if (!t.cur) continue;
-      if (now - t.lastMsg >= this.idleMs())
+    for (const [id, track] of [...this.exp]) {
+      if (!track.cur) continue;
+      if (now - track.lastMsg >= this.idleMs())
         this.expEnd(id, true, this.state?.entries[id]?.userId);
       else
         next = next
-          ? Math.min(next, t.lastMsg + this.idleMs())
-          : t.lastMsg + this.idleMs();
+          ? Math.min(next, track.lastMsg + this.idleMs())
+          : track.lastMsg + this.idleMs();
     }
     this.expIdleAt = 0;
     if (next) void this.armExpIdle(next);
@@ -920,31 +961,31 @@ export class QueueObject extends DurableObject<Env> {
 
   /** Someone left the party or stopped sharing: their summary, then the row goes. */
   /** Keep a finished session (a minute or more) for "past sessions" and "Today"; 30 days. */
-  private expKeep(id: string, sum: ExpSummary | null, t?: ExpTrack) {
-    const e = this.state?.entries[id];
-    if (!sum || !e?.userId || !this.state) return;
-    const st = this.state.settings;
+  private expKeep(id: string, sum: ExpSummary | null, track?: ExpTrack) {
+    const entry = this.state?.entries[id];
+    if (!sum || !entry?.userId || !this.state) return;
+    const settings = this.state.settings;
     sum.id = saveSession(this.env, p => this.ctx.waitUntil(p), {
-      uid: e.userId,
-      ign: e.ign ?? null,
+      uid: entry.userId,
+      ign: entry.ign ?? null,
       sum,
-      rec: t ? expRecord(t) : {mn: [], sm: [], pl: []},
-      place: st.room?.name || st.mapName || '',
+      rec: track ? expRecord(track) : {mn: [], sm: [], pl: []},
+      place: settings.room?.name || settings.mapName || '',
     });
   }
   /** Where this room is, for the session's report. */
   private expHere(t: ExpTrack, now: number) {
-    const st = this.state?.settings;
-    if (!st) return;
-    expPlace(t, now, st.room?.name || st.mapName || '');
-    if (mapById(st.mapId)) expMap(t, now, st.mapId);
+    const settings = this.state?.settings;
+    if (!settings) return;
+    expPlace(t, now, settings.room?.name || settings.mapName || '');
+    if (mapById(settings.mapId)) expMap(t, now, settings.mapId);
   }
 
   private expEnd(id: string, finished: boolean, userId?: string | null) {
-    const t = this.exp.get(id);
-    if (!t) return;
-    const all = expSummary(t, Date.now());
-    this.expKeep(id, all, t);
+    const track = this.exp.get(id);
+    if (!track) return;
+    const all = expSummary(track, Date.now());
+    this.expKeep(id, all, track);
     const sum = finished ? all : null;
     this.exp.delete(id);
     this.expSave(id);
@@ -952,18 +993,18 @@ export class QueueObject extends DurableObject<Env> {
     this.expMark(id);
     if (sum && userId)
       for (const ws of this.ctx.getWebSockets()) {
-        const att = ws.deserializeAttachment() as Attachment | null;
-        if (att?.userId === userId) this.send(ws, {t: 'exp_done', sum});
+        const attachment = ws.deserializeAttachment() as Attachment | null;
+        if (attachment?.userId === userId) this.send(ws, {t: 'exp_done', sum});
       }
   }
 
   /** Your session from your own inbox (trained alone until now), into this room. */
   private async expTakeFrom(id: string, userId: string) {
     try {
-      const r = await this.env.INBOX.get(
+      const inboxResponse = await this.env.INBOX.get(
         this.env.INBOX.idFromName(userId),
       ).fetch('https://inbox/exp/take', {method: 'POST'});
-      const {track} = (await r.json()) as {track: ExpTrack | null};
+      const {track} = (await inboxResponse.json()) as {track: ExpTrack | null};
       if (!track || this.exp.has(id)) return;
       this.expHere(track, Date.now());
       this.exp.set(id, track);
@@ -971,13 +1012,13 @@ export class QueueObject extends DurableObject<Env> {
       this.expMark(id);
       this.expArmSweep();
     } catch (e) {
-      logErr('exp take')(e);
+      logError('exp take')(e);
     }
   }
   /** Left the room: the session goes back to the player's inbox and carries on there. */
   private expGiveBack(id: string, userId: string) {
-    const t = this.exp.get(id);
-    if (!t) return;
+    const track = this.exp.get(id);
+    if (!track) return;
     this.exp.delete(id);
     this.expSave(id);
     this.expSaved.delete(id);
@@ -986,20 +1027,20 @@ export class QueueObject extends DurableObject<Env> {
       this.env.INBOX.get(this.env.INBOX.idFromName(userId))
         .fetch('https://inbox/exp/give', {
           method: 'POST',
-          body: JSON.stringify({track: t, userId}),
+          body: JSON.stringify({track: track, userId}),
         })
-        .then(() => undefined, logErr('exp give')),
+        .then(() => undefined, logError('exp give')),
     );
   }
 
   /** Reset (or back from a very long pause): the recap goes to the player, and a new session starts. */
   private expRestart(id: string, userId: string, now: number) {
-    const t = this.exp.get(id);
-    const sum = t ? expSummary(t, now) : null;
-    this.expKeep(id, sum, t);
-    const nt = expFreshTrack(t, now);
-    this.expHere(nt, now);
-    this.exp.set(id, nt);
+    const track = this.exp.get(id);
+    const sum = track ? expSummary(track, now) : null;
+    this.expKeep(id, sum, track);
+    const freshTrack = expFreshTrack(track, now);
+    this.expHere(freshTrack, now);
+    this.exp.set(id, freshTrack);
     this.expSave(id);
     // The fresh numbers go out before the recap, so the card never shows the old session under it.
     this.expMark(id);
@@ -1010,8 +1051,8 @@ export class QueueObject extends DurableObject<Env> {
     this.expFlush();
     if (sum)
       for (const ws of this.ctx.getWebSockets()) {
-        const att = ws.deserializeAttachment() as Attachment | null;
-        if (att?.userId === userId)
+        const attachment = ws.deserializeAttachment() as Attachment | null;
+        if (attachment?.userId === userId)
           this.send(ws, {t: 'exp_done', sum, reset: true});
       }
   }
@@ -1054,12 +1095,12 @@ export class QueueObject extends DurableObject<Env> {
             method: 'POST',
             body: JSON.stringify(note),
           })
-          .catch(logErr('inbox note')),
+          .catch(logError('inbox note')),
       ),
     );
     if (botReady(this.env) && ids.length)
       this.ctx.waitUntil(
-        this.discordNotify(ids, note).catch(logErr('discord notify')),
+        this.discordNotify(ids, note).catch(logError('discord notify')),
       );
   }
 
@@ -1067,26 +1108,26 @@ export class QueueObject extends DurableObject<Env> {
 
   /** Reach players on Discord who can't see the alert in the app right now. */
   private async discordNotify(ids: string[], note: InboxNote) {
-    const p = this.presence();
-    const inApp = new Set([...p.overlay, ...p.app]);
+    const presence = this.presence();
+    const inApp = new Set([...presence.overlay, ...presence.app]);
     if (note.k === 'called') {
-      for (const l of await discordLinksAll(
+      for (const link of await discordLinksAll(
         this.env,
         ids.filter(u => !inApp.has(u)),
       )) {
-        const e = this.state && entryOfUser(this.state, l.userId);
-        if (!e) continue;
+        const entry = this.state && entryOfUser(this.state, link.userId);
+        if (!entry) continue;
         const sent = await dm(
           this.env,
-          l.discordId,
-          calledDm(l.lang, note, e.ack, e.ign, l.userId),
+          link.discordId,
+          calledDm(link.lang, note, entry.ack, entry.ign, link.userId),
         );
         // Keyed per entry and Discord account: a shared character's DMs all get settled.
         if (sent) {
-          this.callDms[`${e.id}|${l.discordId}`] = {
+          this.callDms[`${entry.id}|${link.discordId}`] = {
             ...sent,
-            userId: l.userId,
-            lang: l.lang,
+            userId: link.userId,
+            lang: link.lang,
             channel: note.channel,
             slotTag: note.slotTag,
           };
@@ -1095,14 +1136,14 @@ export class QueueObject extends DurableObject<Env> {
       }
     } else if (note.k === 'fill_ping') {
       const posts: Sent[] = [];
-      for (const l of await discordLinksAll(
+      for (const link of await discordLinksAll(
         this.env,
         ids.filter(u => !inApp.has(u)),
       )) {
         const sent = await dm(
           this.env,
-          l.discordId,
-          fillPost(l.lang, note, null),
+          link.discordId,
+          fillPost(link.lang, note, null),
         );
         if (sent) posts.push(sent);
       }
@@ -1116,62 +1157,67 @@ export class QueueObject extends DurableObject<Env> {
       this.putMeta('_fill', this.fillSent);
     } else if (note.k === 'nudge') {
       // A leader's ping goes to Discord too, even if they have the app open.
-      for (const l of await discordLinksAll(this.env, ids)) {
-        const t = tx(l.lang);
+      for (const link of await discordLinksAll(this.env, ids)) {
+        const text = textFor(link.lang);
         const where = note.called
-          ? t.nudgeCalled(note.called)
+          ? text.nudgeCalled(note.called)
           : note.pos
-            ? t.nudgePos(note.pos)
+            ? text.nudgePos(note.pos)
             : '';
-        await dm(this.env, l.discordId, {
-          content: t.nudge(note.leaderIgn, note.channel, note.mapName, where),
+        await dm(this.env, link.discordId, {
+          content: text.nudge(
+            note.leaderIgn,
+            note.channel,
+            note.mapName,
+            where,
+          ),
           components: [
-            row({type: 2, style: 2, label: t.status, custom_id: 'status'}),
+            row({type: 2, style: 2, label: text.status, custom_id: 'status'}),
           ],
         });
       }
     } else if (note.k === 'closed' || note.k === 'removed') {
-      for (const l of await discordLinksAll(
+      for (const link of await discordLinksAll(
         this.env,
         ids.filter(u => this.viaDiscord.includes(u) && !inApp.has(u)),
       ))
-        await dm(this.env, l.discordId, {
+        await dm(this.env, link.discordId, {
           content:
             note.k === 'closed'
-              ? tx(l.lang).closed(note.channel, note.mapName)
-              : tx(l.lang).removed(note.channel),
+              ? textFor(link.lang).closed(note.channel, note.mapName)
+              : textFor(link.lang).removed(note.channel),
         });
     }
   }
 
   /** A fill ping also goes to the queue channel (with the opt-in role), once. */
   private async fillToChannel(note: Extract<InboxNote, {k: 'fill_ping'}>) {
-    const st = await botSettings(this.env);
-    if (!st.channelId) return;
+    const botConfig = await botSettings(this.env);
+    if (!botConfig.channelId) return;
     const id = await post(
       this.env,
-      st.channelId,
-      fillPost('en', note, st.roleId),
+      botConfig.channelId,
+      fillPost('en', note, botConfig.roleId),
     );
     if (!id) return;
     const posts =
       this.fillSent?.pingId === note.pingId ? this.fillSent.posts : [];
     this.fillSent = {
       pingId: note.pingId,
-      posts: [...posts, {ch: st.channelId, msg: id}],
+      posts: [...posts, {ch: botConfig.channelId, msg: id}],
     };
     this.putMeta('_fill', this.fillSent);
   }
 
   /** The ping is over (taken, cancelled or expired): take the button off every copy. */
   private async fillOver(pingId: string, filled: boolean) {
-    const f = this.fillSent;
-    if (!f || f.pingId !== pingId) return;
+    const fill = this.fillSent;
+    if (!fill || fill.pingId !== pingId) return;
     this.fillSent = null;
     this.putMeta('_fill', null);
-    const t = tx('en');
+    const t = textFor('en');
     await Promise.all(
-      f.posts.map(p =>
+      fill.posts.map(p =>
         edit(this.env, p.ch, p.msg, {
           content: filled ? t.filled : t.pingEnded,
           components: [],
@@ -1188,27 +1234,28 @@ export class QueueObject extends DurableObject<Env> {
   private async armHeartbeat() {
     if (this.state?.status === 'closed') return;
     const at = Date.now() + HEARTBEAT_MS;
-    const cur = await this.ctx.storage.getAlarm();
-    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+    const currentAlarm = await this.ctx.storage.getAlarm();
+    if (!currentAlarm || currentAlarm > at) await this.ctx.storage.setAlarm(at);
   }
   private async heartbeat() {
-    const s = this.state;
-    if (!s || s.status === 'closed' || !this.ctx.getWebSockets().length) return;
+    const state = this.state;
+    if (!state || state.status === 'closed' || !this.ctx.getWebSockets().length)
+      return;
     const now = Date.now();
     await this.env.DB.prepare('UPDATE queues SET updated_at = ? WHERE id = ?')
-      .bind(now, s.id)
+      .bind(now, state.id)
       .run()
-      .catch(logErr('heartbeat db'));
-    if (s.settings.room)
-      await roomRow(this.env, s.id, s.settings.room)
+      .catch(logError('heartbeat db'));
+    if (state.settings.room)
+      await roomRow(this.env, state.id, state.settings.room)
         .run()
-        .catch(logErr('room row'));
+        .catch(logError('room row'));
     await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby'))
       .fetch('https://lobby/put', {
         method: 'POST',
-        body: JSON.stringify({...summary(s), updatedAt: now}),
+        body: JSON.stringify({...summary(state), updatedAt: now}),
       })
-      .catch(logErr('lobby put'));
+      .catch(logError('lobby put'));
     await this.armHeartbeat();
   }
 
@@ -1217,39 +1264,39 @@ export class QueueObject extends DurableObject<Env> {
     if (!botReady(this.env) || this.boardPending) return;
     this.boardPending = true;
     const at = Date.now() + 3000;
-    const cur = await this.ctx.storage.getAlarm();
-    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+    const currentAlarm = await this.ctx.storage.getAlarm();
+    if (!currentAlarm || currentAlarm > at) await this.ctx.storage.setAlarm(at);
   }
 
   private async updateBoard() {
-    const s = this.state;
-    if (!s) return;
-    const st = await botSettings(this.env);
-    if (!st.channelId) return;
-    const msg = s.settings.room
-      ? roomMsg(s, this.env.APP_URL, Date.now())
-      : boardMsg(s, Date.now());
-    if (this.board && this.board.ch === st.channelId) {
-      if (await edit(this.env, this.board.ch, this.board.msg, msg)) {
-        if (s.status === 'closed') {
+    const state = this.state;
+    if (!state) return;
+    const botConfig = await botSettings(this.env);
+    if (!botConfig.channelId) return;
+    const message = state.settings.room
+      ? roomMessage(state, this.env.APP_URL, Date.now())
+      : boardMessage(state, Date.now());
+    if (this.board && this.board.ch === botConfig.channelId) {
+      if (await edit(this.env, this.board.ch, this.board.msg, message)) {
+        if (state.status === 'closed') {
           this.board = null;
           this.putMeta('_board', null);
         }
         return;
       }
     }
-    if (s.status === 'closed') return;
-    const id = await post(this.env, st.channelId, msg);
-    this.board = id ? {ch: st.channelId, msg: id} : null;
+    if (state.status === 'closed') return;
+    const id = await post(this.env, botConfig.channelId, message);
+    this.board = id ? {ch: botConfig.channelId, msg: id} : null;
     this.putMeta('_board', this.board);
   }
 
   private async runEffects(effects: Effect[]) {
-    for (const ef of effects) {
-      if (ef.e === 'notify') {
-        if (ef.note.k === 'ping_over') {
+    for (const effect of effects) {
+      if (effect.e === 'notify') {
+        if (effect.note.k === 'ping_over') {
           // Tell everyone who got the ping that the spot is taken or the ping was cancelled.
-          const pingId = ef.note.pingId;
+          const pingId = effect.note.pingId;
           const filled =
             !!this.state &&
             !this.state.ping &&
@@ -1258,20 +1305,20 @@ export class QueueObject extends DurableObject<Env> {
             );
           if (botReady(this.env))
             this.ctx.waitUntil(
-              this.fillOver(pingId, filled).catch(logErr('discord fill')),
+              this.fillOver(pingId, filled).catch(logError('discord fill')),
             );
-          await this.notify(this.pingTargets, ef.note);
+          await this.notify(this.pingTargets, effect.note);
           this.pingTargets = [];
           this.ctx.storage.sql.exec(
             'INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)',
             '_pingTargets',
             '[]',
           );
-        } else await this.notify(ef.userIds, ef.note);
-      } else if (ef.e === 'fill_ping') {
-        let targets = [...ef.lineUserIds];
-        if (ef.audience !== 'line') {
-          const subs = await this.env.DB.prepare(
+        } else await this.notify(effect.userIds, effect.note);
+      } else if (effect.e === 'fill_ping') {
+        let targets = [...effect.lineUserIds];
+        if (effect.audience !== 'line') {
+          const subscriptions = await this.env.DB.prepare(
             'SELECT user_id FROM subscriptions WHERE queue_id = ?',
           )
             .bind(this.state!.id)
@@ -1280,7 +1327,9 @@ export class QueueObject extends DurableObject<Env> {
             Object.values(this.state!.entries).map(e => e.userId),
           );
           targets.push(
-            ...subs.results.map(r => r.user_id).filter(u => !inQueue.has(u)),
+            ...subscriptions.results
+              .map(r => r.user_id)
+              .filter(u => !inQueue.has(u)),
           );
         }
         targets = [...new Set(targets)];
@@ -1290,11 +1339,11 @@ export class QueueObject extends DurableObject<Env> {
           '_pingTargets',
           JSON.stringify(targets),
         );
-        await this.notify(targets, ef.note);
-        if (botReady(this.env) && ef.note.k === 'fill_ping') {
-          const n = ef.note;
+        await this.notify(targets, effect.note);
+        if (botReady(this.env) && effect.note.k === 'fill_ping') {
+          const n = effect.note;
           this.ctx.waitUntil(
-            this.fillToChannel(n).catch(logErr('discord fill ping')),
+            this.fillToChannel(n).catch(logError('discord fill ping')),
           );
         }
       }
@@ -1302,14 +1351,14 @@ export class QueueObject extends DurableObject<Env> {
   }
 
   /** Keep the queue index, guild seats and lobby in step with the queue. */
-  private async afterChange(prev: QueueState | null, s: QueueState) {
-    if (s.settings.room)
-      this.ctx.waitUntil(this.armSweep().catch(logErr('room sweep arm')));
-    const sum = summary(s);
+  private async afterChange(previous: QueueState | null, state: QueueState) {
+    if (state.settings.room)
+      this.ctx.waitUntil(this.armSweep().catch(logError('room sweep arm')));
+    const sum = summary(state);
     const db = this.env.DB;
     const stmts: D1PreparedStatement[] = [];
     const leaderIgn = sum.leaderIgn;
-    if (!prev) {
+    if (!previous) {
       stmts.push(
         db
           .prepare(
@@ -1318,19 +1367,19 @@ export class QueueObject extends DurableObject<Env> {
         ON CONFLICT(id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at, types = excluded.types`,
           )
           .bind(
-            s.id,
-            s.settings.world,
-            s.settings.channel,
-            s.settings.mapId,
-            s.settings.mapName,
-            s.leaderId,
+            state.id,
+            state.settings.world,
+            state.settings.channel,
+            state.settings.mapId,
+            state.settings.mapName,
+            state.leaderId,
             leaderIgn,
-            s.status,
+            state.status,
             sum.slots,
             sum.party,
             sum.waiting,
-            s.createdAt,
-            s.updatedAt,
+            state.createdAt,
+            state.updatedAt,
             JSON.stringify(sum.types ?? []),
           ),
       );
@@ -1342,29 +1391,29 @@ export class QueueObject extends DurableObject<Env> {
         closed_at = CASE WHEN ? = 'closed' THEN COALESCE(closed_at, ?) ELSE NULL END WHERE id = ?`,
           )
           .bind(
-            s.settings.channel,
-            s.leaderId,
+            state.settings.channel,
+            state.leaderId,
             leaderIgn,
-            s.status,
+            state.status,
             sum.slots,
             sum.party,
             sum.waiting,
-            s.updatedAt,
+            state.updatedAt,
             JSON.stringify(sum.types ?? []),
-            s.status,
-            s.updatedAt,
-            s.id,
+            state.status,
+            state.updatedAt,
+            state.id,
           ),
       );
     }
     // Guild seats for this queue (the channel-wide guild limit).
-    const before = prev
-      ? JSON.stringify(guildSeatCounts(prev)) + prev.settings.channel
+    const before = previous
+      ? JSON.stringify(guildSeatCounts(previous)) + previous.settings.channel
       : '';
-    const seats = guildSeatCounts(s);
-    if (JSON.stringify(seats) + s.settings.channel !== before) {
+    const seats = guildSeatCounts(state);
+    if (JSON.stringify(seats) + state.settings.channel !== before) {
       stmts.push(
-        db.prepare('DELETE FROM guild_seats WHERE queue_id = ?').bind(s.id),
+        db.prepare('DELETE FROM guild_seats WHERE queue_id = ?').bind(state.id),
       );
       for (const [g, n] of Object.entries(seats))
         stmts.push(
@@ -1372,7 +1421,7 @@ export class QueueObject extends DurableObject<Env> {
             .prepare(
               'INSERT INTO guild_seats (queue_id, world, channel, guild, n) VALUES (?, ?, ?, ?, ?)',
             )
-            .bind(s.id, s.settings.world, s.settings.channel, g, n),
+            .bind(state.id, state.settings.world, state.settings.channel, g, n),
         );
     }
     // Who is in the queue, so a client can find "my queue" when it starts.
@@ -1389,57 +1438,67 @@ export class QueueObject extends DurableObject<Env> {
       ].sort();
     const members = (q: QueueState | null) =>
       q && q.status !== 'closed' ? ids(q).join(',') : '';
-    if (members(prev) !== members(s)) {
+    if (members(previous) !== members(state)) {
       stmts.push(
-        db.prepare('DELETE FROM queue_members WHERE queue_id = ?').bind(s.id),
+        db
+          .prepare('DELETE FROM queue_members WHERE queue_id = ?')
+          .bind(state.id),
       );
-      if (s.status !== 'closed')
-        for (const u of ids(s))
+      if (state.status !== 'closed')
+        for (const u of ids(state))
           stmts.push(
             db
               .prepare(
                 'INSERT OR IGNORE INTO queue_members (queue_id, user_id) VALUES (?, ?)',
               )
-              .bind(s.id, u),
+              .bind(state.id, u),
           );
     }
-    if (s.status === 'closed' && prev?.status !== 'closed') {
+    if (state.status === 'closed' && previous?.status !== 'closed') {
       stmts.push(
-        db.prepare('DELETE FROM subscriptions WHERE queue_id = ?').bind(s.id),
+        db
+          .prepare('DELETE FROM subscriptions WHERE queue_id = ?')
+          .bind(state.id),
       );
       this.closedAt = Date.now();
       this.putMeta('_closedAt', this.closedAt);
       // Don't push back a sooner alarm (a board refresh): alarm() sets the seven-day one after it.
-      const cur = await this.ctx.storage.getAlarm();
-      if (!cur) await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
+      const currentAlarm = await this.ctx.storage.getAlarm();
+      if (!currentAlarm)
+        await this.ctx.storage.setAlarm(Date.now() + CLOSED_KEEP_MS);
     }
-    if (botReady(this.env) && s.settings.room) await this.scheduleBoard(); // the room's post in the bot's channel
+    if (botReady(this.env) && state.settings.room) await this.scheduleBoard(); // the room's post in the bot's channel
     this.lastBeat = Date.now();
     await this.armHeartbeat();
     await db.batch(stmts);
     // A room's name and size for the lobby, on its own: if that table is missing (a migration that
     // hasn't run), the queue itself is still saved.
-    if (s.settings.room)
-      await roomRow(this.env, s.id, s.settings.room)
+    if (state.settings.room)
+      await roomRow(this.env, state.id, state.settings.room)
         .run()
-        .catch(logErr('room row'));
+        .catch(logError('room row'));
     // Lobby: only when the card would look different.
-    const prevSum = prev ? summary(prev) : null;
+    const previousSummary = previous ? summary(previous) : null;
     const {updatedAt: _a, ...cmpA} = sum;
-    const cmpB = prevSum ? (({updatedAt: _b, ...r}) => r)(prevSum) : null;
-    if (!cmpB || JSON.stringify(cmpA) !== JSON.stringify(cmpB)) {
+    const previousComparable = previousSummary
+      ? (({updatedAt: _b, ...r}) => r)(previousSummary)
+      : null;
+    if (
+      !previousComparable ||
+      JSON.stringify(cmpA) !== JSON.stringify(previousComparable)
+    ) {
       await this.env.LOBBY.get(this.env.LOBBY.idFromName('lobby'))
         .fetch('https://lobby/put', {method: 'POST', body: JSON.stringify(sum)})
-        .catch(logErr('lobby put'));
+        .catch(logError('lobby put'));
     }
   }
 
   /** Players whose planned time ran out and haven't been asked yet. */
   private timeUpKey = (e: Entry) => `${e.seatedAt}:${e.trainingMin}`;
   private dueTimeUps(): Array<{e: Entry; at: number}> {
-    const s = this.state;
-    if (!s || s.status === 'closed') return [];
-    return Object.values(s.entries)
+    const state = this.state;
+    if (!state || state.status === 'closed') return [];
+    return Object.values(state.entries)
       .filter(
         e =>
           e.state === 'party' &&
@@ -1460,37 +1519,37 @@ export class QueueObject extends DurableObject<Env> {
     );
     if (!Number.isFinite(next)) return;
     const at = Math.max(next, Date.now() + 1000);
-    const cur = await this.ctx.storage.getAlarm();
-    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+    const currentAlarm = await this.ctx.storage.getAlarm();
+    if (!currentAlarm || currentAlarm > at) await this.ctx.storage.setAlarm(at);
   }
   /** DM Discord-linked players whose time is up: +1h, or I'm done. */
   private async sendTimeUps() {
-    const s = this.state;
-    if (!s) return;
+    const state = this.state;
+    if (!state) return;
     const now = Date.now();
     const due = this.dueTimeUps().filter(x => x.at <= now + 2000);
     if (!due.length) return;
     for (const {e} of due) this.timeUps[e.id] = this.timeUpKey(e);
     for (const id of Object.keys(this.timeUps))
-      if (!s.entries[id]) delete this.timeUps[id];
+      if (!state.entries[id]) delete this.timeUps[id];
     this.putMeta('_tu', this.timeUps);
     const links = await discordLinksAll(
       this.env,
       due.map(x => x.e.userId!),
     );
     await Promise.all(
-      links.map(l => {
-        const e = due.find(x => x.e.userId === l.userId)!.e;
+      links.map(link => {
+        const entry = due.find(x => x.e.userId === link.userId)!.e;
         return dm(
           this.env,
-          l.discordId,
+          link.discordId,
           timeUpDm(
-            l.lang,
-            s.id,
-            e.slotId ? (s.slots[e.slotId]?.tag ?? '') : '',
-            s.settings.channel,
-            e.ign,
-            l.userId,
+            link.lang,
+            state.id,
+            entry.slotId ? (state.slots[entry.slotId]?.tag ?? '') : '',
+            state.settings.channel,
+            entry.ign,
+            link.userId,
           ),
         );
       }),
@@ -1519,64 +1578,78 @@ export class QueueObject extends DurableObject<Env> {
    * longer than the room allows. Runs once a minute while the room has someone in it.
    */
   private async roomSweep() {
-    const s0 = this.state;
-    if (!s0?.settings.room || s0.status === 'closed' || this.sweeping) return;
+    const initialState = this.state;
+    if (
+      !initialState?.settings.room ||
+      initialState.status === 'closed' ||
+      this.sweeping
+    )
+      return;
     this.sweeping = true;
     try {
       const now = Date.now();
-      const p = this.presence();
-      const limit = awayLimit(s0.settings.room);
+      const presence = this.presence();
+      const limit = awayLimit(initialState.settings.room);
       const MIN = this.minute();
       const self = {userId: ROOM_SELF, profile: null};
-      for (const e of insideRoom(s0)) {
-        if (!e.userId) continue;
-        const cur = this.state?.entries[e.id];
-        if (!cur || cur.state !== 'party' || this.state?.status === 'closed')
+      for (const entry of insideRoom(initialState)) {
+        if (!entry.userId) continue;
+        const currentEntry = this.state?.entries[entry.id];
+        if (
+          !currentEntry ||
+          currentEntry.state !== 'party' ||
+          this.state?.status === 'closed'
+        )
           continue;
-        const pr = this.presenceOf(e.userId, e.id, p, now);
-        if (pr.here) {
-          this.goneSince.delete(e.id);
-          if (cur.awayAt)
+        const entryPresence = this.presenceOf(
+          entry.userId,
+          entry.id,
+          presence,
+          now,
+        );
+        if (entryPresence.here) {
+          this.goneSince.delete(entry.id);
+          if (currentEntry.awayAt)
             await this.run(
               self,
-              {a: 'room_away', entryId: e.id, since: null},
+              {a: 'room_away', entryId: entry.id, since: null},
               now,
               false,
             );
           continue;
         }
         // Idle or paused too long: away from when that happened, no grace needed.
-        if (!cur.awayAt && pr.since !== undefined) {
-          this.goneSince.delete(e.id);
+        if (!currentEntry.awayAt && entryPresence.since !== undefined) {
+          this.goneSince.delete(entry.id);
           await this.run(
             self,
-            {a: 'room_away', entryId: e.id, since: pr.since},
+            {a: 'room_away', entryId: entry.id, since: entryPresence.since},
             now,
             false,
           );
           continue;
         }
-        if (!cur.awayAt) {
-          const since = this.goneSince.get(e.id) ?? now;
-          this.goneSince.set(e.id, since);
+        if (!currentEntry.awayAt) {
+          const since = this.goneSince.get(entry.id) ?? now;
+          this.goneSince.set(entry.id, since);
           if (now - since >= AWAY_GRACE_MIN * MIN)
             await this.run(
               self,
-              {a: 'room_away', entryId: e.id, since},
+              {a: 'room_away', entryId: entry.id, since},
               now,
               false,
             );
           continue;
         }
-        if (limit !== null && now - cur.awayAt >= limit * MIN) {
-          this.goneSince.delete(e.id);
+        if (limit !== null && now - currentEntry.awayAt >= limit * MIN) {
+          this.goneSince.delete(entry.id);
           const r = await this.run(
-            {userId: e.userId, profile: null},
+            {userId: entry.userId, profile: null},
             {a: 'leave', away: limit},
             now,
             false,
           );
-          if (!r.ok) logErr('room away leave')(new Error(r.error));
+          if (!r.ok) logError('room away leave')(new Error(r.error));
         }
       }
       for (const id of [...this.goneSince.keys()])
@@ -1593,20 +1666,20 @@ export class QueueObject extends DurableObject<Env> {
       : 60_000;
   }
   private async armSweep() {
-    const s = this.state;
-    if (!s?.settings.room || s.status === 'closed') return;
-    const inside = insideRoom(s).filter(e => e.userId);
+    const state = this.state;
+    if (!state?.settings.room || state.status === 'closed') return;
+    const inside = insideRoom(state).filter(e => e.userId);
     // Nothing left to do: everyone's already away and the room never moves anyone out.
     if (
       !inside.length ||
-      (awayLimit(s.settings.room) === null &&
+      (awayLimit(state.settings.room) === null &&
         inside.every(e => e.awayAt) &&
         !this.ctx.getWebSockets().length)
     )
       return;
     const at = Date.now() + this.minute();
-    const cur = await this.ctx.storage.getAlarm();
-    if (!cur || cur > at) await this.ctx.storage.setAlarm(at);
+    const currentAlarm = await this.ctx.storage.getAlarm();
+    if (!currentAlarm || currentAlarm > at) await this.ctx.storage.setAlarm(at);
   }
 
   /** Seven days after closing, the queue's storage is deleted. */
@@ -1618,18 +1691,18 @@ export class QueueObject extends DurableObject<Env> {
       this.state &&
       (this.state.status !== 'closed' || this.board)
     )
-      await this.updateBoard().catch(logErr('discord board'));
+      await this.updateBoard().catch(logError('discord board'));
     if (botReady(this.env) && this.state?.status !== 'closed') {
-      await this.sendTimeUps().catch(logErr('time-up'));
-      await this.scheduleTimeUp().catch(logErr('time-up schedule'));
+      await this.sendTimeUps().catch(logError('time-up'));
+      await this.scheduleTimeUp().catch(logError('time-up schedule'));
     }
     if (this.state?.settings.room && this.state.status !== 'closed')
-      await this.roomSweep().catch(logErr('room sweep'));
+      await this.roomSweep().catch(logError('room sweep'));
     if (this.state && this.state.status !== 'closed') this.expIdleEnd();
     if (this.state && this.state.status !== 'closed') {
       if (Date.now() - this.lastBeat >= HEARTBEAT_MS - 60_000) {
         this.lastBeat = Date.now();
-        await this.heartbeat().catch(logErr('heartbeat'));
+        await this.heartbeat().catch(logError('heartbeat'));
       } else await this.armHeartbeat();
     }
     if (this.state?.status === 'closed') {

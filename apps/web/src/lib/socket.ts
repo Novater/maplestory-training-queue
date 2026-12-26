@@ -46,9 +46,9 @@ export class Live<In> {
       void checkVersion(true);
       this.beat = window.setInterval(() => this.send({t: 'ping'}), 30_000);
     };
-    ws.onmessage = ev => {
+    ws.onmessage = event => {
       try {
-        this.onMessage(JSON.parse(ev.data as string) as In);
+        this.onMessage(JSON.parse(event.data as string) as In);
       } catch (e) {
         console.error(e);
       }

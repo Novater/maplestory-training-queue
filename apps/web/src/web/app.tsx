@@ -45,15 +45,15 @@ export function App() {
     document.addEventListener('click', onLink);
     return () => document.removeEventListener('click', onLink);
   }, []);
-  const m = me.value;
+  const account = me.value;
   // A signed-in player who opens a group link just lands in the lobby.
   useEffect(() => {
-    if (m && path.value.startsWith('/join/')) {
+    if (account && path.value.startsWith('/join/')) {
       history.replaceState(null, '', '/');
       path.value = '/';
     }
-  }, [m, path.value]);
-  if (m === undefined)
+  }, [account, path.value]);
+  if (account === undefined)
     return (
       <div class="empty">
         {reconnecting.value
@@ -67,22 +67,22 @@ export function App() {
     return null;
   }
   // A session's report is open to anyone with the link.
-  const rep = path.value.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/)?.[1];
-  if (rep)
+  const reportId = path.value.match(/^\/s\/([A-Za-z0-9_-]{6,20})$/)?.[1];
+  if (reportId)
     return (
       <>
         <TopBar />
-        <ReportPage id={rep} />
+        <ReportPage id={reportId} />
         <Snack />
       </>
     );
   // A party log, open to anyone with the link too.
-  const pty = path.value.match(/^\/party\/([A-Za-z0-9_-]{6,20})$/)?.[1];
-  if (pty)
+  const partyId = path.value.match(/^\/party\/([A-Za-z0-9_-]{6,20})$/)?.[1];
+  if (partyId)
     return (
       <>
         <TopBar />
-        <PartyPage id={pty} />
+        <PartyPage id={partyId} />
         <Snack />
       </>
     );
@@ -95,21 +95,21 @@ export function App() {
         <Snack />
       </>
     );
-  const mp = path.value.match(/^\/m\/([a-z0-9-]{2,80})$/)?.[1];
-  if (mp)
+  const mapSlug = path.value.match(/^\/m\/([a-z0-9-]{2,80})$/)?.[1];
+  if (mapSlug)
     return (
       <>
         <TopBar />
-        <MapPage id={mp} />
+        <MapPage id={mapSlug} />
         <Snack />
       </>
     );
-  const pl = path.value.match(/^\/p\/([^/]{2,40})$/)?.[1];
-  if (pl)
+  const playerName = path.value.match(/^\/p\/([^/]{2,40})$/)?.[1];
+  if (playerName)
     return (
       <>
         <TopBar />
-        <PlayerPage ign={decodeURIComponent(pl)} />
+        <PlayerPage ign={decodeURIComponent(playerName)} />
         <Snack />
       </>
     );
@@ -123,7 +123,7 @@ export function App() {
         <Snack />
       </>
     );
-  if (m === null)
+  if (account === null)
     return (
       <>
         {joinTok ? (
@@ -150,7 +150,7 @@ export function App() {
         <Snack />
       </>
     );
-  if (!m.profile)
+  if (!account.profile)
     return (
       <>
         <TopBar />
@@ -159,25 +159,25 @@ export function App() {
       </>
     );
 
-  const p = path.value;
-  const q = p.match(/^\/q\/([a-z0-9]+)$/);
+  const currentPath = path.value;
+  const match = currentPath.match(/^\/q\/([a-z0-9]+)$/);
   let page;
-  if (q) page = <QueuePage id={q[1]} />;
-  else if (p === '/profile')
+  if (match) page = <QueuePage id={match[1]} />;
+  else if (currentPath === '/profile')
     page = (
       <>
         <TopBar />
         <ProfileForm />
       </>
     );
-  else if (p === '/admin' && m.admin)
+  else if (currentPath === '/admin' && account.admin)
     page = (
       <>
         <TopBar />
         <Admin />
       </>
     );
-  else if (p === '/queues') {
+  else if (currentPath === '/queues') {
     go('/');
     return null;
   } // Find a party is gone: rooms are on the home page and in the overlay
@@ -202,14 +202,16 @@ export function App() {
  * and language. On a phone the links move into a menu (☰), so the bar always fits the screen.
  */
 export function SiteNav({home}: {home?: boolean} = {}) {
-  const m = me.value;
+  const account = me.value;
   const [choose, setChoose] = useState(false);
   const [menu, setMenu] = useState(false);
-  const p = path.value;
+  const currentPath = path.value;
   // Close the menu when the page changes.
-  useEffect(() => setMenu(false), [p]);
-  const mine = m?.profile ? `/p/${encodeURIComponent(m.profile.ign)}` : '';
-  const vi = lang.value === 'vi';
+  useEffect(() => setMenu(false), [currentPath]);
+  const mine = account?.profile
+    ? `/p/${encodeURIComponent(account.profile.ign)}`
+    : '';
+  const isVietnamese = lang.value === 'vi';
   return (
     <>
       <header class="nav">
@@ -219,14 +221,14 @@ export function SiteNav({home}: {home?: boolean} = {}) {
         </a>
         <span class="grow" />
         <span class="nav__mob">
-          {m?.profile && (
+          {account?.profile && (
             <a
               class="nav__me"
               href="/profile"
               title="Your profile"
               aria-label="Your profile"
             >
-              <span class="avatar">{m.profile.ign[0]}</span>
+              <span class="avatar">{account.profile.ign[0]}</span>
             </a>
           )}
           <button
@@ -241,7 +243,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
         </span>
         <nav class="nav__links">
           <SiteSearch />
-          {m?.admin && (
+          {account?.admin && (
             <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>
               Admin
             </a>
@@ -249,11 +251,12 @@ export function SiteNav({home}: {home?: boolean} = {}) {
           <a href="/m" class={path.value.startsWith('/m') ? 'on' : ''}>
             Maps
           </a>
-          {m?.profile && (
+          {account?.profile && (
             <a
-              href={`/p/${encodeURIComponent(m.profile.ign)}`}
+              href={`/p/${encodeURIComponent(account.profile.ign)}`}
               class={
-                path.value.toLowerCase() === `/p/${m.profile.ign.toLowerCase()}`
+                path.value.toLowerCase() ===
+                `/p/${account.profile.ign.toLowerCase()}`
                   ? 'on'
                   : ''
               }
@@ -267,13 +270,13 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             </button>
           )}
           <LangToggle class="nav__btn" />
-          {m?.profile && (!home || isPhone()) && (
+          {account?.profile && (!home || isPhone()) && (
             <OverlayButton onChoose={() => setChoose(true)} />
           )}
-          {m?.profile && (
+          {account?.profile && (
             <a class="nav__me" href="/profile" title="Your profile">
-              <span class="avatar">{m.profile.ign[0]}</span>
-              <span>{m.profile.ign}</span>
+              <span class="avatar">{account.profile.ign[0]}</span>
+              <span>{account.profile.ign}</span>
             </a>
           )}
         </nav>
@@ -283,14 +286,14 @@ export function SiteNav({home}: {home?: boolean} = {}) {
           <div class="nav__dim" onClick={() => setMenu(false)} />
           <nav class="nav__sheet" aria-label="Menu">
             <SiteSearch class="srch--sheet" />
-            {m?.profile && (
+            {account?.profile && (
               <button
                 type="button"
                 class="nav__item nav__item--gold"
                 onClick={() => {
                   setMenu(false);
                   if (isPhone()) setFullSite(false);
-                  else if (m.overlayDownloadUrl) setChoose(true);
+                  else if (account.overlayDownloadUrl) setChoose(true);
                   else void openOverlayWindow();
                 }}
               >
@@ -304,35 +307,38 @@ export function SiteNav({home}: {home?: boolean} = {}) {
                 </small>
               </button>
             )}
-            {m?.profile && <hr />}
-            <a class={`nav__item${p.startsWith('/m') ? ' on' : ''}`} href="/m">
+            {account?.profile && <hr />}
+            <a
+              class={`nav__item${currentPath.startsWith('/m') ? ' on' : ''}`}
+              href="/m"
+            >
               Maps
             </a>
-            {m?.profile && (
+            {account?.profile && (
               <a
-                class={`nav__item${p.toLowerCase() === mine.toLowerCase() ? ' on' : ''}`}
+                class={`nav__item${currentPath.toLowerCase() === mine.toLowerCase() ? ' on' : ''}`}
                 href={mine}
               >
                 My sessions
               </a>
             )}
-            {m?.admin && (
+            {account?.admin && (
               <a
-                class={`nav__item${p === '/admin' ? ' on' : ''}`}
+                class={`nav__item${currentPath === '/admin' ? ' on' : ''}`}
                 href="/admin"
               >
                 Admin
               </a>
             )}
             <hr />
-            {m?.profile && (
+            {account?.profile && (
               <a
-                class={`nav__item nav__item--me${p === '/profile' ? ' on' : ''}`}
+                class={`nav__item nav__item--me${currentPath === '/profile' ? ' on' : ''}`}
                 href="/profile"
               >
-                <span class="avatar">{m.profile.ign[0]}</span>
+                <span class="avatar">{account.profile.ign[0]}</span>
                 <span>
-                  {m.profile.ign}
+                  {account.profile.ign}
                   <small>Your profile</small>
                 </span>
               </a>
@@ -353,10 +359,10 @@ export function SiteNav({home}: {home?: boolean} = {}) {
               type="button"
               class="nav__item"
               data-notranslate
-              onClick={() => setLang(vi ? 'en' : 'vi')}
+              onClick={() => setLang(isVietnamese ? 'en' : 'vi')}
             >
-              {vi ? 'Language' : 'Language'}
-              <small>{vi ? 'Tiếng Việt' : 'English'}</small>
+              {isVietnamese ? 'Language' : 'Language'}
+              <small>{isVietnamese ? 'Tiếng Việt' : 'English'}</small>
             </button>
           </nav>
         </>
@@ -382,17 +388,17 @@ export function SiteNav({home}: {home?: boolean} = {}) {
 const TopBar = () => <SiteNav home={path.value === '/'} />;
 
 function Snack() {
-  const s = snack.value;
-  return s ? (
-    <div class="snack" role="status" key={s.id}>
-      <span>{s.text}</span>
-      {s.action && (
+  const snackbar = snack.value;
+  return snackbar ? (
+    <div class="snack" role="status" key={snackbar.id}>
+      <span>{snackbar.text}</span>
+      {snackbar.action && (
         <button
           class="snack__act"
           type="button"
-          onClick={() => s.action?.run()}
+          onClick={() => snackbar.action?.run()}
         >
-          {s.action.label}
+          {snackbar.action.label}
         </button>
       )}
     </div>
@@ -422,28 +428,28 @@ function Alerts() {
 }
 
 function AlertCard({a}: {a: Alert}) {
-  const n = a.note;
+  const note = a.note;
   const where =
-    'room' in n && n.room
-      ? `the room “${n.room}”`
-      : 'channel' in n
-        ? `Ch ${n.channel} · ${n.mapName}`
+    'room' in note && note.room
+      ? `the room “${note.room}”`
+      : 'channel' in note
+        ? `Ch ${note.channel} · ${note.mapName}`
         : '';
-  if (n.k === 'fill_ping') {
-    if (n.expiresAt < Date.now()) return null;
+  if (note.k === 'fill_ping') {
+    if (note.expiresAt < Date.now()) return null;
     return (
       <div class="alert alert--ping" role="alert">
         <div class="banner__eyebrow">
-          Fill needed · <Countdown until={n.expiresAt} now={Date.now} />
+          Fill needed · <Countdown until={note.expiresAt} now={Date.now} />
         </div>
         <div style={{fontSize: '16px', fontWeight: 500, margin: '4px 0 12px'}}>
-          {where} · {n.slotTag}
+          {where} · {note.slotTag}
         </div>
         <div class="btn-row">
           <Button
             onClick={() => {
               acceptFill(a);
-              go(`/q/${n.queueId}`);
+              go(`/q/${note.queueId}`);
             }}
           >
             Accept
@@ -456,24 +462,24 @@ function AlertCard({a}: {a: Alert}) {
     );
   }
   const text =
-    n.k === 'called'
-      ? `You’re up: ${where} · ${n.slotTag}`
-      : n.k === 'channel'
-        ? `Your queue moved to Ch ${n.channel} (${n.mapName})`
-        : n.k === 'closed'
-          ? n.room
-            ? `The room “${n.room}” was closed by the host`
+    note.k === 'called'
+      ? `You’re up: ${where} · ${note.slotTag}`
+      : note.k === 'channel'
+        ? `Your queue moved to Ch ${note.channel} (${note.mapName})`
+        : note.k === 'closed'
+          ? note.room
+            ? `The room “${note.room}” was closed by the host`
             : `${where} was closed by the leader`
-          : n.k === 'nudge'
-            ? `${n.leaderIgn} is pinging you: ${n.called ? `you’re called to ${n.called}` : n.pos ? `you’re #${n.pos} in line` : ''} · ${where}`
-            : n.k === 'removed'
-              ? n.room && n.away
-                ? `You left the room “${n.room}” after ${n.away === 60 ? '1 hour' : `${n.away} min`} away`
+          : note.k === 'nudge'
+            ? `${note.leaderIgn} is pinging you: ${note.called ? `you’re called to ${note.called}` : note.pos ? `you’re #${note.pos} in line` : ''} · ${where}`
+            : note.k === 'removed'
+              ? note.room && note.away
+                ? `You left the room “${note.room}” after ${note.away === 60 ? '1 hour' : `${note.away} min`} away`
                 : `You were removed from ${where}`
-              : n.k === 'added'
-                ? n.colead
-                  ? `${n.leaderIgn} made you a co-leader: ${where}`
-                  : `${n.leaderIgn} added you to the line: ${where}`
+              : note.k === 'added'
+                ? note.colead
+                  ? `${note.leaderIgn} made you a co-leader: ${where}`
+                  : `${note.leaderIgn} added you to the line: ${where}`
                 : '';
   return (
     <div class="alert" role="alert">
@@ -481,22 +487,22 @@ function AlertCard({a}: {a: Alert}) {
         {text}
       </div>
       <div class="btn-row">
-        {n.k === 'added' && (
+        {note.k === 'added' && (
           <Button
             onClick={() => {
               dismissAlert(a.id);
-              go(`/q/${n.queueId}`);
+              go(`/q/${note.queueId}`);
             }}
           >
             Open
           </Button>
         )}
-        {n.k === 'called' && (
+        {note.k === 'called' && (
           <Button
             you
             onClick={() => {
               dismissAlert(a.id);
-              go(`/q/${n.queueId}`);
+              go(`/q/${note.queueId}`);
             }}
           >
             Open
@@ -512,7 +518,7 @@ function AlertCard({a}: {a: Alert}) {
 
 /** The main way to use the app: a small window on top of the game. */
 function OverlayButton({onChoose}: {onChoose?: () => void}) {
-  const m = me.value;
+  const account = me.value;
   const open = overlayOpen.value;
   if (isPhone())
     return (
@@ -532,7 +538,7 @@ function OverlayButton({onChoose}: {onChoose?: () => void}) {
       icon="expand"
       class="nav__overlay"
       onClick={() =>
-        m?.overlayDownloadUrl && onChoose
+        account?.overlayDownloadUrl && onChoose
           ? onChoose()
           : void openOverlayWindow()
       }

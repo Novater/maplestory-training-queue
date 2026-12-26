@@ -64,7 +64,7 @@ export async function addMapFix(
 
 /** For the admin page: every corrected read, with how many players picked each map and the rule if any. */
 export async function mapFixList(env: Env) {
-  const r = await env.DB.prepare(
+  const result = await env.DB.prepare(
     `SELECT f.read_key AS key, MAX(f.read_text) AS text, MAX(f.guess) AS guess, f.map_id AS map, COUNT(DISTINCT f.user_id) AS n, MAX(f.at) AS at,
       r.map_id AS rule, r.how AS how
     FROM map_fixes f LEFT JOIN map_rules r ON r.read_key = f.read_key GROUP BY f.read_key, f.map_id ORDER BY MAX(f.at) DESC LIMIT 200`,
@@ -78,7 +78,7 @@ export async function mapFixList(env: Env) {
     rule: string | null;
     how: string | null;
   }>();
-  return (r.results ?? []).map(x => ({
+  return (result.results ?? []).map(x => ({
     ...x,
     mapName: mapById(x.map)?.name ?? x.map,
     guessName: x.guess ? (mapById(x.guess)?.name ?? x.guess) : '',

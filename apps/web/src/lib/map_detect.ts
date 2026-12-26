@@ -191,8 +191,8 @@ export function seeMap(seen: MapSeen, now: number) {
 async function tick(video: HTMLVideoElement): Promise<boolean> {
   const now = Date.now();
   // The fade to black between maps: nothing to read while it's dark.
-  const lum = frameBrightness(video);
-  if (lum !== null && lum < DARK) {
+  const brightness = frameBrightness(video);
+  if (brightness !== null && brightness < DARK) {
     darkAt = now;
     return false;
   }
@@ -237,16 +237,16 @@ async function tick(video: HTMLVideoElement): Promise<boolean> {
     else if (cut.kind === 'title' && !text.includes(':'))
       seen = {st: 'hidden', why: 'nopanel'};
     else {
-      const m = matchMapRead(text, learned);
+      const match = matchMapRead(text, learned);
       seen =
-        m.kind === 'map'
-          ? {st: 'map', id: m.id}
-          : m.kind === 'town'
-            ? {st: 'town', name: m.name}
-            : m.kind === 'unknown'
+        match.kind === 'map'
+          ? {st: 'map', id: match.id}
+          : match.kind === 'town'
+            ? {st: 'town', name: match.name}
+            : match.kind === 'unknown'
               ? {st: 'town', name: 'Not a training map'}
-              : m.kind === 'unsure'
-                ? {st: 'unsure', ids: m.ids, name: m.name}
+              : match.kind === 'unsure'
+                ? {st: 'unsure', ids: match.ids, name: match.name}
                 : {st: 'hidden', why: 'unread'};
     }
     lastHash = cut.hash;
@@ -281,11 +281,11 @@ export function startMapWatch(
   manualAt = null;
   mapSeen.value = {st: 'looking'};
   const run = () => {
-    const v = getVideo();
-    if (!v || busy || isPaused() || !v.videoWidth) return;
+    const videoElement = getVideo();
+    if (!videoElement || busy || isPaused() || !videoElement.videoWidth) return;
     busy = true;
     // Just back from a fade: read again half a second later, so the new map is confirmed quickly.
-    void tick(v)
+    void tick(videoElement)
       .then(
         back => {
           if (back) setTimeout(run, 500);

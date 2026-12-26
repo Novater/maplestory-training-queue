@@ -3,7 +3,14 @@ import {signal} from '@preact/signals';
 import {useEffect, useRef, useState} from 'preact/hooks';
 import type {ExpView} from '@tq/protocol';
 import {expRows} from '../lib/store';
-import {BarGraph, expStatus, fmtExp, fmtMin, fmtRate, pctText} from '../ui/exp';
+import {
+  BarGraph,
+  expStatus,
+  fmtExp,
+  fmtMin,
+  fmtRate,
+  percentText,
+} from '../ui/exp';
 import {Roll, useSlide} from '../ui/live';
 import {mapName} from '../ui/maps';
 
@@ -47,8 +54,8 @@ const HUES = [
   '#d86a6a',
   '#7f93c9',
 ];
-const personColour = (ign: string, you?: boolean) => {
-  if (you) return '#e0679f';
+const personColour = (ign: string, isYou?: boolean) => {
+  if (isYou) return '#e0679f';
   let h = 0;
   for (const c of ign) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return HUES[h % HUES.length];
@@ -95,18 +102,18 @@ export function roomRows(
   const youFirst = (a: RoomRow, b: RoomRow) =>
     Number(!!b.you) - Number(!!a.you);
   if (sort === 'joined') return out.sort(youFirst);
-  const key = (x: RoomRow) =>
-    !x.r
+  const key = (row: RoomRow) =>
+    !row.r
       ? -Infinity
       : sort === 'rate'
-        ? (x.r.now ?? 0)
+        ? (row.r.now ?? 0)
         : sort === 'avg'
-          ? (x.r.ses?.avg ?? 0)
+          ? (row.r.ses?.avg ?? 0)
           : sort === 'gain'
-            ? (x.r.ses?.g ?? 0)
-            : x.r.eta === null
+            ? (row.r.ses?.g ?? 0)
+            : row.r.eta === null
               ? -Infinity
-              : -x.r.eta;
+              : -row.r.eta;
   return out.sort((a, b) => key(b) - key(a));
 }
 
@@ -118,16 +125,19 @@ function byMap(
   rows: RoomRow[],
 ): Array<{key: string; name: string; rows: RoomRow[]}> {
   const groups = new Map<string, RoomRow[]>();
-  for (const x of rows) {
-    const k = !x.r ? '~off' : (x.r.map ?? '');
-    groups.set(k, [...(groups.get(k) ?? []), x]);
+  for (const row of rows) {
+    const k = !row.r ? '~off' : (row.r.map ?? '');
+    groups.set(k, [...(groups.get(k) ?? []), row]);
   }
   const mine = rows.find(x => x.you)?.r?.map ?? null;
   const rank = (k: string) =>
     k === '~off' ? 3 : k === '' ? 2 : k === mine ? 0 : 1;
   return [...groups.entries()]
-    .sort(([a, ra], [b, rb]) => rank(a) - rank(b) || rb.length - ra.length)
-    .map(([k, rs]) => ({
+    .sort(
+      ([a, rowsA], [b, rowsB]) =>
+        rank(a) - rank(b) || rowsB.length - rowsA.length,
+    )
+    .map(([k, groupRows]) => ({
       key: k,
       name:
         k === '~off'
@@ -135,7 +145,7 @@ function byMap(
           : k === ''
             ? 'Town or no map'
             : mapName(k) || k,
-      rows: rs,
+      rows: groupRows,
     }));
 }
 
@@ -177,40 +187,46 @@ function rateText(r: ExpView) {
 
 /** A player's card: their per-minute bars and session numbers, deaths included. */
 function PlayerCard({row}: {row: RoomRow}) {
-  const r = row.r;
-  if (!r)
+  const view = row.r;
+  if (!view)
     return (
       <div class="mt-card">
         <span class="small muted">{`${row.ign} isn’t sharing EXP.`}</span>
       </div>
     );
-  const g = row.you ? r.me : r.graph;
+  const graph = row.you ? view.me : view.graph;
   return (
     <div class="mt-card">
       <span class="mt-card__top">
         <span
           class="lvb"
           style={{background: personColour(row.ign, row.you)}}
-        >{`Lv ${r.lv}`}</span>
-        <b>{pctText(r.pct)}</b>
-        <span>{rateText(r)}</span>
-        {r.eta ? (
-          <span class="mt-card__ttl">{`Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span>
+        >{`Lv ${view.lv}`}</span>
+        <b>{percentText(view.pct)}</b>
+        <span>{rateText(view)}</span>
+        {view.eta ? (
+          <span class="mt-card__ttl">{`Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
         ) : null}
       </span>
-      {g ? <BarGraph m={{...g, avg: r.ses?.avg ?? null}} h={56} /> : null}
+      {graph ? (
+        <BarGraph m={{...graph, avg: view.ses?.avg ?? null}} h={56} />
+      ) : null}
       <a
         class="mt-card__pg"
         href={playerLink(row.ign)}
         target="_blank"
         rel="noopener"
       >{`${row.ign}’s sessions and parses ↗`}</a>
-      {r.ses && (
+      {view.ses && (
         <span class="mt-card__foot">
-          <span>{`+${fmtExp(r.ses.g)} this session`}</span>
-          {r.ses.avg ? <span>{`avg ${fmtExp(r.ses.avg)}/hr`}</span> : null}
+          <span>{`+${fmtExp(view.ses.g)} this session`}</span>
+          {view.ses.avg ? (
+            <span>{`avg ${fmtExp(view.ses.avg)}/hr`}</span>
+          ) : null}
           <span>
-            {r.ses.d ? `${r.ses.d} ✕ (−${r.ses.dl.toFixed(1)}%)` : 'no deaths'}
+            {view.ses.d
+              ? `${view.ses.d} ✕ (−${view.ses.dl.toFixed(1)}%)`
+              : 'no deaths'}
           </span>
         </span>
       )}
@@ -230,19 +246,19 @@ const isHot = (r: ExpView) =>
   (r.rate ?? 0) > r.ses.avg * 1.1;
 
 /** Your row shimmers for a few seconds on a big moment: a level-up or a new peak. */
-function useCheer(r: ExpView | null | undefined, levelUp: boolean) {
-  const [on, setOn] = useState(false);
+function useCheer(view: ExpView | null | undefined, levelUp: boolean) {
+  const [cheering, setCheering] = useState(false);
   const best = useRef<number | null>(null);
-  const peak = r?.me?.best ?? null;
+  const peak = view?.me?.best ?? null;
   useEffect(() => {
-    const was = best.current;
+    const previousBest = best.current;
     best.current = peak;
-    if (!levelUp && !(was && peak && peak > was)) return;
-    setOn(true);
-    const t = setTimeout(() => setOn(false), 4000);
+    if (!levelUp && !(previousBest && peak && peak > previousBest)) return;
+    setCheering(true);
+    const t = setTimeout(() => setCheering(false), 4000);
     return () => clearTimeout(t);
   }, [peak, levelUp]);
-  return on;
+  return cheering;
 }
 
 function Row({
@@ -260,18 +276,18 @@ function Row({
   passed?: boolean;
   burst?: boolean;
 }) {
-  const r = x.r;
-  const st = r ? expStatus(r) : null;
-  const cheer = useCheer(x.you ? r : null, !!burst && !!x.you);
+  const view = x.r;
+  const status = view ? expStatus(view) : null;
+  const cheer = useCheer(x.you ? view : null, !!burst && !!x.you);
   return (
     <div
-      class={`lr${x.you ? ' lr--me' : ''}${cheer ? ' lr--cheer' : ''}${r ? '' : ' lr--off'}${r && isHot(r) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}${passed ? ' lr--pass' : ''}`}
+      class={`lr${x.you ? ' lr--me' : ''}${cheer ? ' lr--cheer' : ''}${view ? '' : ' lr--off'}${view && isHot(view) ? ' lr--hot' : ''}${burst ? ' lr--burst' : ''}${passed ? ' lr--pass' : ''}`}
     >
       <span class="lr__top">
         <span
-          class={`mg__dot mg__dot--${st?.k ?? 'off'}`}
+          class={`mg__dot mg__dot--${status?.k ?? 'off'}`}
           role="img"
-          aria-label={st?.label ?? 'Not sharing EXP'}
+          aria-label={status?.label ?? 'Not sharing EXP'}
         />
         {x.host && (
           <span class="mt-host" aria-label="Host">
@@ -289,26 +305,33 @@ function Row({
           {x.you ? ' (you)' : ''}
         </button>
 
-        {r ? (
+        {view ? (
           <>
-            <LevelBar start={x.start} now={x.now} label={pctText(r.pct)} />
-            <span class="lr__lv">{`Lv ${r.lv}`}</span>
+            <LevelBar
+              start={x.start}
+              now={x.now}
+              label={percentText(view.pct)}
+            />
+            <span class="lr__lv">{`Lv ${view.lv}`}</span>
             <span
               class="lr__ttl"
-              title={`Time to Lv ${r.lv + 1} at their pace`}
+              title={`Time to Lv ${view.lv + 1} at their pace`}
             >
-              {!r.held && r.eta ? (
+              {!view.held && view.eta ? (
                 <>
-                  <i>{`→ ${r.lv + 1} in`}</i>
-                  {` ${fmtMin(r.eta)}`}
+                  <i>{`→ ${view.lv + 1} in`}</i>
+                  {` ${fmtMin(view.eta)}`}
                 </>
               ) : null}
             </span>
             <span class="lr__rate">
-              {r.held || r.st !== 'live' || r.idle || r.now == null ? (
-                rateText(r)
+              {view.held ||
+              view.st !== 'live' ||
+              view.idle ||
+              view.now == null ? (
+                rateText(view)
               ) : (
-                <Roll v={r.now} fmt={fmtRate} tint />
+                <Roll v={view.now} fmt={fmtRate} tint />
               )}
             </span>
           </>
@@ -339,42 +362,48 @@ export function RoomPeople({
   folded: boolean;
   onFold: () => void;
   chips: preact.ComponentChildren;
-  menu?: (eid: string) => preact.ComponentChildren;
-  under?: (eid: string) => preact.ComponentChildren;
+  menu?: (entryId: string) => preact.ComponentChildren;
+  under?: (entryId: string) => preact.ComponentChildren;
 }) {
   const rows = roomRows(people);
   const [open, setOpen] = useState<string | null>(null);
   const box = useSlide<HTMLDivElement>();
   // Moments: someone levels (a burst on their row), or overtakes you on EXP/hr ("passed you", 30 s).
-  const was = useRef<{lv: Record<string, number>; rank: string[]}>({
+  const previous = useRef<{lv: Record<string, number>; rank: string[]}>({
     lv: {},
     rank: [],
   });
-  const fx = useRef<Record<string, {burst?: number; pass?: number}>>({});
-  const t = Date.now();
+  const effects = useRef<Record<string, {burst?: number; pass?: number}>>({});
+  const now = Date.now();
   const rank = rows
     .filter(x => x.r?.st === 'live' && x.r.now != null)
     .sort((a, b) => b.r!.now! - a.r!.now!)
     .map(x => x.eid);
   const mine = rows.find(x => x.you)?.eid;
-  const pr = was.current.rank;
-  if (mine && rank.join() !== pr.join())
-    for (const e of rank) {
+  const previousRank = previous.current.rank;
+  if (mine && rank.join() !== previousRank.join())
+    for (const entryId of rank) {
       if (
-        e !== mine &&
-        pr.includes(e) &&
-        pr.includes(mine) &&
-        pr.indexOf(e) > pr.indexOf(mine) &&
-        rank.indexOf(e) < rank.indexOf(mine)
+        entryId !== mine &&
+        previousRank.includes(entryId) &&
+        previousRank.includes(mine) &&
+        previousRank.indexOf(entryId) > previousRank.indexOf(mine) &&
+        rank.indexOf(entryId) < rank.indexOf(mine)
       )
-        fx.current[e] = {...fx.current[e], pass: t + 30_000};
+        effects.current[entryId] = {
+          ...effects.current[entryId],
+          pass: now + 30_000,
+        };
     }
-  for (const x of rows) {
-    const lv0 = was.current.lv[x.eid];
-    if (x.r && lv0 && x.r.lv > lv0)
-      fx.current[x.eid] = {...fx.current[x.eid], burst: t + 1300};
+  for (const row of rows) {
+    const previousLevel = previous.current.lv[row.eid];
+    if (row.r && previousLevel && row.r.lv > previousLevel)
+      effects.current[row.eid] = {
+        ...effects.current[row.eid],
+        burst: now + 1300,
+      };
   }
-  was.current = {
+  previous.current = {
     rank,
     lv: Object.fromEntries(rows.filter(x => x.r).map(x => [x.eid, x.r!.lv])),
   };
@@ -427,27 +456,27 @@ export function RoomPeople({
       </div>
       {folded
         ? chips
-        : byMap(rows).flatMap(g => [
+        : byMap(rows).flatMap(group => [
             <div
-              key={`map:${g.key}`}
-              data-k={`map:${g.key}`}
-              class={`mt-map${g.key === '' || g.key === '~off' ? ' mt-map--soft' : ''}`}
+              key={`map:${group.key}`}
+              data-k={`map:${group.key}`}
+              class={`mt-map${group.key === '' || group.key === '~off' ? ' mt-map--soft' : ''}`}
             >
-              <span class="mt-map__nm">{g.name}</span>
-              <span class="mt-map__n">{`${g.rows.length} here`}</span>
+              <span class="mt-map__nm">{group.name}</span>
+              <span class="mt-map__n">{`${group.rows.length} here`}</span>
             </div>,
-            ...g.rows.map(x => (
-              <div key={x.eid} data-k={x.eid}>
+            ...group.rows.map(row => (
+              <div key={row.eid} data-k={row.eid}>
                 <Row
-                  x={x}
-                  open={open === x.eid}
-                  onOpen={() => setOpen(open === x.eid ? null : x.eid)}
-                  menu={menu?.(x.eid)}
-                  passed={(fx.current[x.eid]?.pass ?? 0) > t}
-                  burst={(fx.current[x.eid]?.burst ?? 0) > t}
+                  x={row}
+                  open={open === row.eid}
+                  onOpen={() => setOpen(open === row.eid ? null : row.eid)}
+                  menu={menu?.(row.eid)}
+                  passed={(effects.current[row.eid]?.pass ?? 0) > now}
+                  burst={(effects.current[row.eid]?.burst ?? 0) > now}
                 />
-                {under?.(x.eid)}
-                {open === x.eid && <PlayerCard row={x} />}
+                {under?.(row.eid)}
+                {open === row.eid && <PlayerCard row={row} />}
               </div>
             )),
           ])}

@@ -21,8 +21,8 @@ interface TData {
 interface TWorker {
   setParameters(p: Record<string, string>): Promise<unknown>;
   recognize(
-    img: HTMLCanvasElement,
-    opts?: object,
+    image: HTMLCanvasElement,
+    options?: object,
     out?: object,
   ): Promise<{data: TData}>;
   terminate(): Promise<unknown>;
@@ -32,8 +32,8 @@ declare global {
     Tesseract?: {
       createWorker(
         lang: string,
-        oem: number,
-        opts: Record<string, unknown>,
+        engineMode: number,
+        options: Record<string, unknown>,
       ): Promise<TWorker>;
     };
   }
@@ -41,13 +41,13 @@ declare global {
 
 let ready: Promise<TWorker | null> | null = null;
 
-function loadScript(src: string): Promise<void> {
-  return new Promise((res, rej) => {
+function loadScript(source: string): Promise<void> {
+  return new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = src;
+    s.src = source;
     s.async = true;
-    s.onload = () => res();
-    s.onerror = () => rej(new Error(`couldn't load ${src}`));
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error(`couldn't load ${source}`));
     document.head.appendChild(s);
   });
 }
@@ -58,10 +58,10 @@ function reader(): Promise<TWorker | null> {
     try {
       const base = `${location.origin}/ocr`; // full addresses: the library starts its thread from a blob
       if (!window.Tesseract) await loadScript(`${base}/tesseract.min.js`);
-      const T = window.Tesseract;
-      if (!T) return null;
+      const tesseract = window.Tesseract;
+      if (!tesseract) return null;
       // 1 = the LSTM engine only (the smaller download).
-      const w = await T.createWorker('eng', 1, {
+      const worker = await tesseract.createWorker('eng', 1, {
         workerPath: `${base}/worker.min.js`,
         corePath: base,
         langPath: base,
@@ -69,12 +69,12 @@ function reader(): Promise<TWorker | null> {
         logger: () => undefined,
         errorHandler: () => undefined,
       });
-      await w.setParameters({
+      await worker.setParameters({
         tessedit_pageseg_mode: '6', // a block of text: one or two lines
         tessedit_char_whitelist:
           "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 :'<>-.,&",
       });
-      return w;
+      return worker;
     } catch {
       ready = null; // try again next time (a network hiccup)
       return null;
@@ -84,31 +84,33 @@ function reader(): Promise<TWorker | null> {
 
 let canvas: HTMLCanvasElement | null = null;
 /** The text on a cut-out, or null if the reader isn't available. */
-export async function readCut(c: MapCut): Promise<string | null> {
-  const w = await reader();
-  if (!w) return null;
-  const cv = (canvas ??= document.createElement('canvas'));
-  cv.width = c.w;
-  cv.height = c.h;
-  const ctx = cv.getContext('2d');
+export async function readCut(cut: MapCut): Promise<string | null> {
+  const worker = await reader();
+  if (!worker) return null;
+  const workCanvas = (canvas ??= document.createElement('canvas'));
+  workCanvas.width = cut.w;
+  workCanvas.height = cut.h;
+  const ctx = workCanvas.getContext('2d');
   if (!ctx) return null;
-  const img = ctx.createImageData(c.w, c.h);
-  for (let i = 0; i < c.bin.length; i++) {
-    const v = c.bin[i];
-    img.data[i * 4] = v;
-    img.data[i * 4 + 1] = v;
-    img.data[i * 4 + 2] = v;
-    img.data[i * 4 + 3] = 255;
+  const image = ctx.createImageData(cut.w, cut.h);
+  for (let i = 0; i < cut.bin.length; i++) {
+    const v = cut.bin[i];
+    image.data[i * 4] = v;
+    image.data[i * 4 + 1] = v;
+    image.data[i * 4 + 2] = v;
+    image.data[i * 4 + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0);
+  ctx.putImageData(image, 0, 0);
   try {
-    const d = (await w.recognize(cv, {}, {text: true, blocks: true})).data;
-    if (!d.blocks) return d.text;
+    const data = (
+      await worker.recognize(workCanvas, {}, {text: true, blocks: true})
+    ).data;
+    if (!data.blocks) return data.text;
     // Rebuild the text line by line, recounting Roman numerals (see numeral()).
-    return d.blocks
+    return data.blocks
       .flatMap(b =>
         b.paragraphs.flatMap(p =>
-          p.lines.map(l => l.words.map(x => numeral(x, c)).join(' ')),
+          p.lines.map(l => l.words.map(x => numeral(x, cut)).join(' ')),
         ),
       )
       .join('\n');
@@ -122,19 +124,19 @@ export async function readCut(c: MapCut): Promise<string | null> {
  * would be the wrong map. A word made only of strokes like I, l, 1 or | is read again by counting
  * the separate upright strokes in the picture itself.
  */
-function numeral(word: TWord, c: Pick<MapCut, 'bin' | 'w' | 'h'>): string {
+function numeral(word: TWord, cut: Pick<MapCut, 'bin' | 'w' | 'h'>): string {
   if (!/^[Iil1|]+$/.test(word.text)) return word.text;
   const {x0, y0, x1, y1} = word.bbox;
-  const W = c.w;
+  const width = cut.w;
   // Columns with any ink inside the word's box, grouped into runs: one run per stroke.
   let strokes = 0,
     inStroke = false;
-  for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
-    let ink = false;
-    for (let y = Math.max(0, y0); y <= Math.min(c.h - 1, y1) && !ink; y++)
-      if (!c.bin[y * W + x]) ink = true;
-    if (ink && !inStroke) strokes++;
-    inStroke = ink;
+  for (let x = Math.max(0, x0); x <= Math.min(width - 1, x1); x++) {
+    let hasInk = false;
+    for (let y = Math.max(0, y0); y <= Math.min(cut.h - 1, y1) && !hasInk; y++)
+      if (!cut.bin[y * width + x]) hasInk = true;
+    if (hasInk && !inStroke) strokes++;
+    inStroke = hasInk;
   }
   return strokes >= 1 && strokes <= 4 ? 'I'.repeat(strokes) : word.text;
 }
@@ -146,30 +148,30 @@ function numeral(word: TWord, c: Pick<MapCut, 'bin' | 'w' | 'h'>): string {
 export async function readNames(
   rows: Array<Pick<MapCut, 'bin' | 'w' | 'h'>>,
 ): Promise<string[] | null> {
-  const w = await reader();
-  if (!w || !rows.length) return null;
-  const cv = document.createElement('canvas');
-  cv.width = Math.max(...rows.map(r => r.w));
-  cv.height = rows.reduce((s, r) => s + r.h, 0);
-  const ctx = cv.getContext('2d');
+  const worker = await reader();
+  if (!worker || !rows.length) return null;
+  const workCanvas = document.createElement('canvas');
+  workCanvas.width = Math.max(...rows.map(r => r.w));
+  workCanvas.height = rows.reduce((s, r) => s + r.h, 0);
+  const ctx = workCanvas.getContext('2d');
   if (!ctx) return null;
   ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillRect(0, 0, workCanvas.width, workCanvas.height);
   let y = 0;
-  for (const r of rows) {
-    const img = ctx.createImageData(r.w, r.h);
-    for (let i = 0; i < r.bin.length; i++) {
-      const v = r.bin[i];
-      img.data[i * 4] = v;
-      img.data[i * 4 + 1] = v;
-      img.data[i * 4 + 2] = v;
-      img.data[i * 4 + 3] = 255;
+  for (const row of rows) {
+    const image = ctx.createImageData(row.w, row.h);
+    for (let i = 0; i < row.bin.length; i++) {
+      const v = row.bin[i];
+      image.data[i * 4] = v;
+      image.data[i * 4 + 1] = v;
+      image.data[i * 4 + 2] = v;
+      image.data[i * 4 + 3] = 255;
     }
-    ctx.putImageData(img, 0, y);
-    y += r.h;
+    ctx.putImageData(image, 0, y);
+    y += row.h;
   }
   try {
-    const lines = (await w.recognize(cv)).data.text
+    const lines = (await worker.recognize(workCanvas)).data.text
       .split('\n')
       .map(l => l.replace(/[^A-Za-z0-9]/g, ''))
       .filter(l => l.length >= 2);

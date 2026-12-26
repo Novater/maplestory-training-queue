@@ -4,21 +4,22 @@
 // Nothing is shown to anyone until a reading has passed these checks.
 
 /** EXP needed to go from `lv` to `lv + 1` in MapleStory Classic World (1–99). */
-export function expToNext(lv: number): number {
-  return TABLE[lv] ?? 0;
+export function expToNext(level: number): number {
+  return TABLE[level] ?? 0;
 }
 const TABLE: number[] = [0];
-for (let L = 1; L <= 99; L++) {
-  if (L <= 5) TABLE[L] = (Math.floor((L * L) / 2) + 15) * L;
-  else if (L <= 50) {
-    const q = Math.floor((L * L) / 3);
-    TABLE[L] = (q + 19) * q;
-  } else if (L <= 89) TABLE[L] = Math.floor(TABLE[L - 1] * 1.0548);
-  else TABLE[L] = Math.floor(TABLE[L - 1] * 2.1);
+for (let level = 1; level <= 99; level++) {
+  if (level <= 5) TABLE[level] = (Math.floor((level * level) / 2) + 15) * level;
+  else if (level <= 50) {
+    const q = Math.floor((level * level) / 3);
+    TABLE[level] = (q + 19) * q;
+  } else if (level <= 89) TABLE[level] = Math.floor(TABLE[level - 1] * 1.0548);
+  else TABLE[level] = Math.floor(TABLE[level - 1] * 2.1);
 }
 /** Total EXP earned from level 1 up to the start of `lv`. */
-const CUM: number[] = [0, 0];
-for (let L = 2; L <= 100; L++) CUM[L] = CUM[L - 1] + TABLE[L - 1];
+const CUMULATIVE_EXP: number[] = [0, 0];
+for (let level = 2; level <= 100; level++)
+  CUMULATIVE_EXP[level] = CUMULATIVE_EXP[level - 1] + TABLE[level - 1];
 export const MAX_LEVEL = 100;
 
 /** What the overlay read off the screen: candidate strings for each field, best guess first. */
@@ -40,21 +41,21 @@ export interface Reading {
 
 const digits = (s: string) =>
   /^[0-9][0-9.,]*$/.test(s) ? Number(s.replace(/[.,]/g, '')) : NaN;
-function parsePct(s: string): number | null {
+function parsePercent(s: string): number | null {
   const m = /^(\d{1,3})[.,](\d{2})%?$/.exec(s.trim());
   if (!m) return null;
   const v = Number(m[1]) * 100 + Number(m[2]); // hundredths of a percent
   return v <= 10000 ? v : null;
 }
 /** The percentage as we show it (two decimals, cut off). */
-const shownPct = (exp: number, lv: number) =>
-  Math.floor((exp * 10000) / TABLE[lv]);
+const shownPercent = (exp: number, level: number) =>
+  Math.floor((exp * 10000) / TABLE[level]);
 /**
  * Does this number match the percentage the game showed? The game rounds to two decimals
  * (329,712 of 709,716 = 46.4569% shows as 46.46%); accept a cut-off reading as well.
  */
-const agrees = (exp: number, lv: number, p: number) => {
-  const x = (exp * 10000) / TABLE[lv];
+const agrees = (exp: number, level: number, p: number) => {
+  const x = (exp * 10000) / TABLE[level];
   return Math.floor(x) === p || Math.round(x) === p;
 };
 
@@ -63,7 +64,7 @@ const agrees = (exp: number, lv: number, p: number) => {
  * screen, number ÷ level-table must give the displayed percentage; that also confirms (or
  * works out) the level. With only the percentage, the level has to be read.
  */
-const total = (r: {lv: number; exp: number}) => CUM[r.lv] + r.exp;
+const total = (r: {lv: number; exp: number}) => CUMULATIVE_EXP[r.lv] + r.exp;
 /** b follows on from a: no real drop, and no more than a normal step's gain (3% of a level). */
 function carriesOn(
   a: {lv: number; exp: number},
@@ -76,7 +77,7 @@ function carriesOn(
 export function resolveRead(
   raw: RawRead,
   near?: Reading | null,
-  why?: {text: string},
+  reason?: {text: string},
 ): Reading | null {
   const take = (a: unknown) =>
     Array.isArray(a)
@@ -86,14 +87,14 @@ export function resolveRead(
       : [];
   // Level text may have "?" for a digit the reader didn't recognise: "7?" means 70–79.
   const pats = take(raw?.lv).filter(x => /^[\d?]{1,2}$/.test(x));
-  const fitsPat = (lv: number) =>
+  const fitsPat = (level: number) =>
     !pats.length ||
     pats.some(
       p =>
-        p.length === String(lv).length &&
-        [...p].every((ch, i) => ch === '?' || ch === String(lv)[i]),
+        p.length === String(level).length &&
+        [...p].every((digit, i) => digit === '?' || digit === String(level)[i]),
     );
-  let lvs = pats
+  let levels = pats
     .filter(x => !x.includes('?'))
     .map(Number)
     .filter(n => Number.isInteger(n) && n >= 1 && n <= 99);
@@ -101,10 +102,10 @@ export function resolveRead(
     .map(digits)
     .filter(n => Number.isFinite(n) && n >= 0);
   const pcts = take(raw?.pct)
-    .map(parsePct)
+    .map(parsePercent)
     .filter((n): n is number => n !== null);
   const fail = (w: string) => {
-    if (why) why.text = w;
+    if (reason) reason.text = w;
     return null;
   };
   if (!pcts.length) return fail('no EXP % was read');
@@ -113,41 +114,46 @@ export function resolveRead(
   // alternative number that happens to fit that wrong level mustn't move the player's level.
   if (near && exps.length) {
     for (const e of exps)
-      for (const lv of [near.lv, near.lv + 1])
+      for (const level of [near.lv, near.lv + 1])
         if (
-          lv <= 99 &&
-          e < TABLE[lv] &&
-          pcts.some(p => agrees(e, lv, p)) &&
-          carriesOn(near, {lv, exp: e})
+          level <= 99 &&
+          e < TABLE[level] &&
+          pcts.some(p => agrees(e, level, p)) &&
+          carriesOn(near, {lv: level, exp: e})
         )
-          return {lv, exp: e, exact: true};
+          return {lv: level, exp: e, exact: true};
   }
-  for (const p of pcts) {
+  for (const percent of pcts) {
     for (const e of exps) {
-      for (const lv of lvs)
-        if (e < TABLE[lv] && agrees(e, lv, p)) return {lv, exp: e, exact: true};
+      for (const level of levels)
+        if (e < TABLE[level] && agrees(e, level, percent))
+          return {lv: level, exp: e, exact: true};
     }
   }
   // Number and percentage agree but the level digits didn't: the table says which level it is.
-  for (const p of pcts) {
-    for (const e of exps) {
+  for (const percent of pcts) {
+    for (const exp of exps) {
       const fit = [];
-      for (let lv = 1; lv <= 99; lv++)
-        if (fitsPat(lv) && e < TABLE[lv] && agrees(e, lv, p)) fit.push(lv);
+      for (let level = 1; level <= 99; level++)
+        if (fitsPat(level) && exp < TABLE[level] && agrees(exp, level, percent))
+          fit.push(level);
       // Level digits misread outright: any level, as long as only one fits.
       if (!fit.length)
-        for (let lv = 1; lv <= 99; lv++)
-          if (e < TABLE[lv] && agrees(e, lv, p)) fit.push(lv);
-      if (fit.length === 1 && (p > 0 || e > 0))
-        return {lv: fit[0], exp: e, exact: true};
+        for (let level = 1; level <= 99; level++)
+          if (exp < TABLE[level] && agrees(exp, level, percent))
+            fit.push(level);
+      if (fit.length === 1 && (percent > 0 || exp > 0))
+        return {lv: fit[0], exp: exp, exact: true};
       // Several levels fit a small number (just after a level-up, say): the level that carries
       // on from the last reading wins, then the one we already know, then the next one.
       if (near) {
-        const on = fit.find(lv => carriesOn(near, {lv, exp: e}));
-        if (on) return {lv: on, exp: e, exact: true};
-        if (fit.includes(near.lv)) return {lv: near.lv, exp: e, exact: true};
+        const continuing = fit.find(level =>
+          carriesOn(near, {lv: level, exp: exp}),
+        );
+        if (continuing) return {lv: continuing, exp: exp, exact: true};
+        if (fit.includes(near.lv)) return {lv: near.lv, exp: exp, exact: true};
         if (fit.includes(near.lv + 1))
-          return {lv: near.lv + 1, exp: e, exact: true};
+          return {lv: near.lv + 1, exp: exp, exact: true};
       }
     }
   }
@@ -155,8 +161,8 @@ export function resolveRead(
     // A number was read but nothing agreed: a misread, or a level that's not clear yet.
     const anyFit = exps.some(e =>
       pcts.some(p => {
-        for (let lv = 1; lv <= 99; lv++)
-          if (e < TABLE[lv] && agrees(e, lv, p)) return true;
+        for (let level = 1; level <= 99; level++)
+          if (e < TABLE[level] && agrees(e, level, p)) return true;
         return false;
       }),
     );
@@ -166,7 +172,7 @@ export function resolveRead(
       );
     // A garbled number (a blurry window): with the level read, the percentage alone will do.
     // Less precise, and still checked against the readings before it.
-    if (!lvs.length)
+    if (!levels.length)
       return fail(
         'the EXP number and % don’t agree (a misread), and the level can’t be read',
       );
@@ -174,38 +180,42 @@ export function resolveRead(
   // Only the percentage. The level comes from the screen, or from what we knew a moment ago
   // (a big drop in the percentage then means a level-up).
   // (A partly read level, "7?", still narrows it down.)
-  if (!lvs.length && near) {
-    lvs = [near.lv, near.lv + 1].filter(l => l <= 99 && fitsPat(l));
-    if (!lvs.length) lvs = [near.lv];
+  if (!levels.length && near) {
+    levels = [near.lv, near.lv + 1].filter(l => l <= 99 && fitsPat(l));
+    if (!levels.length) levels = [near.lv];
   }
-  if (!lvs.length) {
+  if (!levels.length) {
     // Only the percentage and a partly read level: fine if just one level fits the pattern.
     const only = pats.length
       ? Array.from({length: 99}, (_, i) => i + 1).filter(fitsPat)
       : [];
-    if (only.length === 1) lvs = only;
+    if (only.length === 1) levels = only;
     else
       return fail(
         'the level digits can’t be read yet, and the EXP number is hidden',
       );
   }
   const options: Reading[] = [];
-  for (const p of pcts) {
-    if (p >= 10000) continue;
-    let lv = lvs[0];
+  for (const percent of pcts) {
+    if (percent >= 10000) continue;
+    let level = levels[0];
     if (
       near &&
-      lv === near.lv &&
+      level === near.lv &&
       !take(raw?.lv).length &&
-      p + 5000 < shownPct(near.exp, near.lv) &&
+      percent + 5000 < shownPercent(near.exp, near.lv) &&
       near.lv < 99
     )
-      lv = near.lv + 1;
-    options.push({lv, exp: Math.ceil((p * TABLE[lv]) / 10000), exact: false});
-    for (const other of lvs.slice(1))
+      level = near.lv + 1;
+    options.push({
+      lv: level,
+      exp: Math.ceil((percent * TABLE[level]) / 10000),
+      exact: false,
+    });
+    for (const other of levels.slice(1))
       options.push({
         lv: other,
-        exp: Math.ceil((p * TABLE[other]) / 10000),
+        exp: Math.ceil((percent * TABLE[other]) / 10000),
         exact: false,
       });
   }
@@ -285,32 +295,33 @@ export let SLOT_MS = 30_000;
 const SLOTS = 120;
 const PER_MIN = 2;
 /** Close any finished 30-second slots up to `now`. */
-function rollSlots(t: ExpTrack, now: number) {
-  if (t.slAt === undefined || t.slMs !== SLOT_MS) {
-    t.slAt = now;
-    t.slG = 0;
-    t.slSeen = false;
-    t.sl = [];
-    t.slMs = SLOT_MS;
+function rollSlots(track: ExpTrack, now: number) {
+  if (track.slAt === undefined || track.slMs !== SLOT_MS) {
+    track.slAt = now;
+    track.slG = 0;
+    track.slSeen = false;
+    track.sl = [];
+    track.slMs = SLOT_MS;
     return;
   }
-  const sl = (t.sl ??= []);
-  if (now - t.slAt > 61 * MIN_MS) {
+  const slots = (track.sl ??= []);
+  if (now - track.slAt > 61 * MIN_MS) {
     // Gone over an hour: the whole graph is a gap.
-    sl.length = 0;
-    for (let i = 0; i < SLOTS; i++) sl.push(null);
-    t.slAt = now - ((now - t.slAt) % SLOT_MS);
-    t.slG = 0;
-    t.slSeen = false;
+    slots.length = 0;
+    for (let i = 0; i < SLOTS; i++) slots.push(null);
+    track.slAt = now - ((now - track.slAt) % SLOT_MS);
+    track.slG = 0;
+    track.slSeen = false;
   }
-  while (now - t.slAt >= SLOT_MS) {
-    sl.push(t.slSeen ? (t.slG ?? 0) : null);
-    if (sl.length > SLOTS) sl.shift();
-    t.slG = 0;
-    t.slSeen = false;
-    t.slAt += SLOT_MS;
+  while (now - track.slAt >= SLOT_MS) {
+    slots.push(track.slSeen ? (track.slG ?? 0) : null);
+    if (slots.length > SLOTS) slots.shift();
+    track.slG = 0;
+    track.slSeen = false;
+    track.slAt += SLOT_MS;
   }
-  if (t.marks) t.marks = t.marks.filter(m => now - m.at < 61 * MIN_MS);
+  if (track.marks)
+    track.marks = track.marks.filter(m => now - m.at < 61 * MIN_MS);
 }
 const mark = (t: ExpTrack, at: number, k: 'd' | 'l') => {
   (t.marks ??= []).push({at, k});
@@ -343,16 +354,16 @@ export function expHold(t: ExpTrack, now: number) {
  * The player resumed: everything moves forward by the time paused, as if the pause never happened,
  * so the average, the steady rate and "idle" carry on from where they were.
  */
-export function expResume(t: ExpTrack, now: number) {
-  if (!t.held) return;
-  const d = Math.max(0, now - t.held);
-  delete t.held;
-  for (const p of t.hist) p.at += d;
-  if (t.first) t.first.at += d;
-  if (t.cur) t.cur.at += d;
-  if (t.pending) t.pending.at += d;
-  t.sparkAt += d;
-  t.lastMsg = now;
+export function expResume(track: ExpTrack, now: number) {
+  if (!track.held) return;
+  const d = Math.max(0, now - track.held);
+  delete track.held;
+  for (const p of track.hist) p.at += d;
+  if (track.first) track.first.at += d;
+  if (track.cur) track.cur.at += d;
+  if (track.pending) track.pending.at += d;
+  track.sparkAt += d;
+  track.lastMsg = now;
   // The per-minute graph keeps real time: the paused minutes show as a gap.
 }
 
@@ -405,169 +416,190 @@ export function newTrack(now: number): ExpTrack {
 }
 
 /** Changes smaller than this are reading noise (percent cut-offs, number appearing or vanishing). */
-const noise = (lv: number) => Math.floor(TABLE[lv] * 0.0002) + 1;
+const noise = (level: number) => Math.floor(TABLE[level] * 0.0002) + 1;
 
 type Step = 'same' | 'gain' | 'levelup' | 'noise' | 'death' | 'jump' | 'odd';
-function step(a: Reading, b: Reading): {k: Step; d: number} {
-  const d = total(b) - total(a);
-  if (b.lv === a.lv) {
-    if (d === 0) return {k: 'same', d};
-    if (d > 0) return {k: d <= TABLE[a.lv] * 0.03 ? 'gain' : 'jump', d};
-    if (-d <= Math.max(noise(a.lv), TABLE[a.lv] * 0.01)) return {k: 'noise', d};
-    return {k: -d <= TABLE[a.lv] * 0.15 ? 'death' : 'odd', d};
+function step(from: Reading, to: Reading): {k: Step; d: number} {
+  const difference = total(to) - total(from);
+  if (to.lv === from.lv) {
+    if (difference === 0) return {k: 'same', d: difference};
+    if (difference > 0)
+      return {
+        k: difference <= TABLE[from.lv] * 0.03 ? 'gain' : 'jump',
+        d: difference,
+      };
+    if (-difference <= Math.max(noise(from.lv), TABLE[from.lv] * 0.01))
+      return {k: 'noise', d: difference};
+    return {
+      k: -difference <= TABLE[from.lv] * 0.15 ? 'death' : 'odd',
+      d: difference,
+    };
   }
   // A level-up gains what was left of the old level plus a little of the new one. A step that
   // gains most of a level at once is a misread level, not EXP earned.
   if (
-    b.lv === a.lv + 1 &&
-    d > 0 &&
-    b.exp <= TABLE[b.lv] * 0.25 &&
-    d <= TABLE[a.lv] * 0.03 + b.exp
+    to.lv === from.lv + 1 &&
+    difference > 0 &&
+    to.exp <= TABLE[to.lv] * 0.25 &&
+    difference <= TABLE[from.lv] * 0.03 + to.exp
   )
-    return {k: 'levelup', d};
+    return {k: 'levelup', d: difference};
   // More than a normal step forward (readings were missed, or the level was misread before).
-  if (b.lv === a.lv + 1 && d > 0) return {k: 'jump', d};
-  return {k: 'odd', d};
+  if (to.lv === from.lv + 1 && difference > 0)
+    return {k: 'jump', d: difference};
+  return {k: 'odd', d: difference};
 }
 
 /** Feed one message from the overlay. Returns true when what the party sees changed. */
 export function trackRead(
-  t: ExpTrack,
+  track: ExpTrack,
   raw: RawRead | null,
   now: number,
 ): boolean {
-  t.lastMsg = now;
-  rollSlots(t, now);
-  if (raw) t.slSeen = true;
-  const wasLost = t.lost;
-  t.lost = false;
-  const why = {text: ''};
-  const r = raw ? resolveRead(raw, t.cur ?? t.pending, why) : null;
-  if (!r) {
-    t.why = raw ? why.text : '';
+  track.lastMsg = now;
+  rollSlots(track, now);
+  if (raw) track.slSeen = true;
+  const wasLost = track.lost;
+  track.lost = false;
+  const reason = {text: ''};
+  const reading = raw
+    ? resolveRead(raw, track.cur ?? track.pending, reason)
+    : null;
+  if (!reading) {
+    track.why = raw ? reason.text : '';
     return wasLost;
   }
-  t.why = '';
-  const at = {...r, at: now};
-  if (!t.cur) {
+  track.why = '';
+  const stamped = {...reading, at: now};
+  if (!track.cur) {
     // Nothing shown yet: wait for a second reading that carries on from the first.
-    const p = t.pending;
-    const s0 = p ? step(p, r) : null;
-    if (p && s0 && ['same', 'gain', 'levelup', 'noise'].includes(s0.k)) {
-      start(t, p);
-      apply1(t, at, s0, now);
+    const pending = track.pending;
+    const pendingChange = pending ? step(pending, reading) : null;
+    if (
+      pending &&
+      pendingChange &&
+      ['same', 'gain', 'levelup', 'noise'].includes(pendingChange.k)
+    ) {
+      start(track, pending);
+      apply1(track, stamped, pendingChange, now);
       return true;
     }
-    t.pending = at;
-    t.why = 'waiting for a second reading to confirm';
+    track.pending = stamped;
+    track.why = 'waiting for a second reading to confirm';
     return wasLost;
   }
-  let s = step(t.cur, r);
+  let change = step(track.cur, reading);
   // A small step from an exact reading is trusted at once; anything surprising needs a second look.
   const trusted =
-    s.k === 'same' ||
-    s.k === 'noise' ||
-    (s.k === 'gain' && (r.exact || s.d <= TABLE[t.cur.lv] * 0.003)) ||
-    (s.k === 'levelup' && r.exact);
+    change.k === 'same' ||
+    change.k === 'noise' ||
+    (change.k === 'gain' &&
+      (reading.exact || change.d <= TABLE[track.cur.lv] * 0.003)) ||
+    (change.k === 'levelup' && reading.exact);
   if (!trusted) {
-    const p = t.pending;
+    const pending = track.pending;
     const backs =
-      p && ['same', 'gain', 'noise', 'levelup'].includes(step(p, r).k);
+      pending &&
+      ['same', 'gain', 'noise', 'levelup'].includes(step(pending, reading).k);
     if (!backs) {
-      t.pending = at;
+      track.pending = stamped;
       return wasLost;
     }
     // The surprising reading was real: apply it, then this one.
-    const s1 = step(t.cur, p!);
-    apply1(t, p!, s1, p!.at);
-    s = step(t.cur!, r);
+    const pendingChange = step(track.cur, pending!);
+    apply1(track, pending!, pendingChange, pending!.at);
+    change = step(track.cur!, reading);
   }
-  t.pending = null;
-  const changed = apply1(t, at, s, now);
+  track.pending = null;
+  const changed = apply1(track, stamped, change, now);
   return changed || wasLost;
 }
 
 function apply1(
-  t: ExpTrack,
-  r: Reading & {at: number},
-  s: {k: Step; d: number},
+  track: ExpTrack,
+  reading: Reading & {at: number},
+  change: {k: Step; d: number},
   now: number,
 ): boolean {
-  const prev = t.cur!;
-  if (s.k === 'odd') {
+  const previous = track.cur!;
+  if (change.k === 'odd') {
     // Confirmed but not a normal step (another character, a skipped level): start over from here.
-    start(t, r);
-    t.best = 0;
-    t.spark = [];
-    t.death = null;
-    t.levelUpAt = null;
+    start(track, reading);
+    track.best = 0;
+    track.spark = [];
+    track.death = null;
+    track.levelUpAt = null;
     return true;
   }
-  if (s.k === 'jump') {
+  if (change.k === 'jump') {
     // A confirmed jump forward: carry on from here, in the same session, but don't count the
     // jump as EXP earned just now (that's what sent EXP/hr sky-high after a misread level).
-    if (r.lv > prev.lv) {
-      t.levelUpAt = now;
-      mark(t, now, 'l');
+    if (reading.lv > previous.lv) {
+      track.levelUpAt = now;
+      mark(track, now, 'l');
     }
-    t.cur = r;
-    t.top = Math.max(t.top ?? 0, total(r));
-    push(t, now, 0);
+    track.cur = reading;
+    track.top = Math.max(track.top ?? 0, total(reading));
+    push(track, now, 0);
     return true;
   }
-  if (s.k === 'noise') {
+  if (change.k === 'noise') {
     // Follow the latest reading, but a wobble doesn't count as EXP gained or lost.
-    t.cur = r;
-    push(t, now, 0);
-    return shownPct(r.exp, r.lv) !== shownPct(prev.exp, prev.lv);
+    track.cur = reading;
+    push(track, now, 0);
+    return (
+      shownPercent(reading.exp, reading.lv) !==
+      shownPercent(previous.exp, previous.lv)
+    );
   }
-  if (s.k === 'death') {
-    t.death = {
+  if (change.k === 'death') {
+    track.death = {
       at: now,
-      lostPct: Math.round((-s.d / TABLE[prev.lv]) * 10000) / 100,
+      lostPct: Math.round((-change.d / TABLE[previous.lv]) * 10000) / 100,
     };
-    mark(t, now, 'd');
-    t.deaths = (t.deaths ?? 0) + 1;
-    t.lostPct = Math.round(((t.lostPct ?? 0) + t.death.lostPct) * 100) / 100;
-    t.spark.push(null);
-    t.cur = r;
-    t.top = total(r); // EXP lost: earning it back counts again
-    push(t, now, 0);
+    mark(track, now, 'd');
+    track.deaths = (track.deaths ?? 0) + 1;
+    track.lostPct =
+      Math.round(((track.lostPct ?? 0) + track.death.lostPct) * 100) / 100;
+    track.spark.push(null);
+    track.cur = reading;
+    track.top = total(reading); // EXP lost: earning it back counts again
+    push(track, now, 0);
     return true;
   }
-  if (s.k === 'levelup') {
-    t.levelUpAt = now;
-    mark(t, now, 'l');
+  if (change.k === 'levelup') {
+    track.levelUpAt = now;
+    mark(track, now, 'l');
   }
-  t.cur = r;
+  track.cur = reading;
   // A reading that flickers (1.43% ↔ 1.44%) mustn't count each flick back up as EXP earned.
-  const top = t.top ?? total(prev);
-  const earned = Math.max(0, total(r) - top);
-  t.top = Math.max(top, total(r));
-  push(t, now, earned);
-  return s.k !== 'same';
+  const top = track.top ?? total(previous);
+  const earned = Math.max(0, total(reading) - top);
+  track.top = Math.max(top, total(reading));
+  push(track, now, earned);
+  return change.k !== 'same';
 }
 
-function start(t: ExpTrack, r: Reading & {at: number}) {
-  t.cur = r;
-  t.pending = null;
-  t.first = {at: r.at, lv: r.lv, exp: r.exp};
-  t.top = total(r);
-  t.hist = [{at: r.at, g: 0}];
-  t.g = 0;
-  t.sparkAt = r.at;
-  t.sl = [];
-  t.slAt = r.at;
-  t.slG = 0;
-  t.slSeen = true;
-  t.slMs = SLOT_MS;
-  t.marks = [];
-  t.deaths = 0;
-  t.lostPct = 0;
-  t.mn = [0];
-  t.sm = [];
-  t.pl = t.pl?.length ? [[0, t.pl[t.pl.length - 1][1]]] : [];
-  t.mp = t.mp?.length ? [[0, t.mp[t.mp.length - 1][1]]] : [];
+function start(track: ExpTrack, reading: Reading & {at: number}) {
+  track.cur = reading;
+  track.pending = null;
+  track.first = {at: reading.at, lv: reading.lv, exp: reading.exp};
+  track.top = total(reading);
+  track.hist = [{at: reading.at, g: 0}];
+  track.g = 0;
+  track.sparkAt = reading.at;
+  track.sl = [];
+  track.slAt = reading.at;
+  track.slG = 0;
+  track.slSeen = true;
+  track.slMs = SLOT_MS;
+  track.marks = [];
+  track.deaths = 0;
+  track.lostPct = 0;
+  track.mn = [0];
+  track.sm = [];
+  track.pl = track.pl?.length ? [[0, track.pl[track.pl.length - 1][1]]] : [];
+  track.mp = track.mp?.length ? [[0, track.mp[track.mp.length - 1][1]]] : [];
 }
 
 /** Where the session is from now on (a room's name, or '' on your own), for the report. */
@@ -590,32 +622,41 @@ export const expMapNow = (t: ExpTrack | null | undefined) =>
   t?.mp?.[t.mp.length - 1]?.[1] || '';
 
 function stretchSet(
-  pl: Array<[number, string]>,
-  t: ExpTrack,
+  timeline: Array<[number, string]>,
+  track: ExpTrack,
   now: number,
-  v: string,
+  value: string,
 ) {
-  if (pl[pl.length - 1]?.[1] === v) return;
-  const i = t.first ? Math.max(0, Math.floor((now - t.first.at) / MIN_MS)) : 0;
+  if (timeline[timeline.length - 1]?.[1] === value) return;
+  const i = track.first
+    ? Math.max(0, Math.floor((now - track.first.at) / MIN_MS))
+    : 0;
   // Nothing said yet: until now it was '' (on your own; no map).
-  if (!pl.length && i > 0) pl.push([0, '']);
+  if (!timeline.length && i > 0) timeline.push([0, '']);
   // A stretch shorter than a minute is folded into the next one (and back to the same value, it's one stretch).
-  if (pl.length && pl[pl.length - 1][0] === i) {
-    pl.pop();
-    if (pl[pl.length - 1]?.[1] === v) return;
+  if (timeline.length && timeline[timeline.length - 1][0] === i) {
+    timeline.pop();
+    if (timeline[timeline.length - 1]?.[1] === value) return;
   }
-  pl.push([i, v]);
+  timeline.push([i, value]);
 }
 
 /** The value with the most minutes (the session's main map), or ''. */
-export function mainOf(pl: Array<[number, string]>, n: number): string {
+export function mainOf(
+  timeline: Array<[number, string]>,
+  minuteCount: number,
+): string {
   const tally = new Map<string, number>();
-  pl.forEach(([a, v], i) => {
-    if (v)
+  timeline.forEach(([minute, value], i) => {
+    if (value)
       tally.set(
-        v,
-        (tally.get(v) ?? 0) +
-          Math.max(0, (i + 1 < pl.length ? pl[i + 1][0] : n) - a),
+        value,
+        (tally.get(value) ?? 0) +
+          Math.max(
+            0,
+            (i + 1 < timeline.length ? timeline[i + 1][0] : minuteCount) -
+              minute,
+          ),
       );
   });
   let best = '',
@@ -651,9 +692,9 @@ export function expRecord(t: ExpTrack): ExpRecord {
  * them, "*" before the leader's ("*TofuDew|violently"); '' when no party bars are showing.
  * Cleaned up here: at most 6 names of game-name characters.
  */
-export function partyRoster(v: unknown): string {
-  if (typeof v !== 'string') return '';
-  const names = v
+export function partyRoster(roster: unknown): string {
+  if (typeof roster !== 'string') return '';
+  const names = roster
     .split('|')
     .slice(0, 6)
     .map(
@@ -678,50 +719,52 @@ export function expParty(t: ExpTrack, now: number, roster: unknown) {
   stretchSet((t.py ??= []), t, now, partyRoster(roster));
 }
 
-function push(t: ExpTrack, now: number, gained: number) {
+function push(track: ExpTrack, now: number, gained: number) {
   // Time actually sharing: gaps longer than a pause (game hidden, overlay closed) don't count,
   // so the average is EXP per hour of training, not per hour since the session began.
-  const prev = t.hist[t.hist.length - 1]?.at;
-  if (prev !== undefined && now > prev)
-    t.act = (t.act ?? 0) + Math.min(now - prev, EXP_PAUSE_MS);
-  t.g += gained;
-  t.slG = (t.slG ?? 0) + gained;
-  if (t.first) {
-    const i = Math.floor((now - t.first.at) / MIN_MS);
+  const previousAt = track.hist[track.hist.length - 1]?.at;
+  if (previousAt !== undefined && now > previousAt)
+    track.act = (track.act ?? 0) + Math.min(now - previousAt, EXP_PAUSE_MS);
+  track.g += gained;
+  track.slG = (track.slG ?? 0) + gained;
+  if (track.first) {
+    const i = Math.floor((now - track.first.at) / MIN_MS);
     if (i >= 0 && i < SESSION_MIN) {
-      const mn = (t.mn ??= []);
-      while (mn.length <= i) mn.push(null);
-      mn[i] = (mn[i] ?? 0) + gained;
+      const minutes = (track.mn ??= []);
+      while (minutes.length <= i) minutes.push(null);
+      minutes[i] = (minutes[i] ?? 0) + gained;
     }
   }
-  t.hist.push({at: now, g: t.g});
-  while (t.hist.length > 2 && t.hist[1].at < now - HIST_KEEP_MS) t.hist.shift();
-  const r10 = windowRate(t, now, EXP_WINDOW_MS);
-  if (r10 !== null && now - (t.first?.at ?? now) >= EXP_WINDOW_MS)
-    t.best = Math.max(t.best, r10);
-  const r = expRate(t, now);
-  if (gained > 0 && r !== null && r > 0) t.pace = r;
-  while (now - t.sparkAt >= SPARK_STEP_MS) {
-    t.sparkAt += SPARK_STEP_MS;
-    t.spark.push(r === null ? 0 : Math.round(r));
-    if (t.spark.length > 360) t.spark.shift();
+  track.hist.push({at: now, g: track.g});
+  while (track.hist.length > 2 && track.hist[1].at < now - HIST_KEEP_MS)
+    track.hist.shift();
+  const recentRate = windowRate(track, now, EXP_WINDOW_MS);
+  if (recentRate !== null && now - (track.first?.at ?? now) >= EXP_WINDOW_MS)
+    track.best = Math.max(track.best, recentRate);
+  const r = expRate(track, now);
+  if (gained > 0 && r !== null && r > 0) track.pace = r;
+  while (now - track.sparkAt >= SPARK_STEP_MS) {
+    track.sparkAt += SPARK_STEP_MS;
+    track.spark.push(r === null ? 0 : Math.round(r));
+    if (track.spark.length > 360) track.spark.shift();
   }
 }
 
 /** EXP per hour over the last `ms` (or since the start, after the first minute). */
 export function windowRate(
-  t: ExpTrack,
+  track: ExpTrack,
   now: number,
   ms: number,
 ): number | null {
-  if (!t.hist.length || !t.first || now - t.first.at < MIN_MS) return null;
+  if (!track.hist.length || !track.first || now - track.first.at < MIN_MS)
+    return null;
   const from = now - ms;
-  let base = t.hist[0];
-  for (const p of t.hist) {
+  let base = track.hist[0];
+  for (const p of track.hist) {
     if (p.at <= from) base = p;
     else break;
   }
-  return ((t.g - base.g) / Math.max(now - base.at, 1)) * 3_600_000;
+  return ((track.g - base.g) / Math.max(now - base.at, 1)) * 3_600_000;
 }
 
 /**
@@ -729,16 +772,17 @@ export function windowRate(
  * nearly as smooth as a 10-minute average but shows a stop or a better spot in 2–3 minutes.
  * Early in a session it's scaled up for the short time there's been.
  */
-export function expRate(t: ExpTrack, now: number): number | null {
-  if (!t.hist.length || !t.first || now - t.first.at < MIN_MS) return null;
+export function expRate(track: ExpTrack, now: number): number | null {
+  if (!track.hist.length || !track.first || now - track.first.at < MIN_MS)
+    return null;
   let sum = 0;
-  for (let i = t.hist.length - 1; i > 0; i--) {
-    const d = t.hist[i].g - t.hist[i - 1].g;
-    const age = now - (t.hist[i].at + t.hist[i - 1].at) / 2; // earned over the gap between readings
+  for (let i = track.hist.length - 1; i > 0; i--) {
+    const d = track.hist[i].g - track.hist[i - 1].g;
+    const age = now - (track.hist[i].at + track.hist[i - 1].at) / 2; // earned over the gap between readings
     if (age > EXP_STEADY_TAU_MS * 10) break;
     if (d > 0) sum += d * Math.exp(-age / EXP_STEADY_TAU_MS);
   }
-  const span = 1 - Math.exp(-(now - t.first.at) / EXP_STEADY_TAU_MS);
+  const span = 1 - Math.exp(-(now - track.first.at) / EXP_STEADY_TAU_MS);
   return (sum / EXP_STEADY_TAU_MS / Math.max(span, 1e-6)) * 3_600_000;
 }
 
@@ -769,28 +813,33 @@ export interface SessionStats {
 }
 
 /** The meter's numbers for a session (shared with the party). */
-export function sessionStats(t: ExpTrack, now: number): SessionStats | null {
-  if (!t.first) return null;
-  const {bars, barEnd, marks} = barsView(t, now);
+export function sessionStats(
+  track: ExpTrack,
+  now: number,
+): SessionStats | null {
+  if (!track.first) return null;
+  const {bars, barEnd, marks} = barsView(track, now);
   const last = bars.slice(-15);
-  const vals = last.filter((b): b is number => b !== null);
-  const partial = now - barEnd < SLOT_MS && t.slSeen ? (t.slG ?? 0) : 0;
-  const g15 = Math.round(vals.reduce((a, b) => a + b / 60, 0) + partial);
-  const act = t.act ?? 0;
+  const values = last.filter((b): b is number => b !== null);
+  const partial = now - barEnd < SLOT_MS && track.slSeen ? (track.slG ?? 0) : 0;
+  const gainedLast15 = Math.round(
+    values.reduce((a, b) => a + b / 60, 0) + partial,
+  );
+  const act = track.act ?? 0;
   return {
-    g: Math.round(t.g),
-    avg: act >= MIN_MS ? Math.round((t.g / act) * 3_600_000) : null,
-    gainedPct: gainedPct(t),
-    since: t.first.at,
-    g15,
-    r15: vals.length
-      ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
+    g: Math.round(track.g),
+    avg: act >= MIN_MS ? Math.round((track.g / act) * 3_600_000) : null,
+    gainedPct: gainedPercent(track),
+    since: track.first.at,
+    g15: gainedLast15,
+    r15: values.length
+      ? Math.round(values.reduce((a, b) => a + b, 0) / values.length)
       : null,
-    d: t.deaths ?? 0,
-    dl: t.lostPct ?? 0,
+    d: track.deaths ?? 0,
+    dl: track.lostPct ?? 0,
     d15: marks.filter(([i, k]) => k === 'd' && i >= bars.length - 15).length,
-    fromLv: t.first.lv,
-    fromPct: shownPct(t.first.exp, t.first.lv),
+    fromLv: track.first.lv,
+    fromPct: shownPercent(track.first.exp, track.first.lv),
   };
 }
 
@@ -846,70 +895,72 @@ export interface ExpView {
 }
 
 export function expView(
-  t: ExpTrack,
+  track: ExpTrack,
   now: number,
   owner: boolean,
   room = false,
 ): ExpView | null {
-  const c = t.cur;
-  if (!c) return null;
+  const current = track.cur;
+  if (!current) return null;
   // Paused: everything as it was when they paused.
-  if (t.held) now = t.held;
-  const rate = expRate(t, now);
-  const left = TABLE[c.lv] - c.exp;
-  const v: ExpView = {
-    lv: c.lv,
-    pct: shownPct(c.exp, c.lv),
+  if (track.held) now = track.held;
+  const rate = expRate(track, now);
+  const left = TABLE[current.lv] - current.exp;
+  const view: ExpView = {
+    lv: current.lv,
+    pct: shownPercent(current.exp, current.lv),
     rate: rate === null ? null : Math.round(rate),
     eta: rate && rate > 0 ? Math.ceil((left / rate) * 60) : null,
-    st: t.held
+    st: track.held
       ? 'paused'
-      : t.lost
+      : track.lost
         ? 'lost'
-        : now - t.lastMsg > EXP_PAUSE_MS
+        : now - track.lastMsg > EXP_PAUSE_MS
           ? 'paused'
           : 'live',
   };
-  if (t.held) {
-    v.held = t.held;
-    v.awayAt = t.held;
-    v.eta = null;
+  if (track.held) {
+    view.held = track.held;
+    view.awayAt = track.held;
+    view.eta = null;
   }
-  const rn = windowRate(t, now, EXP_NOW_MS);
-  if (rn !== null) v.now = Math.round(rn);
-  const still = now - lastGainAt(t);
-  if (v.st === 'live' && still >= EXP_QUIET_MS)
-    v.quiet = Math.floor(still / MIN_MS);
-  if (v.st === 'live' && still >= EXP_IDLE_MS) {
-    v.idle = Math.floor(still / MIN_MS);
-    if (t.pace) v.lastEta = Math.ceil((left / t.pace) * 60);
+  const nowRate = windowRate(track, now, EXP_NOW_MS);
+  if (nowRate !== null) view.now = Math.round(nowRate);
+  const still = now - lastGainAt(track);
+  if (view.st === 'live' && still >= EXP_QUIET_MS)
+    view.quiet = Math.floor(still / MIN_MS);
+  if (view.st === 'live' && still >= EXP_IDLE_MS) {
+    view.idle = Math.floor(still / MIN_MS);
+    if (track.pace) view.lastEta = Math.ceil((left / track.pace) * 60);
   }
-  if (v.st !== 'live' && !t.held)
-    v.awayAt = v.st === 'paused' ? t.lastMsg : lastGainAt(t);
-  if (t.levelUpAt && now - t.levelUpAt < 10 * MIN_MS) v.up = t.levelUpAt;
-  const map = expMapNow(t);
-  if (map) v.map = map;
-  const ses = sessionStats(t, now);
-  if (ses) v.ses = ses;
-  if (room && !owner) v.graph = barsView(t, now);
-  if (t.death && now - t.death.at < 10 * MIN_MS) v.died = t.death;
+  if (view.st !== 'live' && !track.held)
+    view.awayAt = view.st === 'paused' ? track.lastMsg : lastGainAt(track);
+  if (track.levelUpAt && now - track.levelUpAt < 10 * MIN_MS)
+    view.up = track.levelUpAt;
+  const map = expMapNow(track);
+  if (map) view.map = map;
+  const stats = sessionStats(track, now);
+  if (stats) view.ses = stats;
+  if (room && !owner) view.graph = barsView(track, now);
+  if (track.death && now - track.death.at < 10 * MIN_MS)
+    view.died = track.death;
   if (owner) {
-    const ms = (c.at ?? now) - (t.first?.at ?? now);
-    const act = t.act ?? ms;
-    v.me = {
-      g: Math.round(t.g),
-      gainedPct: gainedPct(t),
-      since: t.first?.at ?? now,
-      best: t.best ? Math.round(t.best) : null,
-      ...barsView(t, now),
-      avg: act >= MIN_MS ? Math.round((t.g / act) * 3_600_000) : null,
+    const ms = (current.at ?? now) - (track.first?.at ?? now);
+    const act = track.act ?? ms;
+    view.me = {
+      g: Math.round(track.g),
+      gainedPct: gainedPercent(track),
+      since: track.first?.at ?? now,
+      best: track.best ? Math.round(track.best) : null,
+      ...barsView(track, now),
+      avg: act >= MIN_MS ? Math.round((track.g / act) * 3_600_000) : null,
     };
   }
-  return v;
+  return view;
 }
 
 /** Net progress this session in levels × 100 (e.g. 112.6 = a level and an eighth). */
-function gainedPct(t: ExpTrack): number {
+function gainedPercent(t: ExpTrack): number {
   if (!t.cur || !t.first) return 0;
   const a = t.first.lv + t.first.exp / TABLE[t.first.lv];
   const b = t.cur.lv + t.cur.exp / TABLE[t.cur.lv];
@@ -947,13 +998,13 @@ export interface GraphData {
     number | null;
 }
 /** The finished slots up to `now`, without changing the track. */
-export function barsView(t: ExpTrack, now: number): GraphData {
-  if (t.slMs !== SLOT_MS)
+export function barsView(track: ExpTrack, now: number): GraphData {
+  if (track.slMs !== SLOT_MS)
     return {bars: [], bars15: [], barEnd: now, marks: [], marks15: []};
-  const out = [...(t.sl ?? [])];
-  let at = t.slAt ?? now;
-  let seen = !!t.slSeen,
-    g = t.slG ?? 0;
+  const out = [...(track.sl ?? [])];
+  let at = track.slAt ?? now;
+  let seen = !!track.slSeen,
+    gained = track.slG ?? 0;
   if (now - at > 61 * MIN_MS) {
     out.length = 0;
     for (let i = 0; i < SLOTS; i++) out.push(null);
@@ -961,8 +1012,8 @@ export function barsView(t: ExpTrack, now: number): GraphData {
     seen = false;
   }
   while (now - at >= SLOT_MS) {
-    out.push(seen ? g : null);
-    g = 0;
+    out.push(seen ? gained : null);
+    gained = 0;
     seen = false;
     at += SLOT_MS;
   }
@@ -985,12 +1036,12 @@ export function barsView(t: ExpTrack, now: number): GraphData {
   }
   const marks: Array<[number, 'd' | 'l']> = [],
     marks15: Array<[number, 'd' | 'l']> = [];
-  for (const m of t.marks ?? []) {
-    if (m.at >= at) continue;
-    const i = bars.length - Math.ceil((at - m.at) / MIN_MS);
-    if (i >= 0) marks.push([i, m.k]);
-    const j = bars15.length - Math.ceil((at - m.at) / SLOT_MS);
-    if (j >= 0) marks15.push([j, m.k]);
+  for (const timelineMark of track.marks ?? []) {
+    if (timelineMark.at >= at) continue;
+    const i = bars.length - Math.ceil((at - timelineMark.at) / MIN_MS);
+    if (i >= 0) marks.push([i, timelineMark.k]);
+    const j = bars15.length - Math.ceil((at - timelineMark.at) / SLOT_MS);
+    if (j >= 0) marks15.push([j, timelineMark.k]);
   }
   return {
     bars,
@@ -998,25 +1049,25 @@ export function barsView(t: ExpTrack, now: number): GraphData {
     barEnd: at,
     marks,
     marks15,
-    cur: seen ? Math.round(g) : null,
+    cur: seen ? Math.round(gained) : null,
   };
 }
 
-export function expSummary(t: ExpTrack, now: number): ExpSummary | null {
-  if (!t.cur || !t.first) return null;
-  const ms = (t.cur.at ?? now) - t.first.at;
+export function expSummary(track: ExpTrack, now: number): ExpSummary | null {
+  if (!track.cur || !track.first) return null;
+  const ms = (track.cur.at ?? now) - track.first.at;
   if (ms < MIN_MS) return null;
   return {
-    fromLv: t.first.lv,
-    toLv: t.cur.lv,
-    g: Math.round(t.g),
-    gainedPct: gainedPct(t),
+    fromLv: track.first.lv,
+    toLv: track.cur.lv,
+    g: Math.round(track.g),
+    gainedPct: gainedPercent(track),
     ms,
-    avg: Math.round((t.g / Math.max(t.act ?? ms, 1)) * 3_600_000),
-    best: t.best ? Math.round(t.best) : null,
-    act: Math.round(t.act ?? ms),
-    deaths: t.deaths ?? 0,
-    since: t.first.at,
+    avg: Math.round((track.g / Math.max(track.act ?? ms, 1)) * 3_600_000),
+    best: track.best ? Math.round(track.best) : null,
+    act: Math.round(track.act ?? ms),
+    deaths: track.deaths ?? 0,
+    since: track.first.at,
   };
 }
 
@@ -1029,23 +1080,24 @@ export const ROOM_PAUSE_AWAY_MIN = 120;
  * the room confirms after a short grace, and idle or paused too long, which starts at a known
  * time (`since`). `minute` is a minute in ms (shorter in tests).
  */
-export function roomPresence(o: {
+export function roomPresence(options: {
   open: boolean;
   track?: ExpTrack;
   now: number;
   minute: number;
 }): {here: true} | {here: false; since?: number} {
-  const t = o.track;
-  if (t?.held) {
-    const end = t.held + ROOM_PAUSE_AWAY_MIN * o.minute;
-    if (o.now >= end) return {here: false, since: end};
-    return o.open ? {here: true} : {here: false};
+  const track = options.track;
+  if (track?.held) {
+    const end = track.held + ROOM_PAUSE_AWAY_MIN * options.minute;
+    if (options.now >= end) return {here: false, since: end};
+    return options.open ? {here: true} : {here: false};
   }
-  const expLive = !!t && !t.lost && o.now - t.lastMsg <= EXP_PAUSE_MS;
-  if (!o.open && !expLive) return {here: false};
-  if (t?.first) {
-    const end = lastGainAt(t) + ROOM_IDLE_AWAY_MIN * o.minute;
-    if (o.now >= end) return {here: false, since: end};
+  const expLive =
+    !!track && !track.lost && options.now - track.lastMsg <= EXP_PAUSE_MS;
+  if (!options.open && !expLive) return {here: false};
+  if (track?.first) {
+    const end = lastGainAt(track) + ROOM_IDLE_AWAY_MIN * options.minute;
+    if (options.now >= end) return {here: false, since: end};
   }
   return {here: true};
 }
@@ -1053,7 +1105,7 @@ export function roomPresence(o: {
 // ---------- Parses (like Warcraft Logs): how a session's EXP/hr ranks on its map ----------
 
 /** Parses compare with every session on the map; "your level" parses with players in the same 5 levels (70–74). */
-export const lvBucket = (lv: number) => Math.floor(lv / 5) * 5;
+export const levelBucket = (level: number) => Math.floor(level / 5) * 5;
 /** Shortest session that counts, and fewest sessions before a parse is shown. */
 export let PARSE_MIN_MS = 10 * MIN_MS;
 export const PARSE_MIN_N = 5;
@@ -1071,19 +1123,19 @@ export function parseOf(rate: number, pool: number[]): number | null {
 }
 /** Colour names for a parse, as on Warcraft Logs. */
 export function parseTier(
-  p: number,
+  percentile: number,
 ): 'gold' | 'pink' | 'orange' | 'purple' | 'blue' | 'green' | 'grey' {
-  return p >= 100
+  return percentile >= 100
     ? 'gold'
-    : p >= 99
+    : percentile >= 99
       ? 'pink'
-      : p >= 95
+      : percentile >= 95
         ? 'orange'
-        : p >= 75
+        : percentile >= 75
           ? 'purple'
-          : p >= 50
+          : percentile >= 50
             ? 'blue'
-            : p >= 25
+            : percentile >= 25
               ? 'green'
               : 'grey';
 }
@@ -1116,15 +1168,18 @@ export interface MapRun {
  * minutes have to be 10 minutes in a row on that map with a reading each minute: a trip to town or
  * a gap breaks the stretch.
  */
-export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
-  const mn = rec.mn ?? [];
-  const mp = rec.mp ?? [];
-  const n = mn.length;
+export function mapRuns(record: ExpRecord, fromLevel: number): MapRun[] {
+  const minutes = record.mn ?? [];
+  const mapSpans = record.mp ?? [];
+  const minuteCount = minutes.length;
   const byMap = new Map<string, MapRun>();
-  mp.forEach(([a, map], i) => {
-    const b = Math.min(n, i + 1 < mp.length ? mp[i + 1][0] : n);
-    if (!map || b <= a) return;
-    const r = byMap.get(map) ?? {
+  mapSpans.forEach(([runStart, map], i) => {
+    const end = Math.min(
+      minuteCount,
+      i + 1 < mapSpans.length ? mapSpans[i + 1][0] : minuteCount,
+    );
+    if (!map || end <= runStart) return;
+    const run = byMap.get(map) ?? {
       map,
       parts: [],
       mins: 0,
@@ -1132,24 +1187,33 @@ export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
       avg: 0,
       best: null,
       bestAt: null,
-      lv: fromLv,
+      lv: fromLevel,
       psize: 1,
     };
-    if (!r.parts.length)
-      r.lv =
-        fromLv + rec.sm.filter(([k, kind]) => kind === 'l' && k < a).length;
-    r.parts.push([a, b]);
-    for (let k = a; k < b; k++)
-      if (mn[k] !== null && mn[k] !== undefined) {
-        r.mins++;
-        r.g += mn[k] as number;
+    if (!run.parts.length)
+      run.lv =
+        fromLevel +
+        record.sm.filter(([k, kind]) => kind === 'l' && k < runStart).length;
+    run.parts.push([runStart, end]);
+    for (let minute = runStart; minute < end; minute++)
+      if (minutes[minute] !== null && minutes[minute] !== undefined) {
+        run.mins++;
+        run.g += minutes[minute] as number;
       }
     // The best 10 minutes in a row within this visit.
-    for (let s = a; s + PARSE_WINDOW_MIN <= b; s++) {
+    for (
+      let windowStart = runStart;
+      windowStart + PARSE_WINDOW_MIN <= end;
+      windowStart++
+    ) {
       let sum = 0,
         ok = true;
-      for (let k = s; k < s + PARSE_WINDOW_MIN; k++) {
-        const v = mn[k];
+      for (
+        let minute = windowStart;
+        minute < windowStart + PARSE_WINDOW_MIN;
+        minute++
+      ) {
+        const v = minutes[minute];
         if (v === null || v === undefined) {
           ok = false;
           break;
@@ -1158,28 +1222,28 @@ export function mapRuns(rec: ExpRecord, fromLv: number): MapRun[] {
       }
       if (!ok) continue;
       const rate = (sum / (PARSE_WINDOW_MIN * MIN_MS)) * 3_600_000; // per real hour, whatever a minute is
-      if (r.best === null || rate > r.best) {
-        r.best = Math.round(rate);
-        r.bestAt = s;
+      if (run.best === null || rate > run.best) {
+        run.best = Math.round(rate);
+        run.bestAt = windowStart;
       }
     }
-    byMap.set(map, r);
+    byMap.set(map, run);
   });
   // Party size at the best stretch: the most names in the party bars during it.
   const sizeAt = (i: number) => {
     let v = '';
-    for (const [a, x] of rec.py ?? []) {
+    for (const [a, x] of record.py ?? []) {
       if (a <= i) v = x;
       else break;
     }
     return v ? v.split('|').length : 1;
   };
-  for (const r of byMap.values())
-    if (r.bestAt !== null) {
+  for (const run of byMap.values())
+    if (run.bestAt !== null) {
       let n = 1;
-      for (let k = r.bestAt; k < r.bestAt + PARSE_WINDOW_MIN; k++)
+      for (let k = run.bestAt; k < run.bestAt + PARSE_WINDOW_MIN; k++)
         n = Math.max(n, sizeAt(k));
-      r.psize = n >= 4 ? 4 : n >= 2 ? 2 : 1;
+      run.psize = n >= 4 ? 4 : n >= 2 ? 2 : 1;
     }
   return [...byMap.values()]
     .map(r => ({

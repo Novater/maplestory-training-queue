@@ -69,9 +69,9 @@ export const errorJson = (
   extra: Record<string, unknown> = {},
 ) => json({error, ...extra}, status);
 
-export function randomId(len = 12): string {
+export function randomId(length = 12): string {
   const a = 'abcdefghijkmnpqrstuvwxyz23456789';
-  const b = crypto.getRandomValues(new Uint8Array(len));
+  const b = crypto.getRandomValues(new Uint8Array(length));
   let s = '';
   for (const x of b) s += a[x % a.length];
   return s;

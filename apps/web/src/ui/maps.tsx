@@ -3,14 +3,14 @@
 import {MAPS, REGIONS, mapById, parseTier} from '@tq/protocol';
 /** Maps grouped as "Region · Street", regions in the order players meet them. */
 const GROUPS = (() => {
-  const g = new Map<string, Array<{id: string; name: string}>>();
+  const byRegion = new Map<string, Array<{id: string; name: string}>>();
   for (const r of REGIONS)
     for (const m of MAPS)
       if (m.region === r) {
         const k = `${m.region} · ${m.street}`;
-        g.set(k, [...(g.get(k) ?? []), {id: m.id, name: m.name}]);
+        byRegion.set(k, [...(byRegion.get(k) ?? []), {id: m.id, name: m.name}]);
       }
-  return [...g.entries()].map(
+  return [...byRegion.entries()].map(
     ([k, ms]) => [k, ms.sort((a, b) => a.name.localeCompare(b.name))] as const,
   );
 })();
@@ -22,7 +22,7 @@ export function MapSelect({
   label,
   none = 'Not set',
   id,
-  class: cls,
+  class: className,
   only,
   onBlur,
   focus,
@@ -40,15 +40,16 @@ export function MapSelect({
   return (
     <select
       id={id}
-      class={cls ?? 'select'}
+      class={className ?? 'select'}
       aria-label={label ?? 'Map'}
       value={value}
       onChange={e => onChange((e.target as HTMLSelectElement).value)}
       onBlur={onBlur}
       ref={
         focus
-          ? el => {
-              if (el && document.activeElement !== el) el.focus();
+          ? element => {
+              if (element && document.activeElement !== element)
+                element.focus();
             }
           : undefined
       }
@@ -85,17 +86,20 @@ export const mapName = (id: string | null | undefined) =>
 // ---------- parses ----------
 
 /** A parse number in its colour. */
-export function ParseNum({
+export function ParseNumber({
   p,
   title,
-  class: cls,
+  class: className,
 }: {
   p: number;
   title?: string;
   class?: string;
 }) {
   return (
-    <b class={`pq pq--${parseTier(p)}${cls ? ` ${cls}` : ''}`} title={title}>
+    <b
+      class={`pq pq--${parseTier(p)}${className ? ` ${className}` : ''}`}
+      title={title}
+    >
       {p}
     </b>
   );

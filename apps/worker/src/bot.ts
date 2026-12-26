@@ -14,7 +14,7 @@ import {
 } from './discord';
 import {type Env, randomId} from './env';
 import {magicLink} from './auth';
-import {logErr} from './log';
+import {logError} from './log';
 
 const EPHEMERAL = 64;
 const clean = (t: unknown, max: number) =>
@@ -26,10 +26,10 @@ const clean = (t: unknown, max: number) =>
 
 // ---------- text ----------
 
-const B = {
+const TEXT = {
   en: {
-    called: (ign: string, tag: string, ch: number) =>
-      `**${ign}** is called to **${tag}**! Head to Ch ${ch}.`,
+    called: (ign: string, tag: string, channel: number) =>
+      `**${ign}** is called to **${tag}**! Head to Ch ${channel}.`,
     signupTitle: 'Your character',
     ignLabel: 'IGN (your in-game name)',
     guildLabel: 'Guild (optional)',
@@ -75,8 +75,8 @@ const B = {
       'Queues are gone. Train together in a room: tap **Open the overlay** in the pinned message.',
   },
   vi: {
-    called: (ign: string, tag: string, ch: number) =>
-      `**${ign}** được gọi vào **${tag}**! Hãy tới Kênh ${ch}.`,
+    called: (ign: string, tag: string, channel: number) =>
+      `**${ign}** được gọi vào **${tag}**! Hãy tới Kênh ${channel}.`,
     signupTitle: 'Nhân vật của bạn',
     ignLabel: 'IGN (tên nhân vật trong game)',
     guildLabel: 'Bang hội (không bắt buộc)',
@@ -209,32 +209,37 @@ export const COMMANDS = [
 
 // ---------- helpers ----------
 
-const hex = (h: string) =>
+const hexBytes = (h: string) =>
   new Uint8Array((h.match(/../g) ?? []).map(b => parseInt(b, 16)));
 
 async function verified(
   env: Env,
-  req: Request,
+  request: Request,
   body: string,
 ): Promise<boolean> {
-  const sig = req.headers.get('x-signature-ed25519');
-  const ts = req.headers.get('x-signature-timestamp');
-  if (!sig || !ts || !env.DISCORD_PUBLIC_KEY) return false;
-  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // stale or replayed
-  const data = new TextEncoder().encode(ts + body);
-  for (const alg of [
+  const signature = request.headers.get('x-signature-ed25519');
+  const timestamp = request.headers.get('x-signature-timestamp');
+  if (!signature || !timestamp || !env.DISCORD_PUBLIC_KEY) return false;
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false; // stale or replayed
+  const data = new TextEncoder().encode(timestamp + body);
+  for (const algorithm of [
     {name: 'Ed25519'},
     {name: 'NODE-ED25519', namedCurve: 'NODE-ED25519'},
   ]) {
     try {
       const key = await crypto.subtle.importKey(
         'raw',
-        hex(env.DISCORD_PUBLIC_KEY),
-        alg,
+        hexBytes(env.DISCORD_PUBLIC_KEY),
+        algorithm,
         false,
         ['verify'],
       );
-      return await crypto.subtle.verify(alg.name, key, hex(sig), data);
+      return await crypto.subtle.verify(
+        algorithm.name,
+        key,
+        hexBytes(signature),
+        data,
+      );
     } catch {
       /* try the older name */
     }
@@ -252,7 +257,7 @@ const reply = (content: string, components: unknown[] = [], ephemeral = true) =>
       allowed_mentions: {parse: []},
     },
   });
-const btn = (label: string, customId: string, style = 2) => ({
+const button = (label: string, customId: string, style = 2) => ({
   type: 2,
   style,
   label: label.slice(0, 80),
@@ -304,18 +309,18 @@ async function charsFor(env: Env, discordId: string): Promise<BotUser[]> {
 }
 const MAX_CHARS = 6;
 
-function signupModal(l: Lang, pending: string) {
-  const t = B[l];
+function signupModal(language: Lang, pending: string) {
+  const text = TEXT[language];
   return Response.json({
     type: 9,
     data: {
       custom_id: `signup|${pending}`.slice(0, 100),
-      title: t.signupTitle,
+      title: text.signupTitle,
       components: [
         row({
           type: 4,
           custom_id: 'ign',
-          label: t.ignLabel,
+          label: text.ignLabel,
           style: 1,
           min_length: 2,
           max_length: LIMITS.ignMax,
@@ -324,7 +329,7 @@ function signupModal(l: Lang, pending: string) {
         row({
           type: 4,
           custom_id: 'guild',
-          label: t.guildLabel,
+          label: text.guildLabel,
           style: 1,
           max_length: LIMITS.guildMax,
           required: false,
@@ -335,72 +340,77 @@ function signupModal(l: Lang, pending: string) {
 }
 
 /** A link button that signs them in on the site, where Open overlay is. */
-const overlayBtn = async (env: Env, l: Lang, u: BotUser) => ({
+const overlayButton = async (env: Env, l: Lang, u: BotUser) => ({
   type: 2,
   style: 5,
-  label: B[l].overlay,
+  label: TEXT[l].overlay,
   url: await magicLink(env, u, true),
 });
 
 /** Save the character from the sign-up form (or "That's me"), then carry on with what they tapped. */
 async function saveCharacter(
   env: Env,
-  l: Lang,
-  u: BotUser | null,
+  language: Lang,
+  user: BotUser | null,
   discordId: string,
   rawIgn: string,
   rawGuild: string | null,
   pending: string[],
   claim: boolean,
 ): Promise<Response> {
-  const t = B[l];
+  const text = TEXT[language];
   const ign = clean(rawIgn, LIMITS.ignMax);
   const guild = clean(rawGuild ?? '', LIMITS.guildMax) || null;
-  if (!IGN_RE.test(ign)) return reply(t.badIgn);
-  const world = u?.world ?? env.WORLD;
+  if (!IGN_RE.test(ign)) return reply(text.badIgn);
+  const world = user?.world ?? env.WORLD;
   const taken = await env.DB.prepare(
     'SELECT id FROM users WHERE world = ? AND ign_lower = ? AND id != ?',
   )
-    .bind(world, ign.toLowerCase(), u?.id ?? '')
+    .bind(world, ign.toLowerCase(), user?.id ?? '')
     .first();
-  if (!taken && !u && (await charsFor(env, discordId)).length >= MAX_CHARS)
-    return reply(t.tooMany(MAX_CHARS));
+  if (!taken && !user && (await charsFor(env, discordId)).length >= MAX_CHARS)
+    return reply(text.tooMany(MAX_CHARS));
   if (taken && !claim) {
     const id = `claim|${ign}|${guild ?? ''}|${pending.join('|')}`;
     return reply(
-      t.claimQ(ign),
-      id.length <= 100 ? [row(btn(t.thatsMe(ign), id, 1))] : [],
+      text.claimQ(ign),
+      id.length <= 100 ? [row(button(text.thatsMe(ign), id, 1))] : [],
     );
   }
   if (taken) {
     // "That's me": link that character to this Discord too (a character can have several Discords).
-    const c = await env.DB.prepare(
+    const countRow = await env.DB.prepare(
       'SELECT id, ign, guild, world, role FROM users WHERE world = ? AND ign_lower = ?',
     )
       .bind(world, ign.toLowerCase())
       .first<BotUser & {role: string}>();
-    if (!c) return reply(t.ignTaken);
-    if (c.role === 'admin') return reply(t.ignProtected);
-    await linkChar(env, discordId, c.id);
-    if (u && !u.ign)
+    if (!countRow) return reply(text.ignTaken);
+    if (countRow.role === 'admin') return reply(text.ignProtected);
+    await linkChar(env, discordId, countRow.id);
+    if (user && !user.ign)
       await env.DB.prepare('DELETE FROM users WHERE id = ? AND ign IS NULL')
-        .bind(u.id)
+        .bind(user.id)
         .run(); // drop the empty placeholder
     return runPending(
       env,
-      l,
-      {id: c.id, ign: c.ign, guild: c.guild, world: c.world},
+      language,
+      {
+        id: countRow.id,
+        ign: countRow.ign,
+        guild: countRow.guild,
+        world: countRow.world,
+      },
       pending,
     );
   }
   let me: BotUser;
-  if (u) {
+  if (user) {
     await env.DB.prepare(
       'UPDATE users SET ign = ?, ign_lower = ?, guild = ? WHERE id = ?',
     )
-      .bind(ign, ign.toLowerCase(), guild, u.id)
+      .bind(ign, ign.toLowerCase(), guild, user.id)
       .run();
-    me = {...u, ign, guild};
+    me = {...user, ign, guild};
   } else {
     const id = randomId(14);
     const now = Date.now();
@@ -411,38 +421,38 @@ async function saveCharacter(
         ).bind(id, 'member', world, ign, ign.toLowerCase(), guild, now),
       ]);
     } catch {
-      return reply(t.ignTaken);
+      return reply(text.ignTaken);
     }
     await linkChar(env, discordId, id);
     me = {id, ign, guild, world};
   }
-  return runPending(env, l, me, pending);
+  return runPending(env, language, me, pending);
 }
 
 /** Register the slash commands with Discord when they've changed (or never been registered). */
 async function ensureCommands(env: Env) {
   if (!env.DISCORD_CLIENT_ID || !env.DISCORD_BOT_TOKEN) return;
-  const ver =
+  const version =
     String(JSON.stringify(COMMANDS).length) +
     ':' +
     COMMANDS.map(c => c.name).join(',');
-  const cur = await env.DB.prepare(
+  const current = await env.DB.prepare(
     "SELECT v FROM settings WHERE k = 'discord_commands'",
   )
     .first<{v: string}>()
     .catch(() => null);
-  if (cur?.v === ver) return;
-  const r = await discord(
+  if (current?.v === version) return;
+  const result = await discord(
     env,
     'PUT',
     `/applications/${env.DISCORD_CLIENT_ID}/commands`,
     COMMANDS,
   );
-  if (r)
+  if (result)
     await env.DB.prepare(
       "INSERT INTO settings (k, v) VALUES ('discord_commands', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v",
     )
-      .bind(ver)
+      .bind(version)
       .run();
 }
 
@@ -458,26 +468,28 @@ export function pinMessage() {
       '-# **Luyện cùng nhau:** 1. Bấm **Open the overlay**. Lần đầu sẽ hỏi IGN. 2. Mở phòng hoặc vào một phòng: các phòng đang mở hiện trong kênh này. 3. Mọi người trong phòng thấy EXP của nhau trực tiếp.',
     ].join('\n'),
     // The bot knows who tapped, so the account is linked to their Discord from the start.
-    components: [row(btn('Open the overlay', 'ov', 1))],
+    components: [row(button('Open the overlay', 'ov', 1))],
   };
 }
 
 async function runPending(
   env: Env,
-  l: Lang,
-  u: BotUser,
+  language: Lang,
+  user: BotUser,
   pending: string[],
 ): Promise<Response> {
   const [code] = pending;
   // Join, follow, fill and leave came from queue buttons; a sign-up form opened from one
   // before queues were removed can still send them.
-  if (['j', 'f', 'p', 'l'].includes(code)) return reply(B[l].queuesGone);
-  if (code === 'a') return reply(B[l].charAdded(u.ign ?? ''));
+  if (['j', 'f', 'p', 'l'].includes(code))
+    return reply(TEXT[language].queuesGone);
+  if (code === 'a') return reply(TEXT[language].charAdded(user.ign ?? ''));
   if (code === 'o')
-    return reply(`${B[l].overlayReady(u.ign ?? '')}\n-# ${B[l].overlayNote}`, [
-      row(await overlayBtn(env, l, u)),
-    ]);
-  return reply(B[l].linked(u.ign ?? ''));
+    return reply(
+      `${TEXT[language].overlayReady(user.ign ?? '')}\n-# ${TEXT[language].overlayNote}`,
+      [row(await overlayButton(env, language, user))],
+    );
+  return reply(TEXT[language].linked(user.ign ?? ''));
 }
 
 // ---------- the endpoint ----------
@@ -487,20 +499,20 @@ const EXPIRE_MS = 2 * 60_000,
   EXPIRE_LINK_MS = 10 * 60_000;
 export async function interactions(
   env: Env,
-  req: Request,
+  request: Request,
   ctx: ExecutionContext,
 ): Promise<Response> {
   const parsed: {interaction?: DiscordInteraction} = {};
-  const res = await handleInteraction(env, req, ctx, parsed);
+  const response = await handleInteraction(env, request, ctx, parsed);
   try {
-    const i = parsed.interaction;
+    const interaction = parsed.interaction;
     if (
-      i?.token &&
-      i.guild_id &&
-      res.status === 200 &&
-      res.headers.get('content-type')?.includes('json')
+      interaction?.token &&
+      interaction.guild_id &&
+      response.status === 200 &&
+      response.headers.get('content-type')?.includes('json')
     ) {
-      const j = (await res.clone().json()) as {
+      const j = (await response.clone().json()) as {
         type?: number;
         data?: {flags?: number; components?: unknown[]};
       };
@@ -508,7 +520,7 @@ export async function interactions(
         const hasLink = JSON.stringify(j.data?.components ?? []).includes(
           '/auth/magic',
         );
-        const at =
+        const expiresAt =
           Date.now() +
           (Number(env.DISCORD_TIDY_MS) ||
             (hasLink ? EXPIRE_LINK_MS : EXPIRE_MS));
@@ -516,52 +528,54 @@ export async function interactions(
           env.LOBBY.get(env.LOBBY.idFromName('lobby'))
             .fetch('https://lobby/expire', {
               method: 'POST',
-              body: JSON.stringify({token: i.token, at}),
+              body: JSON.stringify({token: interaction.token, at: expiresAt}),
             })
-            .catch(logErr('lobby expire')),
+            .catch(logError('lobby expire')),
         );
       }
     }
   } catch {
     /* tidying is best effort */
   }
-  return res;
+  return response;
 }
 
 async function handleInteraction(
   env: Env,
-  req: Request,
+  request: Request,
   ctx: ExecutionContext,
   parsed: {interaction?: DiscordInteraction},
 ): Promise<Response> {
   if (!botReady(env)) return new Response('bot not set up', {status: 503});
-  const body = await req.text();
-  if (!(await verified(env, req, body)))
+  const body = await request.text();
+  if (!(await verified(env, request, body)))
     return new Response('bad signature', {status: 401});
-  const i: DiscordInteraction = JSON.parse(body);
-  parsed.interaction = i;
+  const interaction: DiscordInteraction = JSON.parse(body);
+  parsed.interaction = interaction;
   // Keep the slash commands up to date by themselves (after the endpoint check, and after each update).
-  ctx.waitUntil(ensureCommands(env).catch(logErr('discord commands')));
-  if (i.type === 1) return Response.json({type: 1}); // Discord checking the endpoint
-  const discordId: string | undefined = (i.member?.user ?? i.user)?.id;
+  ctx.waitUntil(ensureCommands(env).catch(logError('discord commands')));
+  if (interaction.type === 1) return Response.json({type: 1}); // Discord checking the endpoint
+  const discordId: string | undefined = (
+    interaction.member?.user ?? interaction.user
+  )?.id;
   if (!discordId) return reply('?');
-  const l = langOf(i.locale);
-  const t = B[l];
+  const language = langOf(interaction.locale);
+  const text = TEXT[language];
   ctx.waitUntil(
     env.DB.prepare(
       'INSERT INTO discord_prefs (discord_id, locale, updated_at) VALUES (?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET locale = excluded.locale, updated_at = excluded.updated_at',
     )
-      .bind(discordId, i.locale ?? null, Date.now())
+      .bind(discordId, interaction.locale ?? null, Date.now())
       .run()
-      .catch(logErr('discord locale')),
+      .catch(logError('discord locale')),
   );
   const chars = await charsFor(env, discordId);
   const named = chars.filter(c => c.ign);
-  const u = chars.find(c => !c.ign) ?? chars[0] ?? null; // an empty placeholder (from Open the overlay) gets the IGN first
+  const user = chars.find(c => !c.ign) ?? chars[0] ?? null; // an empty placeholder (from Open the overlay) gets the IGN first
   /** Run an action as one of their characters: the sign-up form if none, straight on with one, or ask which. */
   const withChar = (pending: string[]): Promise<Response> | Response => {
-    if (!named.length) return signupModal(l, pending.join('|'));
-    if (named.length === 1) return runPending(env, l, named[0], pending);
+    if (!named.length) return signupModal(language, pending.join('|'));
+    if (named.length === 1) return runPending(env, language, named[0], pending);
     const ok = named.filter(
       c => `as|${c.id}|${pending.join('|')}`.length <= 100,
     );
@@ -571,29 +585,31 @@ async function handleInteraction(
         row(
           ...ok
             .slice(k, k + 5)
-            .map(c => btn(c.ign!, `as|${c.id}|${pending.join('|')}`, 1)),
+            .map(c => button(c.ign!, `as|${c.id}|${pending.join('|')}`, 1)),
         ),
       );
-    return reply(t.whichChar, rows);
+    return reply(text.whichChar, rows);
   };
   /** Which of their characters a queue button is about (named in the button, or the one in that queue). */
 
   // Autocomplete: nothing to pick from any more.
-  if (i.type === 4) {
+  if (interaction.type === 4) {
     return Response.json({type: 8, data: {choices: []}});
   }
 
   // Slash commands
-  if (i.type === 2) {
-    const name = i.data?.name;
-    const opt = (n: string) =>
-      (i.data?.options ?? []).find(o => o.name === n)?.value as
+  if (interaction.type === 2) {
+    const name = interaction.data?.name;
+    const option = (n: string) =>
+      (interaction.data?.options ?? []).find(o => o.name === n)?.value as
         string | undefined;
     if (name === 'setup') {
       // MANAGE_GUILD (0x20) or ADMINISTRATOR (0x8), as Discord reports for this member here.
-      const perms = BigInt(i.member?.permissions ?? '0');
-      if (!(perms & 0x20n) && !(perms & 0x8n)) return reply(t.setupNotAllowed);
-      const channelId: string | undefined = i.channel_id ?? i.channel?.id;
+      const perms = BigInt(interaction.member?.permissions ?? '0');
+      if (!(perms & 0x20n) && !(perms & 0x8n))
+        return reply(text.setupNotAllowed);
+      const channelId: string | undefined =
+        interaction.channel_id ?? interaction.channel?.id;
       if (!channelId) return reply('?');
       const set = (k: string, v: string) =>
         env.DB.prepare(
@@ -613,9 +629,9 @@ async function handleInteraction(
               r =>
                 r ?? discord(env, 'PUT', `/channels/${channelId}/pins/${id}`),
             );
-        })().catch(logErr('discord setup pin')),
+        })().catch(logError('discord setup pin')),
       );
-      return reply(t.setupDone);
+      return reply(text.setupDone);
     }
     if (
       name === 'queues' ||
@@ -624,51 +640,51 @@ async function handleInteraction(
       name === 'leave' ||
       name === 'follow'
     )
-      return reply(t.queuesGone);
+      return reply(text.queuesGone);
     if (name === 'character') {
-      const sub = i.data?.options?.[0];
-      const so = (n: string) =>
-        (sub?.options ?? []).find(o => o.name === n)?.value as
+      const subcommand = interaction.data?.options?.[0];
+      const subOption = (n: string) =>
+        (subcommand?.options ?? []).find(o => o.name === n)?.value as
           string | undefined;
-      if (sub?.name === 'add')
+      if (subcommand?.name === 'add')
         return saveCharacter(
           env,
-          l,
+          language,
           chars.find(c => !c.ign) ?? null,
           discordId,
-          so('ign') ?? '',
-          so('guild') ?? null,
+          subOption('ign') ?? '',
+          subOption('guild') ?? null,
           ['a'],
           false,
         );
-      if (sub?.name === 'remove') {
-        const c = named.find(
+      if (subcommand?.name === 'remove') {
+        const character = named.find(
           x =>
             x.ign!.toLowerCase() ===
-            String(so('ign') ?? '')
+            String(subOption('ign') ?? '')
               .trim()
               .toLowerCase(),
         );
-        if (!c) return reply(t.charNotFound);
+        if (!character) return reply(text.charNotFound);
         await env.DB.prepare(
           'DELETE FROM discord_chars WHERE discord_id = ? AND user_id = ?',
         )
-          .bind(discordId, c.id)
+          .bind(discordId, character.id)
           .run();
-        return reply(t.charRemoved(c.ign!));
+        return reply(text.charRemoved(character.ign!));
       }
       return reply(
         named.length
-          ? t.charList(
+          ? text.charList(
               named
                 .map(c => `**${c.ign}**${c.guild ? ` (${c.guild})` : ''}`)
                 .join(', '),
             )
-          : t.charNone,
+          : text.charNone,
       );
     }
     if (name === 'link') {
-      const code = String(opt('code') ?? '')
+      const code = String(option('code') ?? '')
         .trim()
         .toUpperCase();
       if (code) {
@@ -677,40 +693,40 @@ async function handleInteraction(
         )
           .bind(code, Date.now())
           .first<{user_id: string}>();
-        if (!hit) return reply(t.badCode);
+        if (!hit) return reply(text.badCode);
         const target = await env.DB.prepare(
           'SELECT id, ign, guild, world FROM users WHERE id = ?',
         )
           .bind(hit.user_id)
           .first<BotUser>();
-        if (!target) return reply(t.badCode);
+        if (!target) return reply(text.badCode);
         // Adds this character to the Discord's characters (any others stay linked).
         if (!named.some(c => c.id === target.id) && named.length >= MAX_CHARS)
-          return reply(t.tooMany(MAX_CHARS));
+          return reply(text.tooMany(MAX_CHARS));
         await env.DB.prepare('DELETE FROM link_codes WHERE code = ?')
           .bind(code)
           .run();
         await linkChar(env, discordId, target.id);
-        return reply(t.linkDone(target.ign ?? ''));
+        return reply(text.linkDone(target.ign ?? ''));
       }
       if (named.length)
         return reply(
-          t.charList(named.map(c => `**${c.ign}**`).join(', ')) +
+          text.charList(named.map(c => `**${c.ign}**`).join(', ')) +
             '\n' +
-            t.linkHow,
+            text.linkHow,
         );
       const oauth = env.DISCORD_CLIENT_SECRET
         ? [
             row({
               type: 2,
               style: 5,
-              label: t.linkBtn,
+              label: text.linkBtn,
               url: `${env.APP_URL}/auth/discord/start?link=1`,
             }),
           ]
         : [];
       return reply(
-        oauth.length ? `${t.linkHow}\n${t.linkOr}` : t.linkHow,
+        oauth.length ? `${text.linkHow}\n${text.linkOr}` : text.linkHow,
         oauth,
       );
     }
@@ -718,21 +734,21 @@ async function handleInteraction(
   }
 
   // Buttons
-  if (i.type === 3) {
-    const [kind] = String(i.data?.custom_id ?? '').split('|');
+  if (interaction.type === 3) {
+    const [kind] = String(interaction.data?.custom_id ?? '').split('|');
     if (kind === 'noop') return Response.json({type: 6});
     if (kind === 'as') {
       // A character was picked ("Which character?"): carry on as that one.
-      const parts = String(i.data?.custom_id ?? '').split('|');
+      const parts = String(interaction.data?.custom_id ?? '').split('|');
       const c = named.find(x => x.id === parts[1]);
-      if (!c) return reply(t.charNotFound);
-      return runPending(env, l, c, parts.slice(2));
+      if (!c) return reply(text.charNotFound);
+      return runPending(env, language, c, parts.slice(2));
     }
     if (kind === 'ov') {
       // The pinned button: straight to a sign-in link that opens the overlay. A new player gets an
       // account linked to this Discord right away; the overlay asks their IGN.
       if (named.length > 1) return withChar(['o']);
-      let me = named[0] ?? u;
+      let me = named[0] ?? user;
       if (!me) {
         const id = randomId(14);
         await env.DB.prepare(
@@ -743,21 +759,21 @@ async function handleInteraction(
         await linkChar(env, discordId, id);
         me = {id, ign: null, guild: null, world: env.WORLD};
       }
-      return reply(me.ign ? t.overlayReady(me.ign) : t.overlayNew, [
+      return reply(me.ign ? text.overlayReady(me.ign) : text.overlayNew, [
         row({
           type: 2,
           style: 5,
-          label: t.overlay,
+          label: text.overlay,
           url: await magicLink(env, me, true),
         }),
       ]);
     }
     if (kind === 'claim') {
-      const parts = String(i.data?.custom_id ?? '').split('|');
+      const parts = String(interaction.data?.custom_id ?? '').split('|');
       return saveCharacter(
         env,
-        l,
-        u,
+        language,
+        user,
         discordId,
         parts[1] ?? '',
         parts[2] || null,
@@ -780,22 +796,22 @@ async function handleInteraction(
         'leave',
       ].includes(kind)
     )
-      return reply(t.queuesGone);
+      return reply(text.queuesGone);
     return reply('?');
   }
 
   // The "your character" form (first time someone uses the bot)
-  if (i.type === 5) {
-    const parts = String(i.data?.custom_id ?? '').split('|');
+  if (interaction.type === 5) {
+    const parts = String(interaction.data?.custom_id ?? '').split('|');
     if (parts[0] !== 'signup') return reply('?');
     const field = (id: string) =>
-      (i.data?.components ?? [])
+      (interaction.data?.components ?? [])
         .flatMap(r => r.components ?? [])
         .find(c => c.custom_id === id)?.value;
     return saveCharacter(
       env,
-      l,
-      u,
+      language,
+      user,
       discordId,
       field('ign'),
       field('guild') ?? null,

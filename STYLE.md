@@ -29,7 +29,9 @@ surrounding code to decode one.
 - Write `timeToLevel`, not `ttl`; `.party-row`, not `.lr`; `--color-text-muted`, not `$mut`.
 - Well-known abbreviations are fine: `id`, `url`, `exp`, `ign`, `hp`, `ui`.
 - Treat acronyms as words: `loadHttpUrl`, `discordId`.
-- Single letters only for loop counters and arguments used within a few lines.
+- Single letters only for names used within about 10 lines, as the Google TypeScript guide
+  says. Two conventions are fine at any length: `x` and `y` (with `x0`, `y1`, `dx`, `dy`) for
+  pixel coordinates, and `i` and `j` for loop indexes.
 
 ### TypeScript names
 

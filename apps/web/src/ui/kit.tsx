@@ -41,7 +41,7 @@ export function Icon({
   name,
   small,
   title,
-  class: cls,
+  class: className,
 }: {
   name: keyof typeof PATHS | string;
   small?: boolean;
@@ -50,7 +50,7 @@ export function Icon({
 }) {
   return (
     <svg
-      class={`icon${small ? ' icon--sm' : ''}${cls ? ` ${cls}` : ''}`}
+      class={`icon${small ? ' icon--sm' : ''}${className ? ` ${className}` : ''}`}
       viewBox="0 0 24 24"
       aria-hidden={title ? undefined : 'true'}
       role={title ? 'img' : undefined}
@@ -73,11 +73,11 @@ export function IconButton(props: {
   disabled?: boolean;
   href?: string;
 }) {
-  const cls = `icon-btn${props.small ? ' icon-btn--sm' : ''}${props.on ? ' on' : ''}`;
+  const className = `icon-btn${props.small ? ' icon-btn--sm' : ''}${props.on ? ' on' : ''}`;
   if (props.href)
     return (
       <a
-        class={cls}
+        class={className}
         href={props.href}
         aria-label={props.label}
         title={props.label}
@@ -88,7 +88,7 @@ export function IconButton(props: {
   return (
     <button
       type="button"
-      class={cls}
+      class={className}
       aria-label={props.label}
       title={props.label}
       aria-pressed={props.on === undefined ? undefined : props.on}
@@ -102,9 +102,9 @@ export function IconButton(props: {
 
 // ---------- buttons ----------
 
-type BtnKind = 'contained' | 'outlined' | 'text';
+type ButtonKind = 'contained' | 'outlined' | 'text';
 export function Button(props: {
-  kind?: BtnKind;
+  kind?: ButtonKind;
   children: ComponentChildren;
   onClick?: (e: MouseEvent) => void;
   type?: 'button' | 'submit';
@@ -118,7 +118,7 @@ export function Button(props: {
   title?: string;
 }) {
   const kind = props.kind ?? 'contained';
-  const cls = [
+  const className = [
     'mdc-button',
     kind === 'contained'
       ? 'mdc-button--unelevated'
@@ -145,14 +145,14 @@ export function Button(props: {
   );
   if (props.href)
     return (
-      <a class={cls} href={props.href} title={props.title}>
+      <a class={className} href={props.href} title={props.title}>
         {inner}
       </a>
     );
   return (
     <button
       type={props.type ?? 'button'}
-      class={cls}
+      class={className}
       disabled={props.disabled}
       onClick={props.onClick}
       title={props.title}
@@ -208,7 +208,7 @@ export function TextField(props: {
       else inputRef.current?.focus();
     }
   }, []);
-  const cls = [
+  const className = [
     'mdc-text-field',
     'mdc-text-field--outlined',
     'mdc-text-field--label-floating',
@@ -220,7 +220,7 @@ export function TextField(props: {
     .join(' ');
   return (
     <div class="field">
-      <label class={cls}>
+      <label class={className}>
         <span class="mdc-notched-outline mdc-notched-outline--notched">
           <span class="mdc-notched-outline__leading" />
           <span
@@ -351,7 +351,7 @@ export function clockTime(at: number) {
 export function Countdown({
   until,
   now,
-  class: cls,
+  class: className,
 }: {
   until: number;
   now: () => number;
@@ -360,7 +360,10 @@ export function Countdown({
   useTick(true);
   const left = until - now();
   return (
-    <span class={`${cls ?? 'mono'}${left <= 0 ? ' late' : ''}`} aria-live="off">
+    <span
+      class={`${className ?? 'mono'}${left <= 0 ? ' late' : ''}`}
+      aria-live="off"
+    >
       {left > 0 ? mmss(left) : 'Late'}
     </span>
   );
@@ -383,7 +386,7 @@ export function StatusDot({
 }) {
   if (hand) return <OverlayDot userId={null} hand dot={dot} />;
   if (!on) return null;
-  const [cls, title, word] =
+  const [className, title, word] =
     on === 'overlay'
       ? ['', 'Has the overlay open', 'overlay']
       : on === 'app'
@@ -405,13 +408,13 @@ export function StatusDot({
             ];
   return dot ? (
     <span
-      class={`ovdot ovdot--dot ${cls}`}
+      class={`ovdot ovdot--dot ${className}`}
       title={title}
       role="img"
       aria-label={word}
     />
   ) : (
-    <span class={`ovdot ${cls}`} title={title}>
+    <span class={`ovdot ${className}`} title={title}>
       {word}
     </span>
   );
@@ -429,42 +432,42 @@ function OverlayDot({
   dot?: boolean;
 }) {
   // dot: just a coloured dot (the waiting line), with the same words for hover and screen readers.
-  const mk = (cls: string, title: string, word: string) =>
+  const badge = (className: string, title: string, word: string) =>
     dot ? (
       <span
-        class={`ovdot ovdot--dot ${cls}`}
+        class={`ovdot ovdot--dot ${className}`}
         title={title}
         role="img"
         aria-label={word}
       />
     ) : (
-      <span class={`ovdot ${cls}`} title={title}>
+      <span class={`ovdot ${className}`} title={title}>
         {word}
       </span>
     );
   if (!userId)
     return hand
-      ? mk(
+      ? badge(
           'ovdot--hand',
           'Added by hand: not on the app, so no alerts. Whisper them in game.',
           short || dot ? 'no app' : 'not on app',
         )
       : null;
   if (overlayUsers.value.has(userId))
-    return mk('', 'Has the overlay open', 'overlay');
+    return badge('', 'Has the overlay open', 'overlay');
   if (appUsers.value.has(userId))
-    return mk(
+    return badge(
       'ovdot--app',
       'Has the site open, so they get alerts, but not the overlay',
       'app',
     );
   if (discordUsers.value.has(userId))
-    return mk(
+    return badge(
       'ovdot--discord',
       "On Discord: the bot DMs them when they're called",
       'discord',
     );
-  return mk(
+  return badge(
     'ovdot--off',
     "Nothing open right now: they won't see alerts. Whisper them in game.",
     'offline',
@@ -473,17 +476,17 @@ function OverlayDot({
 
 import {lang, setLang} from '../lib/i18n';
 /** English / Tiếng Việt switch. Its own labels are never translated. */
-export function LangToggle({class: cls}: {class?: string}) {
-  const vi = lang.value === 'vi';
+export function LangToggle({class: className}: {class?: string}) {
+  const isVietnamese = lang.value === 'vi';
   return (
     <button
       type="button"
       data-notranslate
-      class={`langtoggle${cls ? ` ${cls}` : ''}`}
-      title={vi ? 'Ngôn ngữ / Language' : 'Language / Ngôn ngữ'}
-      onClick={() => setLang(vi ? 'en' : 'vi')}
+      class={`langtoggle${className ? ` ${className}` : ''}`}
+      title={isVietnamese ? 'Ngôn ngữ / Language' : 'Language / Ngôn ngữ'}
+      onClick={() => setLang(isVietnamese ? 'en' : 'vi')}
     >
-      {vi ? 'English' : 'Tiếng Việt'}
+      {isVietnamese ? 'English' : 'Tiếng Việt'}
     </button>
   );
 }
@@ -496,7 +499,7 @@ import {
 } from '../lib/store';
 /** "Which character?": for players with more than one account on this browser. */
 export function AccountPicker({overlay}: {overlay?: boolean}) {
-  const cur = meSig.value?.userId;
+  const currentUserId = meSig.value?.userId;
   return (
     <div class={overlay ? 'acctpick acctpick--ov' : 'acctpick card'}>
       <h2 class="acctpick__title">Which character?</h2>
@@ -504,18 +507,22 @@ export function AccountPicker({overlay}: {overlay?: boolean}) {
         You have more than one character on this browser.
       </p>
       <div class="acctpick__list">
-        {accounts.value.map(a => (
+        {accounts.value.map(account => (
           <button
             type="button"
-            class={`acctpick__row${a.userId === cur ? ' acctpick__row--on' : ''}`}
-            onClick={() => void chooseAccount(a.userId)}
+            class={`acctpick__row${account.userId === currentUserId ? ' acctpick__row--on' : ''}`}
+            onClick={() => void chooseAccount(account.userId)}
           >
-            <span class="avatar">{(a.ign ?? '?')[0]}</span>
+            <span class="avatar">{(account.ign ?? '?')[0]}</span>
             <span class="grow">
-              <b>{a.ign ?? 'New character'}</b>
-              {a.guild ? <span class="muted">{` · ${a.guild}`}</span> : null}
+              <b>{account.ign ?? 'New character'}</b>
+              {account.guild ? (
+                <span class="muted">{` · ${account.guild}`}</span>
+              ) : null}
             </span>
-            {a.userId === cur && <span class="small muted">signed in</span>}
+            {account.userId === currentUserId && (
+              <span class="small muted">signed in</span>
+            )}
           </button>
         ))}
       </div>

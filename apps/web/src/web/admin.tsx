@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'preact/hooks';
 import {api} from '../lib/api';
-import {errText, me, toast} from '../lib/store';
+import {errorText, me, toast} from '../lib/store';
 import {Button, IconButton, TextField, clockTime} from '../ui/kit';
 
 /** One-click invite: opening it signs the player in (and, for a one-use code, keeps working as their sign-in link). */
@@ -21,7 +21,7 @@ export function Admin() {
   const load = () =>
     void api<Invite[]>('/api/admin/invites')
       .then(setInvites)
-      .catch(e => toast(errText(e)));
+      .catch(e => toast(errorText(e)));
   useEffect(load, []);
   const make = async () => {
     try {
@@ -35,7 +35,7 @@ export function Admin() {
       toast('Invite link copied. Send it to the player privately.');
       load();
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   return (
@@ -103,24 +103,24 @@ export function Admin() {
               </tr>
             </thead>
             <tbody>
-              {invites.map(i => (
+              {invites.map(invite => (
                 <tr>
                   <td class="mono">
-                    <b>{i.code}</b>
-                    {i.grantsAdmin ? ' · admin' : ''}
+                    <b>{invite.code}</b>
+                    {invite.grantsAdmin ? ' · admin' : ''}
                   </td>
-                  <td>{i.usesLeft}</td>
+                  <td>{invite.usesLeft}</td>
                   <td>
-                    {new Date(i.expiresAt).toLocaleDateString()}{' '}
-                    {clockTime(i.expiresAt)}
+                    {new Date(invite.expiresAt).toLocaleDateString()}{' '}
+                    {clockTime(invite.expiresAt)}
                   </td>
                   <td>
-                    {i.usesLeft > 0 && (
+                    {invite.usesLeft > 0 && (
                       <Button
                         kind="text"
                         onClick={() =>
                           void navigator.clipboard
-                            ?.writeText(inviteLink(i.code))
+                            ?.writeText(inviteLink(invite.code))
                             .then(() => toast('Invite link copied.'))
                         }
                       >
@@ -152,7 +152,7 @@ interface PlayerRow {
   queueId: string | null;
 }
 
-const ago = (t: number | null) => {
+const timeAgo = (t: number | null) => {
   if (!t) return '—';
   const m = Math.floor((Date.now() - t) / 60000);
   if (m < 60) return m <= 1 ? 'just now' : `${m} min ago`;
@@ -164,17 +164,17 @@ const ago = (t: number | null) => {
 /** Everyone who has joined the app, with a one-click new key for a lost code. */
 function Players() {
   const [rows, setRows] = useState<PlayerRow[] | null>(null);
-  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
   const [issued, setIssued] = useState<{ign: string; key: string} | null>(null);
   const load = () =>
     void api<PlayerRow[]>('/api/admin/players')
       .then(setRows)
-      .catch(e => toast(errText(e)));
+      .catch(e => toast(errorText(e)));
   useEffect(load, []);
-  const newKey = async (r: PlayerRow) => {
+  const newKey = async (player: PlayerRow) => {
     if (
       !confirm(
-        `Make a new sign-in key for ${r.ign ?? 'this player'}? Their old code and link stop working, and they’re signed out everywhere.`,
+        `Make a new sign-in key for ${player.ign ?? 'this player'}? Their old code and link stop working, and they’re signed out everywhere.`,
       )
     )
       return;
@@ -182,37 +182,41 @@ function Players() {
       setIssued(
         await api<{ign: string; key: string}>('/api/admin/reset-key', {
           method: 'POST',
-          json: {userId: r.id},
+          json: {userId: player.id},
         }),
       );
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
-  const setRole = async (r: PlayerRow, role: 'admin' | 'member') => {
-    const who = r.ign ?? 'this player';
-    const msg =
+  const setRole = async (player: PlayerRow, role: 'admin' | 'member') => {
+    const who = player.ign ?? 'this player';
+    const message =
       role === 'admin'
         ? `Make ${who} an admin? They can create invites, edit maps, see all players, make new keys and change admins.`
         : `Remove admin from ${who}? They keep their account and stay in any queue.`;
-    if (!confirm(msg)) return;
+    if (!confirm(message)) return;
     try {
       await api('/api/admin/role', {
         method: 'POST',
-        json: {userId: r.id, role},
+        json: {userId: player.id, role},
       });
-      setRows(rs => rs && rs.map(x => (x.id === r.id ? {...x, role} : x)));
+      setRows(
+        previousRows =>
+          previousRows &&
+          previousRows.map(x => (x.id === player.id ? {...x, role} : x)),
+      );
       toast(
         role === 'admin'
           ? `${who} is now an admin.`
           : `${who} is no longer an admin.`,
       );
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   const meId = me.value?.userId;
-  const needle = q.trim().toLowerCase();
+  const needle = query.trim().toLowerCase();
   const list = (rows ?? []).filter(
     r =>
       !needle || [r.ign, r.guild].some(x => x?.toLowerCase().includes(needle)),
@@ -226,7 +230,11 @@ function Players() {
         </span>
       </div>
       <div style={{padding: '0 16px 8px', maxWidth: '360px'}}>
-        <TextField label="Search IGN or guild" value={q} onInput={setQ} />
+        <TextField
+          label="Search IGN or guild"
+          value={query}
+          onInput={setQuery}
+        />
       </div>
       {issued && (
         <div class="banner banner--warn" style={{margin: '0 16px 12px'}}>
@@ -265,44 +273,44 @@ function Players() {
             </tr>
           </thead>
           <tbody>
-            {list.map(r => (
+            {list.map(player => (
               <tr>
                 <td>
                   <b style={{fontWeight: 500}}>
-                    {r.ign ?? <span class="muted">no profile yet</span>}
+                    {player.ign ?? <span class="muted">no profile yet</span>}
                   </b>
-                  {r.role === 'admin' && (
+                  {player.role === 'admin' && (
                     <span class="chip chip--tag" style={{marginLeft: '8px'}}>
                       Admin
                     </span>
                   )}
                 </td>
-                <td>{r.guild ?? '—'}</td>
-                <td>{new Date(r.joinedAt).toLocaleDateString()}</td>
-                <td>{ago(r.lastSeen)}</td>
+                <td>{player.guild ?? '—'}</td>
+                <td>{new Date(player.joinedAt).toLocaleDateString()}</td>
+                <td>{timeAgo(player.lastSeen)}</td>
                 <td>
-                  {r.queueId ? (
-                    <a href={`/q/${r.queueId}`}>{r.inQueue}</a>
+                  {player.queueId ? (
+                    <a href={`/q/${player.queueId}`}>{player.inQueue}</a>
                   ) : (
                     '—'
                   )}
                 </td>
                 <td style={{whiteSpace: 'nowrap'}}>
-                  <Button kind="text" onClick={() => void newKey(r)}>
+                  <Button kind="text" onClick={() => void newKey(player)}>
                     New key
                   </Button>
-                  {r.id !== meId &&
-                    (r.role === 'admin' ? (
+                  {player.id !== meId &&
+                    (player.role === 'admin' ? (
                       <Button
                         kind="text"
-                        onClick={() => void setRole(r, 'member')}
+                        onClick={() => void setRole(player, 'member')}
                       >
                         Remove admin
                       </Button>
                     ) : (
                       <Button
                         kind="text"
-                        onClick={() => void setRole(r, 'admin')}
+                        onClick={() => void setRole(player, 'admin')}
                       >
                         Make admin
                       </Button>
@@ -332,7 +340,7 @@ function GroupLink() {
   useEffect(() => {
     void api<typeof link>('/api/admin/group-link')
       .then(setLink)
-      .catch(e => toast(errText(e)));
+      .catch(e => toast(errorText(e)));
   }, []);
   const url = link ? `${location.origin}/join/${link.token}` : '';
   const copy = (u: string) =>
@@ -354,7 +362,7 @@ function GroupLink() {
       setLink(r);
       copy(`${location.origin}/join/${r.token}`);
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   const off = async () => {
@@ -369,7 +377,7 @@ function GroupLink() {
       setLink(null);
       toast('Group link turned off.');
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   return (
@@ -432,16 +440,16 @@ interface BotInfo {
 /** Set up the Discord bot: what's still missing, the bot's channel and ping role, commands, a test message. */
 function DiscordBot() {
   const [info, setInfo] = useState<BotInfo | null>(null);
-  const [ch, setCh] = useState('');
+  const [channelId, setChannelId] = useState('');
   const [role, setRole] = useState('');
   const load = () =>
     void api<BotInfo>('/api/admin/discord')
       .then(r => {
         setInfo(r);
-        setCh(r.channelId ?? '');
+        setChannelId(r.channelId ?? '');
         setRole(r.roleId ?? '');
       })
-      .catch(e => toast(errText(e)));
+      .catch(e => toast(errorText(e)));
   useEffect(load, []);
   const copy = (t: string) =>
     void navigator.clipboard?.writeText(t).then(() => toast('Copied.'));
@@ -449,12 +457,12 @@ function DiscordBot() {
     try {
       await api('/api/admin/discord', {
         method: 'PUT',
-        json: {channelId: ch, roleId: role},
+        json: {channelId: channelId, roleId: role},
       });
       toast('Saved.');
       load();
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   const call = async (path: string, ok: string) => {
@@ -462,7 +470,7 @@ function DiscordBot() {
       await api(path, {method: 'POST'});
       toast(ok);
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   const step = (done: boolean, text: preact.ComponentChildren) => (
@@ -562,8 +570,8 @@ function DiscordBot() {
               <div class="grow">
                 <TextField
                   label="Channel ID for boards and fill pings"
-                  value={ch}
-                  onInput={setCh}
+                  value={channelId}
+                  onInput={setChannelId}
                 />
               </div>
               <div class="grow">
@@ -623,23 +631,23 @@ function OpenSignup() {
       .then(r => setOpen(r.open))
       .catch(() => setOpen(null));
   }, []);
-  const set = async (v: boolean) => {
+  const set = async (enabled: boolean) => {
     try {
       setOpen(
         (
           await api<{open: boolean}>('/api/admin/signup', {
             method: 'PUT',
-            json: {open: v},
+            json: {open: enabled},
           })
         ).open,
       );
       toast(
-        v
+        enabled
           ? 'Anyone with the link can join.'
           : 'Sign-up closed: new players need an invite code.',
       );
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   if (open === null) return null;
@@ -676,7 +684,7 @@ type Report = {
 function ProblemReports() {
   const [rows, setRows] = useState<Report[] | null>(null);
   const [devSet, setDevSet] = useState<boolean | null>(null);
-  const [fp, setFp] = useState('');
+  const [fingerprint, setFingerprint] = useState('');
   const load = () =>
     void api<Report[]>('/api/admin/bugs')
       .then(setRows)
@@ -687,28 +695,28 @@ function ProblemReports() {
       .then(r => setDevSet(r.set))
       .catch(() => undefined);
   }, []);
-  const del = async (id: string) => {
+  const remove = async (id: string) => {
     try {
       await api(`/api/admin/bugs/${id}`, {method: 'DELETE'});
       load();
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
-  const saveFp = async (h: string) => {
+  const saveFingerprint = async (hash: string) => {
     try {
       setDevSet(
         (
           await api<{set: boolean}>('/api/admin/dev-key', {
             method: 'PUT',
-            json: {hash: h},
+            json: {hash: hash},
           })
         ).set,
       );
-      setFp('');
-      toast(h ? 'Developer access on.' : 'Developer access off.');
+      setFingerprint('');
+      toast(hash ? 'Developer access on.' : 'Developer access off.');
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   if (!rows) return null;
@@ -740,14 +748,14 @@ function ProblemReports() {
             </Button>
           </div>
         )}
-        {rows.map(r => {
+        {rows.map(report => {
           let i: Record<string, unknown> = {};
           try {
-            i = JSON.parse(r.info);
+            i = JSON.parse(report.info);
           } catch {
             /* old */
           }
-          const d = (i.diag ?? {}) as {
+          const diagnostics = (i.diag ?? {}) as {
             read?: {lv?: string[]; exp?: string[]; pct?: string[]};
           };
           return (
@@ -760,20 +768,21 @@ function ProblemReports() {
                 paddingTop: '8px',
               }}
             >
-              {r.hasImage ? (
+              {report.hasImage ? (
                 <a
-                  href={`/api/admin/bugs/${r.id}/image`}
+                  href={`/api/admin/bugs/${report.id}/image`}
                   target="_blank"
                   rel="noopener"
                 >
                   <img
-                    src={`/api/admin/bugs/${r.id}/image`}
+                    src={`/api/admin/bugs/${report.id}/image`}
                     alt="What the reader saw"
                     style={{
                       width: '220px',
                       maxHeight: '90px',
                       objectFit: 'cover',
-                      objectPosition: r.kind === 'map' ? 'top left' : 'bottom',
+                      objectPosition:
+                        report.kind === 'map' ? 'top left' : 'bottom',
                       border: '1px solid #ccc',
                       borderRadius: '4px',
                     }}
@@ -781,18 +790,19 @@ function ProblemReports() {
                 </a>
               ) : null}
               <div class="grow small">
-                <b>{r.ign ?? 'someone'}</b> · {r.kind === 'map' ? 'map' : 'EXP'}{' '}
-                · {clockTime(r.createdAt)} ·{' '}
+                <b>{report.ign ?? 'someone'}</b> ·{' '}
+                {report.kind === 'map' ? 'map' : 'EXP'} ·{' '}
+                {clockTime(report.createdAt)} ·{' '}
                 {String(
                   i.frame ?? (i.finder as {frame?: string} | null)?.frame ?? '',
                 )}{' '}
                 · {String(i.state ?? '')}
-                {r.note && <div>“{r.note}”</div>}
-                {r.kind === 'map' ? (
+                {report.note && <div>“{report.note}”</div>}
+                {report.kind === 'map' ? (
                   <div class="muted">{`Saw: ${JSON.stringify(i.seen ?? '')} · minimap found ${String((i.reader as {found?: number} | undefined)?.found ?? 0)} of ${String((i.reader as {tries?: number} | undefined)?.tries ?? 0)} looks · last read: ${JSON.stringify((i.reader as {lastText?: string} | undefined)?.lastText ?? '')}`}</div>
                 ) : (
                   <div class="muted">
-                    {`Read: Lv ${d.read?.lv?.[0] ?? '?'} · ${d.read?.exp?.[0] ?? '(no number)'} · ${d.read?.pct?.[0] ?? '?'}%`}
+                    {`Read: Lv ${diagnostics.read?.lv?.[0] ?? '?'} · ${diagnostics.read?.exp?.[0] ?? '(no number)'} · ${diagnostics.read?.pct?.[0] ?? '?'}%`}
                     {i.why ? ` · ${String(i.why)}` : ''}
                     {i.serverNote ? ` · server: ${String(i.serverNote)}` : ''}
                   </div>
@@ -802,7 +812,7 @@ function ProblemReports() {
                 icon="close"
                 label="Delete this report"
                 small
-                onClick={() => void del(r.id)}
+                onClick={() => void remove(report.id)}
               />
             </div>
           );
@@ -816,16 +826,20 @@ function ProblemReports() {
             the key’s fingerprint (never the key itself) that they give you.
           </p>
           <div class="row" style={{gap: '6px'}}>
-            <TextField label="Key fingerprint" value={fp} onInput={setFp} />
+            <TextField
+              label="Key fingerprint"
+              value={fingerprint}
+              onInput={setFingerprint}
+            />
             <Button
               kind="outlined"
-              disabled={!/^[0-9a-fA-F]{64}$/.test(fp.trim())}
-              onClick={() => void saveFp(fp.trim())}
+              disabled={!/^[0-9a-fA-F]{64}$/.test(fingerprint.trim())}
+              onClick={() => void saveFingerprint(fingerprint.trim())}
             >
               Save
             </Button>
             {devSet && (
-              <Button kind="text" onClick={() => void saveFp('')}>
+              <Button kind="text" onClick={() => void saveFingerprint('')}>
                 Turn off
               </Button>
             )}
@@ -866,7 +880,7 @@ function MapFixes() {
       toast(map ? 'Every overlay will use this now.' : 'Rule removed.');
       load();
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
   if (!rows || !rows.length) return null;
@@ -881,10 +895,10 @@ function MapFixes() {
           When players pick another map than the one read off their minimap.
           Once 2 players fix a read the same way, every overlay uses it.
         </p>
-        {rows.map(f => (
+        {rows.map(fix => (
           <div
             class="row"
-            key={`${f.key}:${f.map}`}
+            key={`${fix.key}:${fix.map}`}
             style={{
               gap: '10px',
               borderTop: '1px solid rgba(0,0,0,.08)',
@@ -893,20 +907,23 @@ function MapFixes() {
             }}
           >
             <div class="grow small">
-              <b>{`“${f.text.replace(/\s+/g, ' ')}”`}</b>
+              <b>{`“${fix.text.replace(/\s+/g, ' ')}”`}</b>
               <div class="muted">
-                {`Read as ${f.guessName || 'town / unknown'} → picked ${f.mapName} · ${f.n} player${f.n === 1 ? '' : 's'} · ${clockTime(f.at)}`}
-                {f.rule
-                  ? ` · rule: ${f.rule === f.map ? 'this map' : 'another map'} (${f.how === 'admin' ? 'you' : 'players'})`
+                {`Read as ${fix.guessName || 'town / unknown'} → picked ${fix.mapName} · ${fix.n} player${fix.n === 1 ? '' : 's'} · ${clockTime(fix.at)}`}
+                {fix.rule
+                  ? ` · rule: ${fix.rule === fix.map ? 'this map' : 'another map'} (${fix.how === 'admin' ? 'you' : 'players'})`
                   : ''}
               </div>
             </div>
-            {f.rule === f.map ? (
-              <Button kind="outlined" onClick={() => void rule(f.key, null)}>
+            {fix.rule === fix.map ? (
+              <Button kind="outlined" onClick={() => void rule(fix.key, null)}>
                 Remove rule
               </Button>
             ) : (
-              <Button kind="outlined" onClick={() => void rule(f.key, f.map)}>
+              <Button
+                kind="outlined"
+                onClick={() => void rule(fix.key, fix.map)}
+              >
                 Use this
               </Button>
             )}

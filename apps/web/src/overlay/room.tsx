@@ -69,10 +69,10 @@ const foldHere = signal(remembered('tq.room.foldHere', false));
 const awayOpen = signal(remembered('tq.room.awayOpen', false));
 /** Host: size, away limit and invite, folded out of the way of the EXP (remembered). */
 const hostOpen = signal(false);
-const flip = (sig: typeof foldHere, k: string) => {
-  sig.value = !sig.value;
+const flip = (foldSignal: typeof foldHere, k: string) => {
+  foldSignal.value = !foldSignal.value;
   try {
-    localStorage.setItem(k, sig.value ? '1' : '0');
+    localStorage.setItem(k, foldSignal.value ? '1' : '0');
   } catch {
     /* private mode */
   }
@@ -86,10 +86,10 @@ const AWAY_LABEL: Array<[number | null, string]> = [
 ];
 /** Right side of an away row: how long until they're moved out (or how long they've been gone). */
 function awayRight(room: RoomInfo, at: number) {
-  const lim = awayLimit(room);
+  const limit = awayLimit(room);
   const gone = Math.max(0, Math.floor((serverNow() - at) / 60_000));
-  if (lim === null) return `away ${gone}m`;
-  const left = Math.max(0, lim - gone);
+  if (limit === null) return `away ${gone}m`;
+  const left = Math.max(0, limit - gone);
   return left < 1 ? 'leaving now' : `leaves in ${left} min`;
 }
 
@@ -129,7 +129,7 @@ function AwaySection({
   chips: preact.ComponentChildren;
 }) {
   if (!n) return null;
-  const lim = awayLimit(room);
+  const limit = awayLimit(room);
   const open = awayOpen.value;
   return (
     <>
@@ -144,9 +144,9 @@ function AwaySection({
         </span>
         Away <span class="away-sec__n">· {n}</span>
         <span class="away-sec__hint">
-          {lim === null
+          {limit === null
             ? 'stay until they leave'
-            : `out after ${lim === 60 ? '1 hour' : `${lim} min`}`}
+            : `out after ${limit === 60 ? '1 hour' : `${limit} min`}`}
         </span>
       </button>
       {open ? children : chips}
@@ -156,7 +156,7 @@ function AwaySection({
 
 /** Host: how long people can be away before they're moved out. */
 function AwaySetting({room}: {room: RoomInfo}) {
-  const cur = awayLimit(room);
+  const current = awayLimit(room);
   return (
     <div class="room-ctl">
       <span
@@ -170,15 +170,17 @@ function AwaySetting({room}: {room: RoomInfo}) {
         role="group"
         aria-label="Move people out after they’re away for"
       >
-        {AWAY_LABEL.map(([m, l]) => (
+        {AWAY_LABEL.map(([minutes, label]) => (
           <button
-            key={l}
+            key={label}
             type="button"
-            class={cur === m ? 'on' : ''}
-            aria-pressed={cur === m}
-            onClick={() => cur !== m && act({a: 'room_update', awayMin: m})}
+            class={current === minutes ? 'on' : ''}
+            aria-pressed={current === minutes}
+            onClick={() =>
+              current !== minutes && act({a: 'room_update', awayMin: minutes})
+            }
           >
-            {l}
+            {label}
           </button>
         ))}
       </span>
@@ -275,15 +277,15 @@ export function RoomMember({v}: {v: MemberView}) {
           />
         }
       >
-        {away.map(p => (
+        {away.map(person => (
           <InsideRow
-            key={p.eid}
-            eid={p.eid}
-            ign={p.ign}
-            host={p.host}
-            you={p.me}
-            since={p.since}
-            right={awayRight(room, p.away!)}
+            key={person.eid}
+            eid={person.eid}
+            ign={person.ign}
+            host={person.host}
+            you={person.me}
+            since={person.since}
+            right={awayRight(room, person.away!)}
           />
         ))}
       </AwaySection>
@@ -325,8 +327,8 @@ export function RoomHost({s}: {s: QueueState}) {
   const inside = insideRoom(s);
   const here = inside.filter(e => !e.awayAt);
   const away = inside.filter(e => e.awayAt);
-  const uid = me.value?.userId;
-  const mine = inside.find(e => e.userId === uid);
+  const userId = me.value?.userId;
+  const mine = inside.find(e => e.userId === userId);
   const [menu, setMenu] = useState<string | null>(null);
   const setSize = (size: number | null) => act({a: 'room_update', size});
   const link = `${location.origin}/q/${s.id}`;
@@ -432,7 +434,7 @@ export function RoomHost({s}: {s: QueueState}) {
           eid: e.id,
           ign: e.ign,
           host: e.userId === s.leaderId,
-          you: e.userId === uid,
+          you: e.userId === userId,
         }))}
         folded={foldHere.value}
         onFold={() => flip(foldHere, 'tq.room.foldHere')}
@@ -441,25 +443,25 @@ export function RoomHost({s}: {s: QueueState}) {
             people={here.map(e => ({
               eid: e.id,
               ign: e.ign,
-              you: e.userId === uid,
+              you: e.userId === userId,
             }))}
           />
         }
-        menu={eid => {
-          const e = s.entries[eid];
-          return e && e.userId !== uid ? (
+        menu={entryId => {
+          const entry = s.entries[entryId];
+          return entry && entry.userId !== userId ? (
             <button
               class="ib mt-more"
               type="button"
-              aria-label={`More for ${e.ign}`}
-              aria-expanded={menu === eid}
-              onClick={() => setMenu(menu === eid ? null : eid)}
+              aria-label={`More for ${entry.ign}`}
+              aria-expanded={menu === entryId}
+              onClick={() => setMenu(menu === entryId ? null : entryId)}
             >
               ⋯
             </button>
           ) : null;
         }}
-        under={eid => menuFor(s.entries[eid])}
+        under={entryId => menuFor(s.entries[entryId])}
       />
       <AwaySection
         room={room}
@@ -469,7 +471,7 @@ export function RoomHost({s}: {s: QueueState}) {
             people={away.map(e => ({
               eid: e.id,
               ign: e.ign,
-              you: e.userId === uid,
+              you: e.userId === userId,
               away: true,
             }))}
           />
@@ -479,24 +481,24 @@ export function RoomHost({s}: {s: QueueState}) {
       </AwaySection>
     </>
   );
-  function menuFor(e: (typeof inside)[number] | undefined) {
-    if (!e || menu !== e.id) return null;
+  function menuFor(entry: (typeof inside)[number] | undefined) {
+    if (!entry || menu !== entry.id) return null;
     return (
       <div class="row-menu">
         <button
           class="b b--out"
           type="button"
-          onClick={() => copyName(e.ign, 'w')}
+          onClick={() => copyName(entry.ign, 'w')}
         >
           Copy /w
         </button>
-        {e.userId && (
+        {entry.userId && (
           <button
             class="b b--out"
             type="button"
             onClick={() => {
               setMenu(null);
-              act({a: 'transfer_leader', entryId: e.id});
+              act({a: 'transfer_leader', entryId: entry.id});
             }}
           >
             Make host
@@ -507,7 +509,7 @@ export function RoomHost({s}: {s: QueueState}) {
           type="button"
           onClick={() => {
             setMenu(null);
-            act({a: 'remove', entryId: e.id});
+            act({a: 'remove', entryId: entry.id});
           }}
         >
           Remove from room
@@ -515,46 +517,46 @@ export function RoomHost({s}: {s: QueueState}) {
       </div>
     );
   }
-  function row(e: (typeof inside)[number]) {
+  function row(entry: (typeof inside)[number]) {
     return (
-      <div key={e.id}>
+      <div key={entry.id}>
         <InsideRow
-          eid={e.id}
-          ign={e.ign}
-          host={e.userId === s.leaderId}
-          you={e.userId === uid}
-          since={e.seatedAt}
-          right={e.awayAt ? awayRight(room, e.awayAt) : undefined}
+          eid={entry.id}
+          ign={entry.ign}
+          host={entry.userId === s.leaderId}
+          you={entry.userId === userId}
+          since={entry.seatedAt}
+          right={entry.awayAt ? awayRight(room, entry.awayAt) : undefined}
           menu={
-            e.userId !== uid ? (
+            entry.userId !== userId ? (
               <button
                 class="ib"
                 type="button"
-                aria-label={`More for ${e.ign}`}
-                aria-expanded={menu === e.id}
-                onClick={() => setMenu(menu === e.id ? null : e.id)}
+                aria-label={`More for ${entry.ign}`}
+                aria-expanded={menu === entry.id}
+                onClick={() => setMenu(menu === entry.id ? null : entry.id)}
               >
                 ⋯
               </button>
             ) : undefined
           }
         />
-        {menu === e.id && (
+        {menu === entry.id && (
           <div class="row-menu">
             <button
               class="b b--out"
               type="button"
-              onClick={() => copyName(e.ign, 'w')}
+              onClick={() => copyName(entry.ign, 'w')}
             >
               Copy /w
             </button>
-            {e.userId && (
+            {entry.userId && (
               <button
                 class="b b--out"
                 type="button"
                 onClick={() => {
                   setMenu(null);
-                  act({a: 'transfer_leader', entryId: e.id});
+                  act({a: 'transfer_leader', entryId: entry.id});
                 }}
               >
                 Make host
@@ -565,7 +567,7 @@ export function RoomHost({s}: {s: QueueState}) {
               type="button"
               onClick={() => {
                 setMenu(null);
-                act({a: 'remove', entryId: e.id});
+                act({a: 'remove', entryId: entry.id});
               }}
             >
               Remove from room
@@ -582,7 +584,7 @@ export function RoomHost({s}: {s: QueueState}) {
  * everyone (host; a second tap confirms). Only for someone inside the room.
  */
 export function RoomMenu() {
-  const v = shown.value;
+  const view = shown.value;
   const [open, setOpen] = useState(false);
   const [armed, setArmed] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -597,12 +599,12 @@ export function RoomMenu() {
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
   }, [open]);
-  if (!v?.state.settings.room || v.state.status === 'closed') return null;
-  const uid = me.value?.userId;
-  const host = v.role === 'leader' && v.state.leaderId === uid;
-  const inside = host || !!(v.state as MemberView).me;
+  if (!view?.state.settings.room || view.state.status === 'closed') return null;
+  const userId = me.value?.userId;
+  const host = view.role === 'leader' && view.state.leaderId === userId;
+  const inside = host || !!(view.state as MemberView).me;
   if (!inside) return null;
-  const many = host ? insideRoom(v.state as QueueState).length > 1 : true;
+  const many = host ? insideRoom(view.state as QueueState).length > 1 : true;
   const pick = (f: () => void) => () => {
     setOpen(false);
     f();
@@ -630,7 +632,7 @@ export function RoomMenu() {
             >
               Room settings
               {(() => {
-                const r = v.state.settings.room!;
+                const r = view.state.settings.room!;
                 const l = awayLimit(r);
                 return (
                   <small>{`${r.size ? `${r.size} people` : 'No size limit'} · away ${l === null ? 'never' : l === 60 ? '1 h' : `${l} min`}`}</small>
@@ -643,7 +645,7 @@ export function RoomMenu() {
             role="menuitem"
             onClick={pick(() => {
               void navigator.clipboard
-                ?.writeText(`${location.origin}/q/${v.state.id}`)
+                ?.writeText(`${location.origin}/q/${view.state.id}`)
                 .then(() => toast('Room link copied'))
                 .catch(() => undefined);
             })}

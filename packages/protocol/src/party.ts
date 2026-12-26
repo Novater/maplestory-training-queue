@@ -40,9 +40,9 @@ export const PARTY_GRACE_MIN = 10;
  * Alicat), so a close start and length is enough too: it's only ever matched against the few
  * players tracking at the same time.
  */
-export function sameName(a: string, b: string) {
-  const x = a.toLowerCase(),
-    y = b.toLowerCase();
+export function sameName(first: string, second: string) {
+  const x = first.toLowerCase(),
+    y = second.toLowerCase();
   const l = likeness(x, y);
   if (l >= 0.7) return true;
   return (
@@ -56,12 +56,12 @@ export function sameName(a: string, b: string) {
 
 /** A session's value (from per-minute stretches) at a wall minute, or undefined outside the session. */
 function atMinute(
-  s: PartySession,
+  session: PartySession,
   stretches: Array<[number, string]> | undefined,
-  m: number,
+  minute: number,
 ): string | undefined {
-  const i = m - Math.floor(s.start / expMinute());
-  if (i < 0 || i >= s.rec.mn.length) return undefined;
+  const i = minute - Math.floor(session.start / expMinute());
+  if (i < 0 || i >= session.rec.mn.length) return undefined;
   let v = '';
   for (const [a, x] of stretches ?? []) {
     if (a <= i) v = x;
@@ -77,25 +77,29 @@ export const mapAt = (s: PartySession, m: number) =>
   s.rec.mn[minuteIn(s, m)] === undefined ? undefined : atMinute(s, s.rec.mp, m);
 
 /** Who was partied with whom at each wall minute: sets of session indexes (2 or more each). */
-export function partiedAt(ss: PartySession[], m: number): number[][] {
-  const roster = ss.map(s => {
-    const r = atMinute(s, s.rec.py, m);
+export function partiedAt(
+  sessions: PartySession[],
+  minute: number,
+): number[][] {
+  const roster = sessions.map(s => {
+    const r = atMinute(s, s.rec.py, minute);
     return r === undefined ? null : rosterNames(r).names;
   });
   // Union-find over pairs where either lists the other.
-  const up = ss.map((_, i) => i);
-  const find = (i: number): number => (up[i] === i ? i : (up[i] = find(up[i])));
-  for (let a = 0; a < ss.length; a++)
-    for (let b = a + 1; b < ss.length; b++) {
-      if (roster[a] === null || roster[b] === null) continue; // not both tracking this minute
+  const parent = sessions.map((_, i) => i);
+  const find = (i: number): number =>
+    parent[i] === i ? i : (parent[i] = find(parent[i]));
+  for (let first = 0; first < sessions.length; first++)
+    for (let second = first + 1; second < sessions.length; second++) {
+      if (roster[first] === null || roster[second] === null) continue; // not both tracking this minute
       if (
-        roster[a]!.some(n => sameName(n, ss[b].ign)) ||
-        roster[b]!.some(n => sameName(n, ss[a].ign))
+        roster[first]!.some(n => sameName(n, sessions[second].ign)) ||
+        roster[second]!.some(n => sameName(n, sessions[first].ign))
       )
-        up[find(a)] = find(b);
+        parent[find(first)] = find(second);
     }
   const sets = new Map<number, number[]>();
-  ss.forEach((_, i) => {
+  sessions.forEach((_, i) => {
     if (roster[i] !== null)
       sets.set(find(i), [...(sets.get(find(i)) ?? []), i]);
   });
@@ -103,12 +107,14 @@ export function partiedAt(ss: PartySession[], m: number): number[][] {
 }
 
 /** The party logs in a set of sessions that overlap in time. */
-export function partyLogs(ss: PartySession[]): PartyLogSpan[] {
-  if (ss.length < 2) return [];
-  const M = expMinute();
-  const m0 = Math.min(...ss.map(s => Math.floor(s.start / M)));
-  const m1 = Math.max(
-    ...ss.map(s => Math.floor(s.start / M) + s.rec.mn.length - 1),
+export function partyLogs(sessions: PartySession[]): PartyLogSpan[] {
+  if (sessions.length < 2) return [];
+  const minuteMs = expMinute();
+  const firstMinute = Math.min(
+    ...sessions.map(s => Math.floor(s.start / minuteMs)),
+  );
+  const lastMinute = Math.max(
+    ...sessions.map(s => Math.floor(s.start / minuteMs) + s.rec.mn.length - 1),
   );
   // others: each outside name (as first read) → how it's been spelt, and in how many minutes.
   interface Open {
@@ -122,22 +128,27 @@ export function partyLogs(ss: PartySession[]): PartyLogSpan[] {
   }
   const open: Open[] = [];
   const done: Open[] = [];
-  for (let m = m0; m <= m1; m++) {
-    for (const set of partiedAt(ss, m)) {
+  for (let minute = firstMinute; minute <= lastMinute; minute++) {
+    for (const set of partiedAt(sessions, minute)) {
       // Continues a log that has one of these players; else a new one.
       let log = open.find(o => set.some(i => o.members.has(i)));
       if (!log) {
         const first = set
-          .map(i => rosterNames(atMinute(ss[i], ss[i].rec.py, m) ?? ''))
+          .map(i =>
+            rosterNames(
+              atMinute(sessions[i], sessions[i].rec.py, minute) ?? '',
+            ),
+          )
           .find(r => r.lead >= 0);
         const lead = first ? first.names[first.lead] : null;
         // The leader as their IGN when they're tracked (the bars may have misread it).
         log = {
           members: new Set(),
           order: [],
-          from: m,
-          last: m,
-          lead: lead && (ss.find(s => sameName(lead, s.ign))?.ign ?? lead),
+          from: minute,
+          last: minute,
+          lead:
+            lead && (sessions.find(s => sameName(lead, s.ign))?.ign ?? lead),
           others: new Map(),
           seen: 0,
         };
@@ -148,36 +159,39 @@ export function partyLogs(ss: PartySession[]): PartyLogSpan[] {
           log.members.add(i);
           log.order.push(i);
         }
-      log.last = m;
+      log.last = minute;
       // Names in the bars that aren't a tracked session: party members not on partyquest.gg.
       const here = new Set<string>();
       let any = false;
       for (const i of set)
-        for (const n of rosterNames(atMinute(ss[i], ss[i].rec.py, m) ?? '')
-          .names) {
+        for (const name of rosterNames(
+          atMinute(sessions[i], sessions[i].rec.py, minute) ?? '',
+        ).names) {
           any = true;
-          if (ss.some(s => sameName(n, s.ign))) continue;
-          const key = [...log.others.keys()].find(o => sameName(o, n)) ?? n;
-          const sp = log.others.get(key) ?? new Map<string, number>();
-          log.others.set(key, sp);
+          if (sessions.some(s => sameName(name, s.ign))) continue;
+          const key =
+            [...log.others.keys()].find(o => sameName(o, name)) ?? name;
+          const minutesByMap = log.others.get(key) ?? new Map<string, number>();
+          log.others.set(key, minutesByMap);
           if (!here.has(key)) {
             here.add(key);
-            sp.set(n, (sp.get(n) ?? 0) + 1);
+            minutesByMap.set(name, (minutesByMap.get(name) ?? 0) + 1);
           }
         }
       if (any) log.seen++;
     }
     // Ended: nobody together for the grace time.
     for (let k = open.length - 1; k >= 0; k--)
-      if (m - open[k].last >= PARTY_GRACE_MIN) done.push(...open.splice(k, 1));
+      if (minute - open[k].last >= PARTY_GRACE_MIN)
+        done.push(...open.splice(k, 1));
   }
   done.push(...open);
   // An outside name counts when it showed for a fair part of the log (a one-off misread doesn't),
   // spelt the way it was read most often.
   const outside = (o: Open) =>
     [...o.others.values()]
-      .map(sp => {
-        const all = [...sp.entries()].sort((a, b) => b[1] - a[1]);
+      .map(minutesByMap => {
+        const all = [...minutesByMap.entries()].sort((a, b) => b[1] - a[1]);
         return {n: all[0][0], k: all.reduce((t, [, c]) => t + c, 0)};
       })
       .filter(x => x.k >= Math.max(2, Math.ceil(o.seen * 0.25)))
@@ -185,7 +199,7 @@ export function partyLogs(ss: PartySession[]): PartyLogSpan[] {
   return done
     .sort((a, b) => a.from - b.from)
     .map(o => ({
-      slugs: o.order.map(i => ss[i].slug),
+      slugs: o.order.map(i => sessions[i].slug),
       from: o.from,
       to: o.last,
       lead: o.lead,
@@ -210,65 +224,72 @@ export interface PartyGroup {
  * Visits to the same map by the same people are added together.
  */
 export function partyGroups(
-  ss: PartySession[],
+  sessions: PartySession[],
   log: Pick<PartyLogSpan, 'slugs' | 'from' | 'to'>,
 ): PartyGroup[] {
-  const M = expMinute();
-  const mine = ss.filter(s => log.slugs.includes(s.slug));
-  const by = new Map<string, PartyGroup & {tot: Map<number, number>}>();
-  let prev = new Map<string, string>(); // key → key last minute, to know where visits start
-  for (let m = log.from; m <= log.to; m++) {
+  const minuteMs = expMinute();
+  const mine = sessions.filter(s => log.slugs.includes(s.slug));
+  const byKey = new Map<string, PartyGroup & {tot: Map<number, number>}>();
+  let previous = new Map<string, string>(); // key → key last minute, to know where visits start
+  for (let minute = log.from; minute <= log.to; minute++) {
     const now = new Map<string, string>();
-    for (const set of partiedAt(mine, m)) {
+    for (const set of partiedAt(mine, minute)) {
       // Split each partied set by map.
       const onMap = new Map<string, number[]>();
       for (const i of set) {
-        const mp = mapAt(mine[i], m);
-        if (mp) onMap.set(mp, [...(onMap.get(mp) ?? []), i]);
+        const mapName = mapAt(mine[i], minute);
+        if (mapName) onMap.set(mapName, [...(onMap.get(mapName) ?? []), i]);
       }
-      for (const [mp, xs] of onMap) {
-        if (xs.length < 2) continue;
-        const who = xs.map(i => mine[i].slug).sort();
-        const key = `${mp}|${who.join(',')}`;
-        const g = by.get(key) ?? {
+      for (const [mapName, indexes] of onMap) {
+        if (indexes.length < 2) continue;
+        const who = indexes.map(i => mine[i].slug).sort();
+        const key = `${mapName}|${who.join(',')}`;
+        const group = byKey.get(key) ?? {
           who,
-          map: mp,
+          map: mapName,
           parts: [] as Array<[number, number]>,
           mins: 0,
           best: null as number | null,
           bestAt: null as number | null,
           tot: new Map<number, number>(),
         };
-        if (!prev.has(key)) g.parts.push([m, m + 1]);
-        else g.parts[g.parts.length - 1][1] = m + 1;
-        g.mins++;
-        g.tot.set(
-          m,
-          xs.reduce(
-            (s, i) => s + (mine[i].rec.mn[minuteIn(mine[i], m)] ?? 0),
+        if (!previous.has(key)) group.parts.push([minute, minute + 1]);
+        else group.parts[group.parts.length - 1][1] = minute + 1;
+        group.mins++;
+        group.tot.set(
+          minute,
+          indexes.reduce(
+            (s, i) => s + (mine[i].rec.mn[minuteIn(mine[i], minute)] ?? 0),
             0,
           ),
         );
-        by.set(key, g);
+        byKey.set(key, group);
         now.set(key, key);
       }
     }
-    prev = now;
+    previous = now;
   }
   const out: PartyGroup[] = [];
-  for (const g of by.values()) {
-    if (g.mins < PARSE_WINDOW_MIN) continue;
-    for (const [a, b] of g.parts)
-      for (let s = a; s + PARSE_WINDOW_MIN <= b; s++) {
+  for (const group of byKey.values()) {
+    if (group.mins < PARSE_WINDOW_MIN) continue;
+    for (const [start, end] of group.parts)
+      for (
+        let windowStart = start;
+        windowStart + PARSE_WINDOW_MIN <= end;
+        windowStart++
+      ) {
         let sum = 0;
-        for (let k = s; k < s + PARSE_WINDOW_MIN; k++) sum += g.tot.get(k) ?? 0;
-        const rate = Math.round((sum / (PARSE_WINDOW_MIN * M)) * 3_600_000);
-        if (g.best === null || rate > g.best) {
-          g.best = rate;
-          g.bestAt = s;
+        for (let k = windowStart; k < windowStart + PARSE_WINDOW_MIN; k++)
+          sum += group.tot.get(k) ?? 0;
+        const rate = Math.round(
+          (sum / (PARSE_WINDOW_MIN * minuteMs)) * 3_600_000,
+        );
+        if (group.best === null || rate > group.best) {
+          group.best = rate;
+          group.bestAt = windowStart;
         }
       }
-    const {tot: _t, ...rest} = g;
+    const {tot: _t, ...rest} = group;
     out.push(rest);
   }
   return out.sort((a, b) => a.parts[0][0] - b.parts[0][0]);

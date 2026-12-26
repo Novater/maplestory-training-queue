@@ -1,6 +1,6 @@
 // Joining the app with an invite code, signing in, and the profile.
 
-import {INVITE_LEN, normalizeInvite} from '@tq/protocol';
+import {INVITE_LENGTH, normalizeInvite} from '@tq/protocol';
 import {useEffect, useState} from 'preact/hooks';
 import {
   ApiError,
@@ -13,7 +13,7 @@ import {
   signInUrl,
   type MeInfo,
 } from '../lib/api';
-import {errText, loadMe, markPicked, me, toast} from '../lib/store';
+import {errorText, loadMe, markPicked, me, toast} from '../lib/store';
 import {Button, ClaimIgn, TextField} from '../ui/kit';
 import {LinkDiscord} from '../ui/shared';
 import {SiteNav} from './app';
@@ -22,36 +22,36 @@ import {SiteNav} from './app';
 function QuickStart({discord}: {discord: boolean}) {
   const [ign, setIgn] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<{
+  const [error, setError] = useState<{
     code: string;
     text: string;
     ign: string;
   } | null>(null);
   const ok = /^[A-Za-z0-9]{2,12}$/.test(ign);
-  const go1 = async (claim = false) => {
+  const submit = async (claim = false) => {
     setBusy(true);
-    setErr(null);
+    setError(null);
     try {
       await quickStart(ign, '', claim, 'web');
       markPicked();
       await loadMe();
     } catch (e) {
-      setErr({
+      setError({
         code: e instanceof ApiError ? e.code : 'error',
-        text: errText(e),
+        text: errorText(e),
         ign,
       });
     } finally {
       setBusy(false);
     }
   };
-  const mine = err && err.ign === ign;
+  const mine = error && error.ign === ign;
   return (
     <form
       class="hero__form"
       onSubmit={e => {
         e.preventDefault();
-        if (ok) void go1();
+        if (ok) void submit();
       }}
     >
       <div class="hero__row">
@@ -70,16 +70,16 @@ function QuickStart({discord}: {discord: boolean}) {
           Start
         </Button>
       </div>
-      {mine && err.code === 'ign_exists' ? (
-        <ClaimIgn ign={ign} busy={busy} onClaim={() => void go1(true)} />
-      ) : mine && err.code === 'ign_discord' && discord ? (
+      {mine && error.code === 'ign_exists' ? (
+        <ClaimIgn ign={ign} busy={busy} onClaim={() => void submit(true)} />
+      ) : mine && error.code === 'ign_discord' && discord ? (
         <div class="claim-ign">
           <span>{`${ign} signs in with Discord.`}</span>
           <Button href={signInUrl('discord', '')}>Sign in with Discord</Button>
         </div>
-      ) : err ? (
+      ) : error ? (
         <p class="field__error" role="alert">
-          {err.text}
+          {error.text}
         </p>
       ) : (
         <p class="hero__fine">
@@ -98,7 +98,7 @@ export function SignIn({note}: {note?: string} = {}) {
   const [providers, setProviders] = useState<MeInfo['providers'] | null>(null);
   const [devName, setDevName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(
+  const [error, setError] = useState<string | null>(
     params.get('error')
       ? (ERRORS[params.get('error')!] ?? 'Sign-in didn’t work.')
       : null,
@@ -119,21 +119,21 @@ export function SignIn({note}: {note?: string} = {}) {
     if (norm) void submit();
   }, []);
   const codeError =
-    code && code.replace(/[\s-]/g, '').length >= INVITE_LEN && !norm
+    code && code.replace(/[\s-]/g, '').length >= INVITE_LENGTH && !norm
       ? 'Codes use letters and digits, without 0, O, 1, I or L.'
       : null;
 
   const submit = async () => {
     if (!norm) return;
     setBusy(true);
-    setErr(null);
+    setError(null);
     try {
       const r = await codeSignIn(norm, 'web');
       markPicked();
       if (r.newKey) setNewKey(r.newKey);
       else await loadMe();
     } catch (e) {
-      setErr(errText(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -166,9 +166,9 @@ export function SignIn({note}: {note?: string} = {}) {
               level, and your whole party’s EXP bars in one place.
             </p>
             {note && <p class="hero__note">{note}</p>}
-            {err && (
+            {error && (
               <p class="field__error" role="alert">
-                {err}
+                {error}
               </p>
             )}
             <QuickStart discord={!!providers.discord} />
@@ -255,9 +255,9 @@ export function SignIn({note}: {note?: string} = {}) {
                   : 'New? Enter the invite code you were given. After that, the same code is your sign-in key on any device.'}
             </p>
           </div>
-          {err && (
+          {error && (
             <div class="banner banner--warn" role="alert">
-              {err}
+              {error}
             </div>
           )}
           {quick && <QuickStart discord={!!providers?.discord} />}
@@ -380,15 +380,15 @@ function SaveKey({
 }
 
 export function ProfileForm({first}: {first?: boolean}) {
-  const p = me.value?.profile;
-  const [ign, setIgn] = useState(p?.ign ?? '');
-  const [guild, setGuild] = useState(p?.guild ?? '');
+  const profile = me.value?.profile;
+  const [ign, setIgn] = useState(profile?.ign ?? '');
+  const [guild, setGuild] = useState(profile?.guild ?? '');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [taken, setTaken] = useState<string | null>(null);
   const save = async (claim = false) => {
     setBusy(true);
-    setErr(null);
+    setError(null);
     setTaken(null);
     try {
       const m = await api<MeInfo>('/api/profile', {
@@ -398,7 +398,7 @@ export function ProfileForm({first}: {first?: boolean}) {
       me.value = m;
       toast(first ? 'Profile saved.' : 'Profile saved.');
     } catch (e) {
-      setErr(errText(e));
+      setError(errorText(e));
       if (e instanceof ApiError && e.code === 'ign_taken') setTaken(ign);
     } finally {
       setBusy(false);
@@ -445,9 +445,9 @@ export function ProfileForm({first}: {first?: boolean}) {
         {taken && taken === ign ? (
           <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} />
         ) : (
-          err && (
+          error && (
             <p class="field__error" role="alert">
-              {err}
+              {error}
             </p>
           )
         )}
@@ -496,21 +496,21 @@ const registeredHere = () => {
  */
 export function JoinWithLink({token}: {token: string}) {
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [mode, setMode] = useState<'ask' | 'signin'>(
     registeredHere() ? 'signin' : 'ask',
   );
   const join = async () => {
     setBusy(true);
-    setErr(null);
+    setError(null);
     try {
       const r = await groupJoin(token, 'web');
       markPicked();
       history.replaceState(null, '', '/');
       setNewKey(r.newKey);
     } catch (e) {
-      setErr(errText(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -542,9 +542,9 @@ export function JoinWithLink({token}: {token: string}) {
               from a small overlay on top of the game.
             </p>
           </div>
-          {err && (
+          {error && (
             <div class="banner banner--warn" role="alert">
-              {err}
+              {error}
             </div>
           )}
           <Button full onClick={() => void join()} disabled={busy}>

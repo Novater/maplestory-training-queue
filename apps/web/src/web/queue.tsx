@@ -1,7 +1,7 @@
 import {
   ExpLine,
   LevelUpBanners,
-  LvBadge,
+  LevelBadge,
   PartyRate,
   useLevelUps,
 } from '../ui/exp';
@@ -34,24 +34,24 @@ export function QueuePage({id}: {id: string}) {
     openQueue(id);
     return () => closeQueue();
   }, [id]);
-  const v = shown.value;
+  const view = shown.value;
   const [joined, setJoined] = useState(false);
   useEffect(() => {
     // One-tap join from the lobby: join as soon as the queue loads.
     if (
       autoJoin &&
       !joined &&
-      v &&
-      v.role === 'member' &&
-      !v.state.me &&
-      v.state.status === 'open' &&
+      view &&
+      view.role === 'member' &&
+      !view.state.me &&
+      view.state.status === 'open' &&
       !me.value?.currentQueueId
     ) {
       setJoined(true);
       act({a: 'join'});
       history.replaceState(null, '', `/q/${id}`);
     }
-  }, [v, autoJoin, joined]);
+  }, [view, autoJoin, joined]);
 
   if (queueGone.value)
     return (
@@ -61,13 +61,13 @@ export function QueuePage({id}: {id: string}) {
         </div>
       </div>
     );
-  if (!v)
+  if (!view)
     return (
       <div class="page">
         <div class="card empty">Loading room…</div>
       </div>
     );
-  if (v.state.settings.room)
+  if (view.state.settings.room)
     return (
       <>
         <WebRoom />
@@ -92,7 +92,7 @@ function WebLevelUps() {
         ? entryOfUser(v.state, me.value.userId)?.id
         : v.state.me?.id
       : null;
-  useLevelUps(eid => partyNames().get(eid)?.ign, mine);
+  useLevelUps(entryId => partyNames().get(entryId)?.ign, mine);
   return <LevelUpBanners web />;
 }
 
@@ -161,11 +161,11 @@ function StaleNotice() {
 /** A room on the website: who's inside, join or leave, and the host's controls. */
 function WebRoom() {
   useTick(true, 15_000);
-  const v = shown.value!;
-  const uid = me.value?.userId;
-  const st = v.state.settings;
-  const room = st.room!;
-  const host = v.role === 'leader';
+  const view = shown.value!;
+  const userId = me.value?.userId;
+  const settings = view.state.settings;
+  const room = settings.room!;
+  const host = view.role === 'leader';
   const all: {
     eid: string;
     ign: string;
@@ -175,16 +175,16 @@ function WebRoom() {
     userId?: string | null;
     away?: number;
   }[] = host
-    ? insideRoom(v.state).map(e => ({
+    ? insideRoom(view.state).map(e => ({
         eid: e.id,
         ign: e.ign,
-        host: e.userId === v.state.leaderId,
-        me: e.userId === uid,
+        host: e.userId === view.state.leaderId,
+        me: e.userId === userId,
         since: e.seatedAt,
         userId: e.userId,
         away: e.awayAt,
       }))
-    : (v.state.board?.inside ?? []).map(p => ({
+    : (view.state.board?.inside ?? []).map(p => ({
         eid: p.eid,
         ign: p.ign,
         host: !!p.host,
@@ -196,16 +196,16 @@ function WebRoom() {
   const inside = [...all.filter(p => !p.away), ...all.filter(p => p.away)];
   const nAway = all.filter(p => p.away).length;
   const nHere = all.length - nAway;
-  const lim = awayLimit(room);
-  const meIn = host ? inside.some(p => p.me) : !!v.state.me;
+  const limit = awayLimit(room);
+  const meIn = host ? inside.some(p => p.me) : !!view.state.me;
   const full = !!room.size && nHere >= room.size;
-  const closed = v.state.status === 'closed';
+  const closed = view.state.status === 'closed';
   const now = serverNow();
   return (
     <>
       <QueueHeader
         title={room.name}
-        sub={['Room', roomWhere(st)].filter(Boolean).join(' · ')}
+        sub={['Room', roomWhere(settings)].filter(Boolean).join(' · ')}
       >
         {host && !closed && (
           <Button
@@ -235,53 +235,55 @@ function WebRoom() {
               {closed ? ' · closed' : ' · anyone can join'}
             </span>
           </div>
-          {st.note && (
+          {settings.note && (
             <p class="small muted" style={{padding: '0 16px 8px'}}>
-              {st.note}
+              {settings.note}
             </p>
           )}
-          {inside.map(p => (
+          {inside.map(person => (
             <div
-              class={`party-row${p.me ? ' party-row--me' : ''}`}
-              key={p.eid}
-              style={p.away ? {opacity: 0.7} : undefined}
+              class={`party-row${person.me ? ' party-row--me' : ''}`}
+              key={person.eid}
+              style={person.away ? {opacity: 0.7} : undefined}
             >
               <span class="grow ellipsis">
-                <LvBadge eid={p.eid} />
+                <LevelBadge eid={person.eid} />
                 <b style={{fontWeight: 500}}>
-                  {p.ign}
-                  {p.me ? ' (you)' : ''}
+                  {person.ign}
+                  {person.me ? ' (you)' : ''}
                 </b>
-                {p.host && <span class="muted"> · host</span>}
-                {p.away && <span class="muted"> · away</span>}
+                {person.host && <span class="muted"> · host</span>}
+                {person.away && <span class="muted"> · away</span>}
               </span>
               <span class="muted mono">
-                {p.away
-                  ? lim === null
-                    ? `away ${duration(now - p.away)}`
-                    : `leaves in ${Math.max(0, lim - Math.floor((now - p.away) / 60_000))} min`
-                  : p.since
-                    ? duration(now - p.since)
+                {person.away
+                  ? limit === null
+                    ? `away ${duration(now - person.away)}`
+                    : `leaves in ${Math.max(0, limit - Math.floor((now - person.away) / 60_000))} min`
+                  : person.since
+                    ? duration(now - person.since)
                     : ''}
               </span>
-              {host && !p.me && p.userId && (
+              {host && !person.me && person.userId && (
                 <Button
                   kind="text"
-                  onClick={() => act({a: 'transfer_leader', entryId: p.eid})}
+                  onClick={() =>
+                    act({a: 'transfer_leader', entryId: person.eid})
+                  }
                 >
                   Make host
                 </Button>
               )}
-              {host && !p.me && (
+              {host && !person.me && (
                 <Button
                   kind="text"
-                  onClick={() => act({a: 'remove', entryId: p.eid})}
+                  onClick={() => act({a: 'remove', entryId: person.eid})}
                 >
                   Remove
                 </Button>
               )}
               <div class="party-row__xp">
-                <ExpLine eid={p.eid} />
+                <ExpLine eid={person.eid} />
               </div>
             </div>
           ))}
@@ -348,7 +350,7 @@ function WebRoom() {
             >
               Away people leave after
               <select
-                value={String(lim)}
+                value={String(limit)}
                 onChange={e => {
                   const x = (e.target as HTMLSelectElement).value;
                   act({

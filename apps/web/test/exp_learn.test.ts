@@ -24,33 +24,50 @@ const KNOWN: Record<string, {inside: string[]; num: string; lv: string}> = {
 it.runIf(existsSync(DIR) && process.env.EXP_LEARN)('learn the font', () => {
   const text: Record<string, string[][]> = {};
   const level: Record<string, string[][]> = {};
-  const add = (f: Record<string, string[][]>, ch: string, g: string[]) => {
+  const add = (
+    f: Record<string, string[][]>,
+    character: string,
+    g: string[],
+  ) => {
     const k = g.join('/');
-    if (!(f[ch] ??= []).some(x => x.join('/') === k)) f[ch].push(g);
+    if (!(f[character] ??= []).some(x => x.join('/') === k))
+      f[character].push(g);
   };
-  for (const [n, k] of Object.entries(KNOWN)) {
-    const r = dumpBar(load(n))!;
-    r.pairs.forEach((p, i) => {
-      const want = k.inside[i];
-      if (p.inside.length !== want.length) {
-        console.log(n, 'pair', i, 'got', p.inside.length, 'glyphs for', want);
+  for (const [name, known] of Object.entries(KNOWN)) {
+    const dump = dumpBar(load(name))!;
+    dump.pairs.forEach((pair, i) => {
+      const want = known.inside[i];
+      if (pair.inside.length !== want.length) {
+        console.log(
+          name,
+          'pair',
+          i,
+          'got',
+          pair.inside.length,
+          'glyphs for',
+          want,
+        );
         return;
       }
-      [...want].forEach((ch, j) => add(text, ch, p.inside[j]));
+      [...want].forEach((character, j) => add(text, character, pair.inside[j]));
     });
-    if (k.num) {
-      const b = r.pairs[r.pairs.length - 1].before.slice(-k.num.length);
-      [...k.num].forEach((ch, j) => add(text, ch, b[j]));
+    if (known.num) {
+      const b = dump.pairs[dump.pairs.length - 1].before.slice(
+        -known.num.length,
+      );
+      [...known.num].forEach((character, j) => add(text, character, b[j]));
     }
-    if (r.level.length === k.lv.length)
-      [...k.lv].forEach((ch, j) => add(level, ch, r.level[j]));
-    else console.log(n, 'level boxes', r.level.length);
+    if (dump.level.length === known.lv.length)
+      [...known.lv].forEach((character, j) =>
+        add(level, character, dump.level[j]),
+      );
+    else console.log(name, 'level boxes', dump.level.length);
   }
   const out = (f: Record<string, string[][]>) => {
     const e: Record<string, string[]> = {};
-    for (const [ch, vs] of Object.entries(f).sort())
-      vs.forEach((v, i) => {
-        e[i ? `${ch}~${i}` : ch] = v;
+    for (const [character, variants] of Object.entries(f).sort())
+      variants.forEach((v, i) => {
+        e[i ? `${character}~${i}` : character] = v;
       });
     return JSON.stringify(e, null, 1);
   };
@@ -69,14 +86,14 @@ it.runIf(existsSync(DIR) && process.env.EXP_LEARN)('learn the font', () => {
       '9',
       pad(['.###.', '#...#', '#...#', '.####', '....#', '#...#', '.###.']),
     );
-  for (const [ch, vs] of Object.entries(text))
-    console.log('text', ch, vs.length);
-  for (const [ch, vs] of Object.entries(level))
+  for (const [character, variants] of Object.entries(text))
+    console.log('text', character, variants.length);
+  for (const [character, variants] of Object.entries(level))
     console.log(
       'level',
-      ch,
-      vs.length,
-      '\n' + vs.map(v => v.join('\n')).join('\n--\n'),
+      character,
+      variants.length,
+      '\n' + variants.map(v => v.join('\n')).join('\n--\n'),
     );
   writeFileSync(
     'src/lib/exp_glyphs.ts',

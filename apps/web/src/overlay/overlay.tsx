@@ -36,7 +36,7 @@ import {
   copyMode,
   setCopyMode,
   closeQueue,
-  errText,
+  errorText,
   loadMe,
   lobby,
   me,
@@ -88,8 +88,8 @@ const hostWin = signal<Window>(window);
 /** Already inside the always-on-top window opened from the web app. */
 let lastFit = 0;
 let fitTimer = 0;
-let setW = 0; // the width we last set (so our own resizes aren't taken as the player's)
-let setH = 0; // and the height
+let lastSetWidth = 0; // the width we last set (so our own resizes aren't taken as the player's)
+let lastSetHeight = 0; // and the height
 /**
  * "Up to my height": once the player drags the window's height, that's the tallest it gets. It
  * still shrinks when there's less to show (no empty space), and anything taller scrolls inside it
@@ -104,7 +104,7 @@ const keepSize = signal(
     }
   })(),
 );
-let maxH = (() => {
+let maxHeight = (() => {
   try {
     return Number(localStorage.getItem('tq.ovMaxH')) || 0;
   } catch {
@@ -113,36 +113,36 @@ let maxH = (() => {
 })();
 function setKeep(on: boolean, h?: number) {
   keepSize.value = on;
-  if (h) maxH = Math.round(h);
+  if (h) maxHeight = Math.round(h);
   try {
     localStorage.setItem('tq.ovKeep2', on ? '1' : '0');
-    if (h) localStorage.setItem('tq.ovMaxH', String(maxH));
+    if (h) localStorage.setItem('tq.ovMaxH', String(maxHeight));
   } catch {
     /* private mode */
   }
 }
 /** How tall the overlay is with nothing cut off (measured at width w, without the scrolling layout). */
-function contentHeight(el: HTMLElement, w?: number): number {
-  const fill = el.classList.contains('ov--fill');
-  const mh = el.style.minHeight,
-    ow = el.style.width;
-  if (fill) el.classList.remove('ov--fill');
-  el.style.minHeight = '0px';
-  if (w) el.style.width = `${w}px`;
-  const h = Math.ceil(el.getBoundingClientRect().height) + 2;
-  el.style.minHeight = mh;
-  el.style.width = ow;
-  if (fill) el.classList.add('ov--fill');
+function contentHeight(element: HTMLElement, width?: number): number {
+  const fill = element.classList.contains('ov--fill');
+  const savedMinHeight = element.style.minHeight,
+    savedWidth = element.style.width;
+  if (fill) element.classList.remove('ov--fill');
+  element.style.minHeight = '0px';
+  if (width) element.style.width = `${width}px`;
+  const h = Math.ceil(element.getBoundingClientRect().height) + 2;
+  element.style.minHeight = savedMinHeight;
+  element.style.width = savedWidth;
+  if (fill) element.classList.add('ov--fill');
   return h;
 }
-const MIN_W = 300,
-  MAX_W = 560,
-  MINI_W = 250;
+const MIN_WIDTH = 300,
+  MAX_WIDTH = 560,
+  MINI_WIDTH = 250;
 /** The overlay's width: what the player chose (or 380), or the small bar's. */
 function wantWidth(): number {
-  if (loadSettings().collapsed) return MINI_W;
+  if (loadSettings().collapsed) return MINI_WIDTH;
   const w = Number(localStorage.getItem('tq.ovWidth'));
-  return w >= MIN_W && w <= MAX_W ? w : 380;
+  return w >= MIN_WIDTH && w <= MAX_WIDTH ? w : 380;
 }
 /** Parts that won't be there when the overlay opens again (share prompts, the EXP panels, toasts). */
 // Your EXP card, the phone tip and panel, the party prompt and finished-session cards won't be there
@@ -153,8 +153,8 @@ const TRANSIENT =
  * The size for the next window: the overlay as it is now minus the temporary parts. Saved when
  * the window closes, so a window that grew while sharing EXP doesn't reopen too tall.
  */
-function saveRestingSize(el: HTMLElement | null, host: Window = window) {
-  if (!el) return;
+function saveRestingSize(element: HTMLElement | null, host: Window = window) {
+  if (!element) return;
   try {
     if (keepSize.value) {
       // Your size: open at it again.
@@ -166,29 +166,29 @@ function saveRestingSize(el: HTMLElement | null, host: Window = window) {
       );
       return;
     }
-    const w = wantWidth();
-    const mh = el.style.minHeight,
-      ow = el.style.width;
-    el.style.minHeight = '0px';
-    el.style.width = `${w}px`;
+    const width = wantWidth();
+    const savedMinHeight = element.style.minHeight,
+      savedWidth = element.style.width;
+    element.style.minHeight = '0px';
+    element.style.width = `${width}px`;
     // Hide the temporary parts for a moment and measure what's left (nothing is drawn in between).
-    const hidden = Array.from(el.querySelectorAll<HTMLElement>(TRANSIENT)).map(
-      x => {
-        const d = x.style.display;
-        x.style.display = 'none';
-        return [x, d] as const;
-      },
-    );
-    const h = Math.ceil(el.getBoundingClientRect().height) + 2;
+    const hidden = Array.from(
+      element.querySelectorAll<HTMLElement>(TRANSIENT),
+    ).map(x => {
+      const d = x.style.display;
+      x.style.display = 'none';
+      return [x, d] as const;
+    });
+    const height = Math.ceil(element.getBoundingClientRect().height) + 2;
     hidden.forEach(([x, d]) => {
       x.style.display = d;
     });
-    el.style.minHeight = mh;
-    el.style.width = ow;
-    const min = el.classList.contains('ov--mini') ? 40 : 200;
+    element.style.minHeight = savedMinHeight;
+    element.style.width = savedWidth;
+    const min = element.classList.contains('ov--mini') ? 40 : 200;
     const size = JSON.stringify({
-      w,
-      h: Math.max(min, Math.min(screen.availHeight - 40, Math.round(h))),
+      w: width,
+      h: Math.max(min, Math.min(screen.availHeight - 40, Math.round(height))),
     });
     localStorage.setItem('tq.ovSize', size);
     // In a room or not: kept apart, so a busy room doesn't make the next solo window too tall (and back).
@@ -201,40 +201,40 @@ function saveRestingSize(el: HTMLElement | null, host: Window = window) {
   }
 }
 /** Resize the window to the overlay: width and height together, in one call. */
-function fitWindow(el: HTMLElement | null, host: Window) {
-  if (!el) return;
+function fitWindow(element: HTMLElement | null, host: Window) {
+  if (!element) return;
   try {
-    const w = wantWidth();
-    const h = contentHeight(el, w); // at the width it's about to have
+    const width = wantWidth();
+    const height = contentHeight(element, width); // at the width it's about to have
     // With a height of the player's, never taller than it.
     const avail =
-      keepSize.value && maxH
-        ? Math.min(host.screen.availHeight, maxH + 40)
+      keepSize.value && maxHeight
+        ? Math.min(host.screen.availHeight, maxHeight + 40)
         : host.screen.availHeight;
-    const wantH = fitHeight({
-      content: h,
+    const wantedHeight = fitHeight({
+      content: height,
       now: host.innerHeight,
       nowW: host.innerWidth,
-      w,
+      w: width,
       avail,
-      mini: el.classList.contains('ov--mini'),
+      mini: element.classList.contains('ov--mini'),
     });
-    if (wantH === null) {
-      setH = host.innerHeight;
+    if (wantedHeight === null) {
+      lastSetHeight = host.innerHeight;
       return;
     }
-    const was = [lastFit, setW, setH];
+    const previous = [lastFit, lastSetWidth, lastSetHeight];
     lastFit = Date.now();
-    setW = w;
-    setH = wantH;
+    lastSetWidth = width;
+    lastSetHeight = wantedHeight;
     try {
       host.resizeTo(
-        w + (host.outerWidth - host.innerWidth),
-        wantH + (host.outerHeight - host.innerHeight),
+        width + (host.outerWidth - host.innerWidth),
+        wantedHeight + (host.outerHeight - host.innerHeight),
       );
     } catch {
       // Refused (the always-on-top window, with no click just before): the next click fits it.
-      [lastFit, setW, setH] = was;
+      [lastFit, lastSetWidth, lastSetHeight] = previous;
     }
   } catch {
     /* a normal tab can't be resized */
@@ -247,11 +247,11 @@ const canPopOut = !isTauri && !inPip && 'documentPictureInPicture' in window;
 /** Opened as an ordinary window because "Keep on top of the game" is off. */
 const inPlainWin = new URLSearchParams(location.search).get('win') === '1';
 
-type Dlg = null | {k: 'new'} | {k: 'settings'};
+type OpenDialog = null | {k: 'new'} | {k: 'settings'};
 
 export function Overlay() {
   const [settings, setSettings] = useState(loadSettings);
-  const [dlg, setDlg] = useState<Dlg>(null);
+  const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   const panel = useRef<HTMLDivElement>(null);
   const update = (p: Partial<typeof settings>) => {
     const n = {...settings, ...p};
@@ -286,9 +286,9 @@ export function Overlay() {
       clearTimeout(settleT);
       settleT = window.setTimeout(settled, 300);
     };
-    const fit = (e?: Event) => {
+    const fit = (event?: Event) => {
       if (inPip) {
-        if (e?.type !== 'pointerup' && e?.type !== 'keyup') return;
+        if (event?.type !== 'pointerup' && event?.type !== 'keyup') return;
         actAt = Date.now();
         settle();
         clearTimeout(capT);
@@ -297,34 +297,34 @@ export function Overlay() {
       }
       if (fitTimer) clearTimeout(fitTimer);
       fitTimer = window.setTimeout(() => fitWindow(panel.current, host), 60);
-      if (e?.type === 'pointerup' || e?.type === 'keyup') {
+      if (event?.type === 'pointerup' || event?.type === 'keyup') {
         later.forEach(clearTimeout);
         later = [1500, 4000].map(ms =>
           window.setTimeout(() => fitWindow(panel.current, host), ms),
         );
       }
     };
-    setH = host.innerHeight;
+    lastSetHeight = host.innerHeight;
     // A width the player drags to (not one we set) becomes their width.
     const opened = Date.now();
     const onResize = () => {
-      const w = host.innerWidth;
+      const width = host.innerWidth;
       // A height the player drags to: keep it (once the window has opened, and not one of ours).
-      const t = Date.now();
+      const now = Date.now();
       // Our own resizes (and the browser settling one) aren't the player's.
-      if (t - opened < 2500 || t - lastFit < 700) {
-        setH = host.innerHeight;
+      if (now - opened < 2500 || now - lastFit < 700) {
+        lastSetHeight = host.innerHeight;
         return;
       }
       if (
-        Math.abs(host.innerHeight - setH) > 12 &&
+        Math.abs(host.innerHeight - lastSetHeight) > 12 &&
         !loadSettings().collapsed &&
         expShare.value !== 'picking'
       ) {
-        const was = keepSize.value;
+        const wasKept = keepSize.value;
         setKeep(true, host.innerHeight);
-        setH = host.innerHeight;
-        if (!was)
+        lastSetHeight = host.innerHeight;
+        if (!wasKept)
           toast(
             'It won’t grow past this height',
             {
@@ -338,21 +338,22 @@ export function Overlay() {
           );
       }
       if (
-        Math.abs(w - setW) <= 4 ||
+        Math.abs(width - lastSetWidth) <= 4 ||
         loadSettings().collapsed ||
         expShare.value === 'picking'
       )
         return; // ours, or the browser's share box
-      if (w >= MIN_W && w <= MAX_W)
+      if (width >= MIN_WIDTH && width <= MAX_WIDTH)
         try {
-          localStorage.setItem('tq.ovWidth', String(w));
+          localStorage.setItem('tq.ovWidth', String(width));
         } catch {
           /* private mode */
         }
     };
     // The always-on-top window can only be resized just after a click or key: try at both ends of one.
-    const EV = ['pointerdown', 'pointerup', 'keydown', 'keyup'];
-    for (const e of EV) document.addEventListener(e, fit, true);
+    const activationEvents = ['pointerdown', 'pointerup', 'keydown', 'keyup'];
+    for (const eventName of activationEvents)
+      document.addEventListener(eventName, fit, true);
     host.addEventListener('resize', onResize);
     // Fit right now (a finished session, just before its report opens).
     const fitNow = () => {
@@ -370,24 +371,27 @@ export function Overlay() {
     const keep = window.setInterval(onHide, 15_000);
     // Whenever what's shown changes size, try to fit (pop-up windows and the desktop app allow it;
     // the always-on-top window only after a click, and then the next click does it).
-    let roTimer = 0;
-    const ro = new ResizeObserver(() => {
+    let resizeTimer = 0;
+    const resizeObserver = new ResizeObserver(() => {
       if (inPip) {
         if (actAt && Date.now() - actAt < 4300) settle();
         return;
       } // a change after a click: wait for it to settle
-      clearTimeout(roTimer);
-      roTimer = window.setTimeout(() => fitWindow(panel.current, host), 250);
+      clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(
+        () => fitWindow(panel.current, host),
+        250,
+      );
     });
     const body = panel.current?.querySelector('.ov__body');
-    if (body) Array.from(body.children).forEach(c => ro.observe(c));
-    const mo = new MutationObserver(() => {
-      ro.disconnect();
+    if (body) Array.from(body.children).forEach(c => resizeObserver.observe(c));
+    const mutationObserver = new MutationObserver(() => {
+      resizeObserver.disconnect();
       const b = panel.current?.querySelector('.ov__body');
-      if (b) Array.from(b.children).forEach(c => ro.observe(c));
+      if (b) Array.from(b.children).forEach(c => resizeObserver.observe(c));
     });
     if (panel.current)
-      mo.observe(panel.current, {childList: true, subtree: true});
+      mutationObserver.observe(panel.current, {childList: true, subtree: true});
     // Right after opening, try to fit once the overlay has drawn (browsers that still count the
     // click that opened the window allow it; the others fit on the first click).
     const early = [
@@ -395,14 +399,15 @@ export function Overlay() {
       window.setTimeout(() => fitWindow(panel.current, host), 2500),
     ];
     return () => {
-      ro.disconnect();
-      mo.disconnect();
-      clearTimeout(roTimer);
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      clearTimeout(resizeTimer);
       early.forEach(clearTimeout);
       clearInterval(keep);
       window.removeEventListener('pagehide', onHide);
       host.removeEventListener('pagehide', onHide);
-      for (const e of EV) document.removeEventListener(e, fit, true);
+      for (const e of activationEvents)
+        document.removeEventListener(e, fit, true);
       later.forEach(clearTimeout);
       clearTimeout(settleT);
       clearTimeout(capT);
@@ -412,15 +417,16 @@ export function Overlay() {
   }, []);
 
   // Follow "my queue": the overlay keeps at most two sockets, the inbox and this queue.
-  const m = me.value;
-  const cur = m?.currentQueueId ?? null;
+  const account = me.value;
+  const currentQueueId = account?.currentQueueId ?? null;
   useEffect(() => {
-    if (cur && queueId.value !== cur) openQueue(cur);
-    if (!cur && queueId.value && shown.value?.role !== 'leader') {
+    if (currentQueueId && queueId.value !== currentQueueId)
+      openQueue(currentQueueId);
+    if (!currentQueueId && queueId.value && shown.value?.role !== 'leader') {
       const v = shown.value;
       if (!v || (v.role === 'member' && !v.state.me)) closeQueue();
     }
-  }, [cur]);
+  }, [currentQueueId]);
 
   // Fit the native window to the panel.
   useEffect(() => {
@@ -431,7 +437,7 @@ export function Overlay() {
     const fitT = () => {
       if (!panel.current) return;
       const h = contentHeight(panel.current);
-      const want = keepSize.value && maxH ? Math.min(h, maxH) : h;
+      const want = keepSize.value && maxHeight ? Math.min(h, maxHeight) : h;
       if (Math.abs(want - window.innerHeight) <= 1) return;
       ours = Date.now();
       wantT = want;
@@ -439,28 +445,28 @@ export function Overlay() {
         .invoke('fit_height', {height: want})
         .catch(() => undefined);
     };
-    const ro = new ResizeObserver(fitT);
-    ro.observe(panel.current);
+    const resizeObserver = new ResizeObserver(fitT);
+    resizeObserver.observe(panel.current);
     const watch = () => {
       const b = panel.current?.querySelector('.ov__body');
-      if (b) Array.from(b.children).forEach(c => ro.observe(c));
+      if (b) Array.from(b.children).forEach(c => resizeObserver.observe(c));
     };
     watch();
-    const mo = new MutationObserver(watch);
-    mo.observe(panel.current, {childList: true, subtree: true});
+    const mutationObserver = new MutationObserver(watch);
+    mutationObserver.observe(panel.current, {childList: true, subtree: true});
     const onResize = () => {
-      const t = Date.now();
+      const now = Date.now();
       if (
-        t - opened < 2500 ||
-        t - ours < 1000 ||
+        now - opened < 2500 ||
+        now - ours < 1000 ||
         Math.abs(window.innerHeight - wantT) <= 12 ||
         loadSettings().collapsed
       )
         return;
-      const was = keepSize.value;
+      const wasKept = keepSize.value;
       setKeep(true, window.innerHeight);
       wantT = window.innerHeight;
-      if (!was)
+      if (!wasKept)
         toast(
           'It won’t grow past this height',
           {
@@ -476,8 +482,8 @@ export function Overlay() {
     window.addEventListener('tq-fit', fitT);
     window.addEventListener('resize', onResize);
     return () => {
-      ro.disconnect();
-      mo.disconnect();
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('tq-fit', fitT);
     };
@@ -489,14 +495,14 @@ export function Overlay() {
     onTauriEvent('signed-in', () => void loadMe());
   }, []);
 
-  const v = shown.value;
+  const view = shown.value;
 
-  const mini = !!(settings.collapsed && m);
+  const mini = !!(settings.collapsed && account);
   /** Fold to a one-line bar, or open back up (the window is fitted by the click that did it). */
   const toggleCollapse = (c: boolean) => update({collapsed: c});
 
-  const tv = m?.currentQueueId ? v : null; // not a queue we've left
-  const title = tv?.state.settings.room?.name ?? '';
+  const queueView = account?.currentQueueId ? view : null; // not a queue we've left
+  const title = queueView?.state.settings.room?.name ?? '';
   return (
     <div
       ref={panel}
@@ -509,7 +515,7 @@ export function Overlay() {
         <span class="ov__title" data-tauri-drag-region>
           {title ? (
             title
-          ) : m !== null ? (
+          ) : account !== null ? (
             <Wordmark />
           ) : (
             <>
@@ -518,7 +524,7 @@ export function Overlay() {
             </>
           )}
         </span>
-        {tv?.state.settings.room && <RoomMenu />}
+        {queueView?.state.settings.room && <RoomMenu />}
         {phone && (
           <a
             class="ov__site"
@@ -533,11 +539,11 @@ export function Overlay() {
           type="button"
           aria-label="Settings"
           title="Settings"
-          onClick={() => setDlg({k: 'settings'})}
+          onClick={() => setOpenDialog({k: 'settings'})}
         >
           <Icon name="settings" small />
         </button>
-        {m && (
+        {account && (
           <button
             class="ib ib--bar"
             type="button"
@@ -572,17 +578,17 @@ export function Overlay() {
         !inPip &&
         !inPlainWin &&
         !phone &&
-        m &&
+        account &&
         hostWin.value === window &&
         settings.onTop !== false && <BrowserBar />}
       {!mini && inPip && isMac && <MacTip />}
       <div class="ov__body" onScroll={keepSize.value ? moreBelow : undefined}>
         {updateReady.value && <UpdateBar />}
-        {m && m.profile && <ExpToasts mini={mini} />}
+        {account && account.profile && <ExpToasts mini={mini} />}
         {mini ? (
           <MiniBody onOpen={() => toggleCollapse(false)} />
         ) : (
-          <Body m={m} setDlg={setDlg} />
+          <Body m={account} setDlg={setOpenDialog} />
         )}
       </div>
       {keepSize.value && !mini && <MoreBelow />}
@@ -592,10 +598,10 @@ export function Overlay() {
           <span>Alt+Shift+C click-through</span>
         </div>
       )}
-      {dlg && (
+      {openDialog && (
         <Dialogs
-          dlg={dlg}
-          setDlg={setDlg}
+          dlg={openDialog}
+          setDlg={setOpenDialog}
           settings={settings}
           update={update}
         />
@@ -620,15 +626,15 @@ export function Overlay() {
 
 /** The collapsed overlay: one line with what matters now. Click it to open back up. */
 function MiniBody({onOpen}: {onOpen: () => void}) {
-  const v = shown.value;
+  const view = shown.value;
   const mineId =
-    v && me.value
-      ? v.role === 'leader'
-        ? insideRoom(v.state).find(e => e.userId === me.value!.userId)?.id
-        : v.state.me?.id
+    view && me.value
+      ? view.role === 'leader'
+        ? insideRoom(view.state).find(e => e.userId === me.value!.userId)?.id
+        : view.state.me?.id
       : null;
   useTick(true, 15_000);
-  if (!v)
+  if (!view)
     return (
       <>
         {soloExp.value ? null : (
@@ -641,12 +647,12 @@ function MiniBody({onOpen}: {onOpen: () => void}) {
       </>
     );
   const group = <MiniGroup mineId={mineId ?? null} onOpen={onOpen} />;
-  if (v.state.settings.room) {
+  if (view.state.settings.room) {
     const ids =
-      v.role === 'leader'
-        ? insideRoom(v.state).map(e => e.id)
-        : (v.state.board?.inside ?? []).map(p => p.eid);
-    const away = roomAway(v)?.size ?? 0;
+      view.role === 'leader'
+        ? insideRoom(view.state).map(e => e.id)
+        : (view.state.board?.inside ?? []).map(p => p.eid);
+    const away = roomAway(view)?.size ?? 0;
     return (
       <>
         <button class="mini" type="button" onClick={onOpen}>
@@ -685,22 +691,22 @@ function MiniGroup({
   onOpen: () => void;
 }) {
   const rows = expRows.value;
-  const v = shown.value;
+  const view = shown.value;
   const names = partyNames();
   // Everyone in the party (or the room), sharing EXP or not; for a leader, not the waiting line.
   const ids = [...names.keys()].filter(
-    id => v?.role !== 'leader' || v.state.entries[id]?.state === 'party',
+    id => view?.role !== 'leader' || view.state.entries[id]?.state === 'party',
   );
   if (!ids.some(id => id !== mineId && rows[id]))
     return <MiniExpLine eid={mineId} />;
   // You first, then who's training (fastest first), idle, not sharing; away people go on one
   // folded line at the end, so the people actually here always get the room.
   // In a room, away means what the room says; in a queue, EXP that stopped.
-  const ra = roomAway(v);
+  const awayIds = roomAway(view);
   const rank = (id: string) => {
-    if (ra?.has(id)) return 3;
+    if (awayIds?.has(id)) return 3;
     const k = expStatus(rows[id])?.k;
-    return k === 'tr' ? 0 : k === 'id' ? 1 : k === 'aw' && !ra ? 3 : 2;
+    return k === 'tr' ? 0 : k === 'id' ? 1 : k === 'aw' && !awayIds ? 3 : 2;
   };
   const sorted = ids
     .filter(id => id !== mineId)
@@ -718,7 +724,7 @@ function MiniGroup({
   const more = here.length - shownIds.length;
   const training = ids.filter(id => expStatus(rows[id])?.k === 'tr').length;
   // In a room the collapsed rows rank like the meter, with the segment one tap away.
-  const meter = ra
+  const meter = awayIds
     ? roomRows(
         here.slice(0, MAX).map(id => ({
           eid: id,
@@ -808,29 +814,29 @@ function MiniGroup({
             <span class="mg__p">EXP</span>
           </div>
           {shownIds.map(id => {
-            const r = rows[id];
-            const st = expStatus(r);
-            const t = r
-              ? ttlText(r)
+            const expRow = rows[id];
+            const status = expStatus(expRow);
+            const statusText = expRow
+              ? ttlText(expRow)
               : {txt: '—', faint: true, title: 'Not sharing EXP'};
             const who = names.get(id)!;
-            const you = id === mineId;
-            const pct = r ? r.pct / 100 : 0;
+            const isYou = id === mineId;
+            const fraction = expRow ? expRow.pct / 100 : 0;
             // The EXP bar fills the row; time to level is in the tooltip.
             return (
               <div
                 key={id}
-                class={`mg__r mg__r--bar${st?.k === 'pa' ? ' mg__r--pa' : ''}`}
-                title={`${who.ign}: ${st?.label ?? 'not sharing EXP'}${r ? ` · Lv ${r.lv}${t.txt !== '—' ? ` · Lv ${r.lv + 1} in ${t.txt}` : ''}` : ''}`}
+                class={`mg__r mg__r--bar${status?.k === 'pa' ? ' mg__r--pa' : ''}`}
+                title={`${who.ign}: ${status?.label ?? 'not sharing EXP'}${expRow ? ` · Lv ${expRow.lv}${statusText.txt !== '—' ? ` · Lv ${expRow.lv + 1} in ${statusText.txt}` : ''}` : ''}`}
               >
-                {r && (
+                {expRow && (
                   <span
                     class="mg__fill"
-                    style={{width: `${Math.min(100, pct)}%`}}
+                    style={{width: `${Math.min(100, fraction)}%`}}
                     aria-hidden="true"
                   />
                 )}
-                {ra ? (
+                {awayIds ? (
                   <span
                     class="mg__star"
                     aria-label={who.host ? 'Host' : undefined}
@@ -839,34 +845,36 @@ function MiniGroup({
                   </span>
                 ) : (
                   <span
-                    class={`mg__k ${you ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}
+                    class={`mg__k ${isYou ? 'k--pk' : who.host ? 'k--yl' : 'k--bl'}`}
                   >
                     {who.host ? '★' : ids.indexOf(id) + 1}
                   </span>
                 )}
                 <span
-                  class={`mg__dot mg__dot--${st?.k ?? 'off'}`}
-                  aria-label={st?.label ?? 'Not sharing EXP'}
+                  class={`mg__dot mg__dot--${status?.k ?? 'off'}`}
+                  aria-label={status?.label ?? 'Not sharing EXP'}
                   role="img"
                 />
                 <span class="mg__nm">
                   {who.ign}
-                  {you ? ' (you)' : ''}
+                  {isYou ? ' (you)' : ''}
                 </span>
                 <span class="mg__c">
-                  {!r
+                  {!expRow
                     ? '—'
-                    : r.held
+                    : expRow.held
                       ? 'paused'
-                      : r.st !== 'live'
+                      : expRow.st !== 'live'
                         ? '—'
-                        : r.idle
+                        : expRow.idle
                           ? 'idle'
-                          : r.now == null
+                          : expRow.now == null
                             ? '…'
-                            : fmtExp(r.now)}
+                            : fmtExp(expRow.now)}
                 </span>
-                <span class="mg__p">{r ? `${pct.toFixed(1)}%` : '—'}</span>
+                <span class="mg__p">
+                  {expRow ? `${fraction.toFixed(1)}%` : '—'}
+                </span>
               </div>
             );
           })}
@@ -910,7 +918,7 @@ function Body({
   setDlg,
 }: {
   m: MeInfo | null | undefined;
-  setDlg: (d: Dlg) => void;
+  setDlg: (d: OpenDialog) => void;
 }) {
   if (m === undefined)
     return (
@@ -928,7 +936,7 @@ function Body({
     lastLoaded = true;
     void loadLastSession();
   }
-  const v = shown.value;
+  const view = shown.value;
   const back = () => {
     closeQueue();
     if (me.value) me.value = {...me.value, currentQueueId: null};
@@ -936,29 +944,29 @@ function Body({
   return (
     <>
       <LastSessionCard eid={myExpRowId()} />
-      {!m.currentQueueId || !v ? (
+      {!m.currentQueueId || !view ? (
         m.currentQueueId ? (
           <p class="muted">Loading your room…</p>
         ) : (
           <Picker setDlg={setDlg} />
         )
-      ) : v.state.settings.room && v.state.status !== 'closed' ? (
-        v.role === 'leader' ? (
-          <RoomHost s={v.state} />
+      ) : view.state.settings.room && view.state.status !== 'closed' ? (
+        view.role === 'leader' ? (
+          <RoomHost s={view.state} />
         ) : (
-          <RoomMember v={v.state} />
+          <RoomMember v={view.state} />
         )
-      ) : v.state.settings.room && v.role === 'member' ? (
-        <RoomMember v={v.state} />
+      ) : view.state.settings.room && view.role === 'member' ? (
+        <RoomMember v={view.state} />
       ) : (
         <div class="closed-note">
           <p>
             <b>
-              {v.state.settings.room
+              {view.state.settings.room
                 ? 'This room is closed.'
                 : 'Queues are gone.'}
             </b>
-            {v.state.settings.room
+            {view.state.settings.room
               ? ' Everyone in it was told.'
               : ' Train together in a room.'}
           </p>
@@ -973,16 +981,16 @@ function Body({
 
 /** When the window is kept small: how many people are below, with a fade (tap to scroll down). */
 const below = signal(0);
-function moreBelow(e?: Event) {
-  const b =
-    (e?.currentTarget as HTMLElement | undefined) ??
+function moreBelow(event?: Event) {
+  const body =
+    (event?.currentTarget as HTMLElement | undefined) ??
     document.querySelector<HTMLElement>('.ov--fill .ov__body');
-  if (!b) {
+  if (!body) {
     below.value = 0;
     return;
   }
-  const bottom = b.getBoundingClientRect().bottom;
-  below.value = Array.from(b.querySelectorAll('.lr, .r')).filter(
+  const bottom = body.getBoundingClientRect().bottom;
+  below.value = Array.from(body.querySelectorAll('.lr, .r')).filter(
     x => x.getBoundingClientRect().top > bottom - 8,
   ).length;
 }
@@ -1044,7 +1052,7 @@ function ExpToasts({mini}: {mini: boolean}) {
         ? entryOfUser(v.state, me.value.userId)?.id
         : v.state.me?.id
       : null;
-  useLevelUps(eid => partyNames().get(eid)?.ign, mine);
+  useLevelUps(entryId => partyNames().get(entryId)?.ign, mine);
   return <LevelUpBanners mini={mini} />;
 }
 
@@ -1053,11 +1061,11 @@ function OverlayProfile() {
   const [ign, setIgn] = useState('');
   const [guild, setGuild] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [taken, setTaken] = useState<string | null>(null);
   const save = async (claim = false) => {
     setBusy(true);
-    setErr(null);
+    setError(null);
     try {
       me.value = await api<MeInfo>('/api/profile', {
         method: 'PUT',
@@ -1065,7 +1073,7 @@ function OverlayProfile() {
       });
       setTaken(null);
     } catch (e) {
-      setErr(errText(e));
+      setError(errorText(e));
       setTaken(e instanceof ApiError && e.code === 'ign_taken' ? ign : null);
     } finally {
       setBusy(false);
@@ -1102,9 +1110,9 @@ function OverlayProfile() {
       {taken && taken === ign ? (
         <ClaimIgn ign={ign} busy={busy} onClaim={() => void save(true)} />
       ) : (
-        err && (
+        error && (
           <p class="small" role="alert" style={{color: '#f28b82'}}>
-            {err}
+            {error}
           </p>
         )
       )}
@@ -1153,7 +1161,7 @@ function OverlaySignIn() {
   const codeOk = new URLSearchParams(location.search).has('code');
   const [ign, setIgn] = useState('');
   const guild = '';
-  const [qErr, setQErr] = useState<{
+  const [signInError, setQErr] = useState<{
     code: string;
     text: string;
     ign: string;
@@ -1179,18 +1187,18 @@ function OverlaySignIn() {
       if (r.newKey) setNewKey(r.newKey);
       else await done();
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     } finally {
       setBusy(false);
     }
   };
-  const withProvider = async (p: 'google' | 'discord') => {
+  const withProvider = async (provider: 'google' | 'discord') => {
     setBusy(true);
     try {
-      await setToken(await overlaySignIn(p, code.trim()));
+      await setToken(await overlaySignIn(provider, code.trim()));
       await done();
     } catch (e) {
-      toast(typeof e === 'string' ? e : errText(e));
+      toast(typeof e === 'string' ? e : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -1250,14 +1258,14 @@ function OverlaySignIn() {
       } catch (e) {
         setQErr({
           code: e instanceof ApiError ? e.code : 'error',
-          text: errText(e),
+          text: errorText(e),
           ign,
         });
       } finally {
         setBusy(false);
       }
     };
-    const mine = qErr && qErr.ign === ign;
+    const mine = signInError && signInError.ign === ign;
     return (
       <form
         class="signin"
@@ -1277,9 +1285,9 @@ function OverlaySignIn() {
           maxLength={12}
           grabsFocus
         />
-        {mine && qErr.code === 'ign_exists' ? (
+        {mine && signInError.code === 'ign_exists' ? (
           <ClaimIgn ign={ign} busy={busy} onClaim={() => void start(true)} />
-        ) : mine && qErr.code === 'ign_discord' ? (
+        ) : mine && signInError.code === 'ign_discord' ? (
           <div class="claim-ign" role="alert">
             <p class="small">{`${ign} signs in with Discord (so nobody else can use that name).`}</p>
             {prov.discord && (
@@ -1293,9 +1301,9 @@ function OverlaySignIn() {
             )}
           </div>
         ) : (
-          qErr && (
+          signInError && (
             <p class="small" role="alert" style={{color: '#f28b82'}}>
-              {qErr.text}
+              {signInError.text}
             </p>
           )
         )}
@@ -1373,16 +1381,17 @@ function OverlaySignIn() {
 
 /** "You left X after 20 min away" once, and Rejoin while that room is open. */
 function LeftRoomCard() {
-  const l = leftRoom.value;
-  if (!l) return null;
-  const q = lobby.value.get(l.id);
-  const open = q?.status === 'open';
+  const leftRoomInfo = leftRoom.value;
+  if (!leftRoomInfo) return null;
+  const lobbyRoom = lobby.value.get(leftRoomInfo.id);
+  const open = lobbyRoom?.status === 'open';
   return (
     <>
       <div class="leftnote" role="status">
         <span>
-          You left <b>{l.name}</b> after{' '}
-          {l.away === 60 ? '1 hour' : `${l.away} min`} away.
+          You left <b>{leftRoomInfo.name}</b> after{' '}
+          {leftRoomInfo.away === 60 ? '1 hour' : `${leftRoomInfo.away} min`}{' '}
+          away.
         </span>
         <button
           class="ib"
@@ -1400,20 +1409,20 @@ function LeftRoomCard() {
             Room
           </span>
           <span class="rejoin__t">
-            <b>{l.name}</b>
-            <span>{`Your last room · ${roomCount(q!)}`}</span>
+            <b>{leftRoomInfo.name}</b>
+            <span>{`Your last room · ${roomCount(lobbyRoom!)}`}</span>
           </span>
           <button
             class="b b--room"
             type="button"
-            disabled={roomFull(q!)}
+            disabled={roomFull(lobbyRoom!)}
             onClick={() => {
               setLeftRoom(null);
-              openQueue(l.id);
-              joinWhenReady(l.id);
+              openQueue(leftRoomInfo.id);
+              joinWhenReady(leftRoomInfo.id);
             }}
           >
-            {roomFull(q!) ? 'Full' : 'Rejoin'}
+            {roomFull(lobbyRoom!) ? 'Full' : 'Rejoin'}
           </button>
         </div>
       )}
@@ -1432,16 +1441,16 @@ const lobbyOpen = signal(
   })(),
 );
 
-function Picker({setDlg}: {setDlg: (d: Dlg) => void}) {
+function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
   useEffect(() => useLobbyFeed(), []);
-  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const closeSearch = () => {
     setSearching(false);
-    setQ('');
+    setQuery('');
     void releaseFocus();
   };
-  const needle = q.trim().toLowerCase();
+  const needle = query.trim().toLowerCase();
   const rooms = [...lobby.value.values()].filter(
     x => x.status === 'open' && x.room,
   );
@@ -1525,27 +1534,27 @@ function Picker({setDlg}: {setDlg: (d: Dlg) => void}) {
             <div class="sbox">
               <Icon name="search" small />
               <input
-                ref={el => {
-                  if (el && !el.dataset.f) {
-                    el.dataset.f = '1';
-                    void grabFocus().then(() => el.focus());
+                ref={input => {
+                  if (input && !input.dataset.f) {
+                    input.dataset.f = '1';
+                    void grabFocus().then(() => input.focus());
                   }
                 }}
                 type="search"
                 aria-label="Search room, map or host"
                 placeholder="Room, map or host"
-                value={q}
-                onInput={e => setQ((e.target as HTMLInputElement).value)}
+                value={query}
+                onInput={e => setQuery((e.target as HTMLInputElement).value)}
                 onKeyDown={e => {
                   if (e.key === 'Escape') closeSearch();
                 }}
               />
-              {q && (
+              {query && (
                 <button
                   class="sbox__x"
                   type="button"
                   aria-label="Clear search"
-                  onClick={() => setQ('')}
+                  onClick={() => setQuery('')}
                 >
                   ×
                 </button>
@@ -1610,14 +1619,14 @@ function Picker({setDlg}: {setDlg: (d: Dlg) => void}) {
 }
 
 function joinWhenReady(id: string) {
-  let n = 0;
+  let ticks = 0;
   const said = broughtNote();
-  const t = window.setInterval(() => {
-    n += 1;
+  const timer = window.setInterval(() => {
+    ticks += 1;
     const v = shown.value;
-    if (queueId.value !== id || n > 40) return window.clearInterval(t);
+    if (queueId.value !== id || ticks > 40) return window.clearInterval(timer);
     if (v && v.role === 'member') {
-      window.clearInterval(t);
+      window.clearInterval(timer);
       if (!v.state.me) {
         act({a: 'join', want: null});
         said();
@@ -1634,8 +1643,8 @@ function Dialogs({
   settings,
   update,
 }: {
-  dlg: NonNullable<Dlg>;
-  setDlg: (d: Dlg) => void;
+  dlg: NonNullable<OpenDialog>;
+  setDlg: (d: OpenDialog) => void;
   settings: ReturnType<typeof loadSettings>;
   update: (p: Partial<ReturnType<typeof loadSettings>>) => void;
 }) {
@@ -1771,19 +1780,19 @@ function SettingsDialog({
                   ['dark', 'Dark'],
                   ['system', 'Match my computer'],
                 ] as const
-              ).map(([k, l]) => (
+              ).map(([theme, label]) => (
                 <button
-                  key={k}
+                  key={theme}
                   type="button"
                   role="radio"
-                  aria-checked={(settings.theme ?? 'dark') === k}
-                  class={(settings.theme ?? 'dark') === k ? 'on' : ''}
+                  aria-checked={(settings.theme ?? 'dark') === theme}
+                  class={(settings.theme ?? 'dark') === theme ? 'on' : ''}
                   onClick={() => {
-                    update({theme: k});
-                    applyTheme(k);
+                    update({theme: theme});
+                    applyTheme(theme);
                   }}
                 >
-                  {l}
+                  {label}
                 </button>
               ))}
             </span>

@@ -21,18 +21,21 @@ export function PhoneCode({onClose}: {onClose?: () => void}) {
   const show = async () => {
     setBusy(true);
     try {
-      const r = await api<{url: string; exp: number}>('/api/phone-link', {
-        method: 'POST',
-      });
-      const q = qrcode(0, 'L');
-      q.addData(r.url);
-      q.make();
+      const response = await api<{url: string; exp: number}>(
+        '/api/phone-link',
+        {
+          method: 'POST',
+        },
+      );
+      const qrCode = qrcode(0, 'L');
+      qrCode.addData(response.url);
+      qrCode.make();
       // Our clock may differ from the server's: count the 2 minutes from now.
       setCode({
-        img: q.createDataURL(4, 2),
+        img: qrCode.createDataURL(4, 2),
         exp:
           Date.now() +
-          Math.min(120_000, Math.max(0, r.exp - Date.now() + 1000)),
+          Math.min(120_000, Math.max(0, response.exp - Date.now() + 1000)),
       });
     } catch {
       setCode(null);

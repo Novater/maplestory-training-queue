@@ -58,10 +58,10 @@ interface Bar {
 
 /** HP bars: rows of pink with red above and below inside a white outline. */
 function hpBars(
-  p: Px,
+  frame: Px,
   area: {x0: number; y0: number; x1: number; y1: number},
 ): Bar[] {
-  const {data: d, width: W} = p;
+  const {data: pixels, width: width} = frame;
   const bars: Bar[] = [];
   for (let y = area.y0 + 2; y <= area.y1 - 3; y++) {
     let run = 0,
@@ -70,7 +70,8 @@ function hpBars(
       // The fill's pink line, or (blurred, at small sizes) its red.
       const pink =
         x <= area.x1 &&
-        (isPink(d, (y * W + x) * 4) || isRed(d, (y * W + x) * 4));
+        (isPink(pixels, (y * width + x) * 4) ||
+          isRed(pixels, (y * width + x) * 4));
       if (pink) {
         if (!run) start = x;
         run++;
@@ -82,21 +83,27 @@ function hpBars(
         let redBelow = false,
           whiteAbove = -1,
           whiteBelow = -1;
-        for (let k = 1; k <= 4 && !redBelow; k++)
+        for (let step = 1; step <= 4 && !redBelow; step++)
           if (
-            y + k <= area.y1 &&
-            (isRed(d, ((y + k) * W + mid) * 4) ||
-              isPink(d, ((y + k) * W + mid) * 4))
+            y + step <= area.y1 &&
+            (isRed(pixels, ((y + step) * width + mid) * 4) ||
+              isPink(pixels, ((y + step) * width + mid) * 4))
           )
             redBelow = true;
-        for (let k = 1; k <= 6; k++)
-          if (y - k >= 0 && isWhite(d, ((y - k) * W + mid) * 4)) {
-            whiteAbove = y - k;
+        for (let step = 1; step <= 6; step++)
+          if (
+            y - step >= 0 &&
+            isWhite(pixels, ((y - step) * width + mid) * 4)
+          ) {
+            whiteAbove = y - step;
             break;
           }
-        for (let k = 2; k <= 26; k++)
-          if (y + k <= area.y1 && isWhite(d, ((y + k) * W + mid) * 4)) {
-            whiteBelow = y + k;
+        for (let step = 2; step <= 26; step++)
+          if (
+            y + step <= area.y1 &&
+            isWhite(pixels, ((y + step) * width + mid) * 4)
+          ) {
+            whiteBelow = y + step;
             break;
           }
         if (redBelow && whiteAbove >= 0 && whiteBelow > 0) {
@@ -104,8 +111,8 @@ function hpBars(
           let x1 = start + run * 2;
           while (
             x1 < area.x1 &&
-            !isBlack(d, (y * W + x1) * 4) &&
-            !isWhite(d, (y * W + x1) * 4)
+            !isBlack(pixels, (y * width + x1) * 4) &&
+            !isWhite(pixels, (y * width + x1) * 4)
           )
             x1++;
           // One bar per outline (every red row inside it would match).
@@ -127,111 +134,121 @@ function hpBars(
 
 /** Cut out dark text in a box: black on white, with a margin, scaled so the text is about 50 px tall. */
 function cutDark(
-  p: Px,
+  frame: Px,
   x0: number,
   y0: number,
   x1: number,
   y1: number,
-  textH: number,
+  textHeight: number,
 ) {
-  const {data: d, width: W, height: H} = p;
+  const {data: pixels, width: width, height: height} = frame;
   x0 = Math.max(0, x0);
   y0 = Math.max(0, y0);
-  x1 = Math.min(W - 1, x1);
-  y1 = Math.min(H - 1, y1);
-  const m = 6,
-    w = x1 - x0 + 1 + 2 * m,
-    h = y1 - y0 + 1 + 2 * m;
-  const bin = new Uint8Array(Math.max(0, w * h)).fill(255);
+  x1 = Math.min(width - 1, x1);
+  y1 = Math.min(height - 1, y1);
+  const margin = 6,
+    boxWidth = x1 - x0 + 1 + 2 * margin,
+    boxHeight = y1 - y0 + 1 + 2 * margin;
+  const bits = new Uint8Array(Math.max(0, boxWidth * boxHeight)).fill(255);
   // Dark against this panel's own background: half-way down from its usual brightness, so the
   // softened edges of the letters stay (a fixed "near black" cut breaks thin strokes apart).
   const hist = new Uint32Array(256);
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
-      const i = (y * W + x) * 4;
-      hist[Math.max(d[i], d[i + 1], d[i + 2])]++;
+      const i = (y * width + x) * 4;
+      hist[Math.max(pixels[i], pixels[i + 1], pixels[i + 2])]++;
     }
   let half = ((x1 - x0 + 1) * (y1 - y0 + 1)) >> 1,
-    bg = 0;
-  while (bg < 255 && (half -= hist[bg]) > 0) bg++;
-  const cut = Math.max(60, Math.min(140, Math.round(bg * 0.55)));
+    background = 0;
+  while (background < 255 && (half -= hist[background]) > 0) background++;
+  const cut = Math.max(60, Math.min(140, Math.round(background * 0.55)));
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
-      const i = (y * W + x) * 4;
-      if (Math.max(d[i], d[i + 1], d[i + 2]) < cut)
-        bin[(y - y0 + m) * w + (x - x0 + m)] = 0;
+      const i = (y * width + x) * 4;
+      if (Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) < cut)
+        bits[(y - y0 + margin) * boxWidth + (x - x0 + margin)] = 0;
     }
-  const k = Math.max(1, Math.min(6, Math.round(50 / Math.max(1, textH))));
-  if (k === 1) return {bin, w, h};
-  const out = new Uint8Array(w * k * h * k);
-  for (let y = 0; y < h * k; y++)
-    for (let x = 0; x < w * k; x++)
-      out[y * w * k + x] = bin[((y / k) | 0) * w + ((x / k) | 0)];
-  return {bin: out, w: w * k, h: h * k};
+  const k = Math.max(1, Math.min(6, Math.round(50 / Math.max(1, textHeight))));
+  if (k === 1) return {bin: bits, w: boxWidth, h: boxHeight};
+  const out = new Uint8Array(boxWidth * k * boxHeight * k);
+  for (let y = 0; y < boxHeight * k; y++)
+    for (let x = 0; x < boxWidth * k; x++)
+      out[y * boxWidth * k + x] =
+        bits[((y / k) | 0) * boxWidth + ((x / k) | 0)];
+  return {bin: out, w: boxWidth * k, h: boxHeight * k};
 }
 
-function fingerprint(bin: Uint8Array, w: number, h: number): string {
+function fingerprint(bits: Uint8Array, width: number, height: number): string {
   const cells = new Array(24).fill(0);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (!bin[y * w + x])
-        cells[(((y * 2) / h) | 0) * 12 + (((x * 12) / w) | 0)]++;
-  const per = (w * h) / 24;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (!bits[y * width + x])
+        cells[(((y * 2) / height) | 0) * 12 + (((x * 12) / width) | 0)]++;
+  const cellSize = (width * height) / 24;
   return cells
-    .map(c => Math.min(35, Math.round((c / per) * 70)).toString(36))
+    .map(c => Math.min(35, Math.round((c / cellSize) * 70)).toString(36))
     .join('');
 }
 
 /** The party panel's names, cut out, or null when there's no party panel in the picture. */
 export function findParty(
-  p0: Px,
+  original: Px,
   hint?: PartyCut['at'] | null,
 ): PartyCut | null {
-  const p = fullRange(p0).p;
-  const {width: W, height: H} = p;
+  const frame = fullRange(original).p;
+  const {width: width, height: height} = frame;
   let bars: Bar[] = [];
   if (hint) {
     const area = {
       x0: Math.max(0, hint.x - hint.w * 3),
       y0: Math.max(0, hint.y - hint.h * 2),
-      x1: Math.min(W - 1, hint.x + hint.w * 2),
-      y1: Math.min(H - 1, hint.y + hint.h * 9),
+      x1: Math.min(width - 1, hint.x + hint.w * 2),
+      y1: Math.min(height - 1, hint.y + hint.h * 9),
     };
-    bars = hpBars(p, area);
+    bars = hpBars(frame, area);
   }
-  if (!bars.length) bars = hpBars(p, {x0: 0, y0: 0, x1: W - 1, y1: H - 1});
+  if (!bars.length)
+    bars = hpBars(frame, {x0: 0, y0: 0, x1: width - 1, y1: height - 1});
   if (!bars.length) return null;
   // A party has two or more members: a lone bar is something else (a monster's HP).
   // The panel's rows: bars lined up on the left, about the same width. Take the biggest such set.
   let best: Bar[] = [];
-  for (const b of bars) {
+  for (const bar of bars) {
     const set = bars.filter(
       c =>
-        Math.abs(c.x0 - b.x0) <= 4 &&
-        Math.abs(c.x1 - c.x0 - (b.x1 - b.x0)) <=
-          Math.max(6, (b.x1 - b.x0) * 0.12),
+        Math.abs(c.x0 - bar.x0) <= 4 &&
+        Math.abs(c.x1 - c.x0 - (bar.x1 - bar.x0)) <=
+          Math.max(6, (bar.x1 - bar.x0) * 0.12),
     );
     if (set.length > best.length) best = set;
   }
   if (best.length < 2) return null;
   best.sort((a, b) => a.y - b.y);
-  const bw = best[0].x1 - best[0].x0;
-  const bh = best[0].bot - best[0].top;
-  if (bw < bh * 6) return null; // not bar-shaped (party bars are about 8 times as wide as tall; small red buttons are about 4)
+  const barWidth = best[0].x1 - best[0].x0;
+  const barHeight = best[0].bot - best[0].top;
+  if (barWidth < barHeight * 6) return null; // not bar-shaped (party bars are about 8 times as wide as tall; small red buttons are about 4)
   // Each row: the name sits left of the bar; the icon (star or sun) first, about a bar's height wide.
   const gold: number[] = [];
-  const rows: PartyRow[] = best.map(b => {
-    const y0 = b.top - Math.round(bh * 0.35),
-      y1 = b.bot + Math.round(bh * 0.35);
+  const rows: PartyRow[] = best.map(bar => {
+    const y0 = bar.top - Math.round(barHeight * 0.35),
+      y1 = bar.bot + Math.round(barHeight * 0.35);
     // The panel starts about 1.5 bar-widths left of the bars (it's a fixed width in the game).
-    const left = b.x0 - Math.round(bw * 1.55);
-    const iconR = left + Math.round(bh * 2.6);
-    let g = 0;
+    const left = bar.x0 - Math.round(barWidth * 1.55);
+    const iconR = left + Math.round(barHeight * 2.6);
+    let goldCount = 0;
     for (let y = y0; y <= y1; y++)
       for (let x = Math.max(0, left); x <= iconR; x++)
-        if (y >= 0 && y < H && isStar(p.data, (y * W + x) * 4)) g++;
-    gold.push(g);
-    const c = cutDark(p, iconR, y0, b.x0 - Math.round(bh * 0.6), y1, bh * 1.1);
+        if (y >= 0 && y < height && isStar(frame.data, (y * width + x) * 4))
+          goldCount++;
+    gold.push(goldCount);
+    const c = cutDark(
+      frame,
+      iconR,
+      y0,
+      bar.x0 - Math.round(barHeight * 0.6),
+      y1,
+      barHeight * 1.1,
+    );
     return {...c, hash: fingerprint(c.bin, c.w, c.h)};
   });
   // The leader's star is much bigger than the others' little suns.
@@ -240,5 +257,9 @@ export function findParty(
     top >= 2 && gold.filter(g => g > top * 0.4).length === 1
       ? gold.indexOf(top)
       : -1;
-  return {rows, lead, at: {x: best[0].x0, y: best[0].top, w: bw, h: bh}};
+  return {
+    rows,
+    lead,
+    at: {x: best[0].x0, y: best[0].top, w: barWidth, h: barHeight},
+  };
 }

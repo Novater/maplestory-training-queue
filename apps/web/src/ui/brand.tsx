@@ -2,7 +2,7 @@
 
 import {useMemo} from 'preact/hooks';
 
-let seq = 0;
+let sequence = 0;
 
 /** The mushroom house. `size` in px; it keeps its shape at any size. */
 export function MushroomHouse({
@@ -13,7 +13,7 @@ export function MushroomHouse({
   title?: string;
 }) {
   // Each copy gets its own gradient ids: shared ids break when the first copy on the page is hidden.
-  const k = useMemo(() => `mh${++seq}`, []);
+  const maskId = useMemo(() => `mh${++sequence}`, []);
   return (
     <svg
       class="mh"
@@ -25,17 +25,17 @@ export function MushroomHouse({
       aria-label={title}
     >
       <defs>
-        <linearGradient id={`${k}Cap`} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`${maskId}Cap`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#ffb648" />
           <stop offset=".55" stop-color="#ff8a1c" />
           <stop offset="1" stop-color="#e2600c" />
         </linearGradient>
-        <linearGradient id={`${k}Stem`} x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id={`${maskId}Stem`} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stop-color="#fffaea" />
           <stop offset=".62" stop-color="#f5e6c4" />
           <stop offset="1" stop-color="#ddc38f" />
         </linearGradient>
-        <linearGradient id={`${k}Door`} x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={`${maskId}Door`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#c6843f" />
           <stop offset="1" stop-color="#8f5223" />
         </linearGradient>
@@ -50,7 +50,7 @@ export function MushroomHouse({
       />
       <path
         d="M3.6 20.5 C2.8 25.5 3.2 30.8 5.4 32.9 C8.8 34.3 24 34.3 27.4 32.9 C29.6 30.8 30 25.5 29.2 20.5 Z"
-        fill={`url(#${k}Stem)`}
+        fill={`url(#${maskId}Stem)`}
         stroke="#4a2a12"
         stroke-width="1.35"
         stroke-linejoin="round"
@@ -65,7 +65,7 @@ export function MushroomHouse({
       />
       <path
         d="M7.6 33.4 V27.8 Q7.6 24.1 11 24.1 Q14.4 24.1 14.4 27.8 V33.4 Z"
-        fill={`url(#${k}Door)`}
+        fill={`url(#${maskId}Door)`}
         stroke="#4a2a12"
         stroke-width="1.2"
         stroke-linejoin="round"
@@ -79,7 +79,7 @@ export function MushroomHouse({
       <circle cx="12.9" cy="29.6" r=".75" fill="#ffd84a" />
       <path
         d="M2.2 19.4 C0.4 17.2 0.9 13.2 3.8 10.9 C6 9 7.4 6.6 9.6 4.8 C11.6 3 13.6 1.5 16.4 1.5 C19.2 1.5 21.2 3 23.2 4.8 C25.4 6.6 26.8 9 29 10.9 C31.9 13.2 32.4 17.2 30.6 19.4 C29.3 21 25 21.2 16.4 21.2 C7.8 21.2 3.5 21 2.2 19.4 Z"
-        fill={`url(#${k}Cap)`}
+        fill={`url(#${maskId}Cap)`}
         stroke="#4a2a12"
         stroke-width="1.45"
         stroke-linejoin="round"

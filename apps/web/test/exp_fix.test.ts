@@ -12,15 +12,15 @@ const load = (n: string) => ({
 it.runIf(existsSync(`${DIR}/w1663_lv72.json`))(
   'a correction over a built-in shape is learned and used from then on',
   () => {
-    const img = load('w1663_lv72');
-    expect(readBar(img)!.read.lv[0]).toBe('72');
+    const image = load('w1663_lv72');
+    expect(readBar(image)!.read.lv[0]).toBe('72');
     // Pretend this player's last digit is really a 3 that the built-in font reads as 2.
     correctLevel(73);
-    expect(readBar(img)!.read.lv[0]).toBe('73');
+    expect(readBar(image)!.read.lv[0]).toBe('73');
     expect(takeWrongToReport()).toEqual([]); // a built-in shape isn't reported
     // Correcting back: the shape learned as 3 is replaced, and reported as wrong for 3.
     correctLevel(72);
-    expect(readBar(img)!.read.lv[0]).toBe('72');
+    expect(readBar(image)!.read.lv[0]).toBe('72');
     const wrong = takeWrongToReport();
     expect(wrong.map(w => w.digit)).toEqual(['3']);
   },

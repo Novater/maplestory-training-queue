@@ -5,12 +5,12 @@ import {me} from './store';
 
 /** The size the overlay last rested at, in a room or not (whichever you are now), else the last one. */
 function savedSize(): {w: number; h: number} | null {
-  for (const k of [
+  for (const key of [
     me.value?.currentQueueId ? 'tq.ovSize.room' : 'tq.ovSize.solo',
     'tq.ovSize',
   ]) {
     try {
-      const v = JSON.parse(localStorage.getItem(k)!);
+      const v = JSON.parse(localStorage.getItem(key)!);
       if (v.w >= 200 && v.h >= 40) return v;
     } catch {
       /* none yet */
@@ -65,24 +65,24 @@ export const overlayOpen = signal(false);
  * Returns false if the browser refused.
  */
 export async function openOverlayWindow(): Promise<boolean> {
-  const d = dpip();
+  const pictureInPicture = dpip();
   const size = savedSize() ?? {w: 380, h: 520};
   // No always-on-top window here, or the player turned "Keep on top of the game" off: an
   // ordinary popup window, which Alt+Tab can switch to and from.
-  if (!d || !keepOnTop()) return openPlainWindow(size);
+  if (!pictureInPicture || !keepOnTop()) return openPlainWindow(size);
   try {
-    if (d.window) {
+    if (pictureInPicture.window) {
       // Already open: reload it so it shows whoever is signed in now (e.g. after Switch character).
-      d.window.document
+      pictureInPicture.window.document
         .querySelector('iframe')
         ?.contentWindow?.location.reload();
-      d.window.focus();
+      pictureInPicture.window.focus();
       overlayOpen.value = true;
       return true;
     }
     // Open at the size the overlay last fitted itself to (it can only resize after a click
     // inside it), not the browser's remembered size for this kind of window.
-    const win = await d.requestWindow({
+    const win = await pictureInPicture.requestWindow({
       width: size.w,
       height: size.h,
       preferInitialWindowPlacement: true,

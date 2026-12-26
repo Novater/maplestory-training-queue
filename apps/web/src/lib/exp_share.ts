@@ -83,11 +83,11 @@ let band = 0;
 export const myExpRowId = () => partyEntry()?.id ?? 'solo';
 function partyEntry() {
   const v = shown.value,
-    uid = me.value?.userId;
+    userId = me.value?.userId;
   const e =
-    v && uid
+    v && userId
       ? v.role === 'leader'
-        ? entryOfUser(v.state, uid)
+        ? entryOfUser(v.state, userId)
         : v.state.me
       : null;
   return e?.state === 'party' ? e : null;
@@ -130,7 +130,7 @@ effect(() => {
     /* private mode */
   }
 });
-const send = (m: {
+const send = (message: {
   r?: RawRead;
   lost?: true;
   off?: true;
@@ -144,13 +144,13 @@ const send = (m: {
   const map = detectedMap() ?? (trainAt.value || null);
   // Who's in the in-game party, read off its HP bars ('' for none seen).
   const party = partyRoster();
-  const msg = {
+  const payload = {
     t: 'exp' as const,
-    ...m,
-    ...(m.r && map !== null ? {map} : {}),
-    ...(m.r && party !== null ? {party} : {}),
+    ...message,
+    ...(message.r && map !== null ? {map} : {}),
+    ...(message.r && party !== null ? {party} : {}),
   };
-  return partyEntry() ? queueConn.value?.send(msg) : inboxSend(msg);
+  return partyEntry() ? queueConn.value?.send(payload) : inboxSend(payload);
 };
 
 /** Paused by the player: the game window stays shared, but nothing is read or sent. */
@@ -329,11 +329,11 @@ function readOnce() {
 }
 
 async function readTick() {
-  const v = video;
-  if (!v || expPaused.value) return;
+  const videoElement = video;
+  if (!videoElement || expPaused.value) return;
   // Not finding the bar: look every 6 seconds instead of 2, to stay light on the computer.
   if (misses > 5 && ++skip % 3) return;
-  if (!v.videoWidth) {
+  if (!videoElement.videoWidth) {
     expDiag.value = {
       size: 'no picture yet',
       why: 'the browser hasn’t sent a picture of the window yet',
@@ -343,35 +343,47 @@ async function readTick() {
     };
     return;
   }
-  const W = v.videoWidth;
-  const H = v.videoHeight;
+  const width = videoElement.videoWidth;
+  const height = videoElement.videoHeight;
   // Only the bar's few rows once we know where it is. While looking, one band of the picture per
   // read (the bottom first, where the bar usually is, then the rest): reading a whole big window
   // at once took long enough to make the overlay stutter every second.
-  const bs = spot ? null : bands(H);
-  const cur = bs ? bs[band % bs.length] : null;
-  const y0 = spot ? Math.max(0, spot.y0 - 8) : cur![0];
-  const y1 = spot ? Math.min(H, spot.y1 + 8) : cur![1];
-  const h = y1 - y0;
-  if (h <= 0) {
+  const bandList = spot ? null : bands(height);
+  const currentBand = bandList ? bandList[band % bandList.length] : null;
+  const y0 = spot ? Math.max(0, spot.y0 - 8) : currentBand![0];
+  const y1 = spot ? Math.min(height, spot.y1 + 8) : currentBand![1];
+  const bandHeight = y1 - y0;
+  if (bandHeight <= 0) {
     spot = null;
     return;
   }
   const local = spot ? {...spot, y0: spot.y0 - y0, y1: spot.y1 - y0} : null;
-  const {r, why, stats} = await readFrame(v, y0, h, local);
-  if (v !== video) return; // stopped sharing while it read
+  const {r, why, stats} = await readFrame(videoElement, y0, bandHeight, local);
+  if (videoElement !== video) return; // stopped sharing while it read
   const now = Date.now();
   readCount++;
   if (expPeekOn.value) {
     // A small copy of what was read, for the player only.
-    const p = document.createElement('canvas');
-    p.width = Math.min(W, 760);
-    p.height = Math.round((h * p.width) / W);
-    p.getContext('2d')?.drawImage(v, 0, y0, W, h, 0, 0, p.width, p.height);
-    expPeek.value = p.toDataURL('image/jpeg', 0.8);
+    const partCanvas = document.createElement('canvas');
+    partCanvas.width = Math.min(width, 760);
+    partCanvas.height = Math.round((bandHeight * partCanvas.width) / width);
+    partCanvas
+      .getContext('2d')
+      ?.drawImage(
+        videoElement,
+        0,
+        y0,
+        width,
+        bandHeight,
+        0,
+        0,
+        partCanvas.width,
+        partCanvas.height,
+      );
+    expPeek.value = partCanvas.toDataURL('image/jpeg', 0.8);
   }
   expDiag.value = {
-    size: `${W}×${H}`,
+    size: `${width}×${height}`,
     why: r ? '' : why || 'no status bar found',
     read: r?.read ?? null,
     sent: sentCount,
@@ -383,13 +395,13 @@ async function readTick() {
   expBlank.value = !r && (stats.bright < 8 || sameFrames >= 10);
   if (!r) {
     misses++;
-    if (bs) band++;
+    if (bandList) band++;
     if (spot && misses >= 2) {
       spot = null;
       band = 0;
     } // look over the picture again, bottom first
     // "Lost" once a whole pass over the picture found nothing (at least 5 reads).
-    if (misses === Math.max(5, bands(H).length)) {
+    if (misses === Math.max(5, bands(height).length)) {
       expShare.value = 'lost';
       send({lost: true});
     }
@@ -422,16 +434,16 @@ async function readTick() {
     levelHint &&
     (!read.lv.length || read.lv.every(x => x.includes('?')))
   ) {
-    const h = String(levelHint);
+    const hint = String(levelHint);
     const fits =
       !read.lv.length ||
       read.lv.some(
         p =>
-          p.length === h.length &&
-          [...p].every((ch, i) => ch === '?' || ch === h[i]),
+          p.length === hint.length &&
+          [...p].every((digit, i) => digit === '?' || digit === hint[i]),
       );
     if (fits) {
-      read = {...read, lv: [h]};
+      read = {...read, lv: [hint]};
       sentWithHint = true;
     }
   }
@@ -479,21 +491,21 @@ let lastRead: RawRead | null = null;
  * The player says the level shown is wrong: the server starts their session over from this level,
  * and it's sent with every reading until the server has confirmed it.
  */
-export function fixLevel(lv: number) {
-  levelHint = lv;
+export function fixLevel(level: number) {
+  levelHint = level;
   hintForce = true;
   sentWithHint = false;
   lastSent = '';
   fixUntil = Date.now() + 30_000;
   expNote.value = 'checking your level';
   if (lastRead) {
-    send({r: {...lastRead, lv: [String(lv)]}, fix: true});
+    send({r: {...lastRead, lv: [String(level)]}, fix: true});
     sentWithHint = true;
   }
 }
 /** Use this level until the server has a reading (it can't be read from the game yet). */
-export function setLevelHint(lv: number) {
-  levelHint = lv;
+export function setLevelHint(level: number) {
+  levelHint = level;
   sentWithHint = false;
   lastSent = '';
 }
@@ -503,19 +515,19 @@ export function setLevelHint(lv: number) {
 
 /** "Save this picture": the exact strip the reader got, full size, as a file on this computer. */
 export async function saveExpPicture() {
-  const src = await lastStrip();
-  if (!src) return;
-  const w = (src as {width: number}).width,
-    h = (src as {height: number}).height;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  c.getContext('2d')?.drawImage(src, 0, 0);
-  c.toBlob(b => {
+  const source = await lastStrip();
+  if (!source) return;
+  const width = (source as {width: number}).width,
+    height = (source as {height: number}).height;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d')?.drawImage(source, 0, 0);
+  canvas.toBlob(b => {
     if (!b) return;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b);
-    a.download = `exp-bar-${w}x${h}.png`;
+    a.download = `exp-bar-${width}x${height}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }, 'image/png');
@@ -523,50 +535,60 @@ export async function saveExpPicture() {
 
 /** Everything needed to see why the EXP reader struggled, sent from the overlay in one go. */
 export async function sendExpReport(note: string): Promise<boolean> {
-  const v = video;
+  const videoElement = video;
   // A fresh picture of the bottom of the game window (the bar and around it), not just the strip.
   let image: string | undefined;
   let size = '';
-  if (v && v.videoWidth) {
-    const W = v.videoWidth,
-      H = v.videoHeight;
-    const y0 = Math.floor(H * 0.55);
-    const c = document.createElement('canvas');
+  if (videoElement && videoElement.videoWidth) {
+    const width = videoElement.videoWidth,
+      height = videoElement.videoHeight;
+    const y0 = Math.floor(height * 0.55);
+    const canvas = document.createElement('canvas');
     // Under it, the exact pixels the reader last worked on: they can differ from a fresh
     // picture (some browsers give the reader duller colours).
-    const s0 = await lastStrip();
+    const firstStrip = await lastStrip();
     const strip =
-      s0 && (s0 as {width: number}).width === W
-        ? (s0 as HTMLCanvasElement | ImageBitmap)
+      firstStrip && (firstStrip as {width: number}).width === width
+        ? (firstStrip as HTMLCanvasElement | ImageBitmap)
         : null;
-    c.width = W;
-    c.height = H - y0 + (strip ? strip.height + 4 : 0);
-    const g = c.getContext('2d');
-    g?.drawImage(v, 0, y0, W, H - y0, 0, 0, W, H - y0);
-    if (g && strip) {
-      g.fillStyle = '#ff00ff';
-      g.fillRect(0, H - y0, W, 4);
-      g.drawImage(strip, 0, H - y0 + 4);
+    canvas.width = width;
+    canvas.height = height - y0 + (strip ? strip.height + 4 : 0);
+    const context = canvas.getContext('2d');
+    context?.drawImage(
+      videoElement,
+      0,
+      y0,
+      width,
+      height - y0,
+      0,
+      0,
+      width,
+      height - y0,
+    );
+    if (context && strip) {
+      context.fillStyle = '#ff00ff';
+      context.fillRect(0, height - y0, width, 4);
+      context.drawImage(strip, 0, height - y0 + 4);
     }
-    size = `${W}x${H}`;
-    image = c.toDataURL('image/png');
-    if (image.length > 1_500_000) image = c.toDataURL('image/jpeg', 0.92);
+    size = `${width}x${height}`;
+    image = canvas.toDataURL('image/png');
+    if (image.length > 1_500_000) image = canvas.toDataURL('image/jpeg', 0.92);
     if (image.length > 1_500_000) {
       const d = document.createElement('canvas');
-      d.width = Math.round(W / 2);
-      d.height = Math.round((H - y0) / 2);
-      d.getContext('2d')?.drawImage(c, 0, 0, d.width, d.height);
+      d.width = Math.round(width / 2);
+      d.height = Math.round((height - y0) / 2);
+      d.getContext('2d')?.drawImage(canvas, 0, 0, d.width, d.height);
       image = d.toDataURL('image/jpeg', 0.9);
     }
   }
   const track = stream?.getVideoTracks()[0];
-  const v0 = shown.value;
-  const uid = me.value?.userId;
-  const e =
-    v0 && uid
-      ? v0.role === 'leader'
-        ? entryOfUser(v0.state, uid)
-        : v0.state.me
+  const initialView = shown.value;
+  const userId = me.value?.userId;
+  const entry =
+    initialView && userId
+      ? initialView.role === 'leader'
+        ? entryOfUser(initialView.state, userId)
+        : initialView.state.me
       : null;
   const info = {
     state: expShare.value,
@@ -581,7 +603,7 @@ export async function sendExpReport(note: string): Promise<boolean> {
     why: readerWhy(),
     reader: {...lastInfo, thread: onThread()},
     serverNote: expNote.value,
-    row: e ? (expRows.value[e.id] ?? null) : null,
+    row: entry ? (expRows.value[entry.id] ?? null) : null,
     blank: expBlank.value,
     learnedLevelDigits: (() => {
       try {
@@ -629,25 +651,28 @@ function wholeFrame(): HTMLCanvasElement | null {
 
 /** A map problem report: a picture of the whole game window and what the map reader saw. */
 export async function sendMapReport(note: string): Promise<boolean> {
-  const c = wholeFrame();
+  const canvas = wholeFrame();
   let image: string | undefined;
   let finder: unknown = null;
-  if (c) {
-    const g = c.getContext('2d', {willReadFrequently: true});
+  if (canvas) {
+    const context = canvas.getContext('2d', {willReadFrequently: true});
     try {
-      if (g) finder = findMinimapDebug(g.getImageData(0, 0, c.width, c.height));
-    } catch (e) {
-      finder = String(e);
+      if (context)
+        finder = findMinimapDebug(
+          context.getImageData(0, 0, canvas.width, canvas.height),
+        );
+    } catch (error) {
+      finder = String(error);
     }
     // As exact as fits: PNG, else a sharp JPEG, else half size.
-    image = c.toDataURL('image/png');
+    image = canvas.toDataURL('image/png');
     for (const q of [0.95, 0.88])
-      if (image.length > 1_500_000) image = c.toDataURL('image/jpeg', q);
+      if (image.length > 1_500_000) image = canvas.toDataURL('image/jpeg', q);
     if (image.length > 1_500_000) {
       const d = document.createElement('canvas');
-      d.width = Math.round(c.width / 2);
-      d.height = Math.round(c.height / 2);
-      d.getContext('2d')?.drawImage(c, 0, 0, d.width, d.height);
+      d.width = Math.round(canvas.width / 2);
+      d.height = Math.round(canvas.height / 2);
+      d.getContext('2d')?.drawImage(canvas, 0, 0, d.width, d.height);
       image = d.toDataURL('image/jpeg', 0.92);
     }
   }

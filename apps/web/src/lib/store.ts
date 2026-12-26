@@ -4,22 +4,22 @@
 import {batch, computed, effect, signal} from '@preact/signals';
 import {
   type Action,
-  type ClientMsg,
+  type ClientMessage,
   ERROR_TEXT,
   type ErrorCode,
   type ExpSummary,
   type ExpView,
-  type InboxMsg,
+  type InboxMessage,
   type InboxNote,
-  type LobbyMsg,
+  type LobbyMessage,
   type MapPreset,
   type QueueSummary,
   QueueSync,
-  type ServerMsg,
+  type ServerMessage,
   type Shown,
 } from '@tq/protocol';
 import {
-  type Acct,
+  type Account,
   ApiError,
   ERRORS,
   type MeInfo,
@@ -51,12 +51,12 @@ const maps = signal<MapPreset[]>([]);
  * switches character (or signs in or out), the other follows at once instead of showing the
  * old character.
  */
-const acctChannel: BroadcastChannel | null =
+const accountChannel: BroadcastChannel | null =
   !isTauri && typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('tq-account')
     : null;
-acctChannel?.addEventListener('message', ev => {
-  const id = (ev.data as {userId?: string | null})?.userId ?? null;
+accountChannel?.addEventListener('message', event => {
+  const id = (event.data as {userId?: string | null})?.userId ?? null;
   if (me.value !== undefined && (me.value?.userId ?? null) !== id)
     followAccount();
 });
@@ -81,7 +81,7 @@ function followAccount() {
 }
 const announceAccount = (userId: string | null) => {
   try {
-    acctChannel?.postMessage({userId});
+    accountChannel?.postMessage({userId});
   } catch {
     /* closed */
   }
@@ -89,9 +89,9 @@ const announceAccount = (userId: string | null) => {
 
 export async function loadMe() {
   try {
-    const m = await getMe();
-    me.value = m;
-    announceAccount(m.userId);
+    const account = await getMe();
+    me.value = account;
+    announceAccount(account.userId);
     // Remember this browser has an account, so a group link offers sign-in rather than a new account.
     try {
       localStorage.setItem('tq.registered', '1');
@@ -101,8 +101,8 @@ export async function loadMe() {
     if (!maps.value.length) maps.value = await getMaps().catch(() => []);
     startInbox();
     void loadAccounts();
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) {
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
       me.value = null;
       announceAccount(null);
       return;
@@ -124,7 +124,7 @@ export async function loadMe() {
 // ---------- more than one character on this browser ----------
 
 /** Characters that have signed in on this browser (the server remembers them in a cookie). */
-export const accounts = signal<Acct[]>([]);
+export const accounts = signal<Account[]>([]);
 /** Show the "Which character?" choice. */
 export const choosing = signal(false);
 const PICKED_KEY = 'tq.pickedAt';
@@ -220,7 +220,7 @@ export function toast(
   if (snackTimer !== null) window.clearTimeout(snackTimer);
   snackTimer = window.setTimeout(() => (snack.value = null), ms);
 }
-export const errText = (e: unknown) =>
+export const errorText = (e: unknown) =>
   e instanceof ApiError
     ? (ERRORS[e.code] ?? `Something went wrong (${e.code}).`)
     : 'Can’t reach the server.';
@@ -271,14 +271,14 @@ queueMicrotask(() =>
     if (me.value?.currentQueueId && leftRoom.peek()) setLeftRoom(null);
   }),
 );
-let lobbySock: Live<LobbyMsg> | null = null;
+let lobbySock: Live<LobbyMessage> | null = null;
 let lobbyUsers = 0;
 
 /** Start the lobby feed; returns a function to stop using it. */
 export function useLobbyFeed(): () => void {
   lobbyUsers += 1;
   if (!lobbySock) {
-    lobbySock = new Live<LobbyMsg>('/ws/lobby', m => {
+    lobbySock = new Live<LobbyMessage>('/ws/lobby', m => {
       if (m.t === 'lobby') lobby.value = new Map(m.queues.map(q => [q.id, q]));
       else if (m.t === 'put')
         lobby.value = new Map(lobby.value).set(m.q.id, m.q);
@@ -311,7 +311,7 @@ export async function createQueue(
   room?: {name: string; size: number | null},
 ): Promise<string | null> {
   try {
-    const r = await api<{id: string}>('/api/queues', {
+    const created = await api<{id: string}>('/api/queues', {
       method: 'POST',
       json: room
         ? {mapId, channel, note, room}
@@ -325,37 +325,39 @@ export async function createQueue(
             namedSpots,
           },
     });
-    me.value = {...me.value!, currentQueueId: r.id};
-    return r.id;
-  } catch (e) {
+    me.value = {...me.value!, currentQueueId: created.id};
+    return created.id;
+  } catch (error) {
     // Blocked by another queue: say which, with a way straight to it (to close or leave it).
-    const qid =
-      e instanceof ApiError &&
-      (e.code === 'already_leading' || e.code === 'in_another_queue')
-        ? String(e.extra.queueId ?? '')
+    const joinedQueueId =
+      error instanceof ApiError &&
+      (error.code === 'already_leading' || error.code === 'in_another_queue')
+        ? String(error.extra.queueId ?? '')
         : '';
-    if (qid) {
-      const q = lobby.value.get(qid);
-      const name = q
-        ? q.room
-          ? `the room “${q.room.name}”`
-          : `${q.mapName} · Ch ${q.channel}`
+    if (joinedQueueId) {
+      const summary = lobby.value.get(joinedQueueId);
+      const name = summary
+        ? summary.room
+          ? `the room “${summary.room.name}”`
+          : `${summary.mapName} · Ch ${summary.channel}`
         : 'another queue';
       toast(
-        e instanceof ApiError && e.code === 'already_leading'
+        error instanceof ApiError && error.code === 'already_leading'
           ? `You still lead ${name}. Close it first to open a new one.`
           : `You’re still in ${name}. Leave it first to open a new one.`,
         {
           label: 'Open it',
           run: () => {
-            me.value = {...me.value!, currentQueueId: qid};
+            me.value = {...me.value!, currentQueueId: joinedQueueId};
             if (!inOverlay)
-              void import('../web/router').then(r => r.go(`/q/${qid}`));
+              void import('../web/router').then(r =>
+                r.go(`/q/${joinedQueueId}`),
+              );
           },
         },
         10_000,
       );
-    } else toast(errText(e));
+    } else toast(errorText(error));
     return null;
   }
 }
@@ -365,7 +367,7 @@ export async function createQueue(
 export const queueId = signal<string | null>(null);
 /** The queue as shown: the server's state plus our own actions not yet confirmed. */
 export const shown = signal<Shown | null>(null);
-export const queueConn = signal<Live<ServerMsg> | null>(null);
+export const queueConn = signal<Live<ServerMessage> | null>(null);
 export const queueGone = signal(false);
 /** Checked EXP per party entry, straight from the server. */
 export const expRows = signal<Record<string, ExpView>>({});
@@ -448,10 +450,10 @@ export async function loadLastSession() {
  */
 let finishAt = 0;
 export function awaitReport() {
-  const at = (finishAt = Date.now());
+  const finishedAt = (finishAt = Date.now());
   // No summary (a session under a minute isn't saved).
   setTimeout(() => {
-    if (finishAt === at) {
+    if (finishAt === finishedAt) {
       finishAt = 0;
       toast('Sessions under a minute aren’t saved.');
     }
@@ -525,59 +527,62 @@ export const discordUsers = computed(() => {
 export function openQueue(id: string) {
   if (queueId.value === id && queueConn.value) return;
   closeQueue();
-  const m = me.value;
-  if (!m) return;
-  const s = new QueueSync({userId: m.userId, profile: m.profile});
-  sync = s;
+  const account = me.value;
+  if (!account) return;
+  const queueSync = new QueueSync({
+    userId: account.userId,
+    profile: account.profile,
+  });
+  sync = queueSync;
   batch(() => {
     queueId.value = id;
     shown.value = null;
     queueGone.value = false;
   });
-  const live: Live<ServerMsg> = new Live<ServerMsg>(
+  const live: Live<ServerMessage> = new Live<ServerMessage>(
     `/ws/queue/${id}${inOverlay ? '?client=overlay' : ''}`,
-    msg => {
-      if (sync !== s) return;
-      if (msg.t === 'gone') {
+    message => {
+      if (sync !== queueSync) return;
+      if (message.t === 'gone') {
         queueGone.value = true;
         return;
       }
-      if (msg.t === 'exp') {
-        const next = msg.full ? {} : {...expRows.value};
-        for (const [id, v] of Object.entries(msg.rows)) {
+      if (message.t === 'exp') {
+        const next = message.full ? {} : {...expRows.value};
+        for (const [id, v] of Object.entries(message.rows)) {
           if (v) next[id] = v;
           else delete next[id];
         }
         expRows.value = next;
         return;
       }
-      if (msg.t === 'exp_done') {
-        gotSummary(msg.sum, msg.reset);
+      if (message.t === 'exp_done') {
+        gotSummary(message.sum, message.reset);
         return;
       }
-      if (msg.t === 'exp_note') {
-        expNote.value = msg.why;
+      if (message.t === 'exp_note') {
+        expNote.value = message.why;
         return;
       }
-      const r = s.receive(msg);
-      if (r.resync) {
+      const result = queueSync.receive(message);
+      if (result.resync) {
         live.send({t: 'sync'});
         return;
       }
-      if (r.rejected === 'outdated')
+      if (result.rejected === 'outdated')
         toast(
           ERROR_TEXT.outdated,
           {label: 'Reload', run: () => location.reload()},
           15_000,
         );
-      else if (r.rejected)
-        toast(ERROR_TEXT[r.rejected as ErrorCode] ?? 'That didn’t work.');
-      if (r.changed) shown.value = s.shown();
-      if (msg.t === 'snap') afterSnap();
+      else if (result.rejected)
+        toast(ERROR_TEXT[result.rejected as ErrorCode] ?? 'That didn’t work.');
+      if (result.changed) shown.value = queueSync.shown();
+      if (message.t === 'snap') afterSnap();
     },
     () => {
       // Fresh socket: the server never saw unsent actions; it sends a snapshot.
-      s.clearPending();
+      queueSync.clearPending();
       if (watchingParty) live.send({t: 'watch_party', on: true});
     },
   );
@@ -585,15 +590,15 @@ export function openQueue(id: string) {
 }
 
 function afterSnap() {
-  const v = shown.value;
-  if (!v || !me.value) return;
-  const inQueue = v.role === 'leader' || !!v.state.me;
-  const cur = me.value.currentQueueId;
-  if (inQueue && cur !== v.state.id)
-    me.value = {...me.value, currentQueueId: v.state.id};
-  if (!inQueue && cur === v.state.id)
+  const current = shown.value;
+  if (!current || !me.value) return;
+  const inQueue = current.role === 'leader' || !!current.state.me;
+  const currentQueueId = me.value.currentQueueId;
+  if (inQueue && currentQueueId !== current.state.id)
+    me.value = {...me.value, currentQueueId: current.state.id};
+  if (!inQueue && currentQueueId === current.state.id)
     me.value = {...me.value, currentQueueId: null};
-  if (v.state.status === 'closed' && cur === v.state.id)
+  if (current.state.status === 'closed' && currentQueueId === current.state.id)
     me.value = {...me.value, currentQueueId: null};
 }
 
@@ -620,18 +625,19 @@ function flushDeferred() {
   deferred = null;
   window.clearTimeout(d.timer);
   const live = queueConn.value;
-  for (const it of d.items)
-    if (!live?.send({t: 'act', seq: it.seq, act: it.act})) sync?.cancel(it.seq);
+  for (const item of d.items)
+    if (!live?.send({t: 'act', seq: item.seq, act: item.act}))
+      sync?.cancel(item.seq);
   if (sync) shown.value = sync.shown();
 }
 window.addEventListener('pagehide', flushDeferred);
 
-export function act(a: Action) {
+export function act(action: Action) {
   flushDeferred(); // keep the order the leader did things in
   const live = queueConn.value;
   if (!sync || !live) return;
-  const seq = sync.act(a);
-  if (!live.send({t: 'act', seq, act: a})) {
+  const sequence = sync.act(action);
+  if (!live.send({t: 'act', seq: sequence, act: action})) {
     sync.clearPending();
     toast('Not connected. Try again in a moment.');
   }
@@ -639,9 +645,9 @@ export function act(a: Action) {
   // Joining or leaving changes "my queue" for the overlay and the lobby.
   const m = me.value;
   if (m && queueId.value) {
-    if (a.a === 'join' || a.a === 'accept_fill')
+    if (action.a === 'join' || action.a === 'accept_fill')
       me.value = {...m, currentQueueId: queueId.value};
-    if (a.a === 'leave') me.value = {...m, currentQueueId: null};
+    if (action.a === 'leave') me.value = {...m, currentQueueId: null};
   }
 }
 
@@ -655,73 +661,75 @@ export interface Alert {
   note: InboxNote;
 }
 export const alerts = signal<Alert[]>([]);
-let inbox: Live<InboxMsg> | null = null;
+let inbox: Live<InboxMessage> | null = null;
 const seen = new Set<string>();
 /** Your own EXP while you're not in a room (your inbox keeps the session). */
 export const soloExp = signal<ExpView | null>(null);
 /** Readings and buttons for the session your inbox keeps. */
-export const inboxSend = (m: ClientMsg) => inbox?.send(m);
+export const inboxSend = (m: ClientMessage) => inbox?.send(m);
 /** A row by entry id; 'solo' is your own session outside a room. */
-export const rowOf = (eid: string | null | undefined): ExpView | undefined =>
-  eid === 'solo'
+export const rowOf = (
+  entryId: string | null | undefined,
+): ExpView | undefined =>
+  entryId === 'solo'
     ? (soloExp.value ?? undefined)
-    : eid
-      ? expRows.value[eid]
+    : entryId
+      ? expRows.value[entryId]
       : undefined;
 
 function startInbox() {
   if (inbox) return;
-  inbox = new Live<InboxMsg>('/ws/inbox', m => {
-    if (m.t === 'exp') {
-      soloExp.value = m.rows.solo ?? null;
+  inbox = new Live<InboxMessage>('/ws/inbox', message => {
+    if (message.t === 'exp') {
+      soloExp.value = message.rows.solo ?? null;
       return;
     }
-    if (m.t === 'exp_done') {
-      gotSummary(m.sum, m.reset);
+    if (message.t === 'exp_done') {
+      gotSummary(message.sum, message.reset);
       return;
     }
-    if (m.t === 'exp_note') {
-      expNote.value = m.why;
+    if (message.t === 'exp_note') {
+      expNote.value = message.why;
       return;
     }
-    if (m.t !== 'note' || seen.has(m.id)) return;
-    seen.add(m.id);
+    if (message.t !== 'note' || seen.has(message.id)) return;
+    seen.add(message.id);
     // "You left after being away" is replayed for hours (people come back late); act on it once.
-    if (m.note.k === 'removed' && m.note.away) {
+    if (message.note.k === 'removed' && message.note.away) {
       try {
-        if (localStorage.getItem('tq.leftSeen') === m.id) return;
-        localStorage.setItem('tq.leftSeen', m.id);
+        if (localStorage.getItem('tq.leftSeen') === message.id) return;
+        localStorage.setItem('tq.leftSeen', message.id);
       } catch {
         /* private mode */
       }
     }
-    onNote({id: m.id, at: m.at, note: m.note});
+    onNote({id: message.id, at: message.at, note: message.note});
   });
 }
 
-function onNote(a: Alert) {
-  const n = a.note;
-  if (n.k === 'ping_over') {
+function onNote(alert: Alert) {
+  const note = alert.note;
+  if (note.k === 'ping_over') {
     alerts.value = alerts.value.filter(
-      x => !(x.note.k === 'fill_ping' && x.note.pingId === n.pingId),
+      x => !(x.note.k === 'fill_ping' && x.note.pingId === note.pingId),
     );
     return;
   }
   // A newer alert from the same queue replaces the older one.
   alerts.value = [
     ...alerts.value.filter(
-      x => x.note.queueId !== n.queueId || x.note.k !== n.k,
+      x => x.note.queueId !== note.queueId || x.note.k !== note.k,
     ),
-    a,
+    alert,
   ];
-  const where = `Ch ${'channel' in n ? n.channel : ''}, ${'mapName' in n ? n.mapName : ''}`;
-  switch (n.k) {
+  const where = `Ch ${'channel' in note ? note.channel : ''}, ${'mapName' in note ? note.mapName : ''}`;
+  switch (note.k) {
     case 'called':
       callAlarm();
       flashTitle('You’re up!');
       void systemNotify(
         `You’re up in ${where}`,
-        `${n.slotTag} · ${Math.round(n.graceSec / 60)} min to arrive`,
+        `${note.slotTag} · ${Math.round(note.graceSec / 60)} min to arrive`,
       );
       break;
     case 'fill_ping':
@@ -729,65 +737,68 @@ function onNote(a: Alert) {
       flashTitle('Fill needed');
       void systemNotify(
         `Fill needed in ${where}`,
-        `${n.slotTag} · Accept in the ${isTauri ? 'overlay' : 'app'}`,
+        `${note.slotTag} · Accept in the ${isTauri ? 'overlay' : 'app'}`,
       );
       break;
     case 'nudge':
       chime();
       flashTitle('Leader pinged you');
       void systemNotify(
-        `${n.leaderIgn} is pinging you`,
-        n.called
-          ? `You're called to ${n.called} · ${where}`
-          : n.pos
-            ? `#${n.pos} in line · ${where}`
+        `${note.leaderIgn} is pinging you`,
+        note.called
+          ? `You're called to ${note.called} · ${where}`
+          : note.pos
+            ? `#${note.pos} in line · ${where}`
             : where,
       );
       break;
     case 'channel':
       chime();
-      void systemNotify('Queue moved', `Now on Ch ${n.channel}, ${n.mapName}`);
+      void systemNotify(
+        'Queue moved',
+        `Now on Ch ${note.channel}, ${note.mapName}`,
+      );
       break;
     case 'closed':
-      if (n.room) {
-        if (inOverlay) toast(`The room “${n.room}” was closed by the host`);
+      if (note.room) {
+        if (inOverlay) toast(`The room “${note.room}” was closed by the host`);
       } else
         void systemNotify(
           'Queue closed',
-          `${n.mapName} on Ch ${n.channel} was closed by the leader`,
+          `${note.mapName} on Ch ${note.channel} was closed by the leader`,
         );
-      if (me.value?.currentQueueId === n.queueId)
+      if (me.value?.currentQueueId === note.queueId)
         me.value = {...me.value, currentQueueId: null};
       break;
     case 'removed':
-      if (n.room && n.away)
+      if (note.room && note.away)
         setLeftRoom({
-          id: n.queueId,
-          name: n.room,
-          away: n.away,
+          id: note.queueId,
+          name: note.room,
+          away: note.away,
           at: Date.now(),
         });
-      else if (n.room) {
-        if (inOverlay) toast(`You were removed from the room “${n.room}”`);
-      } else if (n.noShow)
+      else if (note.room) {
+        if (inOverlay) toast(`You were removed from the room “${note.room}”`);
+      } else if (note.noShow)
         toast(
-          `You missed your turn in Ch ${n.channel}, so you were taken out of the line. Rejoin any time.`,
+          `You missed your turn in Ch ${note.channel}, so you were taken out of the line. Rejoin any time.`,
         );
-      if (me.value?.currentQueueId === n.queueId)
+      if (me.value?.currentQueueId === note.queueId)
         me.value = {...me.value, currentQueueId: null};
       break;
     case 'added':
       chime();
       void systemNotify(
-        n.colead
-          ? `${n.leaderIgn} made you a co-leader`
-          : `${n.leaderIgn} added you to a queue`,
-        n.colead
+        note.colead
+          ? `${note.leaderIgn} made you a co-leader`
+          : `${note.leaderIgn} added you to a queue`,
+        note.colead
           ? `${where} · you can run the queue`
           : `${where} · you'll be alerted when called`,
       );
       if (me.value && !me.value.currentQueueId)
-        me.value = {...me.value, currentQueueId: n.queueId};
+        me.value = {...me.value, currentQueueId: note.queueId};
       break;
   }
 }
@@ -798,13 +809,13 @@ export function dismissAlert(id: string) {
 
 /** Accept a fill ping: open that queue's socket if needed, then send accept_fill. */
 export function acceptFill(alert: Alert) {
-  const n = alert.note;
-  if (n.k !== 'fill_ping') return;
+  const note = alert.note;
+  if (note.k !== 'fill_ping') return;
   dismissAlert(alert.id);
-  if (queueId.value !== n.queueId) openQueue(n.queueId);
+  if (queueId.value !== note.queueId) openQueue(note.queueId);
   const trySend = (left: number) => {
     if (sync && queueConn.value?.state.value === 'open' && shown.value)
-      act({a: 'accept_fill', pingId: n.pingId});
+      act({a: 'accept_fill', pingId: note.pingId});
     else if (left > 0) window.setTimeout(() => trySend(left - 1), 100);
     else toast('Couldn’t reach that queue in time.');
   };
@@ -836,12 +847,12 @@ export const copyCmd = (ign: string, mode: CopyMode = copyMode.value) =>
 /** Copy a game chat command for a player: "/w Name " to whisper or "/invite Name" to invite to the party.
  *  Defaults to the saved choice; the toast offers the other one. Works in the overlay window too. */
 export function copyName(ign: string, mode: CopyMode = copyMode.value) {
-  const cmd = copyCmd(ign, mode);
-  const text = mode === 'w' ? `${cmd} ` : cmd; // whisper: leave a space to type the message
+  const command = copyCmd(ign, mode);
+  const text = mode === 'w' ? `${command} ` : command; // whisper: leave a space to type the message
   const other: CopyMode = mode === 'w' ? 'invite' : 'w';
   const done = () =>
     toast(
-      `Copied “${cmd}”: paste it in chat`,
+      `Copied “${command}”: paste it in chat`,
       {
         label: other === 'invite' ? 'Copy /invite' : 'Copy /w',
         run: () => copyName(ign, other),
@@ -860,7 +871,7 @@ export function copyName(ign: string, mode: CopyMode = copyMode.value) {
       t.remove();
       done();
     } catch {
-      toast(`Couldn’t copy. Type: ${cmd}`);
+      toast(`Couldn’t copy. Type: ${command}`);
     }
   };
   if (navigator.clipboard?.writeText)
@@ -870,21 +881,22 @@ export function copyName(ign: string, mode: CopyMode = copyMode.value) {
 
 /** Who's in the party (by entry id), with names: queue spots, leaders and people inside a room. */
 export function partyNames(): Map<string, {ign: string; host: boolean}> {
-  const v = shown.value;
+  const current = shown.value;
   const out = new Map<string, {ign: string; host: boolean}>();
-  if (!v) return out;
-  if (v.role === 'leader') {
-    for (const e of Object.values(v.state.entries))
+  if (!current) return out;
+  if (current.role === 'leader') {
+    for (const e of Object.values(current.state.entries))
       out.set(e.id, {
         ign: e.ign,
-        host: !!e.userId && e.userId === v.state.leaderId,
+        host: !!e.userId && e.userId === current.state.leaderId,
       });
   } else {
-    const b = v.state.board;
+    const b = current.state.board;
     for (const p of b?.inside ?? [])
       out.set(p.eid, {ign: p.ign, host: !!p.host});
-    for (const sl of b?.slots ?? [])
-      if (sl.who) out.set(sl.who.eid, {ign: sl.who.ign, host: !!sl.who.leader});
+    for (const slot of b?.slots ?? [])
+      if (slot.who)
+        out.set(slot.who.eid, {ign: slot.who.ign, host: !!slot.who.leader});
     for (const l of b?.leaders ?? [])
       if (l.eid) out.set(l.eid, {ign: l.ign, host: l.role === 'leader'});
   }

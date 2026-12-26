@@ -13,15 +13,15 @@ const load = (n: string) => ({
 describe.runIf(existsSync(DIR))('reading real screenshots', () => {
   it('the same window in limited-range colour (as some browsers share it): still reads Lv 71', () => {
     if (!existsSync(`${DIR}/v_lim.json`)) return;
-    const img = load('v_lim');
+    const image = load('v_lim');
     const spot = {y0: 325, y1: 351, x0: 0, x1: 798};
     const y0 = spot.y0 - 8,
       y1 = spot.y1 + 8,
-      W = img.width;
+      W = image.width;
     const crop = {
       width: W,
       height: y1 - y0,
-      data: img.data.slice(y0 * W * 4, y1 * W * 4),
+      data: image.data.slice(y0 * W * 4, y1 * W * 4),
     };
     const r = readBar(crop, {...spot, y0: 8, y1: 8 + 26})!;
     expect(r.read.lv[0]).toBe('71');
@@ -54,26 +54,26 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
     expect(r.read.pct).toContain('87.30');
   });
   it('a bigger window (1607 wide, Lv 72, 33,064 [1.44%]) reads exactly, first time and from the spot', () => {
-    const img = load('w1607_lv72b');
-    const r = readBar(img)!;
+    const image = load('w1607_lv72b');
+    const r = readBar(image)!;
     expect(resolveRead(r.read)).toEqual({lv: 72, exp: 33064, exact: true});
     expect(r.read.lv[0]).toBe('72');
-    expect(resolveRead(readBar(img, r.spot)!.read)).toEqual({
+    expect(resolveRead(readBar(image, r.spot)!.read)).toEqual({
       lv: 72,
       exp: 33064,
       exact: true,
     });
   });
   it('the whole game window (2554×1480, foliage and chat everywhere) reads exactly and quickly', () => {
-    const img = load('full_lv72');
-    const t0 = performance.now();
-    const r = readBar(img)!;
-    const ms = performance.now() - t0;
-    expect(resolveRead(r.read)).toEqual({lv: 72, exp: 33064, exact: true});
+    const image = load('full_lv72');
+    const startedAt = performance.now();
+    const result = readBar(image)!;
+    const ms = performance.now() - startedAt;
+    expect(resolveRead(result.read)).toEqual({lv: 72, exp: 33064, exact: true});
     expect(ms).toBeLessThan(300);
     // And from the spot afterwards: a few rows only.
-    const t1 = performance.now();
-    expect(resolveRead(readBar(img, r.spot)!.read)).toEqual({
+    const endedAt = performance.now();
+    expect(resolveRead(readBar(image, result.spot)!.read)).toEqual({
       lv: 72,
       exp: 33064,
       exact: true,
@@ -82,21 +82,21 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
       'whole window',
       ms.toFixed(0),
       'ms; from the spot',
-      (performance.now() - t1).toFixed(1),
+      (performance.now() - endedAt).toFixed(1),
       'ms',
     );
   });
   // Windows display scaling (or Chrome shrinking a big window) hands the overlay a smaller,
   // blurrier copy of the game. The server must still get Lv 72 · 33,064 from it.
-  for (const [n, exact] of [
+  for (const [name, exact] of [
     ['full_2129', true],
     ['full_1920', true],
     ['full_1703', true],
     ['full_1600', true],
     ['full_1280', false],
   ] as const) {
-    it(`the whole window shrunk to ${n.slice(5)} wide still gives Lv 72 · 1.44%${exact ? ' · 33,064' : ''}`, () => {
-      const r = readBar(load(n))!;
+    it(`the whole window shrunk to ${name.slice(5)} wide still gives Lv 72 · 1.44%${exact ? ' · 33,064' : ''}`, () => {
+      const r = readBar(load(name))!;
       const got = resolveRead(r.read)!;
       expect(got.lv).toBe(72);
       if (exact) expect(got).toEqual({lv: 72, exp: 33064, exact: true});
@@ -109,23 +109,23 @@ describe.runIf(existsSync(DIR))('reading real screenshots', () => {
     expect(resolveRead(r.read)).toEqual({lv: 72, exp: 33064, exact: true});
   });
   // A tester's Mac (Retina, game window 2674 wide): Lv 50 Hunter, six-digit EXP.
-  for (const [n, exp] of [
+  for (const [name, exp] of [
     ['mac1', 329712],
     ['mac2', 328126],
     ['mac3', 323793],
   ] as const) {
-    it(`a Mac tester’s window (${n}): Lv 50 · ${exp.toLocaleString('en-US')}`, () => {
-      const r = readBar(load(n))!;
+    it(`a Mac tester’s window (${name}): Lv 50 · ${exp.toLocaleString('en-US')}`, () => {
+      const r = readBar(load(name))!;
       expect(r.read.lv[0]).toBe('50');
       expect(resolveRead(r.read)).toEqual({lv: 50, exp, exact: true});
     });
   }
   it('reads again from the spot it found, and is quick', () => {
-    const img = load('w1663_lv72');
-    const first = readBar(img)!;
-    const t0 = performance.now();
-    for (let i = 0; i < 20; i++) readBar(img, first.spot);
-    const ms = (performance.now() - t0) / 20;
+    const image = load('w1663_lv72');
+    const first = readBar(image)!;
+    const startedAt = performance.now();
+    for (let i = 0; i < 20; i++) readBar(image, first.spot);
+    const ms = (performance.now() - startedAt) / 20;
     console.log('ms per read', ms.toFixed(2));
     expect(ms).toBeLessThan(25);
   });

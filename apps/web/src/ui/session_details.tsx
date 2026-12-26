@@ -129,18 +129,18 @@ function PastSessions() {
           </span>
         ) : (
           <div class="xp-past__list">
-            {list.slice(0, 12).map(x => (
+            {list.slice(0, 12).map(session => (
               <a
                 class="xp-past__li"
-                key={x.endedAt}
-                href={x.id ? reportLink(x.id) : undefined}
+                key={session.endedAt}
+                href={session.id ? reportLink(session.id) : undefined}
                 target="_blank"
                 rel="noopener"
               >
-                <b>{day(x.startedAt)}</b>
-                <span class="xp-past__pl">{x.place}</span>
-                <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(x.act / 60_000)))} · +${fmtExp(x.g)}${x.act >= 60_000 ? ` · ${fmtExp(Math.round((x.g / x.act) * 3_600_000))}/hr` : ''}`}</span>
-                {x.id && (
+                <b>{day(session.startedAt)}</b>
+                <span class="xp-past__pl">{session.place}</span>
+                <span class="xp-past__r">{`${fmtMin(Math.max(1, Math.round(session.act / 60_000)))} · +${fmtExp(session.g)}${session.act >= 60_000 ? ` · ${fmtExp(Math.round((session.g / session.act) * 3_600_000))}/hr` : ''}`}</span>
+                {session.id && (
                   <span class="xp-past__go" aria-hidden="true">
                     ↗
                   </span>
@@ -162,7 +162,7 @@ function PastSessions() {
 }
 
 export function Session({r}: {r: ExpView}) {
-  const m = r.me;
+  const mine = r.me;
   const [span, setSpan] = useState<15 | 60>(60);
   return (
     <div class="xp-card">
@@ -192,18 +192,18 @@ export function Session({r}: {r: ExpView}) {
           <span>last minute</span>
         </div>
         <div>
-          <b>{m?.avg ? fmtRate(m.avg) : '—'}</b>
+          <b>{mine?.avg ? fmtRate(mine.avg) : '—'}</b>
           <span>average</span>
         </div>
         <div>
-          <b>{m?.best ? fmtRate(m.best) : '—'}</b>
+          <b>{mine?.best ? fmtRate(mine.best) : '—'}</b>
           <span>best 5 min</span>
         </div>
         <div>
-          <b>{m ? `+${m.gainedPct.toFixed(1)}%` : '—'}</b>
+          <b>{mine ? `+${mine.gainedPct.toFixed(1)}%` : '—'}</b>
           <span>
-            {m
-              ? `gained · ${fmtMin(Math.round((Date.now() - m.since) / 60_000))}`
+            {mine
+              ? `gained · ${fmtMin(Math.round((Date.now() - mine.since) / 60_000))}`
               : 'gained'}
           </span>
         </div>
@@ -212,7 +212,7 @@ export function Session({r}: {r: ExpView}) {
           <span>{`to Lv ${r.lv + 1}`}</span>
         </div>
       </div>
-      {m && <BarGraph m={m} h={88} span={span} labels />}
+      {mine && <BarGraph m={mine} h={88} span={span} labels />}
       <PastSessions />
       <div style={{display: 'flex', gap: '12px'}}>
         <button

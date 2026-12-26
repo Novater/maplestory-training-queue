@@ -72,7 +72,7 @@ const COLS = [
   '#5fc9a0',
   '#9fb0c4',
 ];
-const dur = (m: number) => {
+const durationLabel = (m: number) => {
   const h = Math.floor(m / 60),
     x = m % 60;
   return h ? `${h} h${x ? ` ${x} min` : ''}` : `${x} min`;
@@ -82,38 +82,45 @@ const clock = (i: number) =>
 
 /** The session's stretches in order: [from, to, map id or '' for town / no map]. */
 function stretchesOf(
-  rec: ExpRecord,
-  n: number,
+  record: ExpRecord,
+  minuteCount: number,
 ): Array<[number, number, string]> {
-  const mp = rec.mp?.length ? rec.mp : [[0, ''] as [number, string]];
-  return mp
+  const mapSpans = record.mp?.length
+    ? record.mp
+    : [[0, ''] as [number, string]];
+  return mapSpans
     .map(
       ([a, m], i) =>
-        [a, Math.min(n, i + 1 < mp.length ? mp[i + 1][0] : n), m] as [
-          number,
-          number,
-          string,
-        ],
+        [
+          a,
+          Math.min(
+            minuteCount,
+            i + 1 < mapSpans.length ? mapSpans[i + 1][0] : minuteCount,
+          ),
+          m,
+        ] as [number, number, string],
     )
     .filter(([a, b]) => b > a);
 }
 
 export function ReportPage({id}: {id: string}) {
-  const [r, setR] = useState<Report | null | undefined>(undefined);
-  const load = () => api<Report>(`/api/s/${id}`).then(setR, () => setR(null));
+  const [report, setReport] = useState<Report | null | undefined>(undefined);
+  const load = () =>
+    api<Report>(`/api/s/${id}`).then(setReport, () => setReport(null));
   useEffect(() => {
     void load();
   }, [id]);
   useEffect(() => {
-    if (r) document.title = `${r.ign ?? 'A'}’s session · partyquest.gg`;
-  }, [r]);
-  if (r === undefined)
+    if (report)
+      document.title = `${report.ign ?? 'A'}’s session · partyquest.gg`;
+  }, [report]);
+  if (report === undefined)
     return (
       <div class="page page--site">
         <p class="muted">Loading the report…</p>
       </div>
     );
-  if (r === null)
+  if (report === null)
     return (
       <div class="page page--site rq">
         <h1 class="ph__h1">Report not found</h1>
@@ -123,7 +130,7 @@ export function ReportPage({id}: {id: string}) {
         </p>
       </div>
     );
-  return <ReportBody r={r} id={id} reload={load} />;
+  return <ReportBody r={report} id={id} reload={load} />;
 }
 
 function ReportBody({
@@ -135,23 +142,27 @@ function ReportBody({
   id: string;
   reload: () => void;
 }) {
-  const [sel, setSel] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   // The last minute is cut short when the session ends: left off.
-  const n = Math.max(
+  const minuteCount = Math.max(
     1,
     r.rec.mn.length > 1 ? r.rec.mn.length - 1 : r.rec.mn.length,
   );
-  const mn = r.rec.mn.slice(0, n);
+  const minuteRates = r.rec.mn.slice(0, minuteCount);
   const maps = r.maps ?? [];
   const col = useMemo(
     () => new Map(maps.map((m, i) => [m.map, COLS[i % COLS.length]])),
     [r],
   );
-  const st = useMemo(() => stretchesOf(r.rec, n), [r]);
-  const offMin = st.filter(([, , m]) => !m).reduce((s, [a, b]) => s + b - a, 0);
-  const offVisits = st.filter(([, , m]) => !m).length;
-  const cur = sel ? (maps.find(m => m.map === sel) ?? null) : null;
-  const toggle = (m: string) => setSel(sel === m ? null : m);
+  const stretches = useMemo(() => stretchesOf(r.rec, minuteCount), [r]);
+  const offMin = stretches
+    .filter(([, , m]) => !m)
+    .reduce((s, [a, b]) => s + b - a, 0);
+  const offVisits = stretches.filter(([, , m]) => !m).length;
+  const selectedMap = selected
+    ? (maps.find(m => m.map === selected) ?? null)
+    : null;
+  const toggle = (m: string) => setSelected(selected === m ? null : m);
 
   const date = new Date(r.startedAt).toLocaleDateString([], {
     month: 'short',
@@ -161,7 +172,7 @@ function ReportBody({
     hour: 'numeric',
     minute: '2-digit',
   });
-  const lv =
+  const level =
     r.fromLv === r.toLv ? `Lv ${r.toLv}` : `Lv ${r.fromLv} → ${r.toLv}`;
   const mins = Math.max(1, Math.round(r.act / 60_000));
   const copy = async () =>
@@ -188,22 +199,22 @@ function ReportBody({
     (b, m) => (m.best !== null && (!b || m.best > b.best!) ? m : b),
     null,
   );
-  const tiles = cur
+  const tiles = selectedMap
     ? [
-        ['EXP gained', `+${fmtExp(cur.g)}`, 'on this map'],
-        ['Average', fmtExp(cur.avg), 'EXP/hr on this map'],
+        ['EXP gained', `+${fmtExp(selectedMap.g)}`, 'on this map'],
+        ['Average', fmtExp(selectedMap.avg), 'EXP/hr on this map'],
         [
           'Best 10 minutes',
-          cur.best !== null ? fmtExp(cur.best) : '—',
-          cur.bestAt !== null
-            ? `EXP/hr, from ${dur(cur.bestAt)}`
+          selectedMap.best !== null ? fmtExp(selectedMap.best) : '—',
+          selectedMap.bestAt !== null
+            ? `EXP/hr, from ${durationLabel(selectedMap.bestAt)}`
             : 'never 10 minutes in a row',
         ],
         [
           'Time',
-          dur(cur.mins),
-          cur.parts.length > 1
-            ? `on this map, ${cur.parts.length} visits`
+          durationLabel(selectedMap.mins),
+          selectedMap.parts.length > 1
+            ? `on this map, ${selectedMap.parts.length} visits`
             : 'on this map',
         ],
       ]
@@ -211,7 +222,7 @@ function ReportBody({
         [
           'EXP gained',
           `+${fmtExp(r.g)}`,
-          `+${r.gainedPct.toFixed(1)}% of a level${r.toLv > r.fromLv ? ` · ${lv}` : ''}`,
+          `+${r.gainedPct.toFixed(1)}% of a level${r.toLv > r.fromLv ? ` · ${level}` : ''}`,
         ],
         [
           'Average',
@@ -231,9 +242,9 @@ function ReportBody({
         ],
         [
           'Time',
-          dur(mins),
+          durationLabel(mins),
           offMin
-            ? `${dur(Math.max(0, mins - offMin))} training · ${dur(offMin)} elsewhere`
+            ? `${durationLabel(Math.max(0, mins - offMin))} training · ${durationLabel(offMin)} elsewhere`
             : r.deaths
               ? `${r.deaths} death${r.deaths === 1 ? '' : 's'}`
               : 'No deaths',
@@ -256,7 +267,7 @@ function ReportBody({
           <h1 class="rq__h1">
             {r.ign ? `${r.ign}’s session` : 'Session report'}
           </h1>
-          <div class="rq__meta">{`${date}, ${time} · ${dur(mins)} · ${lv}${maps.length ? ` · ${maps.length} map${maps.length === 1 ? '' : 's'}` : ''}`}</div>
+          <div class="rq__meta">{`${date}, ${time} · ${durationLabel(mins)} · ${level}${maps.length ? ` · ${maps.length} map${maps.length === 1 ? '' : 's'}` : ''}`}</div>
         </div>
         <div class="rq__acts">
           {(r.parties ?? []).map(p => (
@@ -297,29 +308,29 @@ function ReportBody({
         <div class="rq__tl">
           <span class="rq__h2">Where you trained</span>
           <div class="rq__strip">
-            {st.map(([a, b, m]) => {
-              const w = (b - a) / n;
-              const name = m ? (mapById(m)?.name ?? m) : '';
+            {stretches.map(([start, end, mapName]) => {
+              const widthFraction = (end - start) / minuteCount;
+              const name = mapName ? (mapById(mapName)?.name ?? mapName) : '';
               return (
                 <div
-                  key={a}
-                  class={`rq__blk${m ? '' : ' rq__blk--off'}${sel && m !== sel ? ' rq__blk--dim' : ''}`}
+                  key={start}
+                  class={`rq__blk${mapName ? '' : ' rq__blk--off'}${selected && mapName !== selected ? ' rq__blk--dim' : ''}`}
                   style={{
-                    flex: `${b - a} 0 0`,
-                    ...(m ? {background: col.get(m)} : {}),
+                    flex: `${end - start} 0 0`,
+                    ...(mapName ? {background: col.get(mapName)} : {}),
                   }}
-                  title={`${name || 'Town or no map'} · ${clock(a)}–${clock(b)}`}
-                  onClick={m ? () => toggle(m) : undefined}
+                  title={`${name || 'Town or no map'} · ${clock(start)}–${clock(end)}`}
+                  onClick={mapName ? () => toggle(mapName) : undefined}
                 >
-                  {w > 0.12 ? name : ''}
+                  {widthFraction > 0.12 ? name : ''}
                 </div>
               );
             })}
           </div>
           <div class="rq__ticks">
-            {ticks(n).map(t => (
-              <span key={t} style={{left: `${(t / n) * 100}%`}}>
-                {t ? dur(t) : time}
+            {ticks(minuteCount).map(t => (
+              <span key={t} style={{left: `${(t / minuteCount) * 100}%`}}>
+                {t ? durationLabel(t) : time}
               </span>
             ))}
           </div>
@@ -327,11 +338,15 @@ function ReportBody({
       )}
 
       <div class="rq__scope">
-        {cur ? (
+        {selectedMap ? (
           <>
-            Showing <b>{cur.name}</b>
-            {` · ${dur(cur.mins)}`}
-            <button class="rq__chip" type="button" onClick={() => setSel(null)}>
+            Showing <b>{selectedMap.name}</b>
+            {` · ${durationLabel(selectedMap.mins)}`}
+            <button
+              class="rq__chip"
+              type="button"
+              onClick={() => setSelected(null)}
+            >
               ✕ Whole session
             </button>
           </>
@@ -361,72 +376,74 @@ function ReportBody({
             <span class="n">Best 10 min</span>
             <span class="n rq__hide">Average</span>
           </div>
-          {maps.map(m => {
-            const c = col.get(m.map)!;
-            const p = m.parse?.p ?? null;
+          {maps.map(mapRow => {
+            const color = col.get(mapRow.map)!;
+            const percentile = mapRow.parse?.p ?? null;
             return (
               <div
-                key={m.map}
-                class={`rq__r${sel === m.map ? ' on' : ''}`}
-                onClick={() => toggle(m.map)}
+                key={mapRow.map}
+                class={`rq__r${selected === mapRow.map ? ' on' : ''}`}
+                onClick={() => toggle(mapRow.map)}
               >
-                {p !== null ? (
+                {percentile !== null ? (
                   <a
-                    class={`rq__pq pq--${parseTier(p)}`}
-                    href={`/m/${m.map}`}
+                    class={`rq__pq pq--${parseTier(percentile)}`}
+                    href={`/m/${mapRow.map}`}
                     onClick={e => e.stopPropagation()}
-                    title={`Better than ${p}% of ${m.parse!.n} on this map${m.parse!.lvP !== null ? ` · Lv ${m.parse!.lv}–${m.parse!.lv + 4}: ${m.parse!.lvP}` : ''}`}
+                    title={`Better than ${percentile}% of ${mapRow.parse!.n} on this map${mapRow.parse!.lvP !== null ? ` · Lv ${mapRow.parse!.lv}–${mapRow.parse!.lv + 4}: ${mapRow.parse!.lvP}` : ''}`}
                   >
-                    {p}
+                    {percentile}
                   </a>
                 ) : (
                   <span
                     class="rq__pqn"
-                    title={m.why ? `No parse: ${NO_PARSE_WHY[m.why]}` : ''}
+                    title={
+                      mapRow.why ? `No parse: ${NO_PARSE_WHY[mapRow.why]}` : ''
+                    }
                   >
                     –
                   </span>
                 )}
                 <span class="rq__nm">
                   <a
-                    href={`/m/${m.map}`}
-                    style={{color: c}}
+                    href={`/m/${mapRow.map}`}
+                    style={{color: color}}
                     onClick={e => e.stopPropagation()}
                   >
-                    {m.name}
+                    {mapRow.name}
                   </a>
                   <small>
-                    {m.parts.length > 1
-                      ? `${m.street} · ${m.parts.length} visits`
-                      : m.street}
+                    {mapRow.parts.length > 1
+                      ? `${mapRow.street} · ${mapRow.parts.length} visits`
+                      : mapRow.street}
                   </small>
                 </span>
                 <span class="rq__amt">
                   <span class="rq__bar">
-                    {m.parts.map(([a, b]) => (
+                    {mapRow.parts.map(([a, b]) => (
                       <u
                         key={a}
                         style={{
-                          left: `${(a / n) * 100}%`,
-                          width: `${((Math.min(b, n) - a) / n) * 100}%`,
-                          background: c,
+                          left: `${(a / minuteCount) * 100}%`,
+                          width: `${((Math.min(b, minuteCount) - a) / minuteCount) * 100}%`,
+                          background: color,
                         }}
                       />
                     ))}
                   </span>
                   <span class="rq__v">
-                    {dur(m.mins)}
-                    <s>{`${Math.round((m.mins / n) * 100)}%`}</s>
+                    {durationLabel(mapRow.mins)}
+                    <s>{`${Math.round((mapRow.mins / minuteCount) * 100)}%`}</s>
                   </span>
                 </span>
                 <span class="n">
-                  {m.best !== null ? (
-                    fmtExp(m.best)
+                  {mapRow.best !== null ? (
+                    fmtExp(mapRow.best)
                   ) : (
                     <span class="rq__dim">–</span>
                   )}
                 </span>
-                <span class="n rq__hide">{fmtExp(m.avg)}</span>
+                <span class="n rq__hide">{fmtExp(mapRow.avg)}</span>
               </div>
             );
           })}
@@ -439,22 +456,22 @@ function ReportBody({
               </span>
               <span class="rq__amt">
                 <span class="rq__bar">
-                  {st
+                  {stretches
                     .filter(([, , m]) => !m)
                     .map(([a, b]) => (
                       <u
                         key={a}
                         class="off"
                         style={{
-                          left: `${(a / n) * 100}%`,
-                          width: `${((b - a) / n) * 100}%`,
+                          left: `${(a / minuteCount) * 100}%`,
+                          width: `${((b - a) / minuteCount) * 100}%`,
                         }}
                       />
                     ))}
                 </span>
                 <span class="rq__v">
-                  {dur(offMin)}
-                  <s>{`${Math.round((offMin / n) * 100)}%`}</s>
+                  {durationLabel(offMin)}
+                  <s>{`${Math.round((offMin / minuteCount) * 100)}%`}</s>
                 </span>
               </span>
               <span class="n rq__dim">–</span>
@@ -492,14 +509,20 @@ function ReportBody({
           )}
         </div>
         <Graph
-          mn={mn}
-          n={n}
-          st={st}
+          mn={minuteRates}
+          n={minuteCount}
+          st={stretches}
           maps={maps}
           col={col}
-          sel={sel}
+          sel={selected}
           marks={r.rec.sm}
-          avg={cur ? cur.avg : trainMin ? (trainG / trainMin) * 60 : r.avg}
+          avg={
+            selectedMap
+              ? selectedMap.avg
+              : trainMin
+                ? (trainG / trainMin) * 60
+                : r.avg
+          }
         />
       </div>
 
@@ -521,13 +544,13 @@ function ticks(n: number) {
   return n > 0 ? [...out, n] : out;
 }
 
-const GW = 1000,
-  GH = 260,
-  L = 64,
-  T = 14,
-  B = 26,
-  PW = GW - L - 8,
-  PH = GH - T - B;
+const GRAPH_WIDTH = 1000,
+  GRAPH_HEIGHT = 260,
+  PAD_LEFT = 64,
+  PAD_TOP = 14,
+  PAD_BOTTOM = 26,
+  PLOT_WIDTH = GRAPH_WIDTH - PAD_LEFT - 8,
+  PLOT_HEIGHT = GRAPH_HEIGHT - PAD_TOP - PAD_BOTTOM;
 function Graph({
   mn,
   n,
@@ -552,8 +575,8 @@ function Graph({
   // EXP/hr each minute, smoothed over 3 minutes (like Warcraft Logs' graph); town and gaps break the line.
   const rate = useMemo(
     () =>
-      mn.map((v, i) => {
-        if (v === null || !mapAt(i)) return null;
+      mn.map((minuteRate, i) => {
+        if (minuteRate === null || !mapAt(i)) return null;
         let t = 0,
           k = 0;
         for (let j = i - 1; j <= i + 1; j++) {
@@ -566,35 +589,37 @@ function Graph({
       }),
     [mn, st],
   );
-  const vals = rate.filter((v): v is number => v !== null);
-  if (!vals.length)
+  const values = rate.filter((v): v is number => v !== null);
+  if (!values.length)
     return <p class="muted small">Not enough minutes for a graph.</p>;
-  const raw = Math.max(...vals, avg ?? 0) * 1.12;
-  const mag = 10 ** Math.floor(Math.log10(raw / 4));
+  const raw = Math.max(...values, avg ?? 0) * 1.12;
+  const magnitude = 10 ** Math.floor(Math.log10(raw / 4));
   const step =
-    [1, 2, 2.5, 5, 10].map(k => k * mag).find(s => raw / s <= 5) ?? mag * 10;
+    [1, 2, 2.5, 5, 10].map(k => k * magnitude).find(s => raw / s <= 5) ??
+    magnitude * 10;
   const ymax = Math.ceil(raw / step) * step;
-  const X = (i: number) => L + ((i + 0.5) / n) * PW,
-    Y = (v: number) => T + PH - (v / ymax) * PH;
-  const cl = (y: number) => Math.max(T, Math.min(T + PH, y));
+  const xOf = (i: number) => PAD_LEFT + ((i + 0.5) / n) * PLOT_WIDTH,
+    yOf = (v: number) => PAD_TOP + PLOT_HEIGHT - (v / ymax) * PLOT_HEIGHT;
+  const clampY = (y: number) =>
+    Math.max(PAD_TOP, Math.min(PAD_TOP + PLOT_HEIGHT, y));
   const path = (from: number, to: number) => {
-    let d = '';
+    let pathData = '';
     let run: number[] = [];
     const out = () => {
       if (run.length === 1) {
-        const x = X(run[0]),
-          y = Y(rate[run[0]]!);
-        d += `M${(x - 4).toFixed(1)},${y.toFixed(1)} L${(x + 4).toFixed(1)},${y.toFixed(1)}`;
+        const x = xOf(run[0]),
+          y = yOf(rate[run[0]]!);
+        pathData += `M${(x - 4).toFixed(1)},${y.toFixed(1)} L${(x + 4).toFixed(1)},${y.toFixed(1)}`;
       }
       if (run.length >= 2) {
-        const P = run.map(i => [X(i), Y(rate[i]!)]);
-        d += `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+        const P = run.map(i => [xOf(i), yOf(rate[i]!)]);
+        pathData += `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
         for (let k = 0; k < P.length - 1; k++) {
           const p0 = P[k - 1] ?? P[k],
             p1 = P[k],
             p2 = P[k + 1],
             p3 = P[k + 2] ?? p2;
-          d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${cl(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${cl(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+          pathData += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${clampY(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${clampY(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
         }
       }
       run = [];
@@ -604,25 +629,27 @@ function Graph({
       else run.push(i);
     }
     out();
-    return d;
+    return pathData;
   };
   const gridY: number[] = [];
-  for (let v = 0; v <= ymax + 1; v += step) gridY.push(v);
-  const tk = ticks(n);
-  const k = (v: number) =>
+  for (let value = 0; value <= ymax + 1; value += step) gridY.push(value);
+  const tickIndexes = ticks(n);
+  const shortNumber = (v: number) =>
     v >= 1e6
       ? `${(v / 1e6).toLocaleString()}M`
       : `${(v / 1e3).toLocaleString()}k`;
   return (
     <div class="rq__gw" onMouseLeave={() => setTip(null)}>
       <svg
-        viewBox={`0 0 ${GW} ${GH}`}
+        viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
         role="img"
         aria-label="EXP per hour through the session"
         onMouseMove={e => {
           const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
           const i = Math.floor(
-            ((((e.clientX - r.left) / r.width) * GW - L) / PW) * n,
+            ((((e.clientX - r.left) / r.width) * GRAPH_WIDTH - PAD_LEFT) /
+              PLOT_WIDTH) *
+              n,
           );
           setTip(i >= 0 && i < n ? i : null);
         }}
@@ -638,87 +665,93 @@ function Graph({
             <rect width="3" height="6" fill="#262626" />
           </pattern>
         </defs>
-        {st.map(([a, b, m]) => {
-          const x = L + (a / n) * PW,
-            w = ((b - a) / n) * PW,
-            on = !sel || m === sel;
-          if (!m)
+        {st.map(([start, end, mapName]) => {
+          const x = PAD_LEFT + (start / n) * PLOT_WIDTH,
+            width = ((end - start) / n) * PLOT_WIDTH,
+            isSelected = !sel || mapName === sel;
+          if (!mapName)
             return (
               <rect
-                key={a}
+                key={start}
                 x={x}
-                y={T}
-                width={w}
-                height={PH}
+                y={PAD_TOP}
+                width={width}
+                height={PLOT_HEIGHT}
                 fill="url(#rqhz)"
               />
             );
-          const c = col.get(m) ?? '#9fb0c4';
+          const color = col.get(mapName) ?? '#9fb0c4';
           return (
-            <g key={a}>
+            <g key={start}>
               <rect
                 x={x}
-                y={T}
-                width={w}
-                height={PH}
-                fill={c}
-                opacity={on ? 0.07 : 0.02}
+                y={PAD_TOP}
+                width={width}
+                height={PLOT_HEIGHT}
+                fill={color}
+                opacity={isSelected ? 0.07 : 0.02}
               />
               <rect
                 x={x}
-                y={T}
-                width={w}
+                y={PAD_TOP}
+                width={width}
                 height={3}
-                fill={c}
-                opacity={on ? 0.9 : 0.25}
+                fill={color}
+                opacity={isSelected ? 0.9 : 0.25}
               />
-              {w > 90 && (
+              {width > 90 && (
                 <text
                   x={x + 5}
-                  y={T + 16}
+                  y={PAD_TOP + 16}
                   class="rq__gmap"
-                  style={{fill: c, opacity: on ? 1 : 0.35}}
+                  style={{fill: color, opacity: isSelected ? 1 : 0.35}}
                 >
-                  {mapById(m)?.name ?? ''}
+                  {mapById(mapName)?.name ?? ''}
                 </text>
               )}
             </g>
           );
         })}
         {maps.map(
-          m =>
-            m.bestAt !== null && (
+          mapRow =>
+            mapRow.bestAt !== null && (
               <rect
-                key={`b${m.map}`}
-                x={L + (m.bestAt / n) * PW}
-                y={T + 3}
-                width={(10 / n) * PW}
-                height={PH - 3}
+                key={`b${mapRow.map}`}
+                x={PAD_LEFT + (mapRow.bestAt / n) * PLOT_WIDTH}
+                y={PAD_TOP + 3}
+                width={(10 / n) * PLOT_WIDTH}
+                height={PLOT_HEIGHT - 3}
                 fill="#1e2a6b"
-                opacity={!sel || sel === m.map ? 0.85 : 0.25}
+                opacity={!sel || sel === mapRow.map ? 0.85 : 0.25}
               />
             ),
         )}
-        {gridY.map(v => (
-          <g key={v}>
-            <line x1={L} x2={GW - 8} y1={Y(v)} y2={Y(v)} stroke="#2e2e2e" />
-            <text x={L - 6} y={Y(v) + 4} text-anchor="end">
-              {k(v)}
+        {gridY.map(value => (
+          <g key={value}>
+            <line
+              x1={PAD_LEFT}
+              x2={GRAPH_WIDTH - 8}
+              y1={yOf(value)}
+              y2={yOf(value)}
+              stroke="#2e2e2e"
+            />
+            <text x={PAD_LEFT - 6} y={yOf(value) + 4} text-anchor="end">
+              {shortNumber(value)}
             </text>
           </g>
         ))}
         <text
-          transform={`translate(14 ${T + PH / 2}) rotate(-90)`}
+          transform={`translate(14 ${PAD_TOP + PLOT_HEIGHT / 2}) rotate(-90)`}
           text-anchor="middle"
           class="rq__gy"
         >
           EXP per hour
         </text>
-        {tk.map(t => (
+        {tickIndexes.map(t => (
           <text
             key={t}
-            x={Math.min(L + (t / n) * PW, GW - 22)}
-            y={GH - 6}
+            x={Math.min(PAD_LEFT + (t / n) * PLOT_WIDTH, GRAPH_WIDTH - 22)}
+            y={GRAPH_HEIGHT - 6}
             text-anchor="middle"
           >
             {clock(t)}
@@ -726,23 +759,23 @@ function Graph({
         ))}
         {st
           .filter(([, , m]) => m)
-          .map(([a, b, m]) => (
+          .map(([start, end, mapName]) => (
             <path
-              key={a}
-              d={path(a, b)}
+              key={start}
+              d={path(start, end)}
               fill="none"
               stroke="#7fb3ff"
               stroke-width={2}
               stroke-linejoin="round"
-              opacity={!sel || m === sel ? 1 : 0.22}
+              opacity={!sel || mapName === sel ? 1 : 0.22}
             />
           ))}
         {avg ? (
           <line
-            x1={L}
-            x2={GW - 8}
-            y1={Y(avg)}
-            y2={Y(avg)}
+            x1={PAD_LEFT}
+            x2={GRAPH_WIDTH - 8}
+            y1={yOf(avg)}
+            y2={yOf(avg)}
             stroke="#d6d6d6"
             stroke-dasharray="4 3"
             opacity={0.7}
@@ -750,23 +783,23 @@ function Graph({
         ) : null}
         {marks
           .filter(([i]) => i < n)
-          .map(([i, kk], j) => (
+          .map(([i, kind], j) => (
             <text
               key={j}
-              x={X(i)}
-              y={T + PH - 4}
+              x={xOf(i)}
+              y={PAD_TOP + PLOT_HEIGHT - 4}
               text-anchor="middle"
-              class={kk === 'd' ? 'rq__gmk dn' : 'rq__gmk up'}
+              class={kind === 'd' ? 'rq__gmk dn' : 'rq__gmk up'}
             >
-              {kk === 'd' ? '✕' : '▲'}
+              {kind === 'd' ? '✕' : '▲'}
             </text>
           ))}
         {tip !== null && (
           <line
-            x1={X(tip)}
-            x2={X(tip)}
-            y1={T}
-            y2={T + PH}
+            x1={xOf(tip)}
+            x2={xOf(tip)}
+            y1={PAD_TOP}
+            y2={PAD_TOP + PLOT_HEIGHT}
             stroke="#fff"
             opacity={0.4}
           />
@@ -774,22 +807,25 @@ function Graph({
       </svg>
       {tip !== null &&
         (() => {
-          const m = mapAt(tip);
-          const v = mn[tip];
+          const mapName = mapAt(tip);
+          const minuteRate = mn[tip];
           return (
-            <div class="rq__tip" style={{left: `${(X(tip) / GW) * 100}%`}}>
+            <div
+              class="rq__tip"
+              style={{left: `${(xOf(tip) / GRAPH_WIDTH) * 100}%`}}
+            >
               <b>{clock(tip)}</b>
               {' · '}
-              <span style={{color: m ? col.get(m) : '#9aa3ae'}}>
-                {m ? mapById(m)?.name : 'Town or no map'}
+              <span style={{color: mapName ? col.get(mapName) : '#9aa3ae'}}>
+                {mapName ? mapById(mapName)?.name : 'Town or no map'}
               </span>
               <br />
               <b>
-                {v === null || v === undefined
+                {minuteRate === null || minuteRate === undefined
                   ? 'not tracking'
-                  : !m
+                  : !mapName
                     ? 'not counted'
-                    : `${fmtExp(v * 60)} EXP/hr`}
+                    : `${fmtExp(minuteRate * 60)} EXP/hr`}
               </b>
             </div>
           );

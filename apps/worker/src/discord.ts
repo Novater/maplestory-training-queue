@@ -23,7 +23,7 @@ export const botReady = (env: Env) =>
 export const api = (env: Env) =>
   (env.DISCORD_API || 'https://discord.com/api/v10').replace(/\/$/, '');
 
-export interface Msg {
+export interface DiscordMessage {
   content?: string;
   embeds?: unknown[];
   components?: unknown[];
@@ -40,9 +40,9 @@ export async function discord<T = unknown>(
 ): Promise<T | null> {
   if (!env.DISCORD_BOT_TOKEN) return null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    let r: Response;
+    let response: Response;
     try {
-      r = await fetch(api(env) + path, {
+      response = await fetch(api(env) + path, {
         method,
         headers: {
           authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
@@ -54,17 +54,19 @@ export async function discord<T = unknown>(
     } catch {
       return null;
     }
-    if (r.status === 429 && attempt === 0) {
-      const j = (await r.json().catch(() => ({}))) as {retry_after?: number};
-      await new Promise(res =>
-        setTimeout(res, Math.min(5000, (j.retry_after ?? 1) * 1000)),
+    if (response.status === 429 && attempt === 0) {
+      const j = (await response.json().catch(() => ({}))) as {
+        retry_after?: number;
+      };
+      await new Promise(resolve =>
+        setTimeout(resolve, Math.min(5000, (j.retry_after ?? 1) * 1000)),
       );
       continue;
     }
-    if (!r.ok) return null;
-    return r.status === 204
+    if (!response.ok) return null;
+    return response.status === 204
       ? ({} as T)
-      : ((await r.json().catch(() => ({}))) as T);
+      : ((await response.json().catch(() => ({}))) as T);
   }
   return null;
 }
@@ -73,30 +75,35 @@ export async function discord<T = unknown>(
 export async function dm(
   env: Env,
   discordId: string,
-  msg: Msg,
+  message: DiscordMessage,
 ): Promise<{ch: string; msg: string} | null> {
-  const ch = await discord<{id: string}>(env, 'POST', '/users/@me/channels', {
-    recipient_id: discordId,
-  });
-  if (!ch?.id) return null;
+  const channel = await discord<{id: string}>(
+    env,
+    'POST',
+    '/users/@me/channels',
+    {
+      recipient_id: discordId,
+    },
+  );
+  if (!channel?.id) return null;
   const m = await discord<{id: string}>(
     env,
     'POST',
-    `/channels/${ch.id}/messages`,
-    {allowed_mentions: {parse: []}, ...msg},
+    `/channels/${channel.id}/messages`,
+    {allowed_mentions: {parse: []}, ...message},
   );
-  return m?.id ? {ch: ch.id, msg: m.id} : null;
+  return m?.id ? {ch: channel.id, msg: m.id} : null;
 }
 export async function post(
   env: Env,
   channelId: string,
-  msg: Msg,
+  message: DiscordMessage,
 ): Promise<string | null> {
   const m = await discord<{id: string}>(
     env,
     'POST',
     `/channels/${channelId}/messages`,
-    {allowed_mentions: {parse: []}, ...msg},
+    {allowed_mentions: {parse: []}, ...message},
   );
   return m?.id ?? null;
 }
@@ -104,13 +111,13 @@ export async function edit(
   env: Env,
   channelId: string,
   messageId: string,
-  msg: Msg,
+  message: DiscordMessage,
 ): Promise<boolean> {
   return !!(await discord(
     env,
     'PATCH',
     `/channels/${channelId}/messages/${messageId}`,
-    {allowed_mentions: {parse: []}, ...msg},
+    {allowed_mentions: {parse: []}, ...message},
   ));
 }
 
@@ -183,7 +190,7 @@ export async function linkChar(env: Env, discordId: string, userId: string) {
 
 // ---------- text ----------
 
-const T = {
+const TEXT = {
   en: {
     youreUp: 'You’re up!',
     comeBy: (t: number) => `Come <t:${Math.floor(t / 1000)}:R>.`,
@@ -192,17 +199,17 @@ const T = {
     cantMake: 'Can’t make it',
     leaderName: 'Leader’s name',
     onTheWay: 'On your way ✓',
-    removed: (ch: number) =>
-      `The leader took you out of the queue for Ch ${ch}.`,
-    closed: (ch: number, map: string) =>
-      `The queue for Ch ${ch} · ${map} closed.`,
-    fillNeeded: (tag: string, ch: number, map: string, leader: string) =>
-      `**${tag} needed now** in Ch ${ch} · ${map} (leader ${leader}). First to tap gets it.`,
+    removed: (channel: number) =>
+      `The leader took you out of the queue for Ch ${channel}.`,
+    closed: (channel: number, map: string) =>
+      `The queue for Ch ${channel} · ${map} closed.`,
+    fillNeeded: (tag: string, channel: number, map: string, leader: string) =>
+      `**${tag} needed now** in Ch ${channel} · ${map} (leader ${leader}). First to tap gets it.`,
     take: 'Take the spot',
     filled: 'Filled ✓',
     pingEnded: 'This ping has ended.',
-    nudge: (leader: string, ch: number, map: string, where: string) =>
-      `📣 **${leader} is pinging you** · Ch ${ch} · ${map}${where}. Check the overlay or whisper them: \`/w ${leader}\``,
+    nudge: (leader: string, channel: number, map: string, where: string) =>
+      `📣 **${leader} is pinging you** · Ch ${channel} · ${map}${where}. Check the overlay or whisper them: \`/w ${leader}\``,
     nudgePos: (p: number) => ` · you’re #${p} in line`,
     nudgeCalled: (tag: string) => ` · you’re called to ${tag}`,
     join: 'Join',
@@ -212,8 +219,8 @@ const T = {
     openOverlay: 'Open the overlay',
     imDone: 'I’m done',
     plus1h: '+1h, still training',
-    timeUp: (tag: string, ch: number, ign = '') =>
-      `⏰ ${ign ? `**${ign}**: y` : 'Y'}our planned time in **${tag}** · Ch ${ch} is up. Still training? Or tap **I’m done** and the next player gets your spot.`,
+    timeUp: (tag: string, channel: number, ign = '') =>
+      `⏰ ${ign ? `**${ign}**: y` : 'Y'}our planned time in **${tag}** · Ch ${channel} is up. Still training? Or tap **I’m done** and the next player gets your spot.`,
     party: 'Party',
     line: 'Line',
     waiting: (n: number) => `${n} waiting`,
@@ -234,17 +241,17 @@ const T = {
     cantMake: 'Không tới được',
     leaderName: 'Tên đội trưởng',
     onTheWay: 'Đang tới ✓',
-    removed: (ch: number) =>
-      `Đội trưởng đã cho bạn ra khỏi hàng chờ Kênh ${ch}.`,
-    closed: (ch: number, map: string) =>
-      `Hàng chờ Kênh ${ch} · ${map} đã đóng.`,
-    fillNeeded: (tag: string, ch: number, map: string, leader: string) =>
-      `**Cần ${tag} ngay** ở Kênh ${ch} · ${map} (đội trưởng ${leader}). Ai bấm trước sẽ được.`,
+    removed: (channel: number) =>
+      `Đội trưởng đã cho bạn ra khỏi hàng chờ Kênh ${channel}.`,
+    closed: (channel: number, map: string) =>
+      `Hàng chờ Kênh ${channel} · ${map} đã đóng.`,
+    fillNeeded: (tag: string, channel: number, map: string, leader: string) =>
+      `**Cần ${tag} ngay** ở Kênh ${channel} · ${map} (đội trưởng ${leader}). Ai bấm trước sẽ được.`,
     take: 'Nhận vị trí',
     filled: 'Đã có người ✓',
     pingEnded: 'Lời gọi này đã kết thúc.',
-    nudge: (leader: string, ch: number, map: string, where: string) =>
-      `📣 **${leader} đang gọi bạn** · Kênh ${ch} · ${map}${where}. Xem overlay hoặc nhắn mật: \`/w ${leader}\``,
+    nudge: (leader: string, channel: number, map: string, where: string) =>
+      `📣 **${leader} đang gọi bạn** · Kênh ${channel} · ${map}${where}. Xem overlay hoặc nhắn mật: \`/w ${leader}\``,
     nudgePos: (p: number) => ` · bạn đứng #${p} trong hàng`,
     nudgeCalled: (tag: string) => ` · bạn được gọi vào ${tag}`,
     join: 'Vào hàng',
@@ -254,8 +261,8 @@ const T = {
     openOverlay: 'Mở overlay',
     imDone: 'Tôi xong',
     plus1h: '+1 giờ, vẫn luyện',
-    timeUp: (tag: string, ch: number, ign = '') =>
-      `⏰ ${ign ? `**${ign}**: ` : ''}Đã hết thời gian dự kiến ở **${tag}** · Kênh ${ch}. Vẫn luyện tiếp? Hoặc bấm **Tôi xong** để người tiếp theo nhận vị trí.`,
+    timeUp: (tag: string, channel: number, ign = '') =>
+      `⏰ ${ign ? `**${ign}**: ` : ''}Đã hết thời gian dự kiến ở **${tag}** · Kênh ${channel}. Vẫn luyện tiếp? Hoặc bấm **Tôi xong** để người tiếp theo nhận vị trí.`,
     party: 'Tổ đội',
     line: 'Hàng chờ',
     waiting: (n: number) => `${n} đang chờ`,
@@ -269,11 +276,16 @@ const T = {
     live: 'Cập nhật trực tiếp',
   },
 };
-export const tx = (l: Lang) => T[l];
+export const textFor = (l: Lang) => TEXT[l];
 
 // ---------- messages ----------
 
-const btn = (label: string, customId: string, style = 2, disabled = false) => ({
+const button = (
+  label: string,
+  customId: string,
+  style = 2,
+  disabled = false,
+) => ({
   type: 2,
   style,
   label,
@@ -283,8 +295,8 @@ const btn = (label: string, customId: string, style = 2, disabled = false) => ({
 export const row = (...components: unknown[]) => ({type: 1, components});
 
 export function calledDm(
-  l: Lang,
-  n: {
+  language: Lang,
+  note: {
     queueId: string;
     mapName: string;
     channel: number;
@@ -295,26 +307,26 @@ export function calledDm(
   },
   acked = false,
   ign = '',
-  uid = '',
-): Msg {
-  const t = tx(l);
+  userId = '',
+): DiscordMessage {
+  const text = textFor(language);
   return {
-    content: `${ign ? `**${ign}** · ` : ''}**${t.youreUp}** Ch ${n.channel} · ${n.mapName} · **${n.slotTag}**\n${t.comeBy(n.calledAt + n.graceSec * 1000)} ${t.whisper} \`/w ${n.leaderIgn}\``,
+    content: `${ign ? `**${ign}** · ` : ''}**${text.youreUp}** Ch ${note.channel} · ${note.mapName} · **${note.slotTag}**\n${text.comeBy(note.calledAt + note.graceSec * 1000)} ${text.whisper} \`/w ${note.leaderIgn}\``,
     components: [
       row(
         acked
-          ? btn(t.onTheWay, 'noop', 3, true)
-          : btn(t.onMyWay, `ack|${n.queueId}|${uid}`, 3),
-        btn(t.cantMake, `leave|${n.queueId}|${uid}`, 4),
-        btn(t.leaderName, `lead|${n.queueId}`, 2),
+          ? button(text.onTheWay, 'noop', 3, true)
+          : button(text.onMyWay, `ack|${note.queueId}|${userId}`, 3),
+        button(text.cantMake, `leave|${note.queueId}|${userId}`, 4),
+        button(text.leaderName, `lead|${note.queueId}`, 2),
       ),
     ],
   };
 }
 
 export function fillPost(
-  l: Lang,
-  n: {
+  language: Lang,
+  note: {
     queueId: string;
     pingId: string;
     mapName: string;
@@ -323,11 +335,11 @@ export function fillPost(
     leaderIgn: string;
   },
   roleId: string | null,
-): Msg {
-  const t = tx(l);
+): DiscordMessage {
+  const t = textFor(language);
   return {
-    content: `${roleId ? `<@&${roleId}> ` : ''}${t.fillNeeded(n.slotTag, n.channel, n.mapName, n.leaderIgn)}`,
-    components: [row(btn(t.take, `fill|${n.queueId}|${n.pingId}`, 1))],
+    content: `${roleId ? `<@&${roleId}> ` : ''}${t.fillNeeded(note.slotTag, note.channel, note.mapName, note.leaderIgn)}`,
+    components: [row(button(t.take, `fill|${note.queueId}|${note.pingId}`, 1))],
     allowed_mentions: roleId ? {roles: [roleId]} : {parse: []},
   };
 }
@@ -335,32 +347,36 @@ export function fillPost(
 const mins = (ms: number) => Math.max(0, Math.round(ms / 60_000));
 
 /** An open room in the bot's channel: who's inside, and a link to join (updated live, greyed out when it closes). */
-export function roomMsg(s: QueueState, appUrl: string, now: number): Msg {
-  const room = s.settings.room!;
+export function roomMessage(
+  state: QueueState,
+  appUrl: string,
+  now: number,
+): DiscordMessage {
+  const room = state.settings.room!;
   const title = `🍄 ${room.name}`;
-  if (s.status === 'closed')
+  if (state.status === 'closed')
     return {
       embeds: [{title, description: 'This room is closed.', color: 0x9e9e9e}],
       components: [],
     };
-  const inside = insideRoom(s);
+  const inside = insideRoom(state);
   const here = inside.filter(e => !e.awayAt);
   const away = inside.filter(e => e.awayAt);
   const full = !!room.size && here.length >= room.size;
-  const host = leaderIgnOf(s);
-  const lim = awayLimit(room);
+  const host = leaderIgnOf(state);
+  const limit = awayLimit(room);
   const desc = [
     [
-      s.settings.mapName || 'No map',
+      state.settings.mapName || 'No map',
       `${here.length}${room.size ? `/${room.size}` : ''} here${away.length ? ` · ${away.length} away` : ''}`,
     ].join(' · '),
-    s.settings.note ? `*${s.settings.note.slice(0, 200)}*` : '',
+    state.settings.note ? `*${state.settings.note.slice(0, 200)}*` : '',
     '',
     here
-      .map(e => `${e.userId === s.leaderId ? '★ ' : ''}${e.ign}`)
+      .map(e => `${e.userId === state.leaderId ? '★ ' : ''}${e.ign}`)
       .join(' · ') || '*Nobody inside yet*',
     away.length
-      ? `-# Away: ${away.map(e => e.ign).join(', ')}${lim ? ` (leave after ${lim === 60 ? '1 hour' : `${lim} min`})` : ''}`
+      ? `-# Away: ${away.map(e => e.ign).join(', ')}${limit ? ` (leave after ${limit === 60 ? '1 hour' : `${limit} min`})` : ''}`
       : '',
   ]
     .filter((x, i, a) => x || (i > 0 && a[i - 1]))
@@ -382,73 +398,78 @@ export function roomMsg(s: QueueState, appUrl: string, now: number): Msg {
           type: 2,
           style: 5,
           label: full ? 'Room is full' : 'Join room',
-          url: `${appUrl.replace(/\/$/, '')}/q/${s.id}?join=1`,
+          url: `${appUrl.replace(/\/$/, '')}/q/${state.id}?join=1`,
           disabled: full,
         },
-        btn('Open the overlay', 'ov', 2),
+        button('Open the overlay', 'ov', 2),
       ),
     ],
   };
 }
 
 /** The live board message for one queue. */
-export function boardMsg(s: QueueState, now: number): Msg {
-  const t = tx('en');
-  const title = `Ch ${s.settings.channel} · ${s.settings.mapName}`;
-  if (s.status === 'closed')
+export function boardMessage(state: QueueState, now: number): DiscordMessage {
+  const text = textFor('en');
+  const title = `Ch ${state.settings.channel} · ${state.settings.mapName}`;
+  if (state.status === 'closed')
     return {
-      embeds: [{title, description: t.closedBoard, color: 0x9e9e9e}],
+      embeds: [{title, description: text.closedBoard, color: 0x9e9e9e}],
       components: [],
     };
-  const b: Board = boardFor(s, '', now);
-  const party = sortedSlots(s).map(sl => {
-    const h = slotHolder(s, sl.id);
-    const g = sl.reservedGuild ? ` · *${sl.reservedGuild} first*` : '';
-    if (!h) return `\`${sl.tag}\` · *${t.open}*${g}`;
-    if (h.state === 'called') return `\`${sl.tag}\` · ${h.ign} (${t.called})`;
-    const away = h.covering ? s.entries[h.covering.forId] : undefined;
-    const p = away ?? h;
+  const board: Board = boardFor(state, '', now);
+  const party = sortedSlots(state).map(slot => {
+    const holder = slotHolder(state, slot.id);
+    const guildNote = slot.reservedGuild
+      ? ` · *${slot.reservedGuild} first*`
+      : '';
+    if (!holder) return `\`${slot.tag}\` · *${text.open}*${guildNote}`;
+    if (holder.state === 'called')
+      return `\`${slot.tag}\` · ${holder.ign} (${text.called})`;
+    const away = holder.covering
+      ? state.entries[holder.covering.forId]
+      : undefined;
+    const p = away ?? holder;
     const left =
       p.trainingMin && p.seatedAt
-        ? ` · ${mins(p.seatedAt + p.trainingMin * 60_000 - now)}m ${t.left2}`
+        ? ` · ${mins(p.seatedAt + p.trainingMin * 60_000 - now)}m ${text.left2}`
         : '';
-    return `\`${sl.tag}\` · ${h.ign}${h.covering ? ` (for ${away?.ign ?? ''})` : ''}${left}`;
+    return `\`${slot.tag}\` · ${holder.ign}${holder.covering ? ` (for ${away?.ign ?? ''})` : ''}${left}`;
   });
-  const line = waitingLine(s);
-  const lineTxt = line.length
+  const line = waitingLine(state);
+  const lineText = line.length
     ? line
         .slice(0, 15)
         .map((e, i) => `${i + 1}. ${e.ign}${e.want ? ` · ${e.want}` : ''}`)
         .join('\n') + (line.length > 15 ? `\n+${line.length - 15}` : '')
-    : `*${t.nobody}*`;
+    : `*${text.nobody}*`;
   const desc = [
-    s.status === 'paused' ? `⏸ ${t.paused}\n` : '',
-    `**${t.party}** (${b.slots.filter(x => x.who).length}/${b.slots.length})`,
+    state.status === 'paused' ? `⏸ ${text.paused}\n` : '',
+    `**${text.party}** (${board.slots.filter(x => x.who).length}/${board.slots.length})`,
     ...party,
     '',
-    `**${t.line}** (${t.waiting(line.length)})`,
-    lineTxt,
+    `**${text.line}** (${text.waiting(line.length)})`,
+    lineText,
   ]
     .join('\n')
     .slice(0, 4000);
-  const leader = leaderIgnOf(s);
+  const leader = leaderIgnOf(state);
   return {
     embeds: [
       {
         title,
         description: desc,
         color: 0xe0457b,
-        footer: {text: `${t.leader}: ${leader} · ${t.live}`},
+        footer: {text: `${text.leader}: ${leader} · ${text.live}`},
         timestamp: new Date(now).toISOString(),
       },
     ],
     components: [
       row(
-        btn(t.join, `join|${s.id}`, 1, s.status !== 'open'),
-        btn(t.leaveBtn, `leave|${s.id}`, 4),
-        btn(t.status, 'status', 2),
-        btn(t.follow, `follow|${s.id}`, 2),
-        btn(t.openOverlay, 'ov', 2),
+        button(text.join, `join|${state.id}`, 1, state.status !== 'open'),
+        button(text.leaveBtn, `leave|${state.id}`, 4),
+        button(text.status, 'status', 2),
+        button(text.follow, `follow|${state.id}`, 2),
+        button(text.openOverlay, 'ov', 2),
       ),
     ],
   };
@@ -456,20 +477,20 @@ export function boardMsg(s: QueueState, now: number): Msg {
 
 /** When a player's planned time runs out: stay longer, or hand the spot on. */
 export function timeUpDm(
-  l: Lang,
+  language: Lang,
   queueId: string,
   tag: string,
-  ch: number,
+  channel: number,
   ign = '',
-  uid = '',
-): Msg {
-  const t = tx(l);
+  userId = '',
+): DiscordMessage {
+  const text = textFor(language);
   return {
-    content: t.timeUp(tag, ch, ign),
+    content: text.timeUp(tag, channel, ign),
     components: [
       row(
-        btn(t.plus1h, `ext|${queueId}|${uid}`, 1),
-        btn(t.imDone, `done|${queueId}|${uid}`, 4),
+        button(text.plus1h, `ext|${queueId}|${userId}`, 1),
+        button(text.imDone, `done|${queueId}|${userId}`, 4),
       ),
     ],
   };

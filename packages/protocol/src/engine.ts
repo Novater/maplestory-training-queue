@@ -93,15 +93,15 @@ export const handAddedEntry = (s: QueueState, ign: string): Entry | undefined =>
 
 /** Someone with this IGN already here (added by hand, or on another account, e.g. before a device switch). Joining takes it over. */
 const sameIgnEntry = (
-  s: QueueState,
+  state: QueueState,
   ign: string,
   userId: string,
 ): Entry | undefined =>
-  Object.values(s.entries).find(
+  Object.values(state.entries).find(
     e =>
       !e.random &&
       e.userId !== userId &&
-      e.userId !== s.leaderId &&
+      e.userId !== state.leaderId &&
       e.ign.toLowerCase() === ign.toLowerCase(),
   );
 
@@ -112,7 +112,7 @@ const ignInUse = (s: QueueState, ign: string) =>
   );
 
 export const freeSlots = (s: QueueState): Slot[] =>
-  sortedSlots(s).filter(sl => !slotHolder(s, sl.id));
+  sortedSlots(s).filter(slot => !slotHolder(s, slot.id));
 
 /** A spot's type, from its name: "Octo spot 2" → "Octo", "Duskmander 3" → "Duskmander". */
 // Unnamed spots ("Spot 1", "Spot 2"…) are all one kind: "Spot".
@@ -157,15 +157,16 @@ export const guildPriority = (
   s: QueueState,
   e: {guild: string | null},
 ): string | null =>
-  Object.values(s.slots).find(sl => inSlotGuild(e, sl))?.reservedGuild ?? null;
+  Object.values(s.slots).find(slot => inSlotGuild(e, slot))?.reservedGuild ??
+  null;
 
 /** Who Call next would call, and to which spot, without calling (for labels like "Call Lumen"). */
 export function nextToCall(
-  s: QueueState,
+  state: QueueState,
   slotId?: string,
 ): {entry: Entry; slot: Slot} | null {
-  const line = waitingLine(s);
-  const free = freeSlots(s);
+  const line = waitingLine(state);
+  const free = freeSlots(state);
   if (slotId) {
     const slot = free.find(x => x.id === slotId);
     if (!slot) return null;
@@ -188,15 +189,17 @@ export function nextToCall(
 }
 
 /** People waiting ahead of this entry for a spot it could also take. */
-export function linePosition(s: QueueState, e: Entry): number {
-  const line = waitingLine(s);
-  const i = line.findIndex(x => x.id === e.id);
+export function linePosition(state: QueueState, entry: Entry): number {
+  const line = waitingLine(state);
+  const i = line.findIndex(x => x.id === entry.id);
   if (i < 0) return 0;
   const lead = (x: Entry) => x.want === LEAD_WANT;
   const competes = (x: Entry) =>
-    lead(e) || lead(x)
-      ? lead(e) && lead(x)
-      : !e.want || !x.want || x.want.toLowerCase() === e.want.toLowerCase();
+    lead(entry) || lead(x)
+      ? lead(entry) && lead(x)
+      : !entry.want ||
+        !x.want ||
+        x.want.toLowerCase() === entry.want.toLowerCase();
   return line.slice(0, i).filter(competes).length + 1;
 }
 
@@ -229,15 +232,15 @@ const clean = (t: unknown, max: number) =>
 
 function blankEntry(
   id: string,
-  p: Omit<Profile, 'userId'> & {userId: string | null},
+  profile: Omit<Profile, 'userId'> & {userId: string | null},
   now: number,
   order: number,
 ): Entry {
   return {
     id,
-    userId: p.userId,
-    ign: p.ign,
-    guild: p.guild,
+    userId: profile.userId,
+    ign: profile.ign,
+    guild: profile.guild,
     state: 'waiting',
     order,
     joinedAt: now,
@@ -254,40 +257,40 @@ function blankEntry(
   };
 }
 
-function toBack(s: QueueState, e: Entry) {
-  e.state = 'waiting';
-  e.order = lastOrder(s) + 1;
-  e.calledAt = null;
-  e.calledSlot = null;
-  e.seatedAt = null;
-  e.slotId = null;
-  e.onWayAt = undefined;
-  e.ack = false;
-  e.fill = false;
-  e.fillOrigin = null;
+function toBack(state: QueueState, entry: Entry) {
+  entry.state = 'waiting';
+  entry.order = lastOrder(state) + 1;
+  entry.calledAt = null;
+  entry.calledSlot = null;
+  entry.seatedAt = null;
+  entry.slotId = null;
+  entry.onWayAt = undefined;
+  entry.ack = false;
+  entry.fill = false;
+  entry.fillOrigin = null;
 }
 
 function calledNote(
-  s: QueueState,
-  e: Entry,
+  state: QueueState,
+  entry: Entry,
   slot: Slot,
   leaderIgn: string,
 ): Effect[] {
-  if (!e.userId) return [];
+  if (!entry.userId) return [];
   return [
     {
       e: 'notify',
-      userIds: [e.userId],
+      userIds: [entry.userId],
       note: {
         k: 'called',
-        queueId: s.id,
-        mapName: s.settings.mapName,
-        channel: s.settings.channel,
+        queueId: state.id,
+        mapName: state.settings.mapName,
+        channel: state.settings.channel,
         slotTag: slot.tag,
-        calledAt: e.calledAt!,
-        graceSec: s.settings.graceSec,
+        calledAt: entry.calledAt!,
+        graceSec: state.settings.graceSec,
         leaderIgn,
-        fill: e.fill,
+        fill: entry.fill,
       },
     },
   ];
@@ -300,20 +303,20 @@ export function leaderIgnOf(s: QueueState): string {
 
 /** Calls the first waiting entry (optionally skipping one) to a free slot. */
 function callNext(
-  s: QueueState,
+  state: QueueState,
   now: number,
   slotId?: string,
   skipEntryId?: string,
-  by = leaderIgnOf(s),
+  byIgn = leaderIgnOf(state),
 ): {called: Entry; slot: Slot} | ErrorCode {
-  const free = freeSlots(s);
+  const free = freeSlots(state);
   if (!free.length) return 'no_free_slot';
-  const line = waitingLine(s).filter(e => e.id !== skipEntryId);
+  const line = waitingLine(state).filter(e => e.id !== skipEntryId);
   let slot: Slot | undefined;
   let next: Entry | undefined;
   if (slotId) {
     slot = free.find(x => x.id === slotId);
-    if (!slot) return s.slots[slotId] ? 'slot_taken' : 'bad_slot';
+    if (!slot) return state.slots[slotId] ? 'slot_taken' : 'bad_slot';
     if (!line.length) return 'no_waiting';
     // A spot reserved for a guild calls that guild's first member, else the line as usual.
     next =
@@ -323,23 +326,25 @@ function callNext(
   } else {
     if (!line.length) return 'no_waiting';
     // Reserved spots first: the first member of that guild waiting for it.
-    for (const sl of free.filter(x => x.reservedGuild)) {
-      const g = line.find(e => wantsSlot(e, sl) && inSlotGuild(e, sl));
+    for (const freeSlot of free.filter(x => x.reservedGuild)) {
+      const g = line.find(
+        e => wantsSlot(e, freeSlot) && inSlotGuild(e, freeSlot),
+      );
       if (g) {
         next = g;
-        slot = sl;
+        slot = freeSlot;
         break;
       }
     }
     // Otherwise the first person in line who wants a free spot; non-members get unreserved spots first.
     if (!next) {
-      for (const e of line) {
-        const fit = free.filter(x => wantsSlot(e, x));
-        const sl =
-          fit.find(x => !x.reservedGuild || inSlotGuild(e, x)) ?? fit[0];
-        if (sl) {
-          next = e;
-          slot = sl;
+      for (const entry of line) {
+        const fit = free.filter(x => wantsSlot(entry, x));
+        const candidateSlot =
+          fit.find(x => !x.reservedGuild || inSlotGuild(entry, x)) ?? fit[0];
+        if (candidateSlot) {
+          next = entry;
+          slot = candidateSlot;
           break;
         }
       }
@@ -350,7 +355,7 @@ function callNext(
   next.calledAt = now;
   next.calledSlot = slot.id;
   next.ack = false;
-  log(s, now, `${by} called ${next.ign} to ${slot.tag}`);
+  log(state, now, `${byIgn} called ${next.ign} to ${slot.tag}`);
   return {called: next, slot};
 }
 
@@ -385,7 +390,7 @@ export function createQueue(
   id: string,
   leader: Profile,
   preset: MapPreset,
-  opts: {
+  options: {
     world: string;
     channel: number;
     note?: string;
@@ -398,21 +403,22 @@ export function createQueue(
   ctx: EngineCtx,
 ): QueueState {
   const now = ctx.now;
-  const room = opts.room
+  const room = options.room
     ? {
         name:
-          clean(opts.room.name, LIMITS.roomNameMax) || `${leader.ign}’s room`,
-        size: roomSize(opts.room.size),
+          clean(options.room.name, LIMITS.roomNameMax) ||
+          `${leader.ign}’s room`,
+        size: roomSize(options.room.size),
       }
     : null;
   const slots: Record<string, Slot> = {};
   if (!room) {
-    preset.slots.slice(0, LIMITS.slotsMax).forEach((p, idx) => {
-      const sid = `s${idx + 1}`;
-      slots[sid] = {
-        id: sid,
-        idx,
-        tag: clean(p.tag, LIMITS.tagMax) || `Spot ${idx + 1}`,
+    preset.slots.slice(0, LIMITS.slotsMax).forEach((p, index) => {
+      const slotId = `s${index + 1}`;
+      slots[slotId] = {
+        id: slotId,
+        idx: index,
+        tag: clean(p.tag, LIMITS.tagMax) || `Spot ${index + 1}`,
         reservedGuild: null,
       };
     });
@@ -420,21 +426,21 @@ export function createQueue(
       slots.s1 = {id: 's1', idx: 0, tag: 'Spot 1', reservedGuild: null};
   }
   const settings: QueueSettings = {
-    world: opts.world,
-    channel: opts.channel,
+    world: options.world,
+    channel: options.channel,
     mapId: preset.id,
     mapName: preset.name,
-    note: clean(opts.note ?? '', LIMITS.noteMax),
-    graceSec: opts.graceSec ?? 180,
-    autoCall: room ? false : opts.autoCall !== false,
+    note: clean(options.note ?? '', LIMITS.noteMax),
+    graceSec: options.graceSec ?? 180,
+    autoCall: room ? false : options.autoCall !== false,
     autoSeat: true,
     ...(room ? {room} : {}),
   };
   const leaderEntry = blankEntry(`u:${leader.userId}`, leader, now, 0);
   leaderEntry.state = 'party';
-  leaderEntry.slotId = room || opts.leaderTakesSpot === false ? null : 's1';
+  leaderEntry.slotId = room || options.leaderTakesSpot === false ? null : 's1';
   leaderEntry.seatedAt = now;
-  const s: QueueState = {
+  const state: QueueState = {
     id,
     status: 'open',
     leaderId: leader.userId,
@@ -445,7 +451,7 @@ export function createQueue(
     // The leader can also just run the queue from outside the party.
     // The leader can run a queue from outside the party; a room's host is always inside.
     entries:
-      !room && opts.leaderInParty === false
+      !room && options.leaderInParty === false
         ? {}
         : {[leaderEntry.id]: leaderEntry},
     log: {},
@@ -455,13 +461,13 @@ export function createQueue(
     updatedAt: now,
   };
   log(
-    s,
+    state,
     now,
     room
-      ? `${leader.ign} opened the room “${room.name}” on Ch ${opts.channel}`
-      : `${leader.ign} opened the queue on Ch ${opts.channel}`,
+      ? `${leader.ign} opened the room “${room.name}” on Ch ${options.channel}`
+      : `${leader.ign} opened the queue on Ch ${options.channel}`,
   );
-  return s;
+  return state;
 }
 
 /** A room's size: 2 to 30 people, or null for no limit. */
@@ -525,16 +531,16 @@ const LEADER_ONLY = new Set<Action['a']>([
 
 /** End a cover: the away player gets their spot back; the cover goes back to the line or leaves. */
 function endCover(
-  s: QueueState,
+  state: QueueState,
   now: number,
   holder: Entry | undefined,
   cover: Entry | undefined,
-  by: string,
+  byIgn: string,
 ) {
   if (holder?.away) {
     const slotId = holder.away.slotId;
     delete holder.away;
-    if (s.slots[slotId] && (!cover || cover.slotId === slotId))
+    if (state.slots[slotId] && (!cover || cover.slotId === slotId))
       holder.slotId = slotId;
   }
   if (cover?.covering) {
@@ -542,67 +548,76 @@ function endCover(
     delete cover.covering;
     if (fromLine) {
       // Back to the front of the line, where they were.
-      const first = waitingLine(s)[0];
+      const first = waitingLine(state)[0];
       cover.state = 'waiting';
       cover.slotId = null;
       cover.seatedAt = null;
       cover.calledAt = null;
       cover.calledSlot = null;
       cover.order = first ? first.order - 1 : 1;
-    } else delete s.entries[cover.id];
+    } else delete state.entries[cover.id];
   }
   if (holder)
     log(
-      s,
+      state,
       now,
-      `${by} ended the cover: ${holder.ign} is back${cover ? ` (${cover.ign} covered)` : ''}`,
+      `${byIgn} ended the cover: ${holder.ign} is back${cover ? ` (${cover.ign} covered)` : ''}`,
     );
 }
 
 /** After any change: a cover whose partner left ends cleanly (the away player gets the spot back if it's free). */
-function fixCovers(s: QueueState) {
-  for (const e of Object.values(s.entries)) {
-    if (e.away) {
-      const c = s.entries[e.away.coverId];
-      if (!c || c.slotId !== e.away.slotId || !c.covering) {
-        const slotId = e.away.slotId;
-        delete e.away;
-        if (s.slots[slotId] && !slotHolder(s, slotId) && e.state === 'party')
-          e.slotId = slotId;
+function fixCovers(state: QueueState) {
+  for (const entry of Object.values(state.entries)) {
+    if (entry.away) {
+      const cover = state.entries[entry.away.coverId];
+      if (!cover || cover.slotId !== entry.away.slotId || !cover.covering) {
+        const slotId = entry.away.slotId;
+        delete entry.away;
+        if (
+          state.slots[slotId] &&
+          !slotHolder(state, slotId) &&
+          entry.state === 'party'
+        )
+          entry.slotId = slotId;
       }
     }
-    if (e.covering) {
-      const h = s.entries[e.covering.forId];
-      if (!h || !h.away || h.away.coverId !== e.id || e.state !== 'party')
-        delete e.covering;
+    if (entry.covering) {
+      const h = state.entries[entry.covering.forId];
+      if (
+        !h ||
+        !h.away ||
+        h.away.coverId !== entry.id ||
+        entry.state !== 'party'
+      )
+        delete entry.covering;
     }
   }
   // Nobody is left "in the party" with no spot by accident (e.g. their cover left and the spot
   // was refilled): only the leader and co-leaders sit in the party without a spot. Anyone else
   // goes back to the front of the line, so they show up and keep their turn.
-  if (s.settings.room) return; // a room has no spots: everyone inside is "in the party"
-  for (const e of Object.values(s.entries)) {
+  if (state.settings.room) return; // a room has no spots: everyone inside is "in the party"
+  for (const entry of Object.values(state.entries)) {
     if (
-      e.state !== 'party' ||
-      e.slotId ||
-      e.away ||
-      e.colead ||
-      e.random ||
-      e.userId === s.leaderId
+      entry.state !== 'party' ||
+      entry.slotId ||
+      entry.away ||
+      entry.colead ||
+      entry.random ||
+      entry.userId === state.leaderId
     )
       continue;
-    if (e.userId && s.coLeads?.[e.userId]) continue;
-    const first = waitingLine(s)[0];
-    e.state = 'waiting';
-    e.seatedAt = null;
-    e.calledAt = null;
-    e.calledSlot = null;
-    e.ack = false;
-    e.order = first ? first.order - 1 : 1;
+    if (entry.userId && state.coLeads?.[entry.userId]) continue;
+    const first = waitingLine(state)[0];
+    entry.state = 'waiting';
+    entry.seatedAt = null;
+    entry.calledAt = null;
+    entry.calledSlot = null;
+    entry.ack = false;
+    entry.order = first ? first.order - 1 : 1;
     log(
-      s,
-      s.updatedAt,
-      `${e.ign} had no spot in the party: back at the front of the line`,
+      state,
+      state.updatedAt,
+      `${entry.ign} had no spot in the party: back at the front of the line`,
     );
   }
 }
@@ -615,81 +630,90 @@ export const isCoLeader = (s: QueueState, userId: string): boolean =>
   !!s.coLeads?.[userId] || !!entryOfUser(s, userId)?.colead;
 
 /** Learn how long people really train here: each queue player who leaves a spot after 10+ minutes counts. */
-function noteSessions(prev: QueueState, s: QueueState, now: number) {
-  for (const p of Object.values(prev.entries)) {
+function noteSessions(previous: QueueState, state: QueueState, now: number) {
+  for (const previousEntry of Object.values(previous.entries)) {
     if (
-      p.state !== 'party' ||
-      !p.slotId ||
-      !p.seatedAt ||
-      p.fill ||
-      p.covering ||
-      !p.userId
+      previousEntry.state !== 'party' ||
+      !previousEntry.slotId ||
+      !previousEntry.seatedAt ||
+      previousEntry.fill ||
+      previousEntry.covering ||
+      !previousEntry.userId
     )
       continue;
-    const n = s.entries[p.id];
-    if (n && n.state === 'party' && n.seatedAt === p.seatedAt) continue; // still training
-    const min = (now - p.seatedAt) / 60_000;
+    const currentEntry = state.entries[previousEntry.id];
+    if (
+      currentEntry &&
+      currentEntry.state === 'party' &&
+      currentEntry.seatedAt === previousEntry.seatedAt
+    )
+      continue; // still training
+    const min = (now - previousEntry.seatedAt) / 60_000;
     if (min < 10 || min > 24 * 60) continue;
-    const k = Math.min((s.sessions?.n ?? 0) + 1, 10);
-    const avg = s.sessions
-      ? s.sessions.avgMin + (min - s.sessions.avgMin) / k
+    const k = Math.min((state.sessions?.n ?? 0) + 1, 10);
+    const average = state.sessions
+      ? state.sessions.avgMin + (min - state.sessions.avgMin) / k
       : min;
-    s.sessions = {n: (s.sessions?.n ?? 0) + 1, avgMin: Math.round(avg)};
+    state.sessions = {
+      n: (state.sessions?.n ?? 0) + 1,
+      avgMin: Math.round(average),
+    };
   }
 }
 
 export function apply(
-  prev: QueueState,
+  previous: QueueState,
   actor: Actor,
   act: Action,
   ctx: EngineCtx,
 ): Result {
   const now = ctx.now;
-  const isOwner = actor.userId === prev.leaderId;
+  const isOwner = actor.userId === previous.leaderId;
   // Co-leaders share the leader's controls, except the ones only the leader has.
-  const isLeader = isOwner || isCoLeader(prev, actor.userId);
+  const isLeader = isOwner || isCoLeader(previous, actor.userId);
   if (LEADER_ONLY.has(act.a) && !isLeader) return fail('not_leader');
   if (OWNER_ONLY.has(act.a) && !isOwner) return fail('not_leader');
   if (act.a === 'set_status' && act.status === 'closed' && !isOwner)
     return fail('not_leader');
   if (act.a === 'add_member' && act.colead && !isOwner)
     return fail('not_leader');
-  if (prev.status === 'closed') return fail('closed');
+  if (previous.status === 'closed') return fail('closed');
 
-  const s: QueueState = structuredClone(prev);
+  const state: QueueState = structuredClone(previous);
   // Drop an expired ping as part of any change.
-  if (s.ping && s.ping.expiresAt <= now) s.ping = null;
+  if (state.ping && state.ping.expiresAt <= now) state.ping = null;
   const effects: Effect[] = [];
   // Who did it, for the log and notices: the leader, or the co-leader acting.
-  const lIgn = isOwner || !actor.profile ? leaderIgnOf(s) : actor.profile.ign;
-  const ent = (id: string) => s.entries[id];
+  const lIgn =
+    isOwner || !actor.profile ? leaderIgnOf(state) : actor.profile.ign;
+  const entryById = (id: string) => state.entries[id];
 
   switch (act.a) {
     case 'join': {
-      if (s.status !== 'open') return fail('not_open');
+      if (state.status !== 'open') return fail('not_open');
       if (!actor.profile) return fail('no_profile');
-      if (entryOfUser(s, actor.userId)) return fail('already_in');
-      if (s.settings.room) {
+      if (entryOfUser(state, actor.userId)) return fail('already_in');
+      if (state.settings.room) {
         // A room: walk straight in, if there's space.
-        const size = s.settings.room.size;
-        if (size && hereInRoom(s).length >= size) return fail('room_full');
-        if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
-        const e = blankEntry(
+        const size = state.settings.room.size;
+        if (size && hereInRoom(state).length >= size) return fail('room_full');
+        if (ignInUse(state, actor.profile.ign)) return fail('ign_taken');
+        const entry = blankEntry(
           `u:${actor.userId}`,
           actor.profile,
           now,
-          lastOrder(s) + 1,
+          lastOrder(state) + 1,
         );
-        e.state = 'party';
-        e.seatedAt = now;
-        s.entries[e.id] = e;
-        log(s, now, `${e.ign} joined the room`);
+        entry.state = 'party';
+        entry.seatedAt = now;
+        state.entries[entry.id] = entry;
+        log(state, now, `${entry.ign} joined the room`);
         break;
       }
       // The leader added this player by hand (or it's them on another account): joining claims that entry, keeping its place.
       const mine =
-        handAddedEntry(s, actor.profile.ign) ??
-        sameIgnEntry(s, actor.profile.ign, actor.userId);
+        handAddedEntry(state, actor.profile.ign) ??
+        sameIgnEntry(state, actor.profile.ign, actor.userId);
       if (mine) {
         mine.userId = actor.userId;
         mine.ign = actor.profile.ign;
@@ -701,72 +725,76 @@ export function apply(
           act.trainingMin <= LIMITS.trainingMaxMin
         )
           mine.trainingMin = act.trainingMin;
-        const w = canonType(s, act.want);
+        const w = canonType(state, act.want);
         if (w !== undefined && mine.state === 'waiting') mine.want = w;
-        log(s, now, `${mine.ign} claimed their place`);
-        autoCall(s, now, effects);
+        log(state, now, `${mine.ign} claimed their place`);
+        autoCall(state, now, effects);
         break;
       }
-      if (ignInUse(s, actor.profile.ign)) return fail('ign_taken');
-      const want = canonType(s, act.want);
+      if (ignInUse(state, actor.profile.ign)) return fail('ign_taken');
+      const want = canonType(state, act.want);
       if (want === undefined) return fail('bad_input');
-      const e = blankEntry(
+      const entry = blankEntry(
         `u:${actor.userId}`,
         actor.profile,
         now,
-        lastOrder(s) + 1,
+        lastOrder(state) + 1,
       );
-      e.want = want;
-      const tm = act.trainingMin;
-      if (tm != null) {
-        if (!Number.isInteger(tm) || tm < 1 || tm > LIMITS.trainingMaxMin)
+      entry.want = want;
+      const trainingMinutes = act.trainingMin;
+      if (trainingMinutes != null) {
+        if (
+          !Number.isInteger(trainingMinutes) ||
+          trainingMinutes < 1 ||
+          trainingMinutes > LIMITS.trainingMaxMin
+        )
           return fail('bad_input');
-        e.trainingMin = tm;
+        entry.trainingMin = trainingMinutes;
       }
-      s.entries[e.id] = e;
+      state.entries[entry.id] = entry;
       log(
-        s,
+        state,
         now,
         want === LEAD_WANT
-          ? `${e.ign} queued to lead (no spot)`
-          : `${e.ign} joined the line${want ? ` for ${want}` : ''}`,
+          ? `${entry.ign} queued to lead (no spot)`
+          : `${entry.ign} joined the line${want ? ` for ${want}` : ''}`,
       );
-      autoCall(s, now, effects);
+      autoCall(state, now, effects);
       break;
     }
 
     case 'set_want': {
-      const e = entryOfUser(s, actor.userId);
+      const e = entryOfUser(state, actor.userId);
       if (!e) return fail('not_in');
       if (e.state !== 'waiting') return fail('bad_input');
-      const want = canonType(s, act.want);
+      const want = canonType(state, act.want);
       if (want === undefined) return fail('bad_input');
       e.want = want;
-      log(s, now, `${e.ign} is now waiting for ${want ?? 'any spot'}`);
+      log(state, now, `${e.ign} is now waiting for ${want ?? 'any spot'}`);
       break;
     }
 
     case 'leave': {
-      const e = entryOfUser(s, actor.userId);
-      if (!e) return fail('not_in');
-      if (s.settings.room) {
-        delete s.entries[e.id];
-        if (s.coLeads?.[actor.userId]) {
-          const rest = {...s.coLeads};
+      const entry = entryOfUser(state, actor.userId);
+      if (!entry) return fail('not_in');
+      if (state.settings.room) {
+        delete state.entries[entry.id];
+        if (state.coLeads?.[actor.userId]) {
+          const rest = {...state.coLeads};
           delete rest[actor.userId];
-          s.coLeads = rest;
+          state.coLeads = rest;
         }
-        const why = act.away ? ` after ${act.away} min away` : '';
+        const awayNote = act.away ? ` after ${act.away} min away` : '';
         if (act.away)
           effects.push({
             e: 'notify',
             userIds: [actor.userId],
             note: {
               k: 'removed',
-              queueId: s.id,
-              mapName: s.settings.mapName,
-              channel: s.settings.channel,
-              room: s.settings.room.name,
+              queueId: state.id,
+              mapName: state.settings.mapName,
+              channel: state.settings.channel,
+              room: state.settings.room.name,
               away: act.away,
             },
           });
@@ -774,33 +802,33 @@ export function apply(
           // The host left: whoever has been inside longest and is here takes over (someone away
           // only if nobody's here); an empty room closes.
           const next =
-            insideRoom(s).find(x => x.userId && !x.awayAt) ??
-            insideRoom(s).find(x => x.userId);
+            insideRoom(state).find(x => x.userId && !x.awayAt) ??
+            insideRoom(state).find(x => x.userId);
           if (next) {
-            s.leaderId = next.userId!;
-            s.leaderIgn = next.ign;
+            state.leaderId = next.userId!;
+            state.leaderIgn = next.ign;
             log(
-              s,
+              state,
               now,
-              `${e.ign} left the room${why}; ${next.ign} is the host now`,
+              `${entry.ign} left the room${awayNote}; ${next.ign} is the host now`,
             );
           } else {
-            s.status = 'closed';
-            log(s, now, `${e.ign} left${why} and the room closed`);
+            state.status = 'closed';
+            log(state, now, `${entry.ign} left${awayNote} and the room closed`);
           }
-        } else log(s, now, `${e.ign} left the room${why}`);
+        } else log(state, now, `${entry.ign} left the room${awayNote}`);
         break;
       }
       if (isOwner) return fail('leader_cannot_leave');
-      delete s.entries[e.id];
+      delete state.entries[entry.id];
       log(
-        s,
+        state,
         now,
-        e.state === 'party'
-          ? `${e.ign} left the party`
-          : `${e.ign} left the line`,
+        entry.state === 'party'
+          ? `${entry.ign} left the party`
+          : `${entry.ign} left the line`,
       );
-      autoCall(s, now, effects);
+      autoCall(state, now, effects);
       break;
     }
 
@@ -808,263 +836,272 @@ export function apply(
       // A co-leader leaves the queue for good: stops co-leading and leaves the party or line.
       // (Plain "leave" / I'm done keeps a co-leader running the queue from outside the party.)
       if (isOwner) return fail('leader_cannot_leave');
-      if (!isCoLeader(s, actor.userId)) return fail('not_in');
-      const e = entryOfUser(s, actor.userId);
-      const ign = s.coLeads?.[actor.userId] ?? e?.ign ?? 'A co-leader';
-      const rest = {...(s.coLeads ?? {})};
+      if (!isCoLeader(state, actor.userId)) return fail('not_in');
+      const e = entryOfUser(state, actor.userId);
+      const ign = state.coLeads?.[actor.userId] ?? e?.ign ?? 'A co-leader';
+      const rest = {...(state.coLeads ?? {})};
       delete rest[actor.userId];
-      s.coLeads = rest;
-      if (e) delete s.entries[e.id];
-      log(s, now, `${ign} stopped co-leading and left the queue`);
-      autoCall(s, now, effects);
+      state.coLeads = rest;
+      if (e) delete state.entries[e.id];
+      log(state, now, `${ign} stopped co-leading and left the queue`);
+      autoCall(state, now, effects);
       break;
     }
 
     case 'extend': {
       // A player in the party: "Still training" adds time to their plan (from now, if it already ran out).
-      const e = entryOfUser(s, actor.userId);
-      if (!e || e.state !== 'party' || !e.seatedAt) return fail('not_in');
+      const entry = entryOfUser(state, actor.userId);
+      if (!entry || entry.state !== 'party' || !entry.seatedAt)
+        return fail('not_in');
       const add = Math.floor(Number(act.minutes));
       if (!(add >= 1 && add <= LIMITS.trainingMaxMin)) return fail('bad_input');
-      const sofar = Math.ceil((now - e.seatedAt) / 60_000);
-      e.trainingMin = Math.min(
+      const sofar = Math.ceil((now - entry.seatedAt) / 60_000);
+      entry.trainingMin = Math.min(
         LIMITS.trainingMaxMin,
-        Math.max(e.trainingMin ?? 0, sofar) + add,
+        Math.max(entry.trainingMin ?? 0, sofar) + add,
       );
-      log(s, now, `${e.ign} is staying longer (+${add} min)`);
+      log(state, now, `${entry.ign} is staying longer (+${add} min)`);
       break;
     }
 
     case 'call_next': {
-      if (s.status !== 'open' && s.status !== 'paused') return fail('not_open');
-      const r = callNext(s, now, act.slotId, undefined, lIgn);
+      if (state.status !== 'open' && state.status !== 'paused')
+        return fail('not_open');
+      const r = callNext(state, now, act.slotId, undefined, lIgn);
       if (typeof r === 'string') return fail(r);
-      effects.push(...calledNote(s, r.called, r.slot, lIgn));
+      effects.push(...calledNote(state, r.called, r.slot, lIgn));
       break;
     }
 
     case 'ack': {
-      const e = entryOfUser(s, actor.userId);
-      if (!e) return fail('not_in');
-      if (e.state !== 'called') return fail('not_called');
-      e.ack = true;
-      log(s, now, `${e.ign} is on the way`);
+      const entry = entryOfUser(state, actor.userId);
+      if (!entry) return fail('not_in');
+      if (entry.state !== 'called') return fail('not_called');
+      entry.ack = true;
+      log(state, now, `${entry.ign} is on the way`);
       // Auto-seat: "On my way" takes the spot straight away (if it's still free for them).
-      if (s.settings.autoSeat && e.calledSlot) {
-        const holder = slotHolder(s, e.calledSlot);
-        if (!holder || holder.id === e.id) {
-          const tag = s.slots[e.calledSlot]?.tag ?? '';
-          e.state = 'party';
-          e.slotId = e.calledSlot;
-          e.seatedAt = now;
-          e.calledSlot = null;
-          e.onWayAt = now;
-          log(s, now, `${e.ign} was seated in ${tag} (auto-seat)`);
+      if (state.settings.autoSeat && entry.calledSlot) {
+        const holder = slotHolder(state, entry.calledSlot);
+        if (!holder || holder.id === entry.id) {
+          const tag = state.slots[entry.calledSlot]?.tag ?? '';
+          entry.state = 'party';
+          entry.slotId = entry.calledSlot;
+          entry.seatedAt = now;
+          entry.calledSlot = null;
+          entry.onWayAt = now;
+          log(state, now, `${entry.ign} was seated in ${tag} (auto-seat)`);
         }
       }
       break;
     }
 
     case 'seat': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
       // A waiting player can be seated straight from the line (dragged onto an open spot).
-      const direct = e.state === 'waiting';
-      if (e.state !== 'called' && !direct) return fail('not_called');
+      const direct = entry.state === 'waiting';
+      if (entry.state !== 'called' && !direct) return fail('not_called');
       if (direct && !act.slotId) return fail('bad_slot');
-      const slotId = act.slotId ?? e.calledSlot;
-      const slot = slotId ? s.slots[slotId] : undefined;
+      const slotId = act.slotId ?? entry.calledSlot;
+      const slot = slotId ? state.slots[slotId] : undefined;
       if (!slot) return fail('bad_slot');
-      const holder = slotHolder(s, slot.id);
-      if (holder && holder.id !== e.id) return fail('slot_taken');
-      if (direct && !freeSlots(s).some(x => x.id === slot.id))
+      const holder = slotHolder(state, slot.id);
+      if (holder && holder.id !== entry.id) return fail('slot_taken');
+      if (direct && !freeSlots(state).some(x => x.id === slot.id))
         return fail('slot_taken');
-      e.state = 'party';
-      e.slotId = slot.id;
-      e.seatedAt = now;
-      e.calledSlot = null;
+      entry.state = 'party';
+      entry.slotId = slot.id;
+      entry.seatedAt = now;
+      entry.calledSlot = null;
       if (direct) {
         // Tell them, like a call, so they know to head over.
-        e.calledAt = now;
-        effects.push(...calledNote(s, e, slot, lIgn));
+        entry.calledAt = now;
+        effects.push(...calledNote(state, entry, slot, lIgn));
         log(
-          s,
+          state,
           now,
-          `${lIgn} seated ${e.ign} in ${slot.tag} straight from the line`,
+          `${lIgn} seated ${entry.ign} in ${slot.tag} straight from the line`,
         );
         break;
       }
       log(
-        s,
+        state,
         now,
-        `${lIgn} seated ${e.ign} in ${slot.tag}${e.fill ? ' (fill)' : ''}`,
+        `${lIgn} seated ${entry.ign} in ${slot.tag}${entry.fill ? ' (fill)' : ''}`,
       );
       break;
     }
 
     case 'leader_spot': {
       // Any leader can move themselves or another leader/co-leader between spots and "in the party, no spot".
-      const uid = act.userId ?? s.leaderId;
-      if (uid !== s.leaderId && !isCoLeader(s, uid)) return fail('bad_input');
-      const lead = entryOfUser(s, uid);
+      const userId = act.userId ?? state.leaderId;
+      if (userId !== state.leaderId && !isCoLeader(state, userId))
+        return fail('bad_input');
+      const lead = entryOfUser(state, userId);
       if (!lead || lead.state !== 'party') return fail('not_party');
       if (act.slotId === null) {
         if (!lead.slotId) break;
-        const tag = s.slots[lead.slotId]?.tag ?? 'their spot';
+        const tag = state.slots[lead.slotId]?.tag ?? 'their spot';
         lead.slotId = null;
-        log(s, now, `${lead.ign} stepped out of ${tag} and stays in the party`);
-        autoCall(s, now, effects);
+        log(
+          state,
+          now,
+          `${lead.ign} stepped out of ${tag} and stays in the party`,
+        );
+        autoCall(state, now, effects);
         break;
       }
-      const to = s.slots[act.slotId];
-      if (!to) return fail('bad_slot');
-      if (lead.slotId === to.id) break;
-      if (slotHolder(s, to.id)) return fail('slot_taken');
-      lead.slotId = to.id;
-      log(s, now, `${lead.ign} took ${to.tag}`);
+      const targetSlot = state.slots[act.slotId];
+      if (!targetSlot) return fail('bad_slot');
+      if (lead.slotId === targetSlot.id) break;
+      if (slotHolder(state, targetSlot.id)) return fail('slot_taken');
+      lead.slotId = targetSlot.id;
+      log(state, now, `${lead.ign} took ${targetSlot.tag}`);
       break;
     }
 
     case 'reserve': {
-      const slot = s.slots[act.slotId];
+      const slot = state.slots[act.slotId];
       if (!slot) return fail('bad_slot');
-      const g = clean(act.guild ?? '', LIMITS.guildMax) || null;
-      if ((slot.reservedGuild ?? null) === g) break;
-      slot.reservedGuild = g;
+      const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
+      if ((slot.reservedGuild ?? null) === guild) break;
+      slot.reservedGuild = guild;
       log(
-        s,
+        state,
         now,
-        g
-          ? `${lIgn} reserved ${slot.tag} for ${g} (they get called first)`
+        guild
+          ? `${lIgn} reserved ${slot.tag} for ${guild} (they get called first)`
           : `${lIgn} removed the guild reserve from ${slot.tag}`,
       );
-      autoCall(s, now, effects);
+      autoCall(state, now, effects);
       break;
     }
 
     case 'seat_random': {
-      const slot = s.slots[act.slotId];
+      const slot = state.slots[act.slotId];
       if (!slot) return fail('bad_slot');
-      if (slotHolder(s, slot.id)) return fail('slot_taken');
+      if (slotHolder(state, slot.id)) return fail('slot_taken');
       const taken = new Set(
-        Object.values(s.entries)
+        Object.values(state.entries)
           .filter(x => x.random)
           .map(x => x.ign),
       );
-      let n = 1;
-      while (taken.has(n === 1 ? 'Random' : `Random ${n}`)) n++;
-      const ign = n === 1 ? 'Random' : `Random ${n}`;
-      const e = blankEntry(
+      let counter = 1;
+      while (taken.has(counter === 1 ? 'Random' : `Random ${counter}`))
+        counter++;
+      const ign = counter === 1 ? 'Random' : `Random ${counter}`;
+      const entry = blankEntry(
         `h:${ctx.newId()}`,
         {userId: null, ign, guild: null},
         now,
         0,
       );
-      e.state = 'party';
-      e.slotId = slot.id;
-      e.seatedAt = now;
-      e.addedBy = actor.userId;
-      e.random = true;
-      s.entries[e.id] = e;
-      if (s.ping && s.ping.slotId === slot.id) s.ping = null;
-      log(s, now, `${lIgn} marked ${slot.tag} as taken by a random`);
+      entry.state = 'party';
+      entry.slotId = slot.id;
+      entry.seatedAt = now;
+      entry.addedBy = actor.userId;
+      entry.random = true;
+      state.entries[entry.id] = entry;
+      if (state.ping && state.ping.slotId === slot.id) state.ping = null;
+      log(state, now, `${lIgn} marked ${slot.tag} as taken by a random`);
       break;
     }
 
     case 'move_slot': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (e.state !== 'party' || !e.slotId) return fail('not_party');
-      const to = s.slots[act.slotId];
-      if (!to) return fail('bad_slot');
-      if (to.id === e.slotId) break;
-      const from = s.slots[e.slotId];
-      const other = slotHolder(s, to.id);
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      if (entry.state !== 'party' || !entry.slotId) return fail('not_party');
+      const targetSlot = state.slots[act.slotId];
+      if (!targetSlot) return fail('bad_slot');
+      if (targetSlot.id === entry.slotId) break;
+      const from = state.slots[entry.slotId];
+      const other = slotHolder(state, targetSlot.id);
       if (other && other.state !== 'party') return fail('slot_taken'); // someone is on the way there
       if (other) {
-        other.slotId = e.slotId;
+        other.slotId = entry.slotId;
         log(
-          s,
+          state,
           now,
-          `${lIgn} swapped ${e.ign} (${to.tag}) and ${other.ign} (${from?.tag ?? ''})`,
+          `${lIgn} swapped ${entry.ign} (${targetSlot.tag}) and ${other.ign} (${from?.tag ?? ''})`,
         );
       } else {
-        log(s, now, `${lIgn} moved ${e.ign} to ${to.tag}`);
+        log(state, now, `${lIgn} moved ${entry.ign} to ${targetSlot.tag}`);
       }
-      e.slotId = to.id;
+      entry.slotId = targetSlot.id;
       break;
     }
 
     case 'no_show': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
       // Auto-seated on "On my way" but never arrived: still a no-show for a few minutes.
       const onWay =
-        e.state === 'party' &&
-        !!e.onWayAt &&
-        now - e.onWayAt < ON_WAY_MS &&
-        !!e.slotId;
-      if (e.state !== 'called' && !onWay) return fail('not_called');
-      const slotId = onWay ? e.slotId : e.calledSlot;
+        entry.state === 'party' &&
+        !!entry.onWayAt &&
+        now - entry.onWayAt < ON_WAY_MS &&
+        !!entry.slotId;
+      if (entry.state !== 'called' && !onWay) return fail('not_called');
+      const slotId = onWay ? entry.slotId : entry.calledSlot;
       if (onWay) {
-        e.slotId = null;
-        e.seatedAt = null;
-        e.onWayAt = undefined;
+        entry.slotId = null;
+        entry.seatedAt = null;
+        entry.onWayAt = undefined;
       }
-      const wasFill = e.fill && e.fillOrigin === 'subscribers';
+      const wasFill = entry.fill && entry.fillOrigin === 'subscribers';
       // A no-show is taken out of the queue (they can rejoin any time); the next player is called.
-      delete s.entries[e.id];
+      delete state.entries[entry.id];
       log(
-        s,
+        state,
         now,
         wasFill
-          ? `${e.ign} didn’t show for the fill`
-          : `${e.ign} didn’t show and was taken out of the line`,
+          ? `${entry.ign} didn’t show for the fill`
+          : `${entry.ign} didn’t show and was taken out of the line`,
       );
-      if (e.userId && !wasFill)
+      if (entry.userId && !wasFill)
         effects.push({
           e: 'notify',
-          userIds: [e.userId],
+          userIds: [entry.userId],
           note: {
             k: 'removed',
-            queueId: s.id,
-            mapName: s.settings.mapName,
-            channel: s.settings.channel,
-            ...(s.settings.room ? {room: s.settings.room.name} : {}),
+            queueId: state.id,
+            mapName: state.settings.mapName,
+            channel: state.settings.channel,
+            ...(state.settings.room ? {room: state.settings.room.name} : {}),
             noShow: true,
           },
         });
-      const r = callNext(s, now, slotId ?? undefined, e.id, lIgn);
+      const r = callNext(state, now, slotId ?? undefined, entry.id, lIgn);
       if (typeof r !== 'string')
-        effects.push(...calledNote(s, r.called, r.slot, lIgn));
+        effects.push(...calledNote(state, r.called, r.slot, lIgn));
       break;
     }
 
     case 'nudge': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (!e.userId) return fail('no_account');
-      if (e.nudgedAt && now - e.nudgedAt < 30_000) return fail('rate_limited');
-      e.nudgedAt = now;
-      log(s, now, `${lIgn} pinged ${e.ign}`);
-      const pos =
-        e.state === 'waiting'
-          ? waitingLine(s).findIndex(x => x.id === e.id) + 1
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      if (!entry.userId) return fail('no_account');
+      if (entry.nudgedAt && now - entry.nudgedAt < 30_000)
+        return fail('rate_limited');
+      entry.nudgedAt = now;
+      log(state, now, `${lIgn} pinged ${entry.ign}`);
+      const position =
+        entry.state === 'waiting'
+          ? waitingLine(state).findIndex(x => x.id === entry.id) + 1
           : null;
       const called =
-        e.state === 'called' && e.calledSlot
-          ? (s.slots[e.calledSlot]?.tag ?? null)
+        entry.state === 'called' && entry.calledSlot
+          ? (state.slots[entry.calledSlot]?.tag ?? null)
           : null;
       effects.push({
         e: 'notify',
-        userIds: [e.userId],
+        userIds: [entry.userId],
         note: {
           k: 'nudge',
-          queueId: s.id,
-          mapName: s.settings.mapName,
-          channel: s.settings.channel,
+          queueId: state.id,
+          mapName: state.settings.mapName,
+          channel: state.settings.channel,
           leaderIgn: lIgn,
-          pos,
+          pos: position,
           called,
         },
       });
@@ -1072,153 +1109,183 @@ export function apply(
     }
 
     case 'remove': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (e.userId === s.leaderId) return fail('leader_cannot_leave');
-      delete s.entries[e.id];
-      log(s, now, `${lIgn} removed ${e.ign}`);
-      if (e.userId)
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      if (entry.userId === state.leaderId) return fail('leader_cannot_leave');
+      delete state.entries[entry.id];
+      log(state, now, `${lIgn} removed ${entry.ign}`);
+      if (entry.userId)
         effects.push({
           e: 'notify',
-          userIds: [e.userId],
+          userIds: [entry.userId],
           note: {
             k: 'removed',
-            queueId: s.id,
-            mapName: s.settings.mapName,
-            channel: s.settings.channel,
-            ...(s.settings.room ? {room: s.settings.room.name} : {}),
+            queueId: state.id,
+            mapName: state.settings.mapName,
+            channel: state.settings.channel,
+            ...(state.settings.room ? {room: state.settings.room.name} : {}),
           },
         });
-      autoCall(s, now, effects);
+      autoCall(state, now, effects);
       break;
     }
 
     case 'move': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (e.state !== 'waiting') return fail('not_waiting');
-      const line = waitingLine(s).filter(x => x.id !== e.id);
-      const to = Math.max(0, Math.min(line.length, Math.floor(act.toIndex)));
-      if (!Number.isFinite(to)) return fail('bad_input');
-      const before = line[to - 1];
-      const after = line[to];
-      e.order =
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      if (entry.state !== 'waiting') return fail('not_waiting');
+      const line = waitingLine(state).filter(x => x.id !== entry.id);
+      const toIndex = Math.max(
+        0,
+        Math.min(line.length, Math.floor(act.toIndex)),
+      );
+      if (!Number.isFinite(toIndex)) return fail('bad_input');
+      const before = line[toIndex - 1];
+      const after = line[toIndex];
+      entry.order =
         before && after
           ? (before.order + after.order) / 2
           : before
             ? before.order + 1
             : after
               ? after.order - 1
-              : e.order;
-      log(s, now, `${lIgn} moved ${e.ign} to #${to + 1}`);
+              : entry.order;
+      log(state, now, `${lIgn} moved ${entry.ign} to #${toIndex + 1}`);
       break;
     }
 
     case 'add_player': {
       const ign = clean(act.ign, LIMITS.ignMax);
       if (!IGN_RE.test(ign)) return fail('bad_input');
-      if (ignInUse(s, ign)) return fail('ign_taken');
+      if (ignInUse(state, ign)) return fail('ign_taken');
       const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
-      const spot = act.slotId ? spotCheck(s, act.slotId) : null;
+      const spot = act.slotId ? spotCheck(state, act.slotId) : null;
       if (typeof spot === 'string') return fail(spot);
-      const want = canonType(s, act.want);
+      const want = canonType(state, act.want);
       if (want === undefined) return fail('bad_input');
-      const e = blankEntry(
+      const entry = blankEntry(
         `h:${ctx.newId()}`,
         {userId: null, ign, guild},
         now,
-        lastOrder(s) + 1,
+        lastOrder(state) + 1,
       );
-      e.want = want;
-      e.addedBy = actor.userId;
-      s.entries[e.id] = e;
+      entry.want = want;
+      entry.addedBy = actor.userId;
+      state.entries[entry.id] = entry;
       if (spot) {
-        seatNow(e, spot, now);
-        log(s, now, `${lIgn} added ${ign} by hand to the party in ${spot.tag}`);
-      } else log(s, now, `${lIgn} added ${ign} by hand`);
+        seatNow(entry, spot, now);
+        log(
+          state,
+          now,
+          `${lIgn} added ${ign} by hand to the party in ${spot.tag}`,
+        );
+      } else log(state, now, `${lIgn} added ${ign} by hand`);
       break;
     }
 
     case 'add_member': {
-      const p = ctx.memberProfile;
-      if (!p || p.userId !== act.userId) return fail('no_player');
+      const profile = ctx.memberProfile;
+      if (!profile || profile.userId !== act.userId) return fail('no_player');
       if (act.colead && act.outOfParty) {
         // A co-leader who runs the queue from outside the party.
-        if (p.userId === s.leaderId) return fail('bad_input');
-        s.coLeads = {...(s.coLeads ?? {}), [p.userId]: p.ign};
-        log(s, now, `${lIgn} made ${p.ign} a co-leader (not in the party)`);
+        if (profile.userId === state.leaderId) return fail('bad_input');
+        state.coLeads = {
+          ...(state.coLeads ?? {}),
+          [profile.userId]: profile.ign,
+        };
+        log(
+          state,
+          now,
+          `${lIgn} made ${profile.ign} a co-leader (not in the party)`,
+        );
         effects.push({
           e: 'notify',
-          userIds: [p.userId],
+          userIds: [profile.userId],
           note: {
             k: 'added',
-            queueId: s.id,
-            mapName: s.settings.mapName,
-            channel: s.settings.channel,
+            queueId: state.id,
+            mapName: state.settings.mapName,
+            channel: state.settings.channel,
             leaderIgn: lIgn,
             colead: true,
           },
         });
         break;
       }
-      if (entryOfUser(s, p.userId)) return fail('player_in');
-      const pinfo = {userId: p.userId, ign: p.ign, guild: p.guild};
+      if (entryOfUser(state, profile.userId)) return fail('player_in');
+      const pinfo = {
+        userId: profile.userId,
+        ign: profile.ign,
+        guild: profile.guild,
+      };
       // Already added by hand under the same IGN: link that entry to their account, keeping its place.
-      const hand = handAddedEntry(s, p.ign);
-      const spot = act.slotId ? spotCheck(s, act.slotId) : null;
+      const hand = handAddedEntry(state, profile.ign);
+      const spot = act.slotId ? spotCheck(state, act.slotId) : null;
       if (typeof spot === 'string') return fail(spot);
-      let e: Entry;
+      let entry: Entry;
       if (hand) {
         Object.assign(hand, pinfo);
-        e = hand;
-        log(s, now, `${lIgn} linked ${p.ign} to their account`);
+        entry = hand;
+        log(state, now, `${lIgn} linked ${profile.ign} to their account`);
       } else {
-        if (ignInUse(s, p.ign)) return fail('ign_taken');
-        e = blankEntry(`u:${p.userId}`, pinfo, now, lastOrder(s) + 1);
-        e.addedBy = actor.userId;
-        const want = canonType(s, act.want);
+        if (ignInUse(state, profile.ign)) return fail('ign_taken');
+        entry = blankEntry(
+          `u:${profile.userId}`,
+          pinfo,
+          now,
+          lastOrder(state) + 1,
+        );
+        entry.addedBy = actor.userId;
+        const want = canonType(state, act.want);
         if (want === undefined) return fail('bad_input');
-        e.want = want;
-        s.entries[e.id] = e;
-        if (!spot) log(s, now, `${lIgn} added ${p.ign} to the line`);
+        entry.want = want;
+        state.entries[entry.id] = entry;
+        if (!spot) log(state, now, `${lIgn} added ${profile.ign} to the line`);
       }
       if (act.colead) {
         // A co-leader: in the party without taking a spot (so the party can be one bigger).
-        s.coLeads = {...(s.coLeads ?? {}), [p.userId]: p.ign};
-        if (e.state !== 'party') {
-          e.state = 'party';
-          e.slotId = spot ? spot.id : null;
-          e.seatedAt = now;
-          e.calledSlot = null;
+        state.coLeads = {
+          ...(state.coLeads ?? {}),
+          [profile.userId]: profile.ign,
+        };
+        if (entry.state !== 'party') {
+          entry.state = 'party';
+          entry.slotId = spot ? spot.id : null;
+          entry.seatedAt = now;
+          entry.calledSlot = null;
         }
-        log(s, now, `${lIgn} made ${p.ign} a co-leader`);
+        log(state, now, `${lIgn} made ${profile.ign} a co-leader`);
         effects.push({
           e: 'notify',
-          userIds: [p.userId],
+          userIds: [profile.userId],
           note: {
             k: 'added',
-            queueId: s.id,
-            mapName: s.settings.mapName,
-            channel: s.settings.channel,
+            queueId: state.id,
+            mapName: state.settings.mapName,
+            channel: state.settings.channel,
             leaderIgn: lIgn,
             colead: true,
           },
         });
         break;
       }
-      if (spot && e.state !== 'party') {
-        seatNow(e, spot, now);
-        log(s, now, `${lIgn} added ${p.ign} to the party in ${spot.tag}`);
-        effects.push(...calledNote(s, e, spot, lIgn)); // "You're up", so they head over
+      if (spot && entry.state !== 'party') {
+        seatNow(entry, spot, now);
+        log(
+          state,
+          now,
+          `${lIgn} added ${profile.ign} to the party in ${spot.tag}`,
+        );
+        effects.push(...calledNote(state, entry, spot, lIgn)); // "You're up", so they head over
       } else {
         effects.push({
           e: 'notify',
-          userIds: [p.userId],
+          userIds: [profile.userId],
           note: {
             k: 'added',
-            queueId: s.id,
-            mapName: s.settings.mapName,
-            channel: s.settings.channel,
+            queueId: state.id,
+            mapName: state.settings.mapName,
+            channel: state.settings.channel,
             leaderIgn: lIgn,
           },
         });
@@ -1229,10 +1296,10 @@ export function apply(
     case 'set_status': {
       if (!['open', 'paused', 'closed'].includes(act.status))
         return fail('bad_input');
-      if (act.status === s.status) break;
-      s.status = act.status;
+      if (act.status === state.status) break;
+      state.status = act.status;
       log(
-        s,
+        state,
         now,
         act.status === 'closed'
           ? `${lIgn} closed the queue`
@@ -1241,39 +1308,40 @@ export function apply(
             : `${lIgn} reopened the queue`,
       );
       if (act.status === 'closed') {
-        s.ping = null;
+        state.ping = null;
         effects.push({
           e: 'notify',
-          userIds: pubUserIds(s, actor.userId),
+          userIds: pubUserIds(state, actor.userId),
           note: {
             k: 'closed',
-            queueId: s.id,
-            mapName: s.settings.mapName,
-            channel: s.settings.channel,
-            ...(s.settings.room ? {room: s.settings.room.name} : {}),
+            queueId: state.id,
+            mapName: state.settings.mapName,
+            channel: state.settings.channel,
+            ...(state.settings.room ? {room: state.settings.room.name} : {}),
           },
         });
       }
-      if (act.status === 'open') autoCall(s, now, effects);
+      if (act.status === 'open') autoCall(state, now, effects);
       break;
     }
 
     case 'update': {
-      const st = s.settings;
+      const settings = state.settings;
       if (act.channel !== undefined) {
-        const ch = Math.floor(Number(act.channel));
-        if (!(ch >= 1 && ch <= LIMITS.channelMax)) return fail('bad_input');
-        if (ch !== st.channel) {
-          st.channel = ch;
-          log(s, now, `${lIgn} moved the queue to Ch ${ch}`);
+        const channel = Math.floor(Number(act.channel));
+        if (!(channel >= 1 && channel <= LIMITS.channelMax))
+          return fail('bad_input');
+        if (channel !== settings.channel) {
+          settings.channel = channel;
+          log(state, now, `${lIgn} moved the queue to Ch ${channel}`);
           effects.push({
             e: 'notify',
-            userIds: pubUserIds(s, actor.userId),
+            userIds: pubUserIds(state, actor.userId),
             note: {
               k: 'channel',
-              queueId: s.id,
-              mapName: st.mapName,
-              channel: ch,
+              queueId: state.id,
+              mapName: settings.mapName,
+              channel: channel,
             },
           });
         }
@@ -1282,11 +1350,12 @@ export function apply(
         const g = Math.floor(Number(act.graceSec));
         if (!(g >= LIMITS.graceMinSec && g <= LIMITS.graceMaxSec))
           return fail('bad_input');
-        st.graceSec = g;
+        settings.graceSec = g;
       }
-      if (act.note !== undefined) st.note = clean(act.note, LIMITS.noteMax);
-      if (act.autoCall !== undefined) st.autoCall = !!act.autoCall;
-      if (act.autoSeat !== undefined) st.autoSeat = !!act.autoSeat;
+      if (act.note !== undefined)
+        settings.note = clean(act.note, LIMITS.noteMax);
+      if (act.autoCall !== undefined) settings.autoCall = !!act.autoCall;
+      if (act.autoSeat !== undefined) settings.autoSeat = !!act.autoSeat;
       if (act.slots !== undefined) {
         if (
           !Array.isArray(act.slots) ||
@@ -1295,58 +1364,61 @@ export function apply(
         )
           return fail('bad_input');
         const next: Record<string, Slot> = {};
-        let k = Object.keys(s.slots).reduce(
+        let nextSlotNumber = Object.keys(state.slots).reduce(
           (m, id) => Math.max(m, Number(id.slice(1)) || 0),
           0,
         );
-        act.slots.forEach((x, idx) => {
-          const id = x.id && s.slots[x.id] && !next[x.id] ? x.id : `s${++k}`;
+        act.slots.forEach((x, index) => {
+          const id =
+            x.id && state.slots[x.id] && !next[x.id]
+              ? x.id
+              : `s${++nextSlotNumber}`;
           next[id] = {
             id,
-            idx,
-            tag: clean(x.tag, LIMITS.tagMax) || `Spot ${idx + 1}`,
+            idx: index,
+            tag: clean(x.tag, LIMITS.tagMax) || `Spot ${index + 1}`,
             reservedGuild:
               clean(x.reservedGuild ?? '', LIMITS.guildMax) || null,
           };
         });
-        for (const old of Object.keys(s.slots))
-          if (!next[old] && slotHolder(s, old)) return fail('slot_held');
-        if (s.ping && !next[s.ping.slotId]) s.ping = null;
-        s.slots = next;
+        for (const old of Object.keys(state.slots))
+          if (!next[old] && slotHolder(state, old)) return fail('slot_held');
+        if (state.ping && !next[state.ping.slotId]) state.ping = null;
+        state.slots = next;
       }
       if (Object.keys(act).some(k => k !== 'a' && k !== 'channel'))
-        log(s, now, `${lIgn} changed the queue settings`);
-      autoCall(s, now, effects);
+        log(state, now, `${lIgn} changed the queue settings`);
+      autoCall(state, now, effects);
       break;
     }
 
     case 'transfer_leader': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (e.state !== 'party') return fail('not_party');
-      if (!e.userId) return fail('no_account');
-      if (e.userId === s.leaderId) break;
-      s.leaderId = e.userId;
-      s.leaderIgn = e.ign;
-      if (s.coLeads?.[e.userId]) {
-        const rest = {...s.coLeads};
-        delete rest[e.userId];
-        s.coLeads = rest;
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      if (entry.state !== 'party') return fail('not_party');
+      if (!entry.userId) return fail('no_account');
+      if (entry.userId === state.leaderId) break;
+      state.leaderId = entry.userId;
+      state.leaderIgn = entry.ign;
+      if (state.coLeads?.[entry.userId]) {
+        const rest = {...state.coLeads};
+        delete rest[entry.userId];
+        state.coLeads = rest;
       }
       log(
-        s,
+        state,
         now,
-        s.settings.room
-          ? `${lIgn} made ${e.ign} the host`
-          : `${lIgn} handed leadership to ${e.ign}`,
+        state.settings.room
+          ? `${lIgn} made ${entry.ign} the host`
+          : `${lIgn} handed leadership to ${entry.ign}`,
       );
       break;
     }
 
     case 'room_update': {
-      const r = s.settings.room;
-      if (!r) return fail('bad_input');
-      const next = {...r};
+      const room = state.settings.room;
+      if (!room) return fail('bad_input');
+      const next = {...room};
       if (act.name !== undefined) {
         const n = clean(act.name, LIMITS.roomNameMax);
         if (!n) return fail('bad_input');
@@ -1354,7 +1426,7 @@ export function apply(
       }
       if (act.size !== undefined) {
         next.size = roomSize(act.size);
-        if (next.size && next.size < hereInRoom(s).length)
+        if (next.size && next.size < hereInRoom(state).length)
           return fail('room_too_small');
       }
       if (act.awayMin !== undefined) {
@@ -1364,21 +1436,21 @@ export function apply(
       if (act.mapId !== undefined) {
         const m = act.mapId ? mapById(act.mapId) : null;
         if (act.mapId && !m) return fail('bad_input');
-        s.settings = {
-          ...s.settings,
+        state.settings = {
+          ...state.settings,
           mapId: m?.id ?? '',
           mapName: m?.name ?? '',
         };
       }
-      s.settings = {...s.settings, room: next};
+      state.settings = {...state.settings, room: next};
       log(
-        s,
+        state,
         now,
         act.mapId !== undefined
-          ? s.settings.mapName
-            ? `${lIgn} set the map to ${s.settings.mapName}`
+          ? state.settings.mapName
+            ? `${lIgn} set the map to ${state.settings.mapName}`
             : `${lIgn} cleared the map`
-          : next.name !== r.name
+          : next.name !== room.name
             ? `${lIgn} renamed the room to “${next.name}”`
             : act.awayMin !== undefined
               ? `${lIgn} set away people to ${next.awayMin === null ? 'stay' : `leave after ${next.awayMin} min`}`
@@ -1390,9 +1462,9 @@ export function apply(
     case 'room_away': {
       // Only the room itself marks people away or back (from who has the overlay or site open
       // and whose EXP is coming in).
-      if (actor.userId !== ROOM_SELF || !s.settings.room)
+      if (actor.userId !== ROOM_SELF || !state.settings.room)
         return fail('not_leader');
-      const e = ent(act.entryId);
+      const e = entryById(act.entryId);
       if (!e || e.state !== 'party') return fail('bad_entry');
       if (act.since === null) delete e.awayAt;
       else e.awayAt = act.since;
@@ -1401,98 +1473,110 @@ export function apply(
 
     case 'set_colead': {
       // By entry (someone in the queue) or by user id (a co-leader outside the party).
-      const e = act.entryId ? ent(act.entryId) : undefined;
-      if (act.entryId && !e) return fail('bad_entry');
-      const uid = e ? e.userId : (act.userId ?? null);
-      if (!uid) return fail('no_account');
-      if (uid === s.leaderId) return fail('bad_input');
-      const ign = e?.ign ?? s.coLeads?.[uid];
+      const entry = act.entryId ? entryById(act.entryId) : undefined;
+      if (act.entryId && !entry) return fail('bad_entry');
+      const userId = entry ? entry.userId : (act.userId ?? null);
+      if (!userId) return fail('no_account');
+      if (userId === state.leaderId) return fail('bad_input');
+      const ign = entry?.ign ?? state.coLeads?.[userId];
       if (!ign) return fail('bad_entry');
       if (act.on) {
-        if (isCoLeader(s, uid)) break;
-        s.coLeads = {...(s.coLeads ?? {}), [uid]: ign};
+        if (isCoLeader(state, userId)) break;
+        state.coLeads = {...(state.coLeads ?? {}), [userId]: ign};
         // Waiting or called: they join the party without a spot.
-        if (e && e.state !== 'party') {
-          e.state = 'party';
-          e.slotId = null;
-          e.seatedAt = now;
-          e.calledSlot = null;
-          e.calledAt = null;
+        if (entry && entry.state !== 'party') {
+          entry.state = 'party';
+          entry.slotId = null;
+          entry.seatedAt = now;
+          entry.calledSlot = null;
+          entry.calledAt = null;
         }
-        log(s, now, `${lIgn} made ${ign} a co-leader`);
+        log(state, now, `${lIgn} made ${ign} a co-leader`);
         effects.push({
           e: 'notify',
-          userIds: [uid],
+          userIds: [userId],
           note: {
             k: 'added',
-            queueId: s.id,
-            mapName: s.settings.mapName,
-            channel: s.settings.channel,
+            queueId: state.id,
+            mapName: state.settings.mapName,
+            channel: state.settings.channel,
             leaderIgn: lIgn,
             colead: true,
           },
         });
       } else {
-        if (!isCoLeader(s, uid)) break;
-        const rest = {...(s.coLeads ?? {})};
-        delete rest[uid];
-        s.coLeads = rest;
-        if (e) delete e.colead;
-        if (e && e.state === 'party' && !e.slotId && !e.away) {
+        if (!isCoLeader(state, userId)) break;
+        const rest = {...(state.coLeads ?? {})};
+        delete rest[userId];
+        state.coLeads = rest;
+        if (entry) delete entry.colead;
+        if (entry && entry.state === 'party' && !entry.slotId && !entry.away) {
           // They were in the party without a spot, which only leaders can do: back to the front of the line.
-          const first = waitingLine(s)[0];
-          e.state = 'waiting';
-          e.seatedAt = null;
-          e.calledAt = null;
-          e.calledSlot = null;
-          e.ack = false;
-          e.order = first ? first.order - 1 : 1;
+          const first = waitingLine(state)[0];
+          entry.state = 'waiting';
+          entry.seatedAt = null;
+          entry.calledAt = null;
+          entry.calledSlot = null;
+          entry.ack = false;
+          entry.order = first ? first.order - 1 : 1;
           log(
-            s,
+            state,
             now,
             `${ign} is no longer a co-leader: back at the front of the line`,
           );
-        } else log(s, now, `${ign} is no longer a co-leader`);
+        } else log(state, now, `${ign} is no longer a co-leader`);
       }
       break;
     }
 
     case 'leader_party': {
-      const uid = act.userId;
-      const isLead = uid === s.leaderId;
-      if (!isLead && !isCoLeader(s, uid)) return fail('bad_input');
-      const e = entryOfUser(s, uid);
-      const ign = e?.ign ?? (isLead ? s.leaderIgn : s.coLeads?.[uid]) ?? '';
+      const userId = act.userId;
+      const isLead = userId === state.leaderId;
+      if (!isLead && !isCoLeader(state, userId)) return fail('bad_input');
+      const entry = entryOfUser(state, userId);
+      const ign =
+        entry?.ign ??
+        (isLead ? state.leaderIgn : state.coLeads?.[userId]) ??
+        '';
       if (act.inParty) {
-        if (e) {
-          if (e.state === 'party') break;
-          e.state = 'party';
-          e.slotId = null;
-          e.seatedAt = now;
-          e.calledSlot = null;
-          e.calledAt = null;
+        if (entry) {
+          if (entry.state === 'party') break;
+          entry.state = 'party';
+          entry.slotId = null;
+          entry.seatedAt = now;
+          entry.calledSlot = null;
+          entry.calledAt = null;
         } else {
           const guild =
-            uid === actor.userId ? (actor.profile?.guild ?? null) : null;
-          const n = blankEntry(`u:${uid}`, {userId: uid, ign, guild}, now, 0);
+            userId === actor.userId ? (actor.profile?.guild ?? null) : null;
+          const n = blankEntry(
+            `u:${userId}`,
+            {userId: userId, ign, guild},
+            now,
+            0,
+          );
           n.state = 'party';
           n.seatedAt = now;
-          s.entries[n.id] = n;
+          state.entries[n.id] = n;
         }
-        log(s, now, `${ign} joined the party (no spot)`);
+        log(state, now, `${ign} joined the party (no spot)`);
       } else {
-        if (!e) break;
-        if (isLead) s.leaderIgn = e.ign;
-        else s.coLeads = {...(s.coLeads ?? {}), [uid]: e.ign};
-        delete s.entries[e.id];
-        log(s, now, `${ign} is out of the party and keeps running the queue`);
-        autoCall(s, now, effects);
+        if (!entry) break;
+        if (isLead) state.leaderIgn = entry.ign;
+        else state.coLeads = {...(state.coLeads ?? {}), [userId]: entry.ign};
+        delete state.entries[entry.id];
+        log(
+          state,
+          now,
+          `${ign} is out of the party and keeps running the queue`,
+        );
+        autoCall(state, now, effects);
       }
       break;
     }
 
     case 'cover_start': {
-      const holder = ent(act.entryId);
+      const holder = entryById(act.entryId);
       if (!holder) return fail('bad_entry');
       if (
         holder.state !== 'party' ||
@@ -1504,18 +1588,18 @@ export function apply(
         return fail('bad_input');
       const minutes = Math.floor(Number(act.minutes));
       if (!(minutes >= 1 && minutes <= 240)) return fail('bad_input');
-      const slot = s.slots[holder.slotId];
+      const slot = state.slots[holder.slotId];
       const until = now + minutes * 60_000;
       let cover: Entry;
       if (act.fromEntryId) {
-        const c = ent(act.fromEntryId);
+        const c = entryById(act.fromEntryId);
         if (!c || c.state !== 'waiting') return fail('bad_entry');
         cover = c;
         cover.covering = {forId: holder.id, until, fromLine: true};
       } else {
         const ign = clean(act.ign ?? '', LIMITS.ignMax);
         if (!IGN_RE.test(ign)) return fail('bad_input');
-        if (ignInUse(s, ign)) return fail('ign_taken');
+        if (ignInUse(state, ign)) return fail('ign_taken');
         cover = blankEntry(
           `h:${ctx.newId()}`,
           {userId: null, ign, guild: null},
@@ -1524,7 +1608,7 @@ export function apply(
         );
         cover.addedBy = actor.userId;
         cover.covering = {forId: holder.id, until};
-        s.entries[cover.id] = cover;
+        state.entries[cover.id] = cover;
       }
       holder.away = {slotId: slot.id, until, coverId: cover.id};
       holder.slotId = null;
@@ -1534,79 +1618,84 @@ export function apply(
       cover.calledAt = now;
       cover.calledSlot = null;
       log(
-        s,
+        state,
         now,
         `${lIgn}: ${cover.ign} covers ${slot.tag} for ${holder.ign} (${minutes} min)`,
       );
-      if (cover.userId) effects.push(...calledNote(s, cover, slot, lIgn));
+      if (cover.userId) effects.push(...calledNote(state, cover, slot, lIgn));
       break;
     }
 
     case 'swap': {
-      const out = ent(act.outEntryId);
-      const inn = ent(act.inEntryId);
-      if (!out || !inn || out.id === inn.id) return fail('bad_entry');
+      const out = entryById(act.outEntryId);
+      const incoming = entryById(act.inEntryId);
+      if (!out || !incoming || out.id === incoming.id) return fail('bad_entry');
       if (out.state !== 'party' || !out.slotId) return fail('not_party');
-      if (out.userId === s.leaderId) return fail('leader_cannot_leave');
-      if (inn.state !== 'waiting' && inn.state !== 'called')
+      if (out.userId === state.leaderId) return fail('leader_cannot_leave');
+      if (incoming.state !== 'waiting' && incoming.state !== 'called')
         return fail('bad_entry');
-      const slot = s.slots[out.slotId];
-      delete s.entries[out.id];
-      inn.state = 'party';
-      inn.slotId = slot.id;
-      inn.seatedAt = now;
-      inn.calledAt = now;
-      inn.calledSlot = null;
-      inn.ack = false;
+      const slot = state.slots[out.slotId];
+      delete state.entries[out.id];
+      incoming.state = 'party';
+      incoming.slotId = slot.id;
+      incoming.seatedAt = now;
+      incoming.calledAt = now;
+      incoming.calledSlot = null;
+      incoming.ack = false;
       log(
-        s,
+        state,
         now,
-        `${lIgn} swapped ${out.ign} out for ${inn.ign} in ${slot.tag}`,
+        `${lIgn} swapped ${out.ign} out for ${incoming.ign} in ${slot.tag}`,
       );
-      effects.push(...calledNote(s, inn, slot, lIgn));
+      effects.push(...calledNote(state, incoming, slot, lIgn));
       break;
     }
 
     case 'set_training': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
       if (act.minutes === null) {
-        e.trainingMin = null;
-        log(s, now, `${lIgn} cleared ${e.ign}'s training time`);
+        entry.trainingMin = null;
+        log(state, now, `${lIgn} cleared ${entry.ign}'s training time`);
         break;
       }
-      const m = Math.floor(Number(act.minutes));
-      if (!(m >= 1 && m <= LIMITS.trainingMaxMin)) return fail('bad_input');
-      const before = e.trainingMin;
-      e.trainingMin = m;
+      const minutes = Math.floor(Number(act.minutes));
+      if (!(minutes >= 1 && minutes <= LIMITS.trainingMaxMin))
+        return fail('bad_input');
+      const before = entry.trainingMin;
+      entry.trainingMin = minutes;
       log(
-        s,
+        state,
         now,
         before
-          ? `${lIgn} changed ${e.ign}'s training time to ${m} min`
-          : `${lIgn} set ${e.ign}'s training time to ${m} min`,
+          ? `${lIgn} changed ${entry.ign}'s training time to ${minutes} min`
+          : `${lIgn} set ${entry.ign}'s training time to ${minutes} min`,
       );
       break;
     }
 
     case 'cover_end': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      const holder = e.away
-        ? e
-        : e.covering
-          ? ent(e.covering.forId)
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      const holder = entry.away
+        ? entry
+        : entry.covering
+          ? entryById(entry.covering.forId)
           : undefined;
-      const cover = e.covering ? e : e.away ? ent(e.away.coverId) : undefined;
+      const cover = entry.covering
+        ? entry
+        : entry.away
+          ? entryById(entry.away.coverId)
+          : undefined;
       if (!holder && !cover) return fail('bad_input');
-      endCover(s, now, holder, cover, lIgn);
+      endCover(state, now, holder, cover, lIgn);
       break;
     }
 
     case 'ping_fill': {
-      const slot = s.slots[act.slotId];
+      const slot = state.slots[act.slotId];
       if (!slot) return fail('bad_slot');
-      if (slotHolder(s, slot.id)) return fail('slot_taken');
+      if (slotHolder(state, slot.id)) return fail('slot_taken');
       if (!['line', 'subscribers', 'both'].includes(act.audience))
         return fail('bad_input');
       const ping = {
@@ -1616,19 +1705,19 @@ export function apply(
         sentAt: now,
         expiresAt: now + LIMITS.pingTtlMs,
       };
-      s.ping = ping;
+      state.ping = ping;
       const who =
         act.audience === 'both'
           ? 'the line and subscribers'
           : act.audience === 'line'
             ? 'the line'
             : 'subscribers';
-      log(s, now, `${lIgn} pinged ${who} to fill ${slot.tag}`);
+      log(state, now, `${lIgn} pinged ${who} to fill ${slot.tag}`);
       // Only people in line who'd take this kind of spot are pinged.
       const lineUserIds =
         act.audience === 'subscribers'
           ? []
-          : waitingLine(s)
+          : waitingLine(state)
               .filter(e => wantsSlot(e, slot))
               .map(e => e.userId)
               .filter((u): u is string => !!u);
@@ -1638,10 +1727,10 @@ export function apply(
         lineUserIds,
         note: {
           k: 'fill_ping',
-          queueId: s.id,
+          queueId: state.id,
           pingId: ping.id,
-          mapName: s.settings.mapName,
-          channel: s.settings.channel,
+          mapName: state.settings.mapName,
+          channel: state.settings.channel,
           slotTag: slot.tag,
           expiresAt: ping.expiresAt,
           leaderIgn: lIgn,
@@ -1651,124 +1740,134 @@ export function apply(
     }
 
     case 'cancel_ping': {
-      if (!s.ping) return fail('no_ping');
-      const id = s.ping.id;
-      s.ping = null;
+      if (!state.ping) return fail('no_ping');
+      const id = state.ping.id;
+      state.ping = null;
       effects.push({
         e: 'notify',
         userIds: [],
-        note: {k: 'ping_over', queueId: s.id, pingId: id},
+        note: {k: 'ping_over', queueId: state.id, pingId: id},
       });
       break;
     }
 
     case 'accept_fill': {
-      const ping = prev.ping;
+      const ping = previous.ping;
       if (!ping || ping.id !== act.pingId) return fail('no_ping');
       if (ping.expiresAt <= now) return fail('ping_expired');
-      if (slotHolder(s, ping.slotId)) return fail('slot_taken');
-      const slot = s.slots[ping.slotId];
-      let e = entryOfUser(s, actor.userId);
-      if (e) {
+      if (slotHolder(state, ping.slotId)) return fail('slot_taken');
+      const slot = state.slots[ping.slotId];
+      let entry = entryOfUser(state, actor.userId);
+      if (entry) {
         if (
-          e.state !== 'waiting' ||
+          entry.state !== 'waiting' ||
           ping.audience === 'subscribers' ||
-          !wantsSlot(e, slot)
+          !wantsSlot(entry, slot)
         )
           return fail('not_eligible');
-        e.fillOrigin = 'line';
+        entry.fillOrigin = 'line';
       } else {
         if (ping.audience === 'line' || !ctx.isSubscriber)
           return fail('not_eligible');
         if (!actor.profile) return fail('no_profile');
         const old =
-          handAddedEntry(s, actor.profile.ign) ??
-          sameIgnEntry(s, actor.profile.ign, actor.userId);
+          handAddedEntry(state, actor.profile.ign) ??
+          sameIgnEntry(state, actor.profile.ign, actor.userId);
         if (old && old.state !== 'waiting') return fail('ign_taken');
-        if (old) delete s.entries[old.id]; // the same person: the fill replaces their old line spot
-        e = blankEntry(
+        if (old) delete state.entries[old.id]; // the same person: the fill replaces their old line spot
+        entry = blankEntry(
           `u:${actor.userId}`,
           actor.profile,
           now,
-          lastOrder(s) + 1,
+          lastOrder(state) + 1,
         );
-        e.fillOrigin = 'subscribers';
-        s.entries[e.id] = e;
+        entry.fillOrigin = 'subscribers';
+        state.entries[entry.id] = entry;
       }
-      e.state = 'called';
-      e.calledAt = now;
-      e.calledSlot = slot.id;
-      e.fill = true;
-      e.ack = true; // Accepting is the same as "On my way".
-      s.ping = null;
-      log(s, now, `${e.ign} took the fill for ${slot.tag}`);
-      effects.push(...calledNote(s, e, slot, lIgn));
+      entry.state = 'called';
+      entry.calledAt = now;
+      entry.calledSlot = slot.id;
+      entry.fill = true;
+      entry.ack = true; // Accepting is the same as "On my way".
+      state.ping = null;
+      log(state, now, `${entry.ign} took the fill for ${slot.tag}`);
+      effects.push(...calledNote(state, entry, slot, lIgn));
       effects.push({
         e: 'notify',
         userIds: [],
-        note: {k: 'ping_over', queueId: s.id, pingId: ping.id},
+        note: {k: 'ping_over', queueId: state.id, pingId: ping.id},
       });
       break;
     }
 
     case 'remove_from_party': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (e.state !== 'party') return fail('not_party');
-      if (e.userId === s.leaderId) return fail('leader_cannot_leave');
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      if (entry.state !== 'party') return fail('not_party');
+      if (entry.userId === state.leaderId) return fail('leader_cannot_leave');
       const tag =
-        e.slotId && s.slots[e.slotId] ? s.slots[e.slotId].tag : 'their spot';
+        entry.slotId && state.slots[entry.slotId]
+          ? state.slots[entry.slotId].tag
+          : 'their spot';
       if (act.reason === 'swap') {
-        toBack(s, e);
-        log(s, now, `${lIgn} swapped ${e.ign} out of ${tag}, back of the line`);
-      } else if (act.reason === 'done' || act.reason === 'removed') {
-        delete s.entries[e.id];
+        toBack(state, entry);
         log(
-          s,
+          state,
+          now,
+          `${lIgn} swapped ${entry.ign} out of ${tag}, back of the line`,
+        );
+      } else if (act.reason === 'done' || act.reason === 'removed') {
+        delete state.entries[entry.id];
+        log(
+          state,
           now,
           act.reason === 'done'
-            ? `${e.ign} finished in ${tag}`
-            : `${lIgn} removed ${e.ign} from the party`,
+            ? `${entry.ign} finished in ${tag}`
+            : `${lIgn} removed ${entry.ign} from the party`,
         );
-        if (act.reason === 'removed' && e.userId)
+        if (act.reason === 'removed' && entry.userId)
           effects.push({
             e: 'notify',
-            userIds: [e.userId],
+            userIds: [entry.userId],
             note: {
               k: 'removed',
-              queueId: s.id,
-              mapName: s.settings.mapName,
-              channel: s.settings.channel,
-              ...(s.settings.room ? {room: s.settings.room.name} : {}),
+              queueId: state.id,
+              mapName: state.settings.mapName,
+              channel: state.settings.channel,
+              ...(state.settings.room ? {room: state.settings.room.name} : {}),
             },
           });
       } else return fail('bad_input');
-      autoCall(s, now, effects);
+      autoCall(state, now, effects);
       break;
     }
 
     case 'promote_fill': {
-      const e = ent(act.entryId);
+      const e = entryById(act.entryId);
       if (!e) return fail('bad_entry');
       if (!e.fill) return fail('not_fill');
       e.fill = false;
       e.fillOrigin = null;
-      log(s, now, `${lIgn} kept ${e.ign} in the party`);
+      log(state, now, `${lIgn} kept ${e.ign} in the party`);
       break;
     }
 
     case 'release_fill': {
-      const e = ent(act.entryId);
-      if (!e) return fail('bad_entry');
-      if (!e.fill) return fail('not_fill');
-      if (e.fillOrigin === 'subscribers') {
-        delete s.entries[e.id];
-        log(s, now, `${lIgn} released ${e.ign} (fill)`);
+      const entry = entryById(act.entryId);
+      if (!entry) return fail('bad_entry');
+      if (!entry.fill) return fail('not_fill');
+      if (entry.fillOrigin === 'subscribers') {
+        delete state.entries[entry.id];
+        log(state, now, `${lIgn} released ${entry.ign} (fill)`);
       } else {
-        toBack(s, e);
-        log(s, now, `${lIgn} released ${e.ign} (fill), back of the line`);
+        toBack(state, entry);
+        log(
+          state,
+          now,
+          `${lIgn} released ${entry.ign} (fill), back of the line`,
+        );
       }
-      autoCall(s, now, effects);
+      autoCall(state, now, effects);
       break;
     }
 
@@ -1777,8 +1876,8 @@ export function apply(
       return fail('outdated');
   }
 
-  s.updatedAt = now;
-  fixCovers(s);
-  noteSessions(prev, s, now);
-  return {ok: true, state: s, effects};
+  state.updatedAt = now;
+  fixCovers(state);
+  noteSessions(previous, state, now);
+  return {ok: true, state: state, effects};
 }

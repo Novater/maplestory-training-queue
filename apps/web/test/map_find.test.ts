@@ -28,7 +28,7 @@ const half = (f: string) => {
   return `${n}-half_${w >> 1}x${h >> 1}`;
 };
 // Writes the cut-outs as PGM so they can be checked with the tesseract command line.
-const pgm = (name: string, c: {bin: Uint8Array; w: number; h: number}) => {
+const writePgm = (name: string, c: {bin: Uint8Array; w: number; h: number}) => {
   let s = `P2\n${c.w} ${c.h}\n255\n`;
   for (let y = 0; y < c.h; y++)
     s += Array.from(c.bin.subarray(y * c.w, (y + 1) * c.w)).join(' ') + '\n';
@@ -51,7 +51,7 @@ it.runIf(existsSync(DIR))(
     for (const [k, f] of Object.entries(shots))
       for (const file of [f, half(f)]) {
         const c = findMinimap(load(file));
-        if (c) pgm(file.split('_')[0], c);
+        if (c) writePgm(file.split('_')[0], c);
         if (want[k] !== 'any') expect(c?.kind ?? null, file).toBe(want[k]);
       }
   },
@@ -60,16 +60,18 @@ it.runIf(existsSync(DIR))(
 it.runIf(existsSync(DIR))(
   'still finds it in a shared window’s duller, blurrier colours',
   () => {
-    for (const k of ['town', 'fleeting', 'perilous', 'moved', 'folded'])
-      for (const file of [shots[k], half(shots[k])]) {
-        const c = findMinimap(asVideo(load(file)));
-        if (!c && process.env.DBG)
+    for (const name of ['town', 'fleeting', 'perilous', 'moved', 'folded'])
+      for (const file of [shots[name], half(shots[name])]) {
+        const cut = findMinimap(asVideo(load(file)));
+        if (!cut && process.env.DBG)
           console.log(
             file,
             JSON.stringify(findMinimapDebug(asVideo(load(file)))),
           );
-        expect(c?.kind ?? null, file).toBe(k === 'folded' ? 'title' : 'panel');
-        if (c) pgm(`${file.split('_')[0]}-video`, c);
+        expect(cut?.kind ?? null, file).toBe(
+          name === 'folded' ? 'title' : 'panel',
+        );
+        if (cut) writePgm(`${file.split('_')[0]}-video`, cut);
       }
   },
   30_000,

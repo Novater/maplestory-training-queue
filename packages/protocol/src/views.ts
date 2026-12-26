@@ -38,33 +38,35 @@ export interface ViewerCtx {
 }
 
 /** The party list for "Who's training". */
-export function partyList(s: QueueState): Record<string, PartyMember> {
+export function partyList(state: QueueState): Record<string, PartyMember> {
   const out: Record<string, PartyMember> = {};
-  for (const e of partyEntries(s)) {
-    out[e.id] = {
-      ign: e.ign,
-      guild: e.guild,
+  for (const entry of partyEntries(state)) {
+    out[entry.id] = {
+      ign: entry.ign,
+      guild: entry.guild,
       slotTag:
-        e.slotId && s.slots[e.slotId]
-          ? s.slots[e.slotId].tag
-          : e.userId && isCoLeader(s, e.userId)
+        entry.slotId && state.slots[entry.slotId]
+          ? state.slots[entry.slotId].tag
+          : entry.userId && isCoLeader(state, entry.userId)
             ? 'co-leader'
             : 'in party, no spot',
-      seatedAt: e.seatedAt,
-      trainingMin: e.trainingMin,
-      fill: e.fill,
-      leader: e.userId === s.leaderId,
+      seatedAt: entry.seatedAt,
+      trainingMin: entry.trainingMin,
+      fill: entry.fill,
+      leader: entry.userId === state.leaderId,
     };
   }
-  for (const e of calledEntries(s)) {
-    out[e.id] = {
-      ign: e.ign,
-      guild: e.guild,
+  for (const entry of calledEntries(state)) {
+    out[entry.id] = {
+      ign: entry.ign,
+      guild: entry.guild,
       slotTag:
-        e.calledSlot && s.slots[e.calledSlot] ? s.slots[e.calledSlot].tag : '',
+        entry.calledSlot && state.slots[entry.calledSlot]
+          ? state.slots[entry.calledSlot].tag
+          : '',
       seatedAt: null, // on the way
-      trainingMin: e.trainingMin,
-      fill: e.fill,
+      trainingMin: entry.trainingMin,
+      fill: entry.fill,
       leader: false,
     };
   }
@@ -91,28 +93,31 @@ export function assumedMin(s: QueueState): number {
  * player's time counts from their arrival). Each hand-over adds a few minutes. Guild members take
  * spots reserved for their guild first; then people take the first free spot they'd accept, in line order.
  */
-export function lineEtas(s: QueueState, now: number): Record<string, Eta> {
+export function lineEtas(state: QueueState, now: number): Record<string, Eta> {
   const minute = 60_000;
-  const guess = assumedMin(s);
-  const free = sortedSlots(s).map(sl => {
-    const h = slotHolder(s, sl.id);
-    if (!h) return {sl, at: now, approx: false};
-    if (h.state === 'called') {
-      const start = Math.max(now, (h.calledAt ?? now) + 2 * minute);
+  const guess = assumedMin(state);
+  const free = sortedSlots(state).map(slot => {
+    const holder = slotHolder(state, slot.id);
+    if (!holder) return {sl: slot, at: now, approx: false};
+    if (holder.state === 'called') {
+      const start = Math.max(now, (holder.calledAt ?? now) + 2 * minute);
       return {
-        sl,
-        at: start + (h.trainingMin ?? guess) * minute,
-        approx: !h.trainingMin,
+        sl: slot,
+        at: start + (holder.trainingMin ?? guess) * minute,
+        approx: !holder.trainingMin,
       };
     }
-    const away = h.covering ? s.entries[h.covering.forId] : undefined;
-    const p = away ?? h;
+    const away = holder.covering
+      ? state.entries[holder.covering.forId]
+      : undefined;
+    const p = away ?? holder;
     const end = (p.seatedAt ?? now) + (p.trainingMin ?? guess) * minute;
-    if (end <= now) return {sl, at: now + OVERTIME_MIN * minute, approx: true};
-    return {sl, at: end, approx: !p.trainingMin};
+    if (end <= now)
+      return {sl: slot, at: now + OVERTIME_MIN * minute, approx: true};
+    return {sl: slot, at: end, approx: !p.trainingMin};
   });
   const out: Record<string, Eta> = {};
-  const line = waitingLine(s);
+  const line = waitingLine(state);
   const take = (e: (typeof line)[number], f: (typeof free)[number]) => {
     out[e.id] = {at: Math.ceil(f.at / minute) * minute, approx: f.approx};
     f.at = f.at + (HANDOVER_MIN + (e.trainingMin ?? guess)) * minute;
@@ -120,18 +125,18 @@ export function lineEtas(s: QueueState, now: number): Record<string, Eta> {
   };
   // Guild members go first for spots reserved for their guild, then everyone takes the rest in line order.
   const first = new Set<string>();
-  for (const e of line) {
+  for (const entry of line) {
     let best: (typeof free)[number] | null = null;
-    for (const f of free)
+    for (const freeSlot of free)
       if (
-        inSlotGuild(e, f.sl) &&
-        wantsSlot(e, f.sl) &&
-        (!best || f.at < best.at)
+        inSlotGuild(entry, freeSlot.sl) &&
+        wantsSlot(entry, freeSlot.sl) &&
+        (!best || freeSlot.at < best.at)
       )
-        best = f;
+        best = freeSlot;
     if (best) {
-      first.add(e.id);
-      take(e, best);
+      first.add(entry.id);
+      take(entry, best);
     }
   }
   for (const e of line) {
@@ -146,12 +151,12 @@ export function lineEtas(s: QueueState, now: number): Record<string, Eta> {
 
 /** The board everyone in a queue can see, read-only. */
 export function boardFor(
-  s: QueueState,
+  state: QueueState,
   viewer: string,
   now = Date.now(),
   presence?: Presence,
 ): Board {
-  const etas = lineEtas(s, now);
+  const etas = lineEtas(state, now);
   const sets = presence
     ? {
         ov: new Set(presence.overlay),
@@ -160,83 +165,95 @@ export function boardFor(
       }
     : null;
   // Who has what open (not for you, and not for players added by hand).
-  const onOf = (u: string | null): {on?: OnStatus} =>
-    !sets || !u || u === viewer
+  const onOf = (userId: string | null): {on?: OnStatus} =>
+    !sets || !userId || userId === viewer
       ? {}
       : {
-          on: sets.ov.has(u)
+          on: sets.ov.has(userId)
             ? 'overlay'
-            : sets.app.has(u)
+            : sets.app.has(userId)
               ? 'app'
-              : sets.dc.has(u)
+              : sets.dc.has(userId)
                 ? 'discord'
                 : 'off',
         };
-  const me = (u: string | null) => ({
+  const memberOf = (u: string | null) => ({
     ...(u && u === viewer ? {me: true as const} : {}),
     ...onOf(u),
   });
-  const slots = sortedSlots(s).map(sl => {
-    const h = slotHolder(s, sl.id);
-    const g = sl.reservedGuild ? {guild: sl.reservedGuild} : {};
-    if (!h) return {id: sl.id, tag: sl.tag, ...g, who: null};
-    const away = h.covering ? s.entries[h.covering.forId] : undefined;
+  const slots = sortedSlots(state).map(slot => {
+    const holder = slotHolder(state, slot.id);
+    const guildReservation = slot.reservedGuild
+      ? {guild: slot.reservedGuild}
+      : {};
+    if (!holder)
+      return {id: slot.id, tag: slot.tag, ...guildReservation, who: null};
+    const away = holder.covering
+      ? state.entries[holder.covering.forId]
+      : undefined;
     return {
-      id: sl.id,
-      tag: sl.tag,
-      ...g,
+      id: slot.id,
+      tag: slot.tag,
+      ...guildReservation,
       who: {
-        eid: h.id,
-        ign: h.ign,
-        guild: h.guild,
-        ...me(h.userId),
-        state: h.state === 'called' ? ('called' as const) : ('party' as const),
-        since: h.state === 'called' ? h.calledAt : h.seatedAt,
-        ...(h.userId === s.leaderId ? {leader: true as const} : {}),
-        ...(h.userId && isCoLeader(s, h.userId) ? {colead: true as const} : {}),
-        ...(h.fill ? {fill: true as const} : {}),
-        ...(!h.userId ? {hand: true as const} : {}),
-        ...(h.covering
-          ? {covering: {forIgn: away?.ign ?? '', until: h.covering.until}}
+        eid: holder.id,
+        ign: holder.ign,
+        guild: holder.guild,
+        ...memberOf(holder.userId),
+        state:
+          holder.state === 'called' ? ('called' as const) : ('party' as const),
+        since: holder.state === 'called' ? holder.calledAt : holder.seatedAt,
+        ...(holder.userId === state.leaderId ? {leader: true as const} : {}),
+        ...(holder.userId && isCoLeader(state, holder.userId)
+          ? {colead: true as const}
           : {}),
-        ...(h.trainingMin ? {trainingMin: h.trainingMin} : {}),
+        ...(holder.fill ? {fill: true as const} : {}),
+        ...(!holder.userId ? {hand: true as const} : {}),
+        ...(holder.covering
+          ? {covering: {forIgn: away?.ign ?? '', until: holder.covering.until}}
+          : {}),
+        ...(holder.trainingMin ? {trainingMin: holder.trainingMin} : {}),
       },
     };
   });
-  const line = waitingLine(s).map(e => ({
+  const line = waitingLine(state).map(e => ({
     ign: e.ign,
     guild: e.guild,
     joinedAt: e.joinedAt,
     want: e.want ?? null,
-    ...me(e.userId),
+    ...memberOf(e.userId),
     ...(!e.userId ? {hand: true as const} : {}),
     ...(etas[e.id] ? {eta: etas[e.id]} : {}),
   }));
   const leaders: Board['leaders'] = [];
-  const addLeader = (u: string, ign: string, role: 'leader' | 'co-leader') => {
-    const e = entryOfUser(s, u);
-    const spot = e?.slotId ? s.slots[e.slotId]?.tag : undefined; // also listed in their spot
+  const addLeader = (
+    userId: string,
+    ign: string,
+    role: 'leader' | 'co-leader',
+  ) => {
+    const entry = entryOfUser(state, userId);
+    const spot = entry?.slotId ? state.slots[entry.slotId]?.tag : undefined; // also listed in their spot
     leaders.push({
-      ign: e?.ign ?? ign,
-      guild: e?.guild ?? null,
+      ign: entry?.ign ?? ign,
+      guild: entry?.guild ?? null,
       role,
-      inParty: !!e && e.state === 'party',
-      ...me(u),
+      inParty: !!entry && entry.state === 'party',
+      ...memberOf(userId),
       ...(spot ? {spot} : {}),
-      ...(e && e.state === 'party' ? {eid: e.id} : {}),
+      ...(entry && entry.state === 'party' ? {eid: entry.id} : {}),
     });
   };
-  addLeader(s.leaderId, leaderIgnOf(s), 'leader');
-  for (const [u, ign] of Object.entries(s.coLeads ?? {}))
-    addLeader(u, ign, 'co-leader');
-  if (s.settings.room) {
-    const inside = insideRoom(s).map(e => ({
+  addLeader(state.leaderId, leaderIgnOf(state), 'leader');
+  for (const [userId, ign] of Object.entries(state.coLeads ?? {}))
+    addLeader(userId, ign, 'co-leader');
+  if (state.settings.room) {
+    const inside = insideRoom(state).map(e => ({
       eid: e.id,
       ign: e.ign,
       guild: e.guild,
       since: e.seatedAt,
-      ...me(e.userId),
-      ...(e.userId === s.leaderId ? {host: true as const} : {}),
+      ...memberOf(e.userId),
+      ...(e.userId === state.leaderId ? {host: true as const} : {}),
       ...(e.awayAt ? {away: e.awayAt} : {}),
     }));
     return {slots, line, leaders, inside};
@@ -246,33 +263,35 @@ export function boardFor(
 
 /** What a member or spectator sees: their own place, plus the board read-only. */
 export function memberView(
-  s: QueueState,
-  v: ViewerCtx,
+  state: QueueState,
+  viewer: ViewerCtx,
   presence?: Presence,
 ): MemberView {
-  const me = entryOfUser(s, v.userId) ?? null;
-  const line = waitingLine(s);
-  const party = seatedEntries(s).length;
-  const extra = partyEntries(s).length - party;
-  const called = calledEntries(s).length;
-  const ping = activePing(s, v.now);
+  const me = entryOfUser(state, viewer.userId) ?? null;
+  const line = waitingLine(state);
+  const party = seatedEntries(state).length;
+  const extra = partyEntries(state).length - party;
+  const called = calledEntries(state).length;
+  const ping = activePing(state, viewer.now);
   let pingFor: MemberView['ping'] = null;
   if (ping) {
     const eligible =
       (me &&
         me.state === 'waiting' &&
         ping.audience !== 'subscribers' &&
-        !!s.slots[ping.slotId] &&
-        wantsSlot(me, s.slots[ping.slotId])) ||
-      (!me && v.isSubscriber && ping.audience !== 'line');
-    if (eligible) pingFor = {...ping, slotTag: s.slots[ping.slotId]?.tag ?? ''};
+        !!state.slots[ping.slotId] &&
+        wantsSlot(me, state.slots[ping.slotId])) ||
+      (!me && viewer.isSubscriber && ping.audience !== 'line');
+    if (eligible)
+      pingFor = {...ping, slotTag: state.slots[ping.slotId]?.tag ?? ''};
   }
-  const handAdded = !me && v.ign ? handAddedEntry(s, v.ign) : undefined;
+  const handAdded =
+    !me && viewer.ign ? handAddedEntry(state, viewer.ign) : undefined;
   return {
-    id: s.id,
-    status: s.status,
-    settings: s.settings,
-    leaderIgn: leaderIgnOf(s),
+    id: state.id,
+    status: state.status,
+    settings: state.settings,
+    leaderIgn: leaderIgnOf(state),
     claim: handAdded
       ? {
           state: handAdded.state,
@@ -283,47 +302,49 @@ export function memberView(
         }
       : null,
     counts: {
-      slots: Object.keys(s.slots).length,
+      slots: Object.keys(state.slots).length,
       party,
       called,
       waiting: line.length,
       extra,
     },
     me,
-    myPos: me && me.state === 'waiting' ? linePosition(s, me) : null,
+    myPos: me && me.state === 'waiting' ? linePosition(state, me) : null,
     myEta:
-      me && me.state === 'waiting' ? (lineEtas(s, v.now)[me.id] ?? null) : null,
-    types: spotTypes(s),
+      me && me.state === 'waiting'
+        ? (lineEtas(state, viewer.now)[me.id] ?? null)
+        : null,
+    types: spotTypes(state),
     myCalledTag:
       me && me.state === 'called' && me.calledSlot
-        ? (s.slots[me.calledSlot]?.tag ?? null)
+        ? (state.slots[me.calledSlot]?.tag ?? null)
         : null,
     ping: pingFor,
-    party: v.watchParty ? partyList(s) : null,
-    board: boardFor(s, v.userId, v.now, presence),
-    updatedAt: s.updatedAt,
+    party: viewer.watchParty ? partyList(state) : null,
+    board: boardFor(state, viewer.userId, viewer.now, presence),
+    updatedAt: state.updatedAt,
   };
 }
 
-export function summary(s: QueueState): QueueSummary {
+export function summary(state: QueueState): QueueSummary {
   return {
-    id: s.id,
-    world: s.settings.world,
-    channel: s.settings.channel,
-    mapId: s.settings.mapId,
-    mapName: s.settings.mapName,
-    leaderIgn: leaderIgnOf(s),
-    status: s.status,
-    slots: Object.keys(s.slots).length,
-    party: seatedEntries(s).length,
-    waiting: waitingLine(s).length,
-    updatedAt: s.updatedAt,
-    types: spotTypes(s),
-    ...(s.settings.room
+    id: state.id,
+    world: state.settings.world,
+    channel: state.settings.channel,
+    mapId: state.settings.mapId,
+    mapName: state.settings.mapName,
+    leaderIgn: leaderIgnOf(state),
+    status: state.status,
+    slots: Object.keys(state.slots).length,
+    party: seatedEntries(state).length,
+    waiting: waitingLine(state).length,
+    updatedAt: state.updatedAt,
+    types: spotTypes(state),
+    ...(state.settings.room
       ? {
-          room: s.settings.room,
-          party: insideRoom(s).length,
-          away: insideRoom(s).filter(e => e.awayAt).length,
+          room: state.settings.room,
+          party: insideRoom(state).length,
+          away: insideRoom(state).filter(e => e.awayAt).length,
         }
       : {}),
   };
@@ -343,17 +364,17 @@ export function guildSeatCounts(s: QueueState): Record<string, number> {
 
 /** What one socket sees, as one tree. Deltas are diffs of this tree (depth 3). */
 export function projectFor(
-  s: QueueState,
-  v: ViewerCtx,
+  state: QueueState,
+  viewer: ViewerCtx,
   subscribers: number,
   presence: Presence = {overlay: [], app: []},
 ):
   | {role: 'leader'; state: QueueState; subscribers: number; presence: Presence}
   | {role: 'member'; state: MemberView} {
   // presence: who can see alerts right now (user ids), for the leader.
-  if (v.userId === s.leaderId || isCoLeader(s, v.userId))
-    return {role: 'leader', state: s, subscribers, presence};
-  return {role: 'member', state: memberView(s, v, presence)};
+  if (viewer.userId === state.leaderId || isCoLeader(state, viewer.userId))
+    return {role: 'leader', state: state, subscribers, presence};
+  return {role: 'member', state: memberView(state, viewer, presence)};
 }
 
 export const VIEW_DIFF_DEPTH = 3;

@@ -77,44 +77,46 @@ export function fmtMin(m: number): string {
     return `${Math.floor(m / 60)}h ${m % 60 ? `${m % 60}m` : ''}`.trim();
   return `${Math.max(1, m)}m`;
 }
-export const pctText = (p: number) => `${(p / 100).toFixed(2)}%`;
+export const percentText = (p: number) => `${(p / 100).toFixed(2)}%`;
 /** Training / Idle 4m / Away 12m, worked out from their EXP (null when they don't share it). */
 export type ExpStatus = {k: 'tr' | 'id' | 'aw' | 'pa'; label: string};
-export function expStatus(r: ExpView | undefined): ExpStatus | null {
-  if (!r) return null;
-  if (r.held) {
-    const m = Math.floor((serverNow() - r.held) / 60_000);
+export function expStatus(view: ExpView | undefined): ExpStatus | null {
+  if (!view) return null;
+  if (view.held) {
+    const m = Math.floor((serverNow() - view.held) / 60_000);
     return {k: 'pa', label: m >= 1 ? `Paused ${m}m` : 'Paused'};
   }
-  if (r.st !== 'live') {
-    const m = r.awayAt ? Math.floor((serverNow() - r.awayAt) / 60_000) : 0;
+  if (view.st !== 'live') {
+    const m = view.awayAt
+      ? Math.floor((serverNow() - view.awayAt) / 60_000)
+      : 0;
     return {k: 'aw', label: m >= 1 ? `Away ${m}m` : 'Away'};
   }
-  if (r.idle) return {k: 'id', label: `Idle ${r.idle}m`};
+  if (view.idle) return {k: 'id', label: `Idle ${view.idle}m`};
   return {k: 'tr', label: 'Training'};
 }
 /** Time to the next level, as a short text: "41m", "~6m" (idle, at their last pace) or "—". */
-export function ttlText(r: ExpView): {
+export function ttlText(view: ExpView): {
   txt: string;
   faint: boolean;
   title: string;
 } {
-  const next = `Lv ${r.lv + 1}`;
-  if (r.st !== 'live')
+  const next = `Lv ${view.lv + 1}`;
+  if (view.st !== 'live')
     return {txt: '—', faint: true, title: 'Not training right now'};
-  if (r.idle)
-    return r.lastEta
+  if (view.idle)
+    return view.lastEta
       ? {
-          txt: `~${fmtMin(r.lastEta)}`,
+          txt: `~${fmtMin(view.lastEta)}`,
           faint: true,
-          title: `${next} in about ${fmtMin(r.lastEta)} at their pace before they stopped`,
+          title: `${next} in about ${fmtMin(view.lastEta)} at their pace before they stopped`,
         }
       : {txt: '—', faint: true, title: 'Not training right now'};
-  return r.eta
+  return view.eta
     ? {
-        txt: fmtMin(r.eta),
+        txt: fmtMin(view.eta),
         faint: false,
-        title: `${next} in ${fmtMin(r.eta)} at the current pace`,
+        title: `${next} in ${fmtMin(view.eta)} at the current pace`,
       }
     : {
         txt: '—',
@@ -126,12 +128,12 @@ export function ttlText(r: ExpView): {
 /** The status chip and "Lv 73 in 41m" chip on a party row's name line. */
 export function ExpChips({eid}: {eid?: string}) {
   const r = eid ? expRows.value[eid] : undefined;
-  const st = expStatus(r);
-  if (!r || !st) return null;
+  const status = expStatus(r);
+  if (!r || !status) return null;
   return (
-    <span class={`xst xst--${st.k}`}>
+    <span class={`xst xst--${status.k}`}>
       <i aria-hidden="true" />
-      {st.label}
+      {status.label}
     </span>
   );
 }
@@ -149,7 +151,7 @@ function TtlChip({r}: {r: ExpView}) {
 }
 
 /** "Lv 72" before a name, when that player shares EXP. */
-export function LvBadge({eid}: {eid?: string}) {
+export function LevelBadge({eid}: {eid?: string}) {
   const r = eid ? expRows.value[eid] : undefined;
   return r ? (
     <span class="lvb" title="Level (read from their game)">{`Lv ${r.lv}`}</span>
@@ -158,45 +160,45 @@ export function LvBadge({eid}: {eid?: string}) {
 
 /** The EXP line under a party row: progress, EXP/hr and time to the next level. */
 export function ExpLine({eid}: {eid?: string}) {
-  const r = eid ? expRows.value[eid] : undefined;
-  if (!r) return null;
+  const view = eid ? expRows.value[eid] : undefined;
+  if (!view) return null;
   const now = Date.now();
-  const off = r.st !== 'live';
+  const off = view.st !== 'live';
   return (
     <div
       class={`xp${off ? ' xp--off' : ''}`}
       title="EXP read from their game, checked by the server"
     >
       <span class="xp__bar">
-        <i style={{width: `${Math.min(100, r.pct / 100)}%`}} />
+        <i style={{width: `${Math.min(100, view.pct / 100)}%`}} />
       </span>
-      <span class="xp__pct">{pctText(r.pct)}</span>
+      <span class="xp__pct">{percentText(view.pct)}</span>
       <span
         class="xp__rate"
         title="EXP/hr over about the last 3 minutes (recent kills count most)"
       >
-        {r.st === 'lost' ? (
+        {view.st === 'lost' ? (
           'Paused · game not visible'
-        ) : r.st === 'paused' ? (
+        ) : view.st === 'paused' ? (
           'Paused'
-        ) : r.now == null ? (
+        ) : view.now == null ? (
           '—'
         ) : (
           <>
-            {fmtRate(r.now)}
-            {r.eta ? (
-              <span class="xp__eta">{` · Lv ${r.lv + 1} in ${fmtMin(r.eta)}`}</span>
+            {fmtRate(view.now)}
+            {view.eta ? (
+              <span class="xp__eta">{` · Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
             ) : null}
           </>
         )}
       </span>
-      {r.died && now - r.died.at < 5 * 60_000 && (
+      {view.died && now - view.died.at < 5 * 60_000 && (
         <span
           class="xp__died"
           title="EXP lost to a death isn't counted in the rate"
-        >{`−${r.died.lostPct}% died`}</span>
+        >{`−${view.died.lostPct}% died`}</span>
       )}
-      {r.up && now - r.up < 5 * 60_000 && !r.died && (
+      {view.up && now - view.up < 5 * 60_000 && !view.died && (
         <span class="xp__up">★ Lv up</span>
       )}
     </div>
@@ -205,40 +207,44 @@ export function ExpLine({eid}: {eid?: string}) {
 
 /** Overlay rows: the level and EXP/hr, a game-style EXP gauge with the %, and time to the next level. */
 export function ExpGauge({eid, gz}: {eid?: string; gz?: string}) {
-  const r = eid ? expRows.value[eid] : undefined;
-  if (!r) return null;
+  const view = eid ? expRows.value[eid] : undefined;
+  if (!view) return null;
   const now = Date.now();
-  const off = r.st !== 'live';
-  const up = !!r.up && now - r.up < 10 * 60_000;
+  const off = view.st !== 'live';
+  const leveledRecently = !!view.up && now - view.up < 10 * 60_000;
   return (
     <div
-      class={`xg${off ? ' xg--off' : ''}${up ? ' xg--up' : ''}${r.idle ? ' xg--quiet' : ''}`}
+      class={`xg${off ? ' xg--off' : ''}${leveledRecently ? ' xg--up' : ''}${view.idle ? ' xg--quiet' : ''}`}
       title="EXP read from their game, checked by the server"
     >
-      <span class="xg__bar" role="img" aria-label={`EXP ${pctText(r.pct)}`}>
-        <i style={{width: `${Math.min(100, r.pct / 100)}%`}} />
-        <span class="xp__pct">{pctText(r.pct)}</span>
+      <span
+        class="xg__bar"
+        role="img"
+        aria-label={`EXP ${percentText(view.pct)}`}
+      >
+        <i style={{width: `${Math.min(100, view.pct / 100)}%`}} />
+        <span class="xp__pct">{percentText(view.pct)}</span>
       </span>
       <div class="xg__sub">
         <span class="xg__left">
-          <span class="lvb">{`Lv ${r.lv}`}</span>
-          {up && (
+          <span class="lvb">{`Lv ${view.lv}`}</span>
+          {leveledRecently && (
             <span class="xp__up" title="Levelled up in the last 10 minutes">
               ▲
             </span>
           )}
-          {r.died && now - r.died.at < 5 * 60_000 && (
+          {view.died && now - view.died.at < 5 * 60_000 && (
             <span
               class="xp__died"
               title="EXP lost to a death isn't counted in the rate"
-            >{`−${r.died.lostPct}% died`}</span>
+            >{`−${view.died.lostPct}% died`}</span>
           )}
-          {up && gz && (
+          {leveledRecently && gz && (
             <button
               class="b b--mini"
               type="button"
               title="Copies a congrats to paste in game chat"
-              onClick={() => copyGz(gz)}
+              onClick={() => copyCongrats(gz)}
             >
               GZ
             </button>
@@ -249,28 +255,28 @@ export function ExpGauge({eid, gz}: {eid?: string; gz?: string}) {
             class="xp__rate"
             title="EXP/hr over about the last 3 minutes (recent kills count most)"
           >
-            {r.held
-              ? r.me?.avg
-                ? `paused · avg ${fmtExp(r.me.avg)}/hr`
+            {view.held
+              ? view.me?.avg
+                ? `paused · avg ${fmtExp(view.me.avg)}/hr`
                 : 'paused'
-              : r.st === 'lost'
+              : view.st === 'lost'
                 ? 'game not visible'
-                : r.st === 'paused'
+                : view.st === 'paused'
                   ? 'not sharing'
-                  : r.now == null
+                  : view.now == null
                     ? '—'
-                    : r.idle
+                    : view.idle
                       ? '0/hr now'
-                      : fmtRate(r.now)}
+                      : fmtRate(view.now)}
           </span>
-          <TtlChip r={r} />
+          <TtlChip r={view} />
         </span>
       </div>
     </div>
   );
 }
 
-const copyGz = (name: string) => {
+const copyCongrats = (name: string) => {
   void navigator.clipboard
     ?.writeText(`gz ${name}!`)
     .then(() => toast(`Copied “gz ${name}!” — paste it in game chat.`))
@@ -280,15 +286,15 @@ const copyGz = (name: string) => {
 /** "7.4M EXP/hr together" for the Party header. */
 export function PartyRate({eids}: {eids: Array<string | undefined>}) {
   let sum = 0;
-  let n = 0;
+  let count = 0;
   for (const id of eids) {
     const r = id ? expRows.value[id] : undefined;
     if (r && r.st === 'live' && r.now) {
       sum += r.now;
-      n++;
+      count++;
     }
   }
-  return n >= 2 ? (
+  return count >= 2 ? (
     <span
       class="xp-total"
       title="Added up from everyone sharing EXP"
@@ -303,31 +309,31 @@ const levelUps = signal<
 
 /** A level-up in the party: a 🎉 banner and a fanfare for everyone watching. */
 export function useLevelUps(
-  nameOf: (eid: string) => string | undefined,
+  nameOf: (entryId: string) => string | undefined,
   mine?: string | null,
 ) {
   const seen = useRef<Record<string, number>>({});
   const rows = expRows.value;
   useEffect(() => {
-    for (const [id, r] of Object.entries(rows)) {
-      if (r.up && seen.current[id] !== r.up) {
+    for (const [id, view] of Object.entries(rows)) {
+      if (view.up && seen.current[id] !== view.up) {
         const first = seen.current[id] === undefined;
-        seen.current[id] = r.up;
-        if (!first || Date.now() - r.up < 15_000) {
-          const n = nameOf(id);
-          if (!n) continue;
+        seen.current[id] = view.up;
+        if (!first || Date.now() - view.up < 15_000) {
+          const name = nameOf(id);
+          if (!name) continue;
           levelUps.value = [
             {
-              id: `${id}:${r.up}`,
-              name: n,
-              lv: r.lv,
+              id: `${id}:${view.up}`,
+              name: name,
+              lv: view.lv,
               me: id === mine,
               at: Date.now(),
             },
             ...levelUps.value,
           ].slice(0, 3);
           fanfare();
-          const key = `${id}:${r.up}`;
+          const key = `${id}:${view.up}`;
           setTimeout(
             () => {
               levelUps.value = levelUps.value.filter(x => x.id !== key);
@@ -366,7 +372,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
                 class="b b--acc"
                 type="button"
                 title="Copies a congrats to paste in game chat"
-                onClick={() => copyGz(x.name)}
+                onClick={() => copyCongrats(x.name)}
               >
                 gz
               </button>
@@ -403,7 +409,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
             class="b b--mini"
             type="button"
             title="Copies a congrats to paste in game chat"
-            onClick={() => copyGz(x.name)}
+            onClick={() => copyCongrats(x.name)}
           >
             gz
           </button>
@@ -439,7 +445,7 @@ export function LevelUpBanners({web, mini}: {web?: boolean; mini?: boolean}) {
             class="b b--acc lvup__gz"
             type="button"
             title="Copies a congrats to paste in game chat"
-            onClick={() => copyGz(x.name)}
+            onClick={() => copyCongrats(x.name)}
           >{`gz ${x.name}! ▸`}</button>
         )}
         <button
@@ -530,12 +536,12 @@ export function FixLevel({
   onDone?: () => void;
 }) {
   const [open, setOpen] = useState(!!startOpen);
-  const [v, setV] = useState('');
-  const [msg, setMsg] = useState('');
-  if (msg)
+  const [value, setValue] = useState('');
+  const [message, setMessage] = useState('');
+  if (message)
     return (
       <span class="small muted" style={{marginLeft: 'auto'}}>
-        {msg}
+        {message}
       </span>
     );
   if (!open)
@@ -548,19 +554,19 @@ export function FixLevel({
       >{`Not Lv ${lv}?`}</button>
     );
   const submit = () => {
-    const n = Number(v);
-    if (!Number.isInteger(n) || n < 1 || n > 99) {
-      setMsg('');
+    const level = Number(value);
+    if (!Number.isInteger(level) || level < 1 || level > 99) {
+      setMessage('');
       return;
     }
-    if (n === lv) {
+    if (level === lv) {
       setOpen(false);
       onDone?.();
       return;
     }
-    correctLevel(n);
-    fixLevel(n);
-    setMsg(`Sent: Lv ${n}. Your session starts over from it.`);
+    correctLevel(level);
+    fixLevel(level);
+    setMessage(`Sent: Lv ${level}. Your session starts over from it.`);
     setTimeout(() => onDone?.(), 4000);
   };
   return (
@@ -580,12 +586,12 @@ export function FixLevel({
         maxLength={2}
         placeholder={String(lv)}
         aria-label="Your real level"
-        value={v}
+        value={value}
         onInput={e =>
-          setV((e.target as HTMLInputElement).value.replace(/\D/g, ''))
+          setValue((e.target as HTMLInputElement).value.replace(/\D/g, ''))
         }
       />
-      <button class="b b--acc" type="submit" disabled={!v}>
+      <button class="b b--acc" type="submit" disabled={!value}>
         Fix
       </button>
       <button
@@ -604,24 +610,24 @@ export function FixLevel({
 
 /** The level can't be read yet and the EXP number is hidden: ask once, then the overlay knows those digits. */
 function LevelAsk() {
-  const [v, setV] = useState('');
-  const [err, setErr] = useState('');
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   if (done) return <p class="small muted">Thanks! Reading your level now…</p>;
   const submit = async () => {
-    const n = Number(v);
-    if (!Number.isInteger(n) || n < 1 || n > 99) {
-      setErr('Type your level, 1 to 99.');
+    const level = Number(value);
+    if (!Number.isInteger(level) || level < 1 || level > 99) {
+      setError('Type your level, 1 to 99.');
       return;
     }
     // Learn the digit shapes when the level boxes can be seen; either way, use this level now.
-    if (levelDigitCount() && !(await teachLevel(n))) {
-      setErr(
+    if (levelDigitCount() && !(await teachLevel(level))) {
+      setError(
         'That doesn’t match the level in your game. Check the number next to LV. and try again.',
       );
       return;
     }
-    setLevelHint(n);
+    setLevelHint(level);
     setDone(true);
   };
   return (
@@ -646,17 +652,17 @@ function LevelAsk() {
           maxLength={3}
           placeholder="e.g. 71"
           aria-label="Your level"
-          value={v}
+          value={value}
           onInput={e => {
-            setV((e.target as HTMLInputElement).value.replace(/\D/g, ''));
-            setErr('');
+            setValue((e.target as HTMLInputElement).value.replace(/\D/g, ''));
+            setError('');
           }}
         />
-        <button class="b b--acc" type="submit" disabled={!v}>
+        <button class="b b--acc" type="submit" disabled={!value}>
           Set level
         </button>
       </div>
-      {err && <p class="small xp-warn">{err}</p>}
+      {error && <p class="small xp-warn">{error}</p>}
     </form>
   );
 }
@@ -674,13 +680,13 @@ export function MyExp({eid}: {eid: string}) {
 }
 
 function MyExpHere({eid}: {eid: string}) {
-  const r = rowOf(eid) as ExpView;
+  const view = rowOf(eid) as ExpView;
   const solo = eid === 'solo';
-  const st = expShare.value;
+  const shareState = expShare.value;
   // Sharing is on by default: in a party, the share card shows straight away (one tap), unless
   // the player turned it off in Settings or said "Not now" this time.
-  const optIn = loadSettings().shareExp !== false;
-  const [ask, setAsk] = useState(optIn && !notNow.has(eid));
+  const optedIn = loadSettings().shareExp !== false;
+  const [ask, setAsk] = useState(optedIn && !notNow.has(eid));
   const [open, setOpen] = useState(false);
   const [fixing, setFixing] = useState(false);
   const [found, setFound] = useState(false);
@@ -688,12 +694,12 @@ function MyExpHere({eid}: {eid: string}) {
   const [confirmReset, setConfirmReset] = useState(false);
   // Paused on the server (e.g. before a reload): stay paused here too until they resume.
   useEffect(() => {
-    if (r?.held && !expPaused.value) expPaused.value = true;
-  }, [!!r?.held]);
+    if (view?.held && !expPaused.value) expPaused.value = true;
+  }, [!!view?.held]);
   // The first checked reading back from the server: "Found your EXP bar" for a few seconds.
   useEffect(() => {
-    if (r && (st === 'finding' || st === 'on')) {
-      if (st === 'finding') expShare.value = 'on';
+    if (view && (shareState === 'finding' || shareState === 'on')) {
+      if (shareState === 'finding') expShare.value = 'on';
       if (!wasOn.current) {
         wasOn.current = true;
         if (!foundShown) {
@@ -703,29 +709,34 @@ function MyExpHere({eid}: {eid: string}) {
         }
       }
     }
-    if (st === 'off') {
+    if (shareState === 'off') {
       wasOn.current = false;
       foundShown = false;
     }
-  }, [!!r, st]);
+  }, [!!view, shareState]);
   // Each level the server confirms teaches the reader those level digits.
   useEffect(() => {
-    if (r && st !== 'off') {
-      learnLevel(r.lv);
+    if (view && shareState !== 'off') {
+      learnLevel(view.lv);
       try {
-        localStorage.setItem('tq.lastLv', String(r.lv));
+        localStorage.setItem('tq.lastLv', String(view.lv));
       } catch {
         /* private mode */
       }
     }
-  }, [r?.lv, st]);
+  }, [view?.lv, shareState]);
   // (The website uses your last level to mark maps near it.)
   if (!canShareScreen()) return null;
   // After End: the window is still shared, ready for the next session.
-  if (expEnded.value && st !== 'off' && st !== 'denied' && st !== 'closed')
+  if (
+    expEnded.value &&
+    shareState !== 'off' &&
+    shareState !== 'denied' &&
+    shareState !== 'closed'
+  )
     return <SessionDone ended />;
-  if (st === 'off' || st === 'denied') {
-    if (!ask && st !== 'denied')
+  if (shareState === 'off' || shareState === 'denied') {
+    if (!ask && shareState !== 'denied')
       return (
         <button
           class="linkish xp-share"
@@ -753,7 +764,7 @@ function MyExpHere({eid}: {eid: string}) {
             {solo ? 'Track my EXP' : 'Share my EXP'}
           </button>
         </span>
-        {st === 'denied' && (
+        {shareState === 'denied' && (
           <p class="small xp-warn">
             Nothing was shared. Try again and pick the game window.
           </p>
@@ -761,13 +772,13 @@ function MyExpHere({eid}: {eid: string}) {
       </div>
     );
   }
-  if (st === 'picking')
+  if (shareState === 'picking')
     return (
       <p class="small muted xp-share">
         Pick the game window in your browser’s box…
       </p>
     );
-  if (st === 'closed')
+  if (shareState === 'closed')
     return (
       <div class="xp-warn-row">
         <span class="grow">The game window closed.</span>
@@ -782,7 +793,7 @@ function MyExpHere({eid}: {eid: string}) {
         </button>
       </div>
     );
-  if (!r)
+  if (!view)
     return (
       <>
         {expBlank.value && (
@@ -792,14 +803,14 @@ function MyExpHere({eid}: {eid: string}) {
             window) mode.
           </p>
         )}
-        {expNote.value && st !== 'lost' && !expBlank.value && (
+        {expNote.value && shareState !== 'lost' && !expBlank.value && (
           <p class="small xp-warn">{`Not shown yet: ${expNote.value}.`}</p>
         )}
         {/level digits/.test(expNote.value) &&
-          st !== 'lost' &&
+          shareState !== 'lost' &&
           !expBlank.value && <LevelAsk />}
         <p class="small muted xp-share">
-          {st === 'lost'
+          {shareState === 'lost'
             ? 'Looking for your EXP bar…'
             : 'Finding your EXP bar…'}{' '}
           <button
@@ -835,16 +846,16 @@ function MyExpHere({eid}: {eid: string}) {
     <>
       {found && (
         <div class="xp-found">
-          {`✓ Found your EXP bar · Lv ${r.lv} · ${pctText(r.pct)}. ${solo ? 'Tracking your EXP.' : 'Sharing with the party.'}`}{' '}
+          {`✓ Found your EXP bar · Lv ${view.lv} · ${percentText(view.pct)}. ${solo ? 'Tracking your EXP.' : 'Sharing with the party.'}`}{' '}
           <button
             class="linkish"
             type="button"
             onClick={() => setFixing(true)}
-          >{`Not Lv ${r.lv}?`}</button>
+          >{`Not Lv ${view.lv}?`}</button>
         </div>
       )}
-      {st === 'lost' && <ExpReport />}
-      {st === 'lost' && (
+      {shareState === 'lost' && <ExpReport />}
+      {shareState === 'lost' && (
         <p class="small muted xp-share">
           <button
             class="linkish"
@@ -863,12 +874,12 @@ function MyExpHere({eid}: {eid: string}) {
         </p>
       )}
       {expDone.value?.reset && <ResetRecap />}
-      {r.held && (
+      {view.held && (
         <div class="xp-paused" role="status">
           <span class="grow">
             <b>
               {(() => {
-                const m = Math.floor((serverNow() - r.held!) / 60_000);
+                const m = Math.floor((serverNow() - view.held!) / 60_000);
                 return m >= 1 ? `Paused ${fmtMin(m)}.` : 'Paused.';
               })()}
             </b>{' '}
@@ -884,7 +895,7 @@ function MyExpHere({eid}: {eid: string}) {
           aria-label="Start a new session?"
         >
           <b>Start a new session?</b>
-          <span>{`Your total (${r.me ? `+${fmtExp(r.me.g)}` : 'so far'}), graph, average and peak go back to zero. The party keeps seeing your level and bar.`}</span>
+          <span>{`Your total (${view.me ? `+${fmtExp(view.me.g)}` : 'so far'}), graph, average and peak go back to zero. The party keeps seeing your level and bar.`}</span>
           <span class="brow">
             <button
               class="b b--err"
@@ -907,7 +918,7 @@ function MyExpHere({eid}: {eid: string}) {
         </div>
       )}
       <div
-        class={`xp-mine${r.held ? ' xp-mine--held' : ''}${paceOf(r).tone ? ` xp-mine--${paceOf(r).tone}` : ''}`}
+        class={`xp-mine${view.held ? ' xp-mine--held' : ''}${paceOf(view).tone ? ` xp-mine--${paceOf(view).tone}` : ''}`}
         onClick={() => setOpen(!open)}
       >
         <span class="xm__top">
@@ -915,26 +926,28 @@ function MyExpHere({eid}: {eid: string}) {
             class="lvb lvb--edit"
             type="button"
             title="Wrong level? Tap to fix it"
-            aria-label={`Lv ${r.lv}. Wrong level? Fix it`}
+            aria-label={`Lv ${view.lv}. Wrong level? Fix it`}
             onClick={e => {
               e.stopPropagation();
               setFixing(!fixing);
             }}
           >
-            {`Lv ${r.lv}`}
+            {`Lv ${view.lv}`}
             <span class="lvb__pen" aria-hidden="true">
               ✎
             </span>
           </button>
           <span class="xm__lvbar" aria-hidden="true">
-            <i style={{width: `${Math.min(100, Math.max(0, r.pct / 100))}%`}} />
+            <i
+              style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
+            />
           </span>
           <b class="xm__pct">
-            <Roll v={r.pct} fmt={pctText} />
+            <Roll v={view.pct} fmt={percentText} />
           </b>
-          {!r.held && expShare.value === 'on' && <Beat />}
+          {!view.held && expShare.value === 'on' && <Beat />}
           <span class="xm__ctl" onClick={e => e.stopPropagation()}>
-            {r.held && (
+            {view.held && (
               <button
                 class="xctl xctl--on"
                 type="button"
@@ -967,8 +980,8 @@ function MyExpHere({eid}: {eid: string}) {
             </button>
           </span>
         </span>
-        <Gains g={r.me?.g} fmt={fmtExp} />
-        <PaceHero r={r} />
+        <Gains g={view.me?.g} fmt={fmtExp} />
+        <PaceHero r={view} />
         <TrainingAt
           right={
             <button
@@ -985,9 +998,9 @@ function MyExpHere({eid}: {eid: string}) {
           }
         />
         <PartyHint eid={eid} />
-        {r.quiet ? (
+        {view.quiet ? (
           <span class="xm__sub" onClick={e => e.stopPropagation()}>
-            <span class="xp__quiet">{`No EXP for ${r.quiet} min`}</span>
+            <span class="xp__quiet">{`No EXP for ${view.quiet} min`}</span>
           </span>
         ) : null}
         {fixing && (
@@ -995,12 +1008,12 @@ function MyExpHere({eid}: {eid: string}) {
             <span class="small">
               Wrong level? Type the one next to LV. in your game:
             </span>
-            <FixLevel lv={r.lv} startOpen onDone={() => setFixing(false)} />
+            <FixLevel lv={view.lv} startOpen onDone={() => setFixing(false)} />
           </span>
         )}
       </div>
-      {open && <SessionLazy r={r} />}
-      {r.st === 'live' && <PhoneTip />}
+      {open && <SessionLazy r={view} />}
+      {view.st === 'live' && <PhoneTip />}
     </>
   );
 }
@@ -1054,9 +1067,11 @@ function PartyHint({eid}: {eid: string}) {
 
 /** The map this session is on: read off your minimap, or picked; else the room's. */
 function whereNow(): string {
-  const st = shown.value?.state.settings;
+  const settings = shown.value?.state.settings;
   const d = detectedMap();
-  return d !== null ? d : trainAt.value || (st?.room && st.mapId) || '';
+  return d !== null
+    ? d
+    : trainAt.value || (settings?.room && settings.mapId) || '';
 }
 
 const HIDDEN_HINT = {
@@ -1072,9 +1087,9 @@ const HIDDEN_HINT = {
  */
 function TrainingAt({right}: {right?: preact.ComponentChildren}) {
   const [changing, setChanging] = useState(false);
-  const s = mapSeen.value;
+  const seenMap = mapSeen.value;
   const manual = mapManual.value;
-  const st = shown.value?.state.settings;
+  const settings = shown.value?.state.settings;
   const pick = (id: string) => {
     setChanging(false);
     setTrainAt(id);
@@ -1095,31 +1110,33 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
   );
   let body;
   // Picking is a one-time fix: the list closes and auto stays on (your pick holds until you change maps).
-  if (s.st === 'unsure' && !manual) body = select(s.ids, `Which ${s.name}?`);
+  if (seenMap.st === 'unsure' && !manual)
+    body = select(seenMap.ids, `Which ${seenMap.name}?`);
   else if (
     changing ||
-    s.st === 'off' ||
-    s.st === 'broken' ||
-    (s.st === 'hidden' && !trainAt.value)
+    seenMap.st === 'off' ||
+    seenMap.st === 'broken' ||
+    (seenMap.st === 'hidden' && !trainAt.value)
   ) {
     body = select();
-  } else if (s.st === 'looking')
+  } else if (seenMap.st === 'looking')
     body = <span class="xm__atv xm__atv--soft">Finding your map…</span>;
-  else if (s.st === 'town' && !trainAt.value)
+  else if (seenMap.st === 'town' && !trainAt.value)
     body = (
       <span
         class="xm__atv xm__atv--soft"
         title="Time in town doesn’t count towards any map"
-      >{`${s.name === 'Not a training map' ? 'Not a training map' : `In town · ${s.name}`}`}</span>
+      >{`${seenMap.name === 'Not a training map' ? 'Not a training map' : `In town · ${seenMap.name}`}`}</span>
     );
   else {
     const id = whereNow();
     body = (
       <>
         <span class="xm__atv">
-          {mapName(id) || (st?.room && st.mapId ? mapName(st.mapId) : '')}
+          {mapName(id) ||
+            (settings?.room && settings.mapId ? mapName(settings.mapId) : '')}
         </span>
-        {s.st === 'map' && (
+        {seenMap.st === 'map' && (
           <span
             class="xm__live"
             title={
@@ -1144,16 +1161,18 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
   return (
     <>
       <span class="xm__at" onClick={e => e.stopPropagation()}>
-        {s.st === 'town' && !trainAt.value && <span class="xm__atl">Now</span>}
+        {seenMap.st === 'town' && !trainAt.value && (
+          <span class="xm__atl">Now</span>
+        )}
         {body}
         {right && <span class="xm__atr">{right}</span>}
       </span>
-      {s.st === 'hidden' && !manual && (
+      {seenMap.st === 'hidden' && !manual && (
         <span class="xm__athint small" onClick={e => e.stopPropagation()}>
-          {HIDDEN_HINT[s.why]}
+          {HIDDEN_HINT[seenMap.why]}
         </span>
       )}
-      {s.st === 'broken' && (
+      {seenMap.st === 'broken' && (
         <span class="xm__athint small">
           Your map can’t be found by itself in this browser: pick it here.
         </span>
@@ -1163,15 +1182,15 @@ function TrainingAt({right}: {right?: preact.ComponentChildren}) {
 }
 
 /** How you're doing compared with your session average: up (5% or more faster), down, or about the same. */
-function paceOf(r: ExpView) {
-  const now = r.st === 'live' && !r.held ? (r.now ?? null) : null;
-  const avg = r.me?.avg ?? null;
-  if (now === null || !avg)
-    return {now, avg, tone: '' as const, diff: null as number | null};
-  const diff = now / avg - 1;
+function paceOf(view: ExpView) {
+  const now = view.st === 'live' && !view.held ? (view.now ?? null) : null;
+  const average = view.me?.avg ?? null;
+  if (now === null || !average)
+    return {now, avg: average, tone: '' as const, diff: null as number | null};
+  const diff = now / average - 1;
   return {
     now,
-    avg,
+    avg: average,
     diff,
     tone:
       diff >= 0.05
@@ -1186,23 +1205,27 @@ function paceOf(r: ExpView) {
 /** The phone panel (QR code), loaded only when it's opened. */
 /** Session details (graph, past sessions, Map wrong?): loaded when first opened. */
 function SessionLazy({r}: {r: ExpView}) {
-  const [C, setC] = useState<null | ((p: {r: ExpView}) => preact.JSX.Element)>(
-    null,
-  );
+  const [LoadedComponent, setLoadedComponent] = useState<
+    null | ((p: {r: ExpView}) => preact.JSX.Element)
+  >(null);
   useEffect(() => {
-    void import('./session_details').then(m => setC(() => m.Session));
+    void import('./session_details').then(m =>
+      setLoadedComponent(() => m.Session),
+    );
   }, []);
-  return C ? <C r={r} /> : null;
+  return LoadedComponent ? <LoadedComponent r={r} /> : null;
 }
 
 export function PhoneCodeLazy({onClose}: {onClose?: () => void}) {
-  const [C, setC] = useState<
+  const [LoadedComponent, setLoadedComponent] = useState<
     null | ((p: {onClose?: () => void}) => preact.JSX.Element)
   >(null);
   useEffect(() => {
-    void import('./phone_code').then(m => setC(() => m.PhoneCode));
+    void import('./phone_code').then(m =>
+      setLoadedComponent(() => m.PhoneCode),
+    );
   }, []);
-  return C ? <C onClose={onClose} /> : null;
+  return LoadedComponent ? <LoadedComponent onClose={onClose} /> : null;
 }
 
 const PHONE_TIP = 'tq.phoneTip';
@@ -1262,28 +1285,30 @@ function PhoneTip() {
  * game). Your inbox sends the session to every device you're signed in on.
  */
 export function ExpMirror({eid = 'solo'}: {eid?: string}) {
-  const r = rowOf(eid);
-  if (!r) return null;
-  const away = r.st === 'lost' || (r.st === 'paused' && !r.held);
+  const view = rowOf(eid);
+  if (!view) return null;
+  const away = view.st === 'lost' || (view.st === 'paused' && !view.held);
   return (
-    <div class={`xp-mine xp-mine--mirror${r.held ? ' xp-mine--held' : ''}`}>
+    <div class={`xp-mine xp-mine--mirror${view.held ? ' xp-mine--held' : ''}`}>
       <span class="xm__top">
-        <span class="lvb">{`Lv ${r.lv}`}</span>
+        <span class="lvb">{`Lv ${view.lv}`}</span>
         <span class="xm__lvbar" aria-hidden="true">
-          <i style={{width: `${Math.min(100, Math.max(0, r.pct / 100))}%`}} />
+          <i
+            style={{width: `${Math.min(100, Math.max(0, view.pct / 100))}%`}}
+          />
         </span>
-        <b class="xm__pct">{pctText(r.pct)}</b>
+        <b class="xm__pct">{percentText(view.pct)}</b>
       </span>
-      <Gains g={r.me?.g} fmt={fmtExp} />
-      <PaceHero r={r} />
-      {r.map && (
+      <Gains g={view.me?.g} fmt={fmtExp} />
+      <PaceHero r={view} />
+      {view.map && (
         <span class="xm__at">
-          <span class="xm__atv">{mapName(r.map)}</span>
+          <span class="xm__atv">{mapName(view.map)}</span>
         </span>
       )}
       <span class={`xm__mirror${away ? ' xm__mirror--away' : ''}`}>
         <i aria-hidden="true" />
-        {r.held
+        {view.held
           ? 'Paused on your computer'
           : away
             ? 'Your computer stopped sending readings'
@@ -1320,8 +1345,8 @@ function FirstReading({since}: {since?: number}) {
 }
 
 function PaceHero({r}: {r: ExpView}) {
-  const p = paceOf(r);
-  const top = Math.max((p.avg ?? 0) * 1.6, (p.now ?? 0) * 1.05, 1);
+  const pace = paceOf(r);
+  const top = Math.max((pace.avg ?? 0) * 1.6, (pace.now ?? 0) * 1.05, 1);
   return (
     <span class="xh">
       <span class="xh__row">
@@ -1329,20 +1354,20 @@ function PaceHero({r}: {r: ExpView}) {
           class="xh__l"
           title="EXP/hr over the last minute. Green: faster than your session average; red: slower."
         >
-          {!r.held && p.now === null && r.st === 'live' ? (
+          {!r.held && pace.now === null && r.st === 'live' ? (
             <FirstReading since={r.me?.since} />
           ) : (
-            <span class={`xh__big xh--${p.tone}`}>
+            <span class={`xh__big xh--${pace.tone}`}>
               {r.held ? (
                 'paused'
-              ) : p.now === null ? (
+              ) : pace.now === null ? (
                 '—'
               ) : (
-                <Roll v={p.now} fmt={fmtExp} />
+                <Roll v={pace.now} fmt={fmtExp} />
               )}
             </span>
           )}
-          {p.now !== null && <span class="xh__u">/hr</span>}
+          {pace.now !== null && <span class="xh__u">/hr</span>}
         </span>
         <span
           class="xh__ttl"
@@ -1354,26 +1379,26 @@ function PaceHero({r}: {r: ExpView}) {
           <span>{`to Lv ${r.lv + 1}`}</span>
         </span>
       </span>
-      {p.avg && (
+      {pace.avg && (
         <span class="xpace" aria-hidden="true">
           <i
-            class={`xh--${p.tone}`}
-            style={{width: `${Math.min(100, ((p.now ?? 0) / top) * 100)}%`}}
+            class={`xh--${pace.tone}`}
+            style={{width: `${Math.min(100, ((pace.now ?? 0) / top) * 100)}%`}}
           />
-          <u style={{left: `${(p.avg / top) * 100}%`}} />
+          <u style={{left: `${(pace.avg / top) * 100}%`}} />
         </span>
       )}
       <span class="xh__under">
         <span class="xh__vs">
-          {p.diff !== null ? (
+          {pace.diff !== null ? (
             <>
               <b
-                class={`xh--${p.tone}`}
-              >{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b>
-              {` vs avg ${fmtExp(p.avg!)}`}
+                class={`xh--${pace.tone}`}
+              >{`${pace.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(pace.diff) * 100)}%`}</b>
+              {` vs avg ${fmtExp(pace.avg!)}`}
             </>
-          ) : p.avg ? (
-            `avg ${fmtExp(p.avg)}`
+          ) : pace.avg ? (
+            `avg ${fmtExp(pace.avg)}`
           ) : null}
         </span>
         {r.me && <SessionLine r={r} />}
@@ -1391,7 +1416,7 @@ const sessionMin = (r: ExpView) =>
 const plusK = (n: number) => `+${fmtExp(n)}`;
 /** This session in one line: EXP gained, % of a level gained, and time. */
 function SessionLine({r}: {r: ExpView}) {
-  const m = r.me!;
+  const mine = r.me!;
   const mins = sessionMin(r);
   return (
     <span
@@ -1399,10 +1424,10 @@ function SessionLine({r}: {r: ExpView}) {
       title="This session (since you started, or since Reset). Deaths aren’t taken off."
     >
       <b>
-        <Roll v={m.g} fmt={plusK} />
+        <Roll v={mine.g} fmt={plusK} />
       </b>
       {' EXP · '}
-      <b>{`+${m.gainedPct.toFixed(1)}%`}</b>
+      <b>{`+${mine.gainedPct.toFixed(1)}%`}</b>
       {' · '}
       <b>{mins < 1 ? 'just started' : fmtMin(mins)}</b>
     </span>
@@ -1411,13 +1436,13 @@ function SessionLine({r}: {r: ExpView}) {
 
 /** After Reset: the old session in one line, until closed. */
 function ResetRecap() {
-  const s = expDone.value!;
+  const finished = expDone.value!;
   return (
     <div class="xp-recap" role="status">
       <span class="grow">
         {'Last session: '}
-        <b>{`+${fmtExp(s.g ?? 0)} EXP`}</b>
-        {` · +${s.gainedPct.toFixed(1)}% · ${fmtMin(Math.round(s.ms / 60_000))}${s.avg ? ` · avg ${fmtExp(s.avg)}/hr` : ''}`}
+        <b>{`+${fmtExp(finished.g ?? 0)} EXP`}</b>
+        {` · +${finished.gainedPct.toFixed(1)}% · ${fmtMin(Math.round(finished.ms / 60_000))}${finished.avg ? ` · avg ${fmtExp(finished.avg)}/hr` : ''}`}
       </span>
       <button
         class="ib"
@@ -1434,8 +1459,8 @@ function ResetRecap() {
 }
 
 /** Gold for a better-than-average minute, grey worse, red under half. */
-const barTone = (v: number, avg: number) =>
-  v >= avg ? 'up' : v >= avg / 2 ? 'mid' : 'low';
+const barTone = (v: number, average: number) =>
+  v >= average ? 'up' : v >= average / 2 ? 'mid' : 'low';
 let hatchN = 0;
 
 /**
@@ -1468,15 +1493,15 @@ export function BarGraph({
   tips?: boolean;
 }) {
   const [tip, setTip] = useState<number | null>(null);
-  const [pid] = useState(() => `xb${++hatchN}`);
+  const [patternId] = useState(() => `xb${++hatchN}`);
   // 15 minutes: a bar every 30 seconds (30 bars); an hour: a bar a minute.
   const fine = span === 15 && !!m.bars15;
   const all = fine ? m.bars15! : m.bars;
   const step = fine ? SLOT_MS : 60_000;
   const count = fine ? Math.round((15 * 60_000) / SLOT_MS) : span;
   const allMarks = fine ? (m.marks15 ?? []) : m.marks;
-  const avg = m.avg ?? null;
-  if (!avg || all.filter(b => b !== null).length < 2)
+  const average = m.avg ?? null;
+  if (!average || all.filter(b => b !== null).length < 2)
     return (
       <div class="xgraph xgraph--empty" style={{height: `${h}px`}}>
         <span>The graph starts after a couple of minutes</span>
@@ -1487,44 +1512,47 @@ export function BarGraph({
   const skew = serverNow() - Date.now();
   const into = serverNow() - m.barEnd;
   const liveV =
-    fine && m.cur != null && avg && into >= 0 && into < SLOT_MS
+    fine && m.cur != null && average && into >= 0 && into < SLOT_MS
       ? into < 9000
-        ? avg
+        ? average
         : (m.cur * 3_600_000) / into
       : null;
   const done = all.slice(-(liveV === null ? count : count - 1));
   const bars = liveV === null ? done : [...done, liveV];
-  const n = done.length;
-  const off = all.length - n; // index of bars[0] in the full list
-  const slot0 = Math.round(m.barEnd / step) - n; // each bar's slot number, so bars keep their element and slide
-  const w = 300;
-  const bw = w / count;
-  const x0 = (count - bars.length) * bw; // fewer bars than the span: they sit on the right
+  const barCount = done.length;
+  const off = all.length - barCount; // index of bars[0] in the full list
+  const slot0 = Math.round(m.barEnd / step) - barCount; // each bar's slot number, so bars keep their element and slide
+  const chartWidth = 300;
+  const barWidth = chartWidth / count;
+  const x0 = (count - bars.length) * barWidth; // fewer bars than the span: they sit on the right
   const mid = h / 2;
   // Scale to this player's normal swings (90th percentile of the distance from average), so
   // ±10% fills the height; anything further gets a cap.
   const devs = bars
     .filter((b): b is number => b !== null)
-    .map(b => Math.abs(b - avg))
+    .map(b => Math.abs(b - average))
     .sort((a, b) => a - b);
-  const sw = Math.max(
+  const swingScale = Math.max(
     (devs[Math.floor(devs.length * 0.9)] ?? 0) * 1.15,
-    avg * 0.04,
+    average * 0.04,
   );
   const dy = (v: number) =>
-    Math.max(-1, Math.min(1, (v - avg) / sw)) * (mid - 3);
-  const gap = bw > 6 ? 1.2 : bw > 3 ? 0.8 : 0.5;
-  const at = (i: number) => new Date(m.barEnd - (n - i) * step - skew);
+    Math.max(-1, Math.min(1, (v - average) / swingScale)) * (mid - 3);
+  const gap = barWidth > 6 ? 1.2 : barWidth > 3 ? 0.8 : 0.5;
+  const timeAt = (i: number) =>
+    new Date(m.barEnd - (barCount - i) * step - skew);
   const markAt = new Map<number, 'd' | 'l'>();
-  for (const [i, k] of allMarks)
-    if (i >= off) markAt.set(i - off, markAt.get(i - off) === 'd' ? 'd' : k);
-  const pick = (ev: PointerEvent) => {
-    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    const i = Math.floor((((ev.clientX - r.left) / r.width) * w - x0) / bw);
+  for (const [i, kind] of allMarks)
+    if (i >= off) markAt.set(i - off, markAt.get(i - off) === 'd' ? 'd' : kind);
+  const pick = (event: PointerEvent) => {
+    const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const i = Math.floor(
+      (((event.clientX - r.left) / r.width) * chartWidth - x0) / barWidth,
+    );
     setTip(i >= 0 && i < bars.length ? i : null);
   };
-  const pct = (px: number) => `${(px / w) * 100}%`;
-  const tv = tip === null ? undefined : bars[tip];
+  const percentOf = (px: number) => `${(px / chartWidth) * 100}%`;
+  const tipValue = tip === null ? undefined : bars[tip];
   return (
     <div
       class="xgraph xbars"
@@ -1534,23 +1562,23 @@ export function BarGraph({
       onPointerMove={tips ? pick : undefined}
       onPointerDown={
         tips
-          ? ev => {
-              ev.stopPropagation();
-              pick(ev);
+          ? event => {
+              event.stopPropagation();
+              pick(event);
             }
           : undefined
       }
       onPointerLeave={tips ? () => setTip(null) : undefined}
-      onClick={tips ? ev => ev.stopPropagation() : undefined}
+      onClick={tips ? event => event.stopPropagation() : undefined}
     >
       <svg
-        viewBox={`0 0 ${w} ${h}`}
+        viewBox={`0 0 ${chartWidth} ${h}`}
         preserveAspectRatio="none"
         aria-hidden="true"
       >
         <defs>
           <pattern
-            id={pid}
+            id={patternId}
             width="5"
             height="5"
             patternUnits="userSpaceOnUse"
@@ -1567,50 +1595,50 @@ export function BarGraph({
             />
           </pattern>
         </defs>
-        {bars.map((v, i) => {
-          if (v === null)
+        {bars.map((value, i) => {
+          if (value === null)
             return (
               <rect
                 key={slot0 + i}
-                x={x0 + i * bw}
+                x={x0 + i * barWidth}
                 y="0"
-                width={bw}
+                width={barWidth}
                 height={h}
-                fill={`url(#${pid})`}
+                fill={`url(#${patternId})`}
               />
             );
-          const d = dy(v),
-            x = x0 + i * bw + gap / 2,
-            y = d >= 0 ? mid - d : mid,
-            hh = Math.max(1, Math.abs(d));
+          const offset = dy(value),
+            x = x0 + i * barWidth + gap / 2,
+            y = offset >= 0 ? mid - offset : mid,
+            barHeight = Math.max(1, Math.abs(offset));
           return (
             <rect
               key={slot0 + i}
               x={x}
               y={y}
-              width={Math.max(0.5, bw - gap)}
-              height={hh}
-              style={`x:${x}px;y:${y}px;height:${hh}px`}
-              class={`xbars__b xbars__b--${i === n ? 'cur' : barTone(v, avg)}${tip === i ? ' xbars__b--on' : ''}`}
+              width={Math.max(0.5, barWidth - gap)}
+              height={barHeight}
+              style={`x:${x}px;y:${y}px;height:${barHeight}px`}
+              class={`xbars__b xbars__b--${i === barCount ? 'cur' : barTone(value, average)}${tip === i ? ' xbars__b--on' : ''}`}
             />
           );
         })}
-        {bars.map((v, i) =>
-          v !== null && Math.abs(v - avg) > sw ? (
+        {bars.map((value, i) =>
+          value !== null && Math.abs(value - average) > swingScale ? (
             <polygon
               key={`c${i}`}
               points={
-                v > avg
-                  ? `${x0 + i * bw + bw / 2 - 3},3 ${x0 + i * bw + bw / 2 + 3},3 ${x0 + i * bw + bw / 2},0`
-                  : `${x0 + i * bw + bw / 2 - 3},${h - 3} ${x0 + i * bw + bw / 2 + 3},${h - 3} ${x0 + i * bw + bw / 2},${h}`
+                value > average
+                  ? `${x0 + i * barWidth + barWidth / 2 - 3},3 ${x0 + i * barWidth + barWidth / 2 + 3},3 ${x0 + i * barWidth + barWidth / 2},0`
+                  : `${x0 + i * barWidth + barWidth / 2 - 3},${h - 3} ${x0 + i * barWidth + barWidth / 2 + 3},${h - 3} ${x0 + i * barWidth + barWidth / 2},${h}`
               }
-              fill={v > avg ? '#a36a00' : '#a52b25'}
+              fill={value > average ? '#a36a00' : '#a52b25'}
             />
           ) : null,
         )}
         <line
           x1="0"
-          x2={w}
+          x2={chartWidth}
           y1={mid}
           y2={mid}
           class="xbars__avg"
@@ -1622,7 +1650,7 @@ export function BarGraph({
           <span
             class="xbars__lab xbars__lab--avg"
             style={{top: `${(mid / h) * 100}%`}}
-          >{`avg ${fmtExp(avg)}`}</span>
+          >{`avg ${fmtExp(average)}`}</span>
           <span class="xbars__lab xbars__lab--up">better</span>
           <span class="xbars__lab xbars__lab--dn">worse</span>
         </>
@@ -1632,18 +1660,18 @@ export function BarGraph({
           <i
             key={`m${i}`}
             class={`xbars__m xbars__m--${k}`}
-            style={{left: pct(x0 + i * bw + bw / 2)}}
+            style={{left: percentOf(x0 + i * barWidth + barWidth / 2)}}
             title={k === 'd' ? 'Died' : 'Levelled up'}
           >
             {k === 'd' ? '✕' : '★'}
           </i>
         ))}
-      {tip !== null && tv !== undefined && (
+      {tip !== null && tipValue !== undefined && (
         <span
           class="xbars__tip"
           style={{
-            left: pct(x0 + tip * bw + bw / 2),
-            ...(x0 + tip * bw + bw / 2 > w / 2
+            left: percentOf(x0 + tip * barWidth + barWidth / 2),
+            ...(x0 + tip * barWidth + barWidth / 2 > chartWidth / 2
               ? {transform: 'translateX(calc(-100% - 6px))'}
               : {marginLeft: '6px'}),
           }}
@@ -1652,19 +1680,19 @@ export function BarGraph({
           {markAt.get(tip) === 'l' && (
             <span class="xbars__tl">★ Level up · </span>
           )}
-          {at(tip).toLocaleTimeString(
+          {timeAt(tip).toLocaleTimeString(
             [],
             fine
               ? {hour: 'numeric', minute: '2-digit', second: '2-digit'}
               : {hour: 'numeric', minute: '2-digit'},
           )}
-          {tip === n ? (
+          {tip === barCount ? (
             <>
               <br />
               this 30 s so far
             </>
           ) : null}
-          {tv === null ? (
+          {tipValue === null ? (
             <>
               <br />
               paused or away
@@ -1672,12 +1700,12 @@ export function BarGraph({
           ) : (
             <>
               <br />
-              <b>{fmtRate(tv)}</b>
-              {` (${tv >= avg ? '+' : '−'}${Math.round((Math.abs(tv - avg) / avg) * 100)}%)`}
+              <b>{fmtRate(tipValue)}</b>
+              {` (${tipValue >= average ? '+' : '−'}${Math.round((Math.abs(tipValue - average) / average) * 100)}%)`}
               <br />
               {fine
-                ? `+${fmtExp(Math.round((tv * SLOT_MS) / 3_600_000))} EXP in those ${SLOT_MS / 1000} s`
-                : `+${fmtExp(Math.round(tv / 60))} EXP that minute`}
+                ? `+${fmtExp(Math.round((tipValue * SLOT_MS) / 3_600_000))} EXP in those ${SLOT_MS / 1000} s`
+                : `+${fmtExp(Math.round(tipValue / 60))} EXP that minute`}
             </>
           )}
         </span>
@@ -1688,30 +1716,30 @@ export function BarGraph({
 
 /** The collapsed bar's second line: graph, EXP/hr now, average and best. */
 export function MiniExpLine({eid}: {eid?: string | null}) {
-  const r = rowOf(eid);
-  if (!r) return null;
-  const m = r.me;
+  const view = rowOf(eid);
+  if (!view) return null;
+  const mine = view.me;
   return (
     <div
-      class={`mini-xp${paceOf(r).tone ? ` mini-xp--${paceOf(r).tone}` : ''}`}
+      class={`mini-xp${paceOf(view).tone ? ` mini-xp--${paceOf(view).tone}` : ''}`}
       title="EXP/hr over the last minute, against your session average"
     >
       <div class="mini-xp__top">
-        <span class="lvb">{`Lv ${r.lv}`}</span>
+        <span class="lvb">{`Lv ${view.lv}`}</span>
         {(() => {
-          const p = paceOf(r);
+          const pace = paceOf(view);
           return (
             <>
-              <b class={`mini-xp__big xh--${p.tone}`}>
-                {r.st !== 'live' || r.held ? (
+              <b class={`mini-xp__big xh--${pace.tone}`}>
+                {view.st !== 'live' || view.held ? (
                   'paused'
-                ) : p.now === null ? (
+                ) : pace.now === null ? (
                   '—'
                 ) : (
-                  <Roll v={p.now} fmt={fmtExp} />
+                  <Roll v={pace.now} fmt={fmtExp} />
                 )}
               </b>
-              {p.now !== null && (
+              {pace.now !== null && (
                 <span class="mini-xp__u">
                   /hr
                   <br />
@@ -1720,27 +1748,27 @@ export function MiniExpLine({eid}: {eid?: string | null}) {
               )}
               <span class="grow" />
               <span class="mini-xp__side">
-                {p.diff !== null && (
+                {pace.diff !== null && (
                   <>
                     <b
-                      class={`xh--${p.tone}`}
-                    >{`${p.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(p.diff) * 100)}%`}</b>
+                      class={`xh--${pace.tone}`}
+                    >{`${pace.diff >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(pace.diff) * 100)}%`}</b>
                     {' vs avg'}
                     <br />
                   </>
                 )}
-                {r.quiet
-                  ? `no EXP ${r.quiet}m`
-                  : r.eta
-                    ? `Lv ${r.lv + 1} in ${fmtMin(r.eta)}`
-                    : m
-                      ? `+${fmtExp(m.g)} this session`
+                {view.quiet
+                  ? `no EXP ${view.quiet}m`
+                  : view.eta
+                    ? `Lv ${view.lv + 1} in ${fmtMin(view.eta)}`
+                    : mine
+                      ? `+${fmtExp(mine.g)} this session`
                       : ''}
               </span>
             </>
           );
         })()}
-        {r.me && r.held && (
+        {view.me && view.held && (
           <button
             class="xctl xctl--on mini-xp__q"
             type="button"
@@ -1756,7 +1784,7 @@ export function MiniExpLine({eid}: {eid?: string | null}) {
   );
 }
 
-const PIP = new URLSearchParams(location.search).get('pip') === '1';
+const IS_PIP_WINDOW = new URLSearchParams(location.search).get('pip') === '1';
 /** How long a finished session's result shows in full before it shrinks to one line. */
 const DONE_FULL_MS = 120_000;
 
@@ -1765,35 +1793,39 @@ const DONE_FULL_MS = 120_000;
  * report. `ended`: just finished with the game window still shared (Start a new session is here).
  */
 function SessionDone({ended}: {ended?: boolean}) {
-  const s = lastSession.value;
+  const session = lastSession.value;
   const [, tick] = useState(0);
-  const left = s ? DONE_FULL_MS - (Date.now() - s.endedAt) : DONE_FULL_MS;
+  const left = session
+    ? DONE_FULL_MS - (Date.now() - session.endedAt)
+    : DONE_FULL_MS;
   useEffect(() => {
     if (left <= 0) return;
     const t = setInterval(() => tick(n => n + 1), 1000);
     return () => clearInterval(t);
   }, [left > 0]);
   const hide = () => {
-    if (s) dismissLastSession();
+    if (session) dismissLastSession();
   };
   // The always-on-top window can only get smaller just after a click, so there the result shrinks
   // to one line at your next click after its 2 minutes (not by itself, leaving empty space).
-  const [poked, setPoked] = useState(!PIP);
+  const [poked, setPoked] = useState(!IS_PIP_WINDOW);
   useEffect(() => {
     if (poked || left > 0) return;
-    const on = () => setPoked(true);
-    document.addEventListener('pointerdown', on, true);
-    return () => document.removeEventListener('pointerdown', on, true);
+    const poke = () => setPoked(true);
+    document.addEventListener('pointerdown', poke, true);
+    return () => document.removeEventListener('pointerdown', poke, true);
   }, [poked, left > 0]);
   const short =
-    !s || (left <= 0 && poked) || lastSessionDismissed.value === s.id;
-  const mins = s ? Math.max(1, Math.round(s.act / 60_000)) : 0;
+    !session ||
+    (left <= 0 && poked) ||
+    lastSessionDismissed.value === session.id;
+  const mins = session ? Math.max(1, Math.round(session.act / 60_000)) : 0;
   const start = ended ? (
     <button class="linkish" type="button" onClick={newSession}>
       Start new
     </button>
   ) : null;
-  if (!s)
+  if (!session)
     return (
       <div class="xp-card xp-ended">
         <b>Session saved</b>
@@ -1810,8 +1842,8 @@ function SessionDone({ended}: {ended?: boolean}) {
   if (short)
     return (
       <div class="xp-done xp-done--line" role="status">
-        <span class="grow">{`Last session: +${fmtExp(s.g)} · ${fmtMin(mins)}`}</span>
-        <a href={reportLink(s.id)} target="_blank" rel="noopener">
+        <span class="grow">{`Last session: +${fmtExp(session.g)} · ${fmtMin(mins)}`}</span>
+        <a href={reportLink(session.id)} target="_blank" rel="noopener">
           Report ↗
         </a>
         {start}
@@ -1827,9 +1859,12 @@ function SessionDone({ended}: {ended?: boolean}) {
         )}
       </div>
     );
-  const where = mapName(s.map) || s.place || '';
-  const avg =
-    s.avg ?? (s.act >= 60_000 ? Math.round((s.g / s.act) * 3_600_000) : null);
+  const where = mapName(session.map) || session.place || '';
+  const average =
+    session.avg ??
+    (session.act >= 60_000
+      ? Math.round((session.g / session.act) * 3_600_000)
+      : null);
   return (
     <div class="xp-card xp-done" role="status">
       <span class="xp-last__top">
@@ -1842,17 +1877,19 @@ function SessionDone({ended}: {ended?: boolean}) {
         </button>
       </span>
       <span class="xp-done__big">
-        <b>{`+${s.g.toLocaleString('en-US')}`}</b>
+        <b>{`+${session.g.toLocaleString('en-US')}`}</b>
         <span>
           {[
-            avg ? `${fmtExp(avg)}/hr` : '',
-            s.toLv > s.fromLv ? `Lv ${s.fromLv} → ${s.toLv}` : '',
+            average ? `${fmtExp(average)}/hr` : '',
+            session.toLv > session.fromLv
+              ? `Lv ${session.fromLv} → ${session.toLv}`
+              : '',
           ]
             .filter(Boolean)
             .join(' · ')}
         </span>
         <span class="grow" />
-        <a href={reportLink(s.id)} target="_blank" rel="noopener">
+        <a href={reportLink(session.id)} target="_blank" rel="noopener">
           Open report ↗
         </a>
       </span>
@@ -1891,8 +1928,8 @@ export function LastSessionCard({eid}: {eid?: string | null} = {}) {
 
 /** What the reader sees and why it isn't working yet. The picture never leaves this computer. */
 function ExpPeek() {
-  const d = expDiag.value;
-  const rd = d?.read;
+  const diagnostics = expDiag.value;
+  const read = diagnostics?.read;
   return (
     <div class="xp-card xp-peek">
       <b>What the overlay sees</b>
@@ -1902,14 +1939,16 @@ function ExpPeek() {
         <p class="small muted">Waiting for a picture…</p>
       )}
       <p class="small">
-        Window: {d?.size ?? '…'} · read {d?.reads ?? 0} times · sent{' '}
-        {d?.sent ?? 0}
+        Window: {diagnostics?.size ?? '…'} · read {diagnostics?.reads ?? 0}{' '}
+        times · sent {diagnostics?.sent ?? 0}
       </p>
-      {d?.why ? <p class="small xp-warn">{`Not found: ${d.why}.`}</p> : null}
-      {rd ? (
-        <p class="small">{`Read: Lv ${rd.lv[0] ?? '?'} · ${rd.exp[0] ?? '(no number)'} · ${rd.pct[0] ?? '?'}%`}</p>
+      {diagnostics?.why ? (
+        <p class="small xp-warn">{`Not found: ${diagnostics.why}.`}</p>
       ) : null}
-      {rd && expNote.value ? (
+      {read ? (
+        <p class="small">{`Read: Lv ${read.lv[0] ?? '?'} · ${read.exp[0] ?? '(no number)'} · ${read.pct[0] ?? '?'}%`}</p>
+      ) : null}
+      {read && expNote.value ? (
         <p class="small">{`Server: ${expNote.value}.`}</p>
       ) : null}
       <p class="small muted">

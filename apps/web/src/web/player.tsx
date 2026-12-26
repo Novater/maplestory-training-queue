@@ -3,10 +3,10 @@
 import {useEffect, useState} from 'preact/hooks';
 import {api} from '../lib/api';
 import {fmtFull, fmtMin} from '../ui/exp';
-import {NO_PARSE_WHY, ParseNum} from '../ui/maps';
+import {NO_PARSE_WHY, ParseNumber} from '../ui/maps';
 import {go} from './router';
 
-interface M {
+interface MapStats {
   map: string;
   name: string;
   mins: number;
@@ -14,7 +14,7 @@ interface M {
   parse: number | null;
   why: 'map' | 'short' | 'few' | null;
 }
-interface S {
+interface SessionInfo {
   id: string;
   at: number;
   act: number;
@@ -28,63 +28,67 @@ interface S {
   mapName: string | null;
   parse: number | null;
   why: 'map' | 'short' | 'few' | null;
-  maps?: M[];
+  maps?: MapStats[];
 }
 
 export function PlayerPage({ign}: {ign: string}) {
-  const [d, setD] = useState<{ign: string; sessions: S[]} | null | undefined>(
-    undefined,
-  );
+  const [data, setData] = useState<
+    {ign: string; sessions: SessionInfo[]} | null | undefined
+  >(undefined);
   useEffect(() => {
-    api<{ign: string; sessions: S[]}>(
+    api<{ign: string; sessions: SessionInfo[]}>(
       `/api/players/${encodeURIComponent(ign)}`,
-    ).then(setD, () => setD(null));
+    ).then(setData, () => setData(null));
   }, [ign]);
   useEffect(() => {
-    document.title = `${d?.ign ?? ign} · partyquest.gg`;
-  }, [d]);
-  if (d === undefined)
+    document.title = `${data?.ign ?? ign} · partyquest.gg`;
+  }, [data]);
+  if (data === undefined)
     return (
       <div class="page page--site">
         <p class="muted">Loading…</p>
       </div>
     );
-  if (d === null)
+  if (data === null)
     return (
       <div class="page page--site">
         <h1 class="ph__h1">{ign}</h1>
         <p class="ph__lead">No saved sessions yet.</p>
       </div>
     );
-  const s = d.sessions;
-  const lv = s[0].toLv;
+  const sessions = data.sessions;
+  const level = sessions[0].toLv;
   // Best on each map (its best 10 minutes there), like Warcraft Logs' best per boss; the average of those.
-  const best = new Map<string, M & {id: string; at: number; lv: number}>();
-  for (const x of s)
-    for (const m of x.maps ?? [])
+  const best = new Map<
+    string,
+    MapStats & {id: string; at: number; lv: number}
+  >();
+  for (const x of sessions)
+    for (const mapStats of x.maps ?? [])
       if (
-        m.best !== null &&
-        (!best.has(m.map) || best.get(m.map)!.best! < m.best)
+        mapStats.best !== null &&
+        (!best.has(mapStats.map) ||
+          best.get(mapStats.map)!.best! < mapStats.best)
       )
-        best.set(m.map, {...m, id: x.id, at: x.at, lv: x.fromLv});
+        best.set(mapStats.map, {...mapStats, id: x.id, at: x.at, lv: x.fromLv});
   const parsed = [...best.values()].filter(x => x.parse !== null);
-  const avgParse = parsed.length
+  const averageParse = parsed.length
     ? Math.round(parsed.reduce((a, x) => a + x.parse!, 0) / parsed.length)
     : null;
-  const total = s.reduce((a, x) => a + x.g, 0);
-  const mins = s.reduce((a, x) => a + x.act, 0) / 60_000;
+  const total = sessions.reduce((a, x) => a + x.g, 0);
+  const mins = sessions.reduce((a, x) => a + x.act, 0) / 60_000;
   return (
     <div class="page page--site pl">
       <div class="rp__head">
         <div class="rp__crumb">partyquest.gg › Players</div>
         <div class="rp__row">
           <div class="rp__titles">
-            <h1 class="rp__h1">{d.ign}</h1>
-            <div class="rp__meta">{`Lv ${lv} · ${s.length} saved session${s.length === 1 ? '' : 's'}`}</div>
+            <h1 class="rp__h1">{data.ign}</h1>
+            <div class="rp__meta">{`Lv ${level} · ${sessions.length} saved session${sessions.length === 1 ? '' : 's'}`}</div>
           </div>
-          {avgParse !== null && (
+          {averageParse !== null && (
             <div class="rp__parse">
-              <ParseNum p={avgParse} />
+              <ParseNumber p={averageParse} />
               <span>
                 average of the best parse
                 <br />
@@ -136,7 +140,7 @@ export function PlayerPage({ign}: {ign: string}) {
                   <tr key={x.id} onClick={() => go(`/s/${x.id}`)}>
                     <td>
                       {x.parse !== null ? (
-                        <ParseNum p={x.parse} />
+                        <ParseNumber p={x.parse} />
                       ) : (
                         <span class="muted">–</span>
                       )}
@@ -178,11 +182,11 @@ export function PlayerPage({ign}: {ign: string}) {
             </tr>
           </thead>
           <tbody>
-            {s.map(x => (
+            {sessions.map(x => (
               <tr key={x.id} onClick={() => go(`/s/${x.id}`)}>
                 <td>
                   {x.parse !== null ? (
-                    <ParseNum p={x.parse} />
+                    <ParseNumber p={x.parse} />
                   ) : (
                     <span class="muted">–</span>
                   )}
@@ -197,14 +201,14 @@ export function PlayerPage({ign}: {ign: string}) {
                 </td>
                 <td>
                   {x.maps?.length
-                    ? x.maps.map((m, i) => (
-                        <span key={m.map}>
+                    ? x.maps.map((mapStats, i) => (
+                        <span key={mapStats.map}>
                           {i ? ', ' : ''}
-                          {m.name}
-                          {x.maps!.length > 1 && m.parse !== null && (
+                          {mapStats.name}
+                          {x.maps!.length > 1 && mapStats.parse !== null && (
                             <>
                               {' '}
-                              <ParseNum p={m.parse} />
+                              <ParseNumber p={mapStats.parse} />
                             </>
                           )}
                         </span>

@@ -8,7 +8,7 @@ import type {
   QueueSummary,
   Slot,
 } from './types';
-import type {Op} from './diff';
+import type {Operation} from './diff';
 import type {ExpSummary, ExpView, RawRead} from './exp';
 
 /** Actions a client sends to its queue object. */
@@ -104,7 +104,7 @@ export type Action =
 export type ActionName = Action['a'];
 
 /** Client → queue object. */
-export type ClientMsg =
+export type ClientMessage =
   | {t: 'act'; seq: number; act: Action}
   | {t: 'sync'}
   | {t: 'watch_party'; on: boolean}
@@ -125,7 +125,7 @@ export type ClientMsg =
   | {t: 'ping'};
 
 /** Queue object → client. */
-export type ServerMsg =
+export type ServerMessage =
   | {
       t: 'snap';
       v: number;
@@ -136,7 +136,7 @@ export type ServerMsg =
       presence?: Presence;
     }
   | {t: 'snap'; v: number; now: number; role: 'member'; state: MemberView}
-  | {t: 'delta'; from: number; v: number; ops: Op[]}
+  | {t: 'delta'; from: number; v: number; ops: Operation[]}
   | {t: 'ack'; seq: number}
   | {t: 'nack'; seq: number; error: ErrorCode}
   | {t: 'pong'; now?: number}
@@ -153,7 +153,7 @@ export type ServerMsg =
   | {t: 'gone'};
 
 /** Lobby object → client. */
-export type LobbyMsg =
+export type LobbyMessage =
   | {t: 'lobby'; queues: QueueSummary[]}
   | {t: 'put'; q: QueueSummary}
   | {t: 'del'; id: string};
@@ -217,7 +217,7 @@ export type InboxNote =
       colead?: boolean;
     };
 
-export type InboxMsg =
+export type InboxMessage =
   | {t: 'note'; id: string; at: number; note: InboxNote}
   | {t: 'pong'; now?: number}
   /** Your own EXP while you're not in a room (key 'solo'; null: no session). */

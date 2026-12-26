@@ -15,10 +15,12 @@ import {isPhone} from '../lib/platform';
 
 export function Home() {
   useEffect(() => useLobbyFeed(), []);
-  const m = me.value!;
+  const account = me.value!;
   const open = overlayOpen.value;
   const supported = overlaySupported();
-  const mine = m.currentQueueId ? lobby.value.get(m.currentQueueId) : undefined;
+  const mine = account.currentQueueId
+    ? lobby.value.get(account.currentQueueId)
+    : undefined;
   const rooms = [...lobby.value.values()]
     .filter(x => x.status === 'open')
     .sort((a, b) => (b.room ? 1 : 0) - (a.room ? 1 : 0))
@@ -66,7 +68,7 @@ export function Home() {
     return (
       <main class="hero hero--home hero--phone">
         <div class="hero__text">
-          <h1 class="hero__h1 hero__h1--md">{`Welcome back, ${m.profile!.ign}`}</h1>
+          <h1 class="hero__h1 hero__h1--md">{`Welcome back, ${account.profile!.ign}`}</h1>
           <a class="home__ovcard" href="/overlay">
             <span class="grow">
               <b>Overlay view</b>
@@ -87,7 +89,7 @@ export function Home() {
           {roomList}
           <nav class="home__links" aria-label="More">
             <a href="/m">Maps →</a>
-            <a href={`/p/${encodeURIComponent(m.profile!.ign)}`}>
+            <a href={`/p/${encodeURIComponent(account.profile!.ign)}`}>
               My sessions →
             </a>
           </nav>
@@ -97,7 +99,7 @@ export function Home() {
   return (
     <main class="hero hero--home">
       <div class="hero__text">
-        <span class="hero__hi">{`Welcome back, ${m.profile!.ign}`}</span>
+        <span class="hero__hi">{`Welcome back, ${account.profile!.ign}`}</span>
         <h1 class="hero__h1 hero__h1--md">
           {open ? 'Your overlay is open.' : 'Your overlay is ready.'}
         </h1>
@@ -140,14 +142,14 @@ export function Home() {
 
 /** How to see your EXP on your phone, in three real screenshots (the code itself is in the overlay). */
 function PhoneSteps() {
-  const step = (n: number, src: string, t: string) => (
+  const step = (number: number, source: string, text: string) => (
     <figure class="phs__step">
       <span class="phs__pic">
-        <img src={src} alt="" loading="lazy" />
+        <img src={source} alt="" loading="lazy" />
       </span>
       <figcaption>
-        <b>{n}</b>
-        {` ${t}`}
+        <b>{number}</b>
+        {` ${text}`}
       </figcaption>
     </figure>
   );

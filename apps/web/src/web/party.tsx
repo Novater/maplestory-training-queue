@@ -63,7 +63,7 @@ const MCOL = [
   '#5fc9a0',
   '#9fb0c4',
 ];
-const dur = (m: number) => {
+const durationLabel = (m: number) => {
   const h = Math.floor(m / 60),
     x = m % 60;
   return h ? `${h} h${x ? ` ${x} min` : ''}` : `${x} min`;
@@ -73,57 +73,57 @@ const clock = (i: number) =>
 const sizeName = (n: number) => (n >= 4 ? '4–6' : n >= 2 ? '2–3' : 'solo');
 
 export function PartyPage({id}: {id: string}) {
-  const [d, setD] = useState<Log | null | undefined>(undefined);
+  const [log, setLog] = useState<Log | null | undefined>(undefined);
   useEffect(() => {
-    void api<Log>(`/api/party/${id}`).then(setD, () => setD(null));
+    void api<Log>(`/api/party/${id}`).then(setLog, () => setLog(null));
   }, [id]);
   useEffect(() => {
-    if (d)
-      document.title = `${d.lead ?? d.players[0]?.ign ?? 'A'}’s party · partyquest.gg`;
-  }, [d]);
-  if (d === undefined)
+    if (log)
+      document.title = `${log.lead ?? log.players[0]?.ign ?? 'A'}’s party · partyquest.gg`;
+  }, [log]);
+  if (log === undefined)
     return (
       <div class="page page--site">
         <p class="muted">Loading the party log…</p>
       </div>
     );
-  if (d === null)
+  if (log === null)
     return (
       <div class="page page--site rq">
         <h1 class="ph__h1">Party log not found</h1>
         <p class="ph__lead">This link doesn’t match a saved party log.</p>
       </div>
     );
-  return <PartyBody d={d} id={id} />;
+  return <PartyBody d={log} id={id} />;
 }
 
-type Sel = {t: 'g'; v: number} | {t: 'p'; v: string} | null;
+type Selection = {t: 'g'; v: number} | {t: 'p'; v: string} | null;
 
 function PartyBody({d, id}: {d: Log; id: string}) {
-  const [sel, setSel] = useState<Sel>(null);
-  const M = d.minute;
-  const m0 = Math.floor(d.from / M),
-    n = Math.max(1, Math.floor(d.to / M) - m0);
-  const ss = d.sessions;
+  const [selection, setSelection] = useState<Selection>(null);
+  const minuteMs = d.minute;
+  const firstMinute = Math.floor(d.from / minuteMs),
+    minuteCount = Math.max(1, Math.floor(d.to / minuteMs) - firstMinute);
+  const sessions = d.sessions;
   const col = useMemo(
-    () => new Map(ss.map((s, i) => [s.slug, PCOL[i % PCOL.length]])),
+    () => new Map(sessions.map((s, i) => [s.slug, PCOL[i % PCOL.length]])),
     [d],
   );
-  const nameOf = new Map(ss.map(s => [s.slug, s.ign]));
+  const nameOf = new Map(sessions.map(s => [s.slug, s.ign]));
   /** A player's map and EXP at log minute k (wall minute m0 + k). */
-  const at = (s: Log['sessions'][number], k: number) => {
-    const i = m0 + k - Math.floor(s.start / M);
+  const sessionAt = (s: Log['sessions'][number], k: number) => {
+    const i = firstMinute + k - Math.floor(s.start / minuteMs);
     if (i < 0 || i >= s.rec.mn.length) return null;
-    let mp = '';
+    let mapName = '';
     for (const [a, x] of s.rec.mp ?? []) {
-      if (a <= i) mp = x;
+      if (a <= i) mapName = x;
       else break;
     }
-    return {map: mp, exp: s.rec.mn[i]};
+    return {map: mapName, exp: s.rec.mn[i]};
   };
   const mcol = useMemo(() => {
     const m = new Map<string, string>();
-    for (const s of ss)
+    for (const s of sessions)
       for (const [, x] of s.rec.mp ?? [])
         if (x && !m.has(x)) m.set(x, MCOL[m.size % MCOL.length]);
     return m;
@@ -136,13 +136,17 @@ function PartyBody({d, id}: {d: Log; id: string}) {
     groups.find(
       g =>
         g.who.includes(slug) &&
-        g.parts.some(([a, b]) => m0 + k >= a && m0 + k < b),
+        g.parts.some(([a, b]) => firstMinute + k >= a && firstMinute + k < b),
     );
-  const inSel = (slug: string, k: number) =>
-    !sel ||
-    (sel.t === 'p' ? sel.v === slug : groupAt(slug, k) === groups[sel.v]);
-  const toggle = (s: Sel) =>
-    setSel(sel && s && sel.t === s.t && sel.v === s.v ? null : s);
+  const inSelection = (slug: string, k: number) =>
+    !selection ||
+    (selection.t === 'p'
+      ? selection.v === slug
+      : groupAt(slug, k) === groups[selection.v]);
+  const toggle = (s: Selection) =>
+    setSelection(
+      selection && s && selection.t === s.t && selection.v === s.v ? null : s,
+    );
 
   const total = d.players.reduce((a, p) => a + p.g, 0);
   const groupedMins = new Set<number>();
@@ -163,7 +167,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
     hour: 'numeric',
     minute: '2-digit',
   });
-  const lead = d.lead ?? ss[0]?.ign;
+  const lead = d.lead ?? sessions[0]?.ign;
   const link = `${location.origin}/party/${id}`;
   const copy = async () =>
     toast(
@@ -172,10 +176,10 @@ function PartyBody({d, id}: {d: Log; id: string}) {
         : `Couldn’t copy. The link is ${link}`,
     );
   const maxG = Math.max(1, ...d.players.map(p => p.g));
-  const soloWho = ss
+  const soloWho = sessions
     .filter(s =>
-      Array.from({length: n}, (_, k) => k).some(k => {
-        const a = at(s, k);
+      Array.from({length: minuteCount}, (_, k) => k).some(k => {
+        const a = sessionAt(s, k);
         return a && a.map && !groupAt(s.slug, k);
       }),
     )
@@ -189,7 +193,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
       <div class="rq__head">
         <div>
           <h1 class="rq__h1">{`${lead}’s party`}</h1>
-          <div class="rq__meta">{`${date}, ${time} · ${dur(n)} · ${ss.length + d.others.length} in the party${d.others.length ? ` · ${ss.length} on partyquest.gg` : ''} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</div>
+          <div class="rq__meta">{`${date}, ${time} · ${durationLabel(minuteCount)} · ${sessions.length + d.others.length} in the party${d.others.length ? ` · ${sessions.length} on partyquest.gg` : ''} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</div>
         </div>
         <button class="rq__btn" type="button" onClick={copy}>
           Copy link
@@ -197,15 +201,15 @@ function PartyBody({d, id}: {d: Log; id: string}) {
       </div>
       <div class="pq__roster">
         <span>In-game party:</span>
-        {ss.map(s => (
+        {sessions.map(session => (
           <a
-            key={s.slug}
+            key={session.slug}
             class="pq__who"
-            href={`/s/${s.slug}`}
-            style={{color: col.get(s.slug)}}
-            title={`${s.ign}’s own report`}
+            href={`/s/${session.slug}`}
+            style={{color: col.get(session.slug)}}
+            title={`${session.ign}’s own report`}
           >
-            {s.ign}
+            {session.ign}
           </a>
         ))}
         {d.others.map(o => (
@@ -238,13 +242,13 @@ function PartyBody({d, id}: {d: Log; id: string}) {
         </div>
         <div class="rq__k">
           <i>Grouped up</i>
-          <b>{dur(groupedMins.size)}</b>
-          <s>{`of ${dur(n)} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</s>
+          <b>{durationLabel(groupedMins.size)}</b>
+          <s>{`of ${durationLabel(minuteCount)} · ${groups.length} group${groups.length === 1 ? '' : 's'}`}</s>
         </div>
         <div class="rq__k">
           <i>Players</i>
           <b>
-            {ss.length}
+            {sessions.length}
             {d.others.length ? (
               <span class="pq__plus">{` +${d.others.length}`}</span>
             ) : null}
@@ -271,24 +275,24 @@ function PartyBody({d, id}: {d: Log; id: string}) {
           <span class="n">Best 10 min</span>
           <span class="n rq__hide">Time</span>
         </div>
-        {groups.map((g, i) => (
+        {groups.map((group, i) => (
           <div
             key={i}
-            class={`rq__r${sel?.t === 'g' && sel.v === i ? ' on' : ''}`}
+            class={`rq__r${selection?.t === 'g' && selection.v === i ? ' on' : ''}`}
             onClick={() => toggle({t: 'g', v: i})}
           >
-            {g.parse !== null ? (
+            {group.parse !== null ? (
               <span
-                class={`rq__pq pq--${parseTier(g.parse)}`}
-                title={`Better than ${g.parse}% of ${g.n} groups of ${sizeName(g.who.length)} on this map`}
+                class={`rq__pq pq--${parseTier(group.parse)}`}
+                title={`Better than ${group.parse}% of ${group.n} groups of ${sizeName(group.who.length)} on this map`}
               >
-                {g.parse}
+                {group.parse}
               </span>
             ) : (
               <span
                 class="rq__pqn"
                 title={
-                  g.best === null
+                  group.best === null
                     ? 'Never 10 minutes in a row together'
                     : 'Fewer than 5 other groups this size here yet'
                 }
@@ -297,46 +301,46 @@ function PartyBody({d, id}: {d: Log; id: string}) {
               </span>
             )}
             <span class="rq__nm">
-              <span class="pq__tag">{g.tag}</span>
+              <span class="pq__tag">{group.tag}</span>
               <span class="pq__names">
                 <span class="pq__ppl">
-                  {g.who.map((w, j) => (
+                  {group.who.map((w, j) => (
                     <span key={w}>
                       {j ? <span class="pq__plus2"> + </span> : null}
                       <b style={{color: col.get(w)}}>{nameOf.get(w)}</b>
                     </span>
                   ))}
                 </span>
-                <small style={{color: mcol.get(g.map)}}>{g.name}</small>
+                <small style={{color: mcol.get(group.map)}}>{group.name}</small>
               </span>
             </span>
             <span class="rq__amt">
               <span class="rq__bar">
-                {g.parts.map(([a, b]) => (
+                {group.parts.map(([a, b]) => (
                   <u
                     key={a}
                     style={{
-                      left: `${((a - m0) / n) * 100}%`,
-                      width: `${((b - a) / n) * 100}%`,
-                      background: mcol.get(g.map),
+                      left: `${((a - firstMinute) / minuteCount) * 100}%`,
+                      width: `${((b - a) / minuteCount) * 100}%`,
+                      background: mcol.get(group.map),
                     }}
                   />
                 ))}
               </span>
               <span class="rq__v">
-                {g.parts.length > 1
-                  ? `${g.parts.length} visits`
-                  : `${clock(g.parts[0][0] - m0)}–${clock(g.parts[0][1] - m0)}`}
+                {group.parts.length > 1
+                  ? `${group.parts.length} visits`
+                  : `${clock(group.parts[0][0] - firstMinute)}–${clock(group.parts[0][1] - firstMinute)}`}
               </span>
             </span>
             <span class="n">
-              {g.best !== null ? (
-                fmtFull(g.best)
+              {group.best !== null ? (
+                fmtFull(group.best)
               ) : (
                 <span class="rq__dim">–</span>
               )}
             </span>
-            <span class="n rq__hide">{dur(g.mins)}</span>
+            <span class="n rq__hide">{durationLabel(group.mins)}</span>
           </div>
         ))}
         {!groups.length && (
@@ -365,49 +369,56 @@ function PartyBody({d, id}: {d: Log; id: string}) {
 
       <div class="rq__tl pq__who-where">
         <span class="rq__h2">Who was where</span>
-        {ss.map(s => {
+        {sessions.map(session => {
           const segs: Array<[number, number, string, string | undefined]> = [];
-          for (let k = 0; k < n; k++) {
-            const a = at(s, k);
-            const mp = a === null ? null : a.map;
-            const g = groupAt(s.slug, k)?.tag;
+          for (let minute = 0; minute < minuteCount; minute++) {
+            const spot = sessionAt(session, minute);
+            const mapName = spot === null ? null : spot.map;
+            const groupTag = groupAt(session.slug, minute)?.tag;
             const last = segs[segs.length - 1];
-            if (mp === null) continue;
-            if (last && last[1] === k && last[2] === mp && last[3] === g)
-              last[1] = k + 1;
-            else segs.push([k, k + 1, mp, g]);
+            if (mapName === null) continue;
+            if (
+              last &&
+              last[1] === minute &&
+              last[2] === mapName &&
+              last[3] === groupTag
+            )
+              last[1] = minute + 1;
+            else segs.push([minute, minute + 1, mapName, groupTag]);
           }
           return (
             <div
-              key={s.slug}
+              key={session.slug}
               class="pq__lane-row"
-              onClick={() => toggle({t: 'p', v: s.slug})}
+              onClick={() => toggle({t: 'p', v: session.slug})}
             >
-              <span class="pq__lane-n" style={{color: col.get(s.slug)}}>
-                {s.ign}
+              <span class="pq__lane-n" style={{color: col.get(session.slug)}}>
+                {session.ign}
               </span>
               <span class="pq__lane">
-                {segs.map(([a, b, mp, g]) => (
+                {segs.map(([start, end, mapName, groupTag]) => (
                   <u
-                    key={a}
-                    class={`${mp ? '' : 'off'}${g ? '' : ' alone'}${sel && !inSel(s.slug, a) ? ' dim' : ''}`}
+                    key={start}
+                    class={`${mapName ? '' : 'off'}${groupTag ? '' : ' alone'}${selection && !inSelection(session.slug, start) ? ' dim' : ''}`}
                     style={{
-                      left: `${(a / n) * 100}%`,
-                      width: `${((b - a) / n) * 100}%`,
-                      ...(mp ? {background: mcol.get(mp)} : {}),
+                      left: `${(start / minuteCount) * 100}%`,
+                      width: `${((end - start) / minuteCount) * 100}%`,
+                      ...(mapName ? {background: mcol.get(mapName)} : {}),
                     }}
-                    title={`${mp ? (mapById(mp)?.name ?? mp) : 'Town or no map'}${g ? ` · group ${g}` : mp ? ' · alone' : ''}`}
+                    title={`${mapName ? (mapById(mapName)?.name ?? mapName) : 'Town or no map'}${groupTag ? ` · group ${groupTag}` : mapName ? ' · alone' : ''}`}
                   >
-                    {g && (b - a) / n > 0.06 ? <span>{g}</span> : null}
+                    {groupTag && (end - start) / minuteCount > 0.06 ? (
+                      <span>{groupTag}</span>
+                    ) : null}
                   </u>
                 ))}
               </span>
             </div>
           );
         })}
-        {d.others.map(o => (
-          <div key={o} class="pq__lane-row">
-            <span class="pq__lane-n muted">{o}</span>
+        {d.others.map(other => (
+          <div key={other} class="pq__lane-row">
+            <span class="pq__lane-n muted">{other}</span>
             <span class="pq__lane">
               <u
                 class="ext"
@@ -418,10 +429,10 @@ function PartyBody({d, id}: {d: Log; id: string}) {
           </div>
         ))}
         <div class="pq__legend">
-          {[...mcol.entries()].map(([mp, c]) => (
-            <span key={mp}>
+          {[...mcol.entries()].map(([mapName, c]) => (
+            <span key={mapName}>
               <i style={{background: c}} />
-              {mapById(mp)?.name ?? mp}
+              {mapById(mapName)?.name ?? mapName}
             </span>
           ))}
           <span>
@@ -448,59 +459,65 @@ function PartyBody({d, id}: {d: Log; id: string}) {
         </div>
         {[...d.players]
           .sort((a, b) => b.g - a.g)
-          .map(p => (
+          .map(player => (
             <div
-              key={p.slug}
-              class={`rq__r${sel?.t === 'p' && sel.v === p.slug ? ' on' : ''}`}
-              onClick={() => toggle({t: 'p', v: p.slug})}
+              key={player.slug}
+              class={`rq__r${selection?.t === 'p' && selection.v === player.slug ? ' on' : ''}`}
+              onClick={() => toggle({t: 'p', v: player.slug})}
             >
-              {p.best?.p != null ? (
+              {player.best?.p != null ? (
                 <span
-                  class={`rq__pq pq--${parseTier(p.best.p)}`}
-                  title={`Their best parse that night: ${p.best.size === 1 ? 'solo' : `in a party of ${sizeName(p.best.size)}`} at ${p.best.name}`}
+                  class={`rq__pq pq--${parseTier(player.best.p)}`}
+                  title={`Their best parse that night: ${player.best.size === 1 ? 'solo' : `in a party of ${sizeName(player.best.size)}`} at ${player.best.name}`}
                 >
-                  {p.best.p}
+                  {player.best.p}
                 </span>
               ) : (
                 <span class="rq__pqn">–</span>
               )}
               <span class="rq__nm">
                 <a
-                  href={`/s/${p.slug}`}
-                  style={{color: col.get(p.slug)}}
+                  href={`/s/${player.slug}`}
+                  style={{color: col.get(player.slug)}}
                   onClick={e => e.stopPropagation()}
-                  title={`${p.ign}’s own report`}
+                  title={`${player.ign}’s own report`}
                 >
-                  {p.ign}
+                  {player.ign}
                 </a>
-                <small>{`Lv ${p.lv}${p.toLv > p.lv ? ` → ${p.toLv}` : ''}${p.deaths ? ` · ${p.deaths} death${p.deaths === 1 ? '' : 's'}` : ''}`}</small>
+                <small>{`Lv ${player.lv}${player.toLv > player.lv ? ` → ${player.toLv}` : ''}${player.deaths ? ` · ${player.deaths} death${player.deaths === 1 ? '' : 's'}` : ''}`}</small>
               </span>
               <span class="rq__amt">
                 <span class="rq__bar">
                   <u
                     style={{
                       left: 0,
-                      width: `${(p.g / maxG) * 100}%`,
-                      background: col.get(p.slug),
+                      width: `${(player.g / maxG) * 100}%`,
+                      background: col.get(player.slug),
                     }}
                   />
                 </span>
                 <span class="rq__v">
-                  {`+${fmtFull(p.g)}`}
-                  <s>{total ? `${((p.g / total) * 100).toFixed(0)}%` : ''}</s>
+                  {`+${fmtFull(player.g)}`}
+                  <s>
+                    {total ? `${((player.g / total) * 100).toFixed(0)}%` : ''}
+                  </s>
                 </span>
               </span>
               <span class="n">
-                {p.best ? fmtFull(p.best.best) : <span class="rq__dim">–</span>}
+                {player.best ? (
+                  fmtFull(player.best.best)
+                ) : (
+                  <span class="rq__dim">–</span>
+                )}
               </span>
-              <span class="n rq__hide">{dur(p.mins)}</span>
+              <span class="n rq__hide">{durationLabel(player.mins)}</span>
             </div>
           ))}
-        {d.others.map(o => (
-          <div key={o} class="rq__r rq__r--off">
+        {d.others.map(other => (
+          <div key={other} class="rq__r rq__r--off">
             <span class="rq__pqn">–</span>
             <span class="rq__nm">
-              {o}
+              {other}
               <small>not on partyquest.gg</small>
             </span>
             <span class="rq__amt">
@@ -514,32 +531,33 @@ function PartyBody({d, id}: {d: Log; id: string}) {
 
       <div class="rq__graph">
         <div class="rq__legend">
-          {ss.map(s => (
+          {sessions.map(session => (
             <span
-              key={s.slug}
+              key={session.slug}
               style={{
                 cursor: 'pointer',
                 opacity:
-                  !sel ||
-                  (sel.t === 'p' && sel.v === s.slug) ||
-                  (sel.t === 'g' && groups[sel.v].who.includes(s.slug))
+                  !selection ||
+                  (selection.t === 'p' && selection.v === session.slug) ||
+                  (selection.t === 'g' &&
+                    groups[selection.v].who.includes(session.slug))
                     ? 1
                     : 0.4,
               }}
-              onClick={() => toggle({t: 'p', v: s.slug})}
+              onClick={() => toggle({t: 'p', v: session.slug})}
             >
-              <i class="rq__ln" style={{background: col.get(s.slug)}} />
-              {s.ign}
+              <i class="rq__ln" style={{background: col.get(session.slug)}} />
+              {session.ign}
             </span>
           ))}
-          {sel?.t === 'g' ? (
+          {selection?.t === 'g' ? (
             <>
               <span>
                 <i
                   class="rq__ln"
                   style={{background: '#ffd400', height: '3px'}}
                 />
-                {`Group ${groups[sel.v].tag} combined`}
+                {`Group ${groups[selection.v].tag} combined`}
               </span>
               <span>
                 <i class="rq__ln rq__ln--best" />
@@ -551,14 +569,14 @@ function PartyBody({d, id}: {d: Log; id: string}) {
           )}
         </div>
         <PartyGraph
-          n={n}
-          m0={m0}
-          ss={ss}
+          n={minuteCount}
+          m0={firstMinute}
+          ss={sessions}
           col={col}
-          at={at}
-          sel={sel}
+          at={sessionAt}
+          sel={selection}
           groups={groups}
-          perHr={3_600_000 / M}
+          perHr={3_600_000 / minuteMs}
         />
       </div>
 
@@ -575,13 +593,13 @@ function PartyBody({d, id}: {d: Log; id: string}) {
   );
 }
 
-const GW = 1000,
-  GH = 260,
-  L = 64,
-  T = 14,
-  B = 26,
-  PW = GW - L - 8,
-  PH = GH - T - B;
+const GRAPH_WIDTH = 1000,
+  GRAPH_HEIGHT = 260,
+  PAD_LEFT = 64,
+  PAD_TOP = 14,
+  PAD_BOTTOM = 26,
+  PLOT_WIDTH = GRAPH_WIDTH - PAD_LEFT - 8,
+  PLOT_HEIGHT = GRAPH_HEIGHT - PAD_TOP - PAD_BOTTOM;
 function PartyGraph({
   n,
   m0,
@@ -601,24 +619,24 @@ function PartyGraph({
     s: Log['sessions'][number],
     k: number,
   ) => {map: string; exp: number | null} | null;
-  sel: Sel;
+  sel: Selection;
   groups: Array<Group & {tag: string}>;
 }) {
   const [tip, setTip] = useState<number | null>(null);
   const series = useMemo(
     () =>
-      ss.map(s => {
+      ss.map(session => {
         const raw = Array.from({length: n}, (_, k) => {
-          const a = at(s, k);
+          const a = at(session, k);
           return a && a.map && a.exp !== null && a.exp !== undefined
             ? a.exp * perHr
             : null;
         });
-        return raw.map((v, k) => {
-          if (v === null) return null;
+        return raw.map((value, minute) => {
+          if (value === null) return null;
           let t = 0,
             c = 0;
-          for (let j = k - 1; j <= k + 1; j++) {
+          for (let j = minute - 1; j <= minute + 1; j++) {
             const x = raw[j];
             if (x === null || x === undefined) continue;
             t += x;
@@ -629,96 +647,105 @@ function PartyGraph({
       }),
     [ss, n, perHr],
   );
-  const g0 = sel?.t === 'g' ? groups[sel.v] : null;
-  const gline = g0
+  const selectedGroup = sel?.t === 'g' ? groups[sel.v] : null;
+  const gline = selectedGroup
     ? Array.from({length: n}, (_, k) =>
-        g0.parts.some(([a, b]) => m0 + k >= a && m0 + k < b)
-          ? g0.who.reduce((t, w) => {
+        selectedGroup.parts.some(([a, b]) => m0 + k >= a && m0 + k < b)
+          ? selectedGroup.who.reduce((t, w) => {
               const i = ss.findIndex(s => s.slug === w);
               return t + (series[i]?.[k] ?? 0);
             }, 0)
           : null,
       )
     : null;
-  const vals = [...series.flat(), ...(gline ?? [])].filter(
+  const values = [...series.flat(), ...(gline ?? [])].filter(
     (v): v is number => v !== null,
   );
-  if (!vals.length)
+  if (!values.length)
     return <p class="muted small">Not enough minutes for a graph.</p>;
-  const raw = Math.max(...vals) * 1.12;
-  const mag = 10 ** Math.floor(Math.log10(raw / 4));
+  const raw = Math.max(...values) * 1.12;
+  const magnitude = 10 ** Math.floor(Math.log10(raw / 4));
   const step =
-    [1, 2, 2.5, 5, 10].map(k => k * mag).find(s => raw / s <= 5) ?? mag * 10;
+    [1, 2, 2.5, 5, 10].map(k => k * magnitude).find(s => raw / s <= 5) ??
+    magnitude * 10;
   const ymax = Math.ceil(raw / step) * step;
-  const X = (k: number) => L + ((k + 0.5) / n) * PW,
-    Y = (v: number) => T + PH - (v / ymax) * PH;
-  const path = (a: Array<number | null>) => {
-    let d = '';
+  const xOf = (k: number) => PAD_LEFT + ((k + 0.5) / n) * PLOT_WIDTH,
+    yOf = (v: number) => PAD_TOP + PLOT_HEIGHT - (v / ymax) * PLOT_HEIGHT;
+  const path = (seriesValues: Array<number | null>) => {
+    let pathData = '';
     let run: number[] = [];
     const out = () => {
       if (run.length >= 2)
-        d += run
+        pathData += run
           .map(
             (k, j) =>
-              `${j ? 'L' : 'M'}${X(k).toFixed(1)},${Y(a[k]!).toFixed(1)}`,
+              `${j ? 'L' : 'M'}${xOf(k).toFixed(1)},${yOf(seriesValues[k]!).toFixed(1)}`,
           )
           .join(' ');
       else if (run.length === 1)
-        d += `M${(X(run[0]) - 4).toFixed(1)},${Y(a[run[0]]!).toFixed(1)} L${(X(run[0]) + 4).toFixed(1)},${Y(a[run[0]]!).toFixed(1)}`;
+        pathData += `M${(xOf(run[0]) - 4).toFixed(1)},${yOf(seriesValues[run[0]]!).toFixed(1)} L${(xOf(run[0]) + 4).toFixed(1)},${yOf(seriesValues[run[0]]!).toFixed(1)}`;
       run = [];
     };
-    a.forEach((v, k) => {
+    seriesValues.forEach((v, k) => {
       if (v === null) out();
       else run.push(k);
     });
     out();
-    return d;
+    return pathData;
   };
   const grid: number[] = [];
-  for (let v = 0; v <= ymax + 1; v += step) grid.push(v);
+  for (let value = 0; value <= ymax + 1; value += step) grid.push(value);
   const ticks = [
     0,
     ...Array.from({length: 4}, (_, i) => Math.round(((i + 1) * n) / 5)),
     n,
   ];
-  const kf = (v: number) =>
+  const shortNumber = (v: number) =>
     v >= 1e6
       ? `${(v / 1e6).toLocaleString()}M`
       : `${(v / 1e3).toLocaleString()}k`;
   return (
     <div class="rq__gw" onMouseLeave={() => setTip(null)}>
       <svg
-        viewBox={`0 0 ${GW} ${GH}`}
+        viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
         role="img"
         aria-label="EXP per hour for each player"
         onMouseMove={e => {
           const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
           const k = Math.floor(
-            ((((e.clientX - r.left) / r.width) * GW - L) / PW) * n,
+            ((((e.clientX - r.left) / r.width) * GRAPH_WIDTH - PAD_LEFT) /
+              PLOT_WIDTH) *
+              n,
           );
           setTip(k >= 0 && k < n ? k : null);
         }}
       >
-        {g0 && g0.bestAt !== null && (
+        {selectedGroup && selectedGroup.bestAt !== null && (
           <rect
-            x={L + ((g0.bestAt - m0) / n) * PW}
-            y={T}
-            width={(10 / n) * PW}
-            height={PH}
+            x={PAD_LEFT + ((selectedGroup.bestAt - m0) / n) * PLOT_WIDTH}
+            y={PAD_TOP}
+            width={(10 / n) * PLOT_WIDTH}
+            height={PLOT_HEIGHT}
             fill="#1e2a6b"
             opacity={0.85}
           />
         )}
-        {grid.map(v => (
-          <g key={v}>
-            <line x1={L} x2={GW - 8} y1={Y(v)} y2={Y(v)} stroke="#2e2e2e" />
-            <text x={L - 6} y={Y(v) + 4} text-anchor="end">
-              {kf(v)}
+        {grid.map(value => (
+          <g key={value}>
+            <line
+              x1={PAD_LEFT}
+              x2={GRAPH_WIDTH - 8}
+              y1={yOf(value)}
+              y2={yOf(value)}
+              stroke="#2e2e2e"
+            />
+            <text x={PAD_LEFT - 6} y={yOf(value) + 4} text-anchor="end">
+              {shortNumber(value)}
             </text>
           </g>
         ))}
         <text
-          transform={`translate(14 ${T + PH / 2}) rotate(-90)`}
+          transform={`translate(14 ${PAD_TOP + PLOT_HEIGHT / 2}) rotate(-90)`}
           text-anchor="middle"
           class="rq__gy"
         >
@@ -727,25 +754,27 @@ function PartyGraph({
         {ticks.map(t => (
           <text
             key={t}
-            x={Math.min(L + (t / n) * PW, GW - 22)}
-            y={GH - 6}
+            x={Math.min(PAD_LEFT + (t / n) * PLOT_WIDTH, GRAPH_WIDTH - 22)}
+            y={GRAPH_HEIGHT - 6}
             text-anchor="middle"
           >
             {clock(t)}
           </text>
         ))}
-        {ss.map((s, i) => {
-          const on =
+        {ss.map((session, i) => {
+          const isSelected =
             !sel ||
-            (sel.t === 'p' ? sel.v === s.slug : g0!.who.includes(s.slug));
+            (sel.t === 'p'
+              ? sel.v === session.slug
+              : selectedGroup!.who.includes(session.slug));
           return (
             <path
-              key={s.slug}
+              key={session.slug}
               d={path(series[i])}
               fill="none"
-              stroke={col.get(s.slug)}
-              stroke-width={sel?.t === 'p' && on ? 2.6 : 1.7}
-              opacity={on ? 0.95 : 0.12}
+              stroke={col.get(session.slug)}
+              stroke-width={sel?.t === 'p' && isSelected ? 2.6 : 1.7}
+              opacity={isSelected ? 0.95 : 0.12}
               stroke-linejoin="round"
             />
           );
@@ -760,31 +789,36 @@ function PartyGraph({
         )}
         {tip !== null && (
           <line
-            x1={X(tip)}
-            x2={X(tip)}
-            y1={T}
-            y2={T + PH}
+            x1={xOf(tip)}
+            x2={xOf(tip)}
+            y1={PAD_TOP}
+            y2={PAD_TOP + PLOT_HEIGHT}
             stroke="#fff"
             opacity={0.4}
           />
         )}
       </svg>
       {tip !== null && (
-        <div class="rq__tip" style={{left: `${(X(tip) / GW) * 100}%`}}>
+        <div
+          class="rq__tip"
+          style={{left: `${(xOf(tip) / GRAPH_WIDTH) * 100}%`}}
+        >
           <b>{clock(tip)}</b>
-          {ss.map(s => {
-            const a = at(s, tip);
+          {ss.map(session => {
+            const spot = at(session, tip);
             return (
-              <div key={s.slug}>
-                <span style={{color: col.get(s.slug)}}>{s.ign}</span>{' '}
-                {a === null ? (
+              <div key={session.slug}>
+                <span style={{color: col.get(session.slug)}}>
+                  {session.ign}
+                </span>{' '}
+                {spot === null ? (
                   <span class="muted">not tracking</span>
-                ) : !a.map ? (
+                ) : !spot.map ? (
                   <span class="muted">town</span>
                 ) : (
                   <>
-                    {fmtFull((a.exp ?? 0) * perHr)}
-                    <span class="muted">{` · ${mapById(a.map)?.name ?? ''}`}</span>
+                    {fmtFull((spot.exp ?? 0) * perHr)}
+                    <span class="muted">{` · ${mapById(spot.map)?.name ?? ''}`}</span>
                   </>
                 )}
               </div>

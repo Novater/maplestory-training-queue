@@ -41,7 +41,7 @@ describe('matchMapRead', () => {
     });
   });
   it('reads every cut-out from the screenshots', () => {
-    for (const [t, want] of [
+    for (const [text, want] of [
       [
         'Shallow Passage\nThe End of Fleeting Light',
         'The End of Fleeting Light',
@@ -64,7 +64,7 @@ describe('matchMapRead', () => {
       ['Vie TH ha Fel\nHenesys Market', 'Henesys Market'],
       ['2S Hidden Street\nx Free Market <17>', 'Free Market'],
     ] as const)
-      expect((matchMapRead(t) as {name?: string}).name, t).toBe(want);
+      expect((matchMapRead(text) as {name?: string}).name, text).toBe(want);
   });
   it('reads the folded one-line title', () => {
     expect(matchMapRead('Deep Passage : Perilous Descent III')).toMatchObject({

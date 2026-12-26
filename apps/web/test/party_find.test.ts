@@ -13,7 +13,7 @@ const load = (f: string) => {
     height: h,
   };
 };
-const pgm = (name: string, c: {bin: Uint8Array; w: number; h: number}) => {
+const writePgm = (name: string, c: {bin: Uint8Array; w: number; h: number}) => {
   let s = `P2\n${c.w} ${c.h}\n255\n`;
   for (let y = 0; y < c.h; y++)
     s += Array.from(c.bin.subarray(y * c.w, (y + 1) * c.w)).join(' ') + '\n';
@@ -23,14 +23,14 @@ const pgm = (name: string, c: {bin: Uint8Array; w: number; h: number}) => {
 it.runIf(existsSync(`${DIR}/party_2546x1482.rgba`))(
   'finds the party panel: two members, the first is the leader',
   () => {
-    for (const f of ['party_2546x1482', 'party-half_1273x741'])
+    for (const name of ['party_2546x1482', 'party-half_1273x741'])
       for (const video of [false, true]) {
-        const img = load(f);
-        const c = findParty(video ? asVideo(img) : img);
-        expect(c?.rows.length, `${f}${video ? ' video' : ''}`).toBe(2);
-        expect(c?.lead, `${f}${video ? ' video' : ''}`).toBe(0);
+        const image = load(name);
+        const c = findParty(video ? asVideo(image) : image);
+        expect(c?.rows.length, `${name}${video ? ' video' : ''}`).toBe(2);
+        expect(c?.lead, `${name}${video ? ' video' : ''}`).toBe(0);
         c?.rows.forEach((r, i) =>
-          pgm(`${f.split('_')[0]}${video ? '-video' : ''}-row${i}`, r),
+          writePgm(`${name.split('_')[0]}${video ? '-video' : ''}-row${i}`, r),
         );
       }
   },

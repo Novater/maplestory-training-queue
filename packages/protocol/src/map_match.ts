@@ -19,8 +19,8 @@ export type MapMatch =
 // A channel or room number ("<17>", often misread) and anything after it is cut off.
 // Roman numerals are where reads go wrong most ("III" read as "ill", "Il" or "1l"): any word made only of
 // i, l, 1 and | is read as that many I's.
-const norm = (s: string) =>
-  s
+const norm = (text: string) =>
+  text
     .toLowerCase()
     .replace(/[<=].*$/s, ' ')
     .replace(/[^a-z0-9'| ]+/g, ' ')
@@ -32,21 +32,21 @@ const norm = (s: string) =>
     .join(' ');
 
 /** How alike two strings are, 0..1 (1 - edit distance / longer length). */
-export function likeness(a: string, b: string): number {
-  if (a === b) return 1;
-  if (!a.length || !b.length) return 0;
-  let prev = Array.from({length: b.length + 1}, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++)
-      cur[j] = Math.min(
-        prev[j] + 1,
-        cur[j - 1] + 1,
-        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+export function likeness(first: string, second: string): number {
+  if (first === second) return 1;
+  if (!first.length || !second.length) return 0;
+  let previousRow = Array.from({length: second.length + 1}, (_, j) => j);
+  for (let i = 1; i <= first.length; i++) {
+    const currentRow = [i];
+    for (let j = 1; j <= second.length; j++)
+      currentRow[j] = Math.min(
+        previousRow[j] + 1,
+        currentRow[j - 1] + 1,
+        previousRow[j - 1] + (first[i - 1] === second[j - 1] ? 0 : 1),
       );
-    prev = cur;
+    previousRow = currentRow;
   }
-  return 1 - prev[b.length] / Math.max(a.length, b.length);
+  return 1 - previousRow[second.length] / Math.max(first.length, second.length);
 }
 
 interface Cand {
@@ -113,29 +113,33 @@ export function matchMapRead(
     if (m) return {kind: 'map', id: m.id, name: m.name, score: 1};
   }
   const {street, name} = splitRead(text);
-  const n = norm(name),
-    s = norm(street);
-  if (n.length < 3) return {kind: 'unread', text};
+  const normalizedName = norm(name),
+    normalizedStreet = norm(street);
+  if (normalizedName.length < 3) return {kind: 'unread', text};
   // Junk read before or after the name (a stray mark, a misread channel number) is forgiven, a little less than a clean match.
   const nameLike = (c: Cand) =>
     Math.max(
-      likeness(n, c.ns),
-      n.length > c.ns.length + 2
+      likeness(normalizedName, c.ns),
+      normalizedName.length > c.ns.length + 2
         ? Math.max(
-            likeness(n.slice(0, c.ns.length), c.ns),
-            likeness(n.slice(-c.ns.length), c.ns),
+            likeness(normalizedName.slice(0, c.ns.length), c.ns),
+            likeness(normalizedName.slice(-c.ns.length), c.ns),
           ) - 0.05
         : 0,
     );
   const scored = cands()
-    .map(c => ({c, nl: nameLike(c), sl: s ? likeness(s, c.ss) : 0}))
+    .map(c => ({
+      c,
+      nl: nameLike(c),
+      sl: normalizedStreet ? likeness(normalizedStreet, c.ss) : 0,
+    }))
     .map(x => ({...x, score: x.nl + 0.3 * x.sl}))
     .sort((a, b) => b.score - a.score);
   const best = scored[0];
   // The name has to be close on its own: a known street with an unknown name (Free Market rooms) is not a match.
   if (!best || best.nl < 0.72)
-    return (n.match(/[a-z]{4,}/g) ?? []).length >= 2 &&
-      (s.match(/[a-z]{4,}/g) ?? []).length >= 1
+    return (normalizedName.match(/[a-z]{4,}/g) ?? []).length >= 2 &&
+      (normalizedStreet.match(/[a-z]{4,}/g) ?? []).length >= 1
       ? {kind: 'unknown', text}
       : {kind: 'unread', text};
   // Same name on two streets, and the street didn't tell them apart.

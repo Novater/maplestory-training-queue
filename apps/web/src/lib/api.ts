@@ -40,17 +40,17 @@ export async function api<T>(
   if (init.json !== undefined) headers.set('content-type', 'application/json');
   const token = await getToken();
   if (token) headers.set('authorization', `Bearer ${token}`);
-  const r = await fetch(`${apiBase()}${path}`, {
+  const response = await fetch(`${apiBase()}${path}`, {
     ...init,
     body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
     headers,
     credentials: isTauri ? 'omit' : 'same-origin',
   });
-  const data = (await r.json().catch(() => ({}))) as {error?: string} & Record<
-    string,
-    unknown
-  >;
-  if (!r.ok) throw new ApiError(r.status, data.error ?? 'error', data);
+  const data = (await response.json().catch(() => ({}))) as {
+    error?: string;
+  } & Record<string, unknown>;
+  if (!response.ok)
+    throw new ApiError(response.status, data.error ?? 'error', data);
   return data as T;
 }
 
@@ -59,13 +59,13 @@ export const getMaps = () => api<MapPreset[]>('/api/maps');
 export const getProviders = () => api<MeInfo['providers']>('/auth/providers');
 
 /** A character (account) remembered on this browser. */
-export interface Acct {
+export interface Account {
   userId: string;
   ign: string | null;
   guild: string | null;
 }
 export const getAccounts = () =>
-  api<{current: string | null; accounts: Acct[]}>('/auth/accounts');
+  api<{current: string | null; accounts: Account[]}>('/auth/accounts');
 export const switchAccount = (userId: string) =>
   api<{ok: true}>('/auth/switch', {method: 'POST', json: {userId}});
 
@@ -98,21 +98,21 @@ export const groupJoin = (token: string, client: 'web' | 'overlay') =>
 /** Socket URL for a path, with a one-minute ticket when there is no cookie (overlay). */
 export async function socketUrl(path: string): Promise<string> {
   const base = apiBase() || location.origin;
-  const wsBase = base.replace(/^http/, 'ws');
-  if (!isTauri) return `${wsBase}${path}`;
+  const socketBase = base.replace(/^http/, 'ws');
+  if (!isTauri) return `${socketBase}${path}`;
   const {ticket} = await api<{ticket: string}>('/api/ticket', {method: 'POST'});
-  return `${wsBase}${path}${path.includes('?') ? '&' : '?'}ticket=${encodeURIComponent(ticket)}`;
+  return `${socketBase}${path}${path.includes('?') ? '&' : '?'}ticket=${encodeURIComponent(ticket)}`;
 }
 
 /** Sign-in link for the web (the overlay uses platform.overlaySignIn). */
 export function signInUrl(
   provider: 'google' | 'discord',
   invite: string,
-  ret?: '/overlay',
+  returnTo?: '/overlay',
 ) {
   const q = new URLSearchParams();
   if (invite) q.set('invite', invite);
-  if (ret) q.set('ret', ret);
+  if (returnTo) q.set('ret', returnTo);
   return `/auth/${provider}/start?${q}`;
 }
 

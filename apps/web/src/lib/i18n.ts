@@ -34,7 +34,7 @@ export function setLang(l: Lang) {
 
 // ---------- the Vietnamese phrase list ----------
 
-const VI: Record<string, string> = {
+const VIETNAMESE: Record<string, string> = {
   // EXP sharing
   'Full website': 'Trang web đầy đủ',
   'Overlay view': 'Giao diện overlay',
@@ -665,7 +665,7 @@ const VI: Record<string, string> = {
 
 // Patterns for text with names, numbers or times in it. Tried in order on the whole text, then
 // on each " · " part.
-const VI_RX: Array<[RegExp, string]> = [
+const VIETNAMESE_PATTERNS: Array<[RegExp, string]> = [
   [/^You reached Lv (\d+)!$/, 'Bạn đã lên cấp $1!'],
   [/^(.+) reached Lv (\d+)!$/, '$1 đã lên cấp $2!'],
   [
@@ -972,29 +972,31 @@ const VI_RX: Array<[RegExp, string]> = [
 ];
 
 function translateCore(s: string): string | null {
-  const exact = VI[s];
+  const exact = VIETNAMESE[s];
   if (exact !== undefined) return exact;
-  for (const [rx, to] of VI_RX) if (rx.test(s)) return s.replace(rx, to);
+  for (const [pattern, replacement] of VIETNAMESE_PATTERNS)
+    if (pattern.test(s)) return s.replace(pattern, replacement);
   return null;
 }
 
 /** Translate one piece of text to the current language (English text is the key). */
-export function t(s: string): string {
-  if (lang.value === 'en' || !s) return s;
-  const lead = s.match(/^\s*/)![0];
-  const trail = s.match(/\s*$/)![0];
-  const core = s.trim();
-  if (!core) return s;
-  const full = translateCore(s); // phrases that keep their own spaces, like " (you)"
+export function t(text: string): string {
+  if (lang.value === 'en' || !text) return text;
+  const lead = text.match(/^\s*/)![0];
+  const trail = text.match(/\s*$/)![0];
+  const core = text.trim();
+  if (!core) return text;
+  const full = translateCore(text); // phrases that keep their own spaces, like " (you)"
   if (full !== null) return full;
   const whole = translateCore(core);
   if (whole !== null) return lead + whole + trail;
   if (core.includes(' · ')) {
     const parts = core.split(' · ');
-    const tr = parts.map(p => translateCore(p) ?? p);
-    if (tr.some((p, i) => p !== parts[i])) return lead + tr.join(' · ') + trail;
+    const translated = parts.map(p => translateCore(p) ?? p);
+    if (translated.some((p, i) => p !== parts[i]))
+      return lead + translated.join(' · ') + trail;
   }
-  return s;
+  return text;
 }
 
 // ---------- applying it to the page ----------
@@ -1005,8 +1007,8 @@ const ORIG_ATTR = new WeakMap<Element, Record<string, string>>();
 let observer: MutationObserver | null = null;
 let busy = false;
 
-function skip(el: Element | null): boolean {
-  return !!el?.closest(
+function skip(element: Element | null): boolean {
+  return !!element?.closest(
     'script, style, textarea, input, [translate="no"], [data-notranslate], .keybox',
   );
 }
@@ -1029,16 +1031,16 @@ function write(n: Text, v: string) {
  * An element whose children are all text (e.g. `Ch {n} · {map}` makes four text nodes): translate
  * the joined text as one phrase; the first node gets the result and the rest are emptied.
  */
-function doJoined(el: Element): boolean {
-  const kids = el.childNodes;
+function doJoined(element: Element): boolean {
+  const kids = element.childNodes;
   if (kids.length < 2) return false;
-  for (const k of kids) if (k.nodeType !== Node.TEXT_NODE) return false;
+  for (const child of kids) if (child.nodeType !== Node.TEXT_NODE) return false;
   const texts = [...kids] as Text[];
-  const ens = texts.map(englishOf);
-  const joined = ens.join('');
+  const englishTexts = texts.map(englishOf);
+  const joined = englishTexts.join('');
   const out = t(joined);
   if (out === joined) {
-    texts.forEach((n, i) => write(n, t(ens[i])));
+    texts.forEach((n, i) => write(n, t(englishTexts[i])));
     return true;
   }
   write(texts[0], out);
@@ -1053,20 +1055,20 @@ function doText(n: Text) {
   write(n, t(englishOf(n)));
 }
 
-function doEl(el: Element) {
-  if (skip(el)) return;
-  let orig = ORIG_ATTR.get(el);
-  for (const a of ATTRS) {
-    const v = el.getAttribute(a);
+function translateElement(element: Element) {
+  if (skip(element)) return;
+  let orig = ORIG_ATTR.get(element);
+  for (const attribute of ATTRS) {
+    const v = element.getAttribute(attribute);
     if (v === null) continue;
     orig ??= {};
-    const known = orig[a];
-    const en = known !== undefined && v === t(known) ? known : v;
-    orig[a] = en;
-    const out = t(en);
-    if (out !== v) el.setAttribute(a, out);
+    const known = orig[attribute];
+    const english = known !== undefined && v === t(known) ? known : v;
+    orig[attribute] = english;
+    const out = t(english);
+    if (out !== v) element.setAttribute(attribute, out);
   }
-  if (orig) ORIG_ATTR.set(el, orig);
+  if (orig) ORIG_ATTR.set(element, orig);
 }
 
 function walk(root: Node) {
@@ -1075,14 +1077,14 @@ function walk(root: Node) {
     return;
   }
   if (root.nodeType !== Node.ELEMENT_NODE) return;
-  doEl(root as Element);
-  const tw = document.createTreeWalker(
+  translateElement(root as Element);
+  const walker = document.createTreeWalker(
     root,
     NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
   );
-  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (n.nodeType === Node.TEXT_NODE) doText(n as Text);
-    else doEl(n as Element);
+    else translateElement(n as Element);
   }
 }
 
@@ -1107,7 +1109,7 @@ export function startTranslator() {
     busy = true;
     for (const m of muts) {
       if (m.type === 'characterData') doText(m.target as Text);
-      else if (m.type === 'attributes') doEl(m.target as Element);
+      else if (m.type === 'attributes') translateElement(m.target as Element);
       else m.addedNodes.forEach(n => walk(n));
     }
     busy = false;

@@ -4,7 +4,7 @@ import type {QueueSummary} from '@tq/protocol';
 import {LIMITS} from '@tq/protocol';
 import {useState} from 'preact/hooks';
 import {api} from '../lib/api';
-import {createQueue, errText, me, toast} from '../lib/store';
+import {createQueue, errorText, me, toast} from '../lib/store';
 import {Button, Dialog, TextField} from './kit';
 import {MapSelect} from './maps';
 import {trainAt} from '../lib/exp_share';
@@ -137,10 +137,13 @@ export function NewQueueDialog({
 
 /** Link this character to Discord: a code to type in Discord as /link code:…, so the bot knows it's you. */
 export function LinkDiscord({overlay}: {overlay?: boolean}) {
-  const [c, setC] = useState<{code: string; expiresAt: number} | null>(null);
-  const m = me.value;
-  if (!m?.discordBot) return null;
-  if (m.linked.includes('discord') && !c)
+  const [linkCode, setLinkCode] = useState<{
+    code: string;
+    expiresAt: number;
+  } | null>(null);
+  const account = me.value;
+  if (!account?.discordBot) return null;
+  if (account.linked.includes('discord') && !linkCode)
     return (
       <p class="small muted">
         Discord linked ✓ The bot DMs you when you’re called.
@@ -148,21 +151,21 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
     );
   const get = async () => {
     try {
-      setC(
+      setLinkCode(
         await api<{code: string; expiresAt: number}>('/api/discord/link-code', {
           method: 'POST',
         }),
       );
     } catch (e) {
-      toast(errText(e));
+      toast(errorText(e));
     }
   };
-  const cmd = c ? `/link code:${c.code}` : '';
+  const command = linkCode ? `/link code:${linkCode.code}` : '';
   const copy = () =>
     void navigator.clipboard
-      ?.writeText(cmd)
+      ?.writeText(command)
       .then(() => toast('Copied. Paste it in Discord.'));
-  if (!c) {
+  if (!linkCode) {
     return overlay ? (
       <button class="b b--out" type="button" onClick={() => void get()}>
         Link Discord
@@ -178,7 +181,7 @@ export function LinkDiscord({overlay}: {overlay?: boolean}) {
       <p class="small">In your Discord server, type:</p>
       <div class="linkcode__row">
         <span class="keybox mono linkcode__cmd" data-notranslate>
-          {cmd}
+          {command}
         </span>
         {overlay ? (
           <button class="b b--acc" type="button" onClick={copy}>

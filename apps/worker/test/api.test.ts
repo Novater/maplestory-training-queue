@@ -1,14 +1,14 @@
 import {evictDurableObject} from 'cloudflare:test';
 import {env, exports} from 'cloudflare:workers';
 import {describe, expect, it} from 'vitest';
-import type {LobbyMsg, ServerMsg} from '@tq/protocol';
+import type {LobbyMessage, ServerMessage} from '@tq/protocol';
 
-const E = env as unknown as {DB: D1Database};
+const testEnv = env as unknown as {DB: D1Database};
 const worker = (exports as unknown as {default: Fetcher}).default;
 const BASE = 'http://localhost:8787';
 
 async function invite(code: string, uses = 10, admin = false) {
-  await E.DB.prepare(
+  await testEnv.DB.prepare(
     'INSERT OR REPLACE INTO invites (code, uses_left, expires_at, grants_admin, created_at) VALUES (?, ?, ?, ?, ?)',
   )
     .bind(code, uses, Date.now() + 86_400_000, admin ? 1 : 0, Date.now())
@@ -53,61 +53,67 @@ async function player(name: string, guild: string | null = null) {
 }
 
 /** A socket that records every message and can wait for one matching a test. */
-async function socket<T = ServerMsg>(cookie: string, path: string) {
-  const r = await worker.fetch(`${BASE}${path}`, {
+async function socket<T = ServerMessage>(cookie: string, path: string) {
+  const response = await worker.fetch(`${BASE}${path}`, {
     headers: {upgrade: 'websocket', cookie},
   });
-  expect(r.status).toBe(101);
-  const ws = r.webSocket!;
+  expect(response.status).toBe(101);
+  const ws = response.webSocket!;
   ws.accept();
-  const msgs: T[] = [];
+  const messages: T[] = [];
   const waiters: Array<{f: (m: T) => boolean; res: (m: T) => void}> = [];
-  ws.addEventListener('message', ev => {
-    const m = JSON.parse(ev.data as string) as T;
-    msgs.push(m);
+  ws.addEventListener('message', event => {
+    const m = JSON.parse(event.data as string) as T;
+    messages.push(m);
     for (const w of [...waiters])
       if (w.f(m)) {
         waiters.splice(waiters.indexOf(w), 1);
         w.res(m);
       }
   });
-  const next = (f: (m: T) => boolean, ms = 3000) =>
-    new Promise<T>((res, rej) => {
-      const hit = msgs.find(f);
+  const next = (predicate: (m: T) => boolean, ms = 3000) =>
+    new Promise<T>((resolve, reject) => {
+      const hit = messages.find(predicate);
       if (hit) {
-        msgs.splice(msgs.indexOf(hit), 1);
-        return res(hit);
+        messages.splice(messages.indexOf(hit), 1);
+        return resolve(hit);
       }
-      const t = setTimeout(
+      const timer = setTimeout(
         () =>
-          rej(
+          reject(
             new Error(
-              `timeout waiting on ${path}; got ${JSON.stringify(msgs.slice(-3))}`,
+              `timeout waiting on ${path}; got ${JSON.stringify(messages.slice(-3))}`,
             ),
           ),
         ms,
       );
       waiters.push({
-        f,
+        f: predicate,
         res: m => {
-          clearTimeout(t);
-          msgs.splice(msgs.indexOf(m), 1);
-          res(m);
+          clearTimeout(timer);
+          messages.splice(messages.indexOf(m), 1);
+          resolve(m);
         },
       });
     });
-  let seq = 0;
+  let sequence = 0;
   const act = async (a: object) => {
-    const s = ++seq;
+    const s = ++sequence;
     ws.send(JSON.stringify({t: 'act', seq: s, act: a}));
     return next(
       m =>
-        (m as ServerMsg).t !== undefined &&
-        ['ack', 'nack'].includes((m as ServerMsg).t) &&
+        (m as ServerMessage).t !== undefined &&
+        ['ack', 'nack'].includes((m as ServerMessage).t) &&
         (m as {seq?: number}).seq === s,
-    ) as Promise<ServerMsg>;
+    ) as Promise<ServerMessage>;
   };
-  return {ws, msgs, next, act, send: (o: object) => ws.send(JSON.stringify(o))};
+  return {
+    ws,
+    msgs: messages,
+    next,
+    act,
+    send: (o: object) => ws.send(JSON.stringify(o)),
+  };
 }
 
 async function createRoom(cookie: string, name = 'Chill room') {
@@ -122,10 +128,10 @@ async function createRoom(cookie: string, name = 'Chill room') {
 describe('sign-in and invites', () => {
   it('needs an invite for a new account, and spends a use', async () => {
     await invite('TESTCD23', 1);
-    const r = await worker.fetch(`${BASE}/auth/dev?name=nocode`, {
+    const response = await worker.fetch(`${BASE}/auth/dev?name=nocode`, {
       redirect: 'manual',
     });
-    expect(r.headers.get('location')).toContain('error=invite_required');
+    expect(response.headers.get('location')).toContain('error=invite_required');
     await signIn('first');
     const again = await worker.fetch(
       `${BASE}/auth/dev?name=second&invite=TESTCD23`,
@@ -203,15 +209,17 @@ describe('code-only sign-in', () => {
     const first = await post('pq2r-3stu');
     expect(first.status).toBe(200);
     expect(((await first.json()) as {newKey: string | null}).newKey).toBeNull();
-    const meA = (await (await api(cookieOf(first), '/api/me')).json()) as {
+    const accountA = (await (await api(cookieOf(first), '/api/me')).json()) as {
       userId: string;
     };
     // Same code on a second device signs in to the same account.
     const second = await post('PQ2R3STU');
-    const meB = (await (await api(cookieOf(second), '/api/me')).json()) as {
+    const accountB = (await (
+      await api(cookieOf(second), '/api/me')
+    ).json()) as {
       userId: string;
     };
-    expect(meB.userId).toBe(meA.userId);
+    expect(accountB.userId).toBe(accountA.userId);
   });
 
   it('opening the app renews the sign-in cookie', async () => {
@@ -238,11 +246,11 @@ describe('code-only sign-in', () => {
 
   it('gives the overlay app its token, and an admin can reset a lost key', async () => {
     await invite('ABCD2345', 1, true);
-    const adm = (await (
+    const adminLink = (await (
       await post('ABCD2345', {client: 'overlay'})
     ).json()) as {token: string};
     const auth = {
-      authorization: `Bearer ${adm.token}`,
+      authorization: `Bearer ${adminLink.token}`,
       'content-type': 'application/json',
     };
     await worker.fetch(`${BASE}/api/profile`, {
@@ -251,8 +259,8 @@ describe('code-only sign-in', () => {
       body: JSON.stringify({ign: 'Keymaster'}),
     });
     await invite('EFGH2345', 1);
-    const p = await post('EFGH2345');
-    await api(cookieOf(p), '/api/profile', {
+    const testPlayer = await post('EFGH2345');
+    await api(cookieOf(testPlayer), '/api/profile', {
       method: 'PUT',
       body: JSON.stringify({ign: 'Forgetful'}),
     });
@@ -264,7 +272,7 @@ describe('code-only sign-in', () => {
       })
     ).json()) as {key: string};
     expect((await post('EFGH2345')).status).toBe(401); // old key stops working
-    expect((await api(cookieOf(p), '/api/me')).status).toBe(401); // and old sessions end
+    expect((await api(cookieOf(testPlayer), '/api/me')).status).toBe(401); // and old sessions end
     expect((await post(reset.key)).status).toBe(200);
   });
 });
@@ -272,16 +280,16 @@ describe('code-only sign-in', () => {
 describe('admin player list', () => {
   it('lists registered players with role, queue and last visit; members cannot see it', async () => {
     await invite('PQRY2345', 1, true);
-    const adm = await signIn('listadmin', 'PQRY2345');
-    await api(adm, '/api/profile', {
+    const admin = await signIn('listadmin', 'PQRY2345');
+    await api(admin, '/api/profile', {
       method: 'PUT',
       body: JSON.stringify({ign: 'Lister'}),
     });
     await invite('TESTCD23');
-    const p = await player('listed', 'Glade');
-    await api(p.cookie, '/api/me');
+    const testPlayer = await player('listed', 'Glade');
+    await api(testPlayer.cookie, '/api/me');
     const rows = (await (
-      await api(adm, '/api/admin/players')
+      await api(admin, '/api/admin/players')
     ).json()) as Array<{
       ign: string;
       role: string;
@@ -294,22 +302,24 @@ describe('admin player list', () => {
     expect(me.role).toBe('admin');
     expect(them).toMatchObject({role: 'member', guild: 'Glade'});
     expect(them.lastSeen).toBeGreaterThan(0);
-    expect((await api(p.cookie, '/api/admin/players')).status).toBe(403);
+    expect((await api(testPlayer.cookie, '/api/admin/players')).status).toBe(
+      403,
+    );
   });
 });
 
 describe('admin roles and the player picker', () => {
   it('admins can promote and demote others, not themselves; members cannot', async () => {
     await invite('RWAD2345', 1, true);
-    const adm = await signIn('roleadmin', 'RWAD2345');
-    await api(adm, '/api/profile', {
+    const admin = await signIn('roleadmin', 'RWAD2345');
+    await api(admin, '/api/profile', {
       method: 'PUT',
       body: JSON.stringify({ign: 'RoleBoss'}),
     });
     await invite('TESTCD23');
-    const p = await player('promo');
+    const testPlayer = await player('promo');
     const rows = (await (
-      await api(adm, '/api/admin/players')
+      await api(admin, '/api/admin/players')
     ).json()) as Array<{id: string; ign: string; role: string}>;
     const them = rows.find(r => r.ign === 'Promo')!;
     const self = rows.find(r => r.ign === 'RoleBoss')!;
@@ -318,17 +328,26 @@ describe('admin roles and the player picker', () => {
         method: 'POST',
         body: JSON.stringify({userId, role}),
       });
-    expect((await setRole(p.cookie, them.id, 'admin')).status).toBe(403);
-    expect((await setRole(adm, self.id, 'member')).status).toBe(400);
-    expect((await setRole(adm, them.id, 'admin')).status).toBe(200);
+    expect((await setRole(testPlayer.cookie, them.id, 'admin')).status).toBe(
+      403,
+    );
+    expect((await setRole(admin, self.id, 'member')).status).toBe(400);
+    expect((await setRole(admin, them.id, 'admin')).status).toBe(200);
     expect(
-      ((await (await api(p.cookie, '/api/me')).json()) as {admin: boolean})
-        .admin,
+      (
+        (await (await api(testPlayer.cookie, '/api/me')).json()) as {
+          admin: boolean;
+        }
+      ).admin,
     ).toBe(true);
-    expect((await api(p.cookie, '/api/admin/players')).status).toBe(200);
-    expect((await setRole(p.cookie, self.id, 'member')).status).toBe(200); // the new admin can change others too
+    expect((await api(testPlayer.cookie, '/api/admin/players')).status).toBe(
+      200,
+    );
+    expect((await setRole(testPlayer.cookie, self.id, 'member')).status).toBe(
+      200,
+    ); // the new admin can change others too
     expect(
-      ((await (await api(adm, '/api/me')).json()) as {admin: boolean}).admin,
+      ((await (await api(admin, '/api/me')).json()) as {admin: boolean}).admin,
     ).toBe(false);
   });
   it('any signed-in player can list registered players (profile fields only)', async () => {
@@ -345,9 +364,9 @@ describe('admin roles and the player picker', () => {
 describe('group invite link', () => {
   it('anyone with the link signs up with their own key; turning it off stops new sign-ups', async () => {
     await invite('GRPA2345', 1, true);
-    const adm = await signIn('groupadmin', 'GRPA2345');
+    const admin = await signIn('groupadmin', 'GRPA2345');
     const link = (await (
-      await api(adm, '/api/admin/group-link', {method: 'POST'})
+      await api(admin, '/api/admin/group-link', {method: 'POST'})
     ).json()) as {token: string};
     const cookieOf = (r: Response) =>
       (r.headers.get('set-cookie') ?? '').match(/sid=[^;]+/)?.[0] ?? '';
@@ -361,43 +380,43 @@ describe('group invite link', () => {
         },
         body: JSON.stringify({token}),
       });
-    const a = await join(link.token);
-    const b = await join(link.token);
-    expect(a.status).toBe(200);
-    const ka = ((await a.json()) as {newKey: string}).newKey;
-    const kb = ((await b.json()) as {newKey: string}).newKey;
-    expect(ka).toMatch(/^[2-9A-Z]{8}$/);
-    expect(ka).not.toBe(kb);
-    const me = (await (await api(cookieOf(a), '/api/me')).json()) as {
+    const first = await join(link.token);
+    const second = await join(link.token);
+    expect(first.status).toBe(200);
+    const firstKey = ((await first.json()) as {newKey: string}).newKey;
+    const secondKey = ((await second.json()) as {newKey: string}).newKey;
+    expect(firstKey).toMatch(/^[2-9A-Z]{8}$/);
+    expect(firstKey).not.toBe(secondKey);
+    const me = (await (await api(cookieOf(first), '/api/me')).json()) as {
       admin: boolean;
       profile: unknown;
     };
     expect(me).toMatchObject({admin: false, profile: null});
     expect(
       (
-        (await (await api(adm, '/api/admin/group-link')).json()) as {
+        (await (await api(admin, '/api/admin/group-link')).json()) as {
           uses: number;
         }
       ).uses,
     ).toBe(2);
     // A new link replaces the old one; turning it off stops the new one too.
     const next = (await (
-      await api(adm, '/api/admin/group-link', {method: 'POST'})
+      await api(admin, '/api/admin/group-link', {method: 'POST'})
     ).json()) as {token: string};
     expect((await join(link.token)).status).toBe(404);
     expect(
-      (await api(adm, '/api/admin/group-link', {method: 'DELETE'})).status,
+      (await api(admin, '/api/admin/group-link', {method: 'DELETE'})).status,
     ).toBe(200);
     expect((await join(next.token)).status).toBe(404);
-    expect(await (await api(adm, '/api/admin/group-link')).json()).toBeNull();
+    expect(await (await api(admin, '/api/admin/group-link')).json()).toBeNull();
   });
 });
 
 describe('maps', () => {
   it('starts with Perilous Descent III, and admins can add and delete maps', async () => {
     await invite('ADMN2345', 1, true);
-    const adm = await signIn('mapadmin', 'ADMN2345');
-    const list = (await (await api(adm, '/api/maps')).json()) as Array<{
+    const admin = await signIn('mapadmin', 'ADMN2345');
+    const list = (await (await api(admin, '/api/maps')).json()) as Array<{
       id: string;
       name: string;
       slots: {tag: string}[];
@@ -410,62 +429,62 @@ describe('maps', () => {
       'Duskmander spot 2',
       'Duskmander spot 3',
     ]);
-    const put = await api(adm, '/api/admin/maps', {
+    const saved = await api(admin, '/api/admin/maps', {
       method: 'PUT',
       body: JSON.stringify({
         name: 'Wolf Territory',
         slots: [{tag: 'Top'}, {tag: 'Bottom'}],
       }),
     });
-    const created = (await put.json()) as {id: string};
+    const created = (await saved.json()) as {id: string};
     expect(created.id).toBe('wolf-territory');
     expect(
-      ((await (await api(adm, '/api/maps')).json()) as unknown[]).length,
+      ((await (await api(admin, '/api/maps')).json()) as unknown[]).length,
     ).toBe(2);
     expect(
-      (await api(adm, `/api/admin/maps/${created.id}`, {method: 'DELETE'}))
+      (await api(admin, `/api/admin/maps/${created.id}`, {method: 'DELETE'}))
         .status,
     ).toBe(200);
     expect(
-      ((await (await api(adm, '/api/maps')).json()) as unknown[]).length,
+      ((await (await api(admin, '/api/maps')).json()) as unknown[]).length,
     ).toBe(1);
   });
 });
 
 describe('overlay app access', () => {
   it('answers CORS preflight for the app origin and accepts bearer tokens', async () => {
-    const pre = await worker.fetch(`${BASE}/api/me`, {
+    const before = await worker.fetch(`${BASE}/api/me`, {
       method: 'OPTIONS',
       headers: {
         origin: 'http://tauri.localhost',
         'access-control-request-headers': 'authorization',
       },
     });
-    expect(pre.status).toBe(204);
-    expect(pre.headers.get('access-control-allow-origin')).toBe(
+    expect(before.status).toBe(204);
+    expect(before.headers.get('access-control-allow-origin')).toBe(
       'http://tauri.localhost',
     );
     await invite('TESTCD23');
     const cookie = await signIn('bearer');
     const token = cookie.slice(4);
-    const r = await worker.fetch(`${BASE}/api/me`, {
+    const response = await worker.fetch(`${BASE}/api/me`, {
       headers: {
         origin: 'http://tauri.localhost',
         authorization: `Bearer ${token}`,
       },
     });
-    expect(r.status).toBe(200);
-    expect(r.headers.get('access-control-allow-origin')).toBe(
+    expect(response.status).toBe(200);
+    expect(response.headers.get('access-control-allow-origin')).toBe(
       'http://tauri.localhost',
     );
-    const t = (await (
+    const ticket = (await (
       await worker.fetch(`${BASE}/api/ticket`, {
         method: 'POST',
         headers: {authorization: `Bearer ${token}`},
       })
     ).json()) as {ticket: string};
     const ws = await worker.fetch(
-      `${BASE}/ws/inbox?ticket=${encodeURIComponent(t.ticket)}`,
+      `${BASE}/ws/inbox?ticket=${encodeURIComponent(ticket.ticket)}`,
       {headers: {upgrade: 'websocket'}},
     );
     expect(ws.status).toBe(101);
@@ -483,7 +502,7 @@ describe('overlay app access', () => {
   it('rejects cross-site cookie writes', async () => {
     await invite('TESTCD23');
     const cookie = await signIn('csrf');
-    const r = await worker.fetch(`${BASE}/api/profile`, {
+    const response = await worker.fetch(`${BASE}/api/profile`, {
       method: 'PUT',
       headers: {
         cookie,
@@ -492,7 +511,7 @@ describe('overlay app access', () => {
       },
       body: '{}',
     });
-    expect(r.status).toBe(403);
+    expect(response.status).toBe(403);
   });
 });
 
@@ -511,23 +530,27 @@ describe('rooms over WebSockets', () => {
   it('a room shows in the lobby and anyone walks in', async () => {
     await invite('TESTCD23');
     const lead = await player('ashwind', 'Brightvane');
-    const mem = await player('tidewren', 'Oakhollow');
+    const member = await player('tidewren', 'Oakhollow');
     const id = await createRoom(lead.cookie, 'Bishop leech');
-    const L = await socket(lead.cookie, `/ws/queue/${id}`);
+    const leaderSocket = await socket(lead.cookie, `/ws/queue/${id}`);
     expect(
-      ((await L.next(m => m.t === 'snap')) as Extract<ServerMsg, {t: 'snap'}>)
-        .role,
+      (
+        (await leaderSocket.next(m => m.t === 'snap')) as Extract<
+          ServerMessage,
+          {t: 'snap'}
+        >
+      ).role,
     ).toBe('leader');
-    const lobby = await socket<LobbyMsg>(mem.cookie, '/ws/lobby');
+    const lobby = await socket<LobbyMessage>(member.cookie, '/ws/lobby');
     const list = (await lobby.next(m => m.t === 'lobby')) as Extract<
-      LobbyMsg,
+      LobbyMessage,
       {t: 'lobby'}
     >;
     expect(list.queues.find(q => q.id === id)?.room?.name).toBe('Bishop leech');
-    const M = await socket(mem.cookie, `/ws/queue/${id}`);
+    const M = await socket(member.cookie, `/ws/queue/${id}`);
     await M.next(m => m.t === 'snap');
     expect((await M.act({a: 'join'})).t).toBe('ack');
-    const seen = await L.next(m =>
+    const seen = await leaderSocket.next(m =>
       m.t === 'snap' || m.t === 'delta'
         ? JSON.stringify(m).includes('Tidewren')
         : false,
@@ -538,26 +561,27 @@ describe('rooms over WebSockets', () => {
   it('survives the object being evicted (sleep and wake)', async () => {
     await invite('TESTCD23');
     const lead = await player('sleepy');
-    const mem = await player('waker');
+    const member = await player('waker');
     const id = await createRoom(lead.cookie);
-    const M = await socket(mem.cookie, `/ws/queue/${id}`);
-    await M.act({a: 'join'});
-    M.ws.close();
+    const memberSocket = await socket(member.cookie, `/ws/queue/${id}`);
+    await memberSocket.act({a: 'join'});
+    memberSocket.ws.close();
     // Put just this room's object to sleep; it must reload everything from its storage.
-    const ns = (env as unknown as {QUEUE: DurableObjectNamespace}).QUEUE;
-    await evictDurableObject(ns.get(ns.idFromName(id)));
-    const L = await socket(lead.cookie, `/ws/queue/${id}`);
-    const snap = (await L.next(m => m.t === 'snap')) as Extract<
-      ServerMsg,
+    const queueNamespace = (env as unknown as {QUEUE: DurableObjectNamespace})
+      .QUEUE;
+    await evictDurableObject(queueNamespace.get(queueNamespace.idFromName(id)));
+    const leaderSocket = await socket(lead.cookie, `/ws/queue/${id}`);
+    const snap = (await leaderSocket.next(m => m.t === 'snap')) as Extract<
+      ServerMessage,
       {t: 'snap'; role: 'leader'}
     >;
     expect(Object.values(snap.state.entries).map(e => e.ign)).toContain(
       'Waker',
     );
     // Versions keep counting after wake, and a client can ask for a fresh snapshot.
-    L.send({t: 'sync'});
-    const again = (await L.next(m => m.t === 'snap')) as Extract<
-      ServerMsg,
+    leaderSocket.send({t: 'sync'});
+    const again = (await leaderSocket.next(m => m.t === 'snap')) as Extract<
+      ServerMessage,
       {t: 'snap'}
     >;
     expect(again.v).toBe(snap.v);
@@ -568,7 +592,7 @@ describe('rooms over WebSockets', () => {
     const lead = await player('spammer');
     const id = await createRoom(lead.cookie);
     const L = await socket(lead.cookie, `/ws/queue/${id}`);
-    let last: ServerMsg | null = null;
+    let last: ServerMessage | null = null;
     for (let i = 0; i < 31; i++)
       last = await L.act({a: 'update', note: `n${i}`});
     expect(last).toMatchObject({t: 'nack', error: 'rate_limited'});
@@ -588,7 +612,7 @@ describe('rooms over WebSockets', () => {
 
 describe('first admin from the ADMIN_INVITE_CODE secret', () => {
   it('works once, only while there is no admin', async () => {
-    await E.DB.prepare("DELETE FROM users WHERE role = 'admin'").run();
+    await testEnv.DB.prepare("DELETE FROM users WHERE role = 'admin'").run();
     expect(
       (
         (await (

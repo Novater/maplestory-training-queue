@@ -54,13 +54,13 @@ async function tick(video: HTMLVideoElement) {
   hint = cut.at;
   partySeenAt.value = Date.now();
   const key = names.join('|') + `:${cut.lead}`;
-  const cur = partySeen.value;
-  if (cur && cur.names.join('|') + `:${cur.lead}` === key) {
+  const current = partySeen.value;
+  if (current && current.names.join('|') + `:${current.lead}` === key) {
     pending = null;
     return;
   }
   // Two reads in a row that agree (the first party found counts at once).
-  if (cur && pending !== key) {
+  if (current && pending !== key) {
     pending = key;
     return;
   }
