@@ -302,3 +302,18 @@
   color: var(--color-text-muted);
   opacity: 1;
 }
+
+// The menu button turns into an X while the menu is open.
+.nav-menu.is-open .nav-menu-lines {
+  background: transparent;
+}
+
+.nav-menu.is-open .nav-menu-lines::before {
+  top: 0;
+  transform: rotate(45deg);
+}
+
+.nav-menu.is-open .nav-menu-lines::after {
+  top: 0;
+  transform: rotate(-45deg);
+}

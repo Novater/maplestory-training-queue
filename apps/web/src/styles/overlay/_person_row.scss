@@ -104,3 +104,10 @@
 .person-row-rate {
   color: var(--color-text);
 }
+
+// Someone just passed you on EXP/hr.
+.person-row-pass .person-row-name::after {
+  color: var(--color-ahead-text);
+  content: ' ▲';
+  font-size: var(--font-size-2);
+}

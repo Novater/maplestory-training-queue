@@ -116,3 +116,9 @@
   text-shadow: none;
   text-transform: none;
 }
+
+// The fold shows a count when there is something inside.
+.section-fold-count.is-some {
+  color: var(--color-accent-text);
+  font-weight: 700;
+}

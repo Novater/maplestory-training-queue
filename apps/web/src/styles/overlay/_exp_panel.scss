@@ -291,3 +291,13 @@
   border: 1px solid var(--color-text-muted);
   color: var(--color-party);
 }
+
+// Not training: the rate and bar go grey.
+.exp-gauge-off .exp-panel-rate,
+.exp-panel-off .exp-panel-rate {
+  color: var(--color-text-secondary);
+}
+
+.exp-panel-off .exp-panel-bar-fill {
+  background: var(--color-border);
+}

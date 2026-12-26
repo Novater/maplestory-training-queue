@@ -187,3 +187,9 @@
   background: var(--color-text-faint);
   border-right: 0;
 }
+
+// Paused players: their bar goes grey.
+.group-meter-row-partied .group-meter-fill {
+  filter: grayscale(1);
+  opacity: 0.6;
+}

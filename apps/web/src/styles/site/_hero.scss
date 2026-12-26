@@ -169,3 +169,13 @@
 .hero-phone .hero-text > * {
   min-width: 0;
 }
+
+// The smaller picture when signed in.
+.hero-art-small {
+  padding-left: 0;
+  width: 360px;
+}
+
+.hero-art-small .hero-shot {
+  width: 360px;
+}

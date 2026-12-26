@@ -111,3 +111,14 @@
   box-shadow: none;
   color: var(--color-text);
 }
+
+// Paused: your numbers fade until you continue.
+.exp-mine-held {
+  opacity: 0.65;
+}
+
+.exp-time-to-level-faint {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-muted);
+}

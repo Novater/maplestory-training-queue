@@ -56,3 +56,8 @@
   min-width: 0;
   white-space: nowrap;
 }
+
+// Not training: the bar goes grey.
+.exp-gauge-off .exp-gauge-fill {
+  background: var(--color-border);
+}

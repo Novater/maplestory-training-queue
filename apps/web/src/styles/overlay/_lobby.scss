@@ -89,3 +89,17 @@
 .lobby-row-edge-room {
   background: var(--color-accent);
 }
+
+// Your own room, and rooms you were away from.
+.lobby-row-me {
+  border-color: var(--color-accent-border);
+}
+
+.lobby-row-away {
+  opacity: 0.72;
+}
+
+.lobby-row-away .lobby-row-right {
+  font-size: var(--font-size-2);
+  white-space: nowrap;
+}

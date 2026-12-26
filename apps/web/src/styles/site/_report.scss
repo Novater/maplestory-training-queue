@@ -680,3 +680,17 @@
   color: var(--color-accent-text);
   fill: var(--color-accent-text);
 }
+
+// Maps other than the picked one fade; time off any map is hatched.
+.report-block-dim {
+  opacity: 0.28;
+}
+
+.report-block-off {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-raised) 0 6px,
+    var(--color-surface-hover) 6px 12px
+  );
+  cursor: default;
+}

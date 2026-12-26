@@ -82,3 +82,12 @@
 .exp-panel-rate {
   color: var(--color-ahead-text);
 }
+
+// Not training: the rate and bar go grey.
+.exp-panel-off .exp-panel-rate {
+  color: var(--color-text-secondary);
+}
+
+.exp-panel-off .exp-panel-bar-fill {
+  background: var(--color-border);
+}

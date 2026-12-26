@@ -335,3 +335,38 @@
   border: 0;
   color: var(--color-accent-text);
 }
+
+// A teammate's level-up: smaller than your own, and it stays longer.
+.level-up-effect-mate {
+  animation:
+    level-up-effect-in 0.35s ease-out,
+    level-up-effect-out 0.6s ease-in 19.4s forwards;
+  height: 180px;
+}
+
+.level-up-effect-mate .level-up-effect-rays {
+  height: 340px;
+  top: -36px;
+  width: 340px;
+}
+
+.level-up-effect-mate .level-up-effect-leaf {
+  height: 80px;
+  top: 94px;
+  width: 80px;
+}
+
+.level-up-effect-mate .level-up {
+  padding: var(--space-3) 0 var(--space-4);
+  top: 10px;
+}
+
+.level-up-effect-mate .level-up-level {
+  font-size: var(--font-size-10);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up-effect-mate {
+    animation: none;
+  }
+}
