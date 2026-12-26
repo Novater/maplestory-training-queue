@@ -43,24 +43,6 @@ const setSort = (v: RoomSort) => {
   }
 };
 
-/** Each person's colour (their card's level chip): yours is pink. */
-const HUES = [
-  '#c99a00',
-  '#5aa0d8',
-  '#7fae3a',
-  '#b07ad8',
-  '#e8894a',
-  '#4fb3a6',
-  '#d86a6a',
-  '#7f93c9',
-];
-const personColour = (ign: string, isYou?: boolean) => {
-  if (isYou) return '#e0679f';
-  let h = 0;
-  for (const c of ign) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return HUES[h % HUES.length];
-};
-
 export interface RoomPerson {
   eid: string;
   ign: string;
@@ -198,10 +180,7 @@ function PlayerCard({row}: {row: RoomRow}) {
   return (
     <div class="meter-card">
       <span class="meter-card-top">
-        <span
-          class="level-badge"
-          style={{background: personColour(row.ign, row.you)}}
-        >{`Lv ${view.lv}`}</span>
+        <span class="level-badge">{`Lv ${view.lv}`}</span>
         <b>{percentText(view.pct)}</b>
         <span>{rateText(view)}</span>
         {view.eta ? (
@@ -422,7 +401,7 @@ export function RoomPeople({
             type="button"
             role="radio"
             aria-checked={!folded}
-            class={folded ? '' : 'on'}
+            class={folded ? '' : 'is-selected'}
             onClick={() => {
               if (folded) onFold();
             }}
@@ -433,7 +412,7 @@ export function RoomPeople({
             type="button"
             role="radio"
             aria-checked={folded}
-            class={folded ? 'on' : ''}
+            class={folded ? 'is-selected' : ''}
             onClick={() => {
               if (!folded) onFold();
             }}

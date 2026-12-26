@@ -280,7 +280,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
         {groups.map((group, i) => (
           <div
             key={i}
-            class={`report-row${selection?.t === 'g' && selection.v === i ? ' on' : ''}`}
+            class={`report-row${selection?.t === 'g' && selection.v === i ? ' is-selected' : ''}`}
             onClick={() => toggle({t: 'g', v: i})}
           >
             {group.parse !== null ? (
@@ -471,7 +471,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
           .map(player => (
             <div
               key={player.slug}
-              class={`report-row${selection?.t === 'p' && selection.v === player.slug ? ' on' : ''}`}
+              class={`report-row${selection?.t === 'p' && selection.v === player.slug ? ' is-selected' : ''}`}
               onClick={() => toggle({t: 'p', v: player.slug})}
             >
               {player.best?.p != null ? (

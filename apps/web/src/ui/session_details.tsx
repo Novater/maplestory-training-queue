@@ -171,7 +171,7 @@ export function Session({r}: {r: ExpView}) {
           {([15, 60] as const).map(n => (
             <button
               type="button"
-              class={span === n ? 'on' : ''}
+              class={span === n ? 'is-selected' : ''}
               aria-pressed={span === n}
               onClick={() => setSpan(n)}
             >

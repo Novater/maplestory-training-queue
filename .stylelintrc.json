@@ -11,15 +11,27 @@
       }
     ],
     "selector-max-id": 0,
-    "selector-no-qualifying-type": true,
+    "selector-no-qualifying-type": [
+      true,
+      {
+        "ignore": ["attribute"]
+      }
+    ],
     "declaration-no-important": true,
     "color-hex-length": "short",
     "length-zero-no-unit": true,
-    "color-no-hex": [true, {"message": "Use a colour token (STYLE.md)"}],
+    "color-no-hex": [
+      true,
+      {
+        "message": "Use a colour token (STYLE.md)"
+      }
+    ],
     "color-named": "never",
     "function-disallowed-list": [
       ["rgb", "rgba", "hsl", "hsla"],
-      {"message": "Use a colour token (STYLE.md)"}
+      {
+        "message": "Use a colour token (STYLE.md)"
+      }
     ],
     "font-family-no-missing-generic-family-keyword": null,
     "alpha-value-notation": "number",
@@ -27,8 +39,13 @@
     "scss/double-slash-comment-empty-line-before": null,
     "scss/comment-no-empty": null,
     "declaration-property-value-disallowed-list": [
-      {"font-family": ["/^(?!var\\()/"]},
-      {"message": "Use a font token (STYLE.md)"}
+      {
+        "font-family": ["/^(?!var\\(|inherit$)/"],
+        "font": ["/(Inter|Roboto|Grotesk|serif|monospace|system-ui)/i"]
+      },
+      {
+        "message": "Use a font token (STYLE.md)"
+      }
     ]
   },
   "overrides": [

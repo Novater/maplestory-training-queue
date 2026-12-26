@@ -1778,7 +1778,7 @@ function SettingsDialog({
                   type="button"
                   role="radio"
                   aria-checked={!keepSize.value}
-                  class={keepSize.value ? '' : 'on'}
+                  class={keepSize.value ? '' : 'is-selected'}
                   onClick={() => {
                     setKeep(false);
                     window.dispatchEvent(new Event('tq-fit'));
@@ -1790,7 +1790,7 @@ function SettingsDialog({
                   type="button"
                   role="radio"
                   aria-checked={keepSize.value}
-                  class={keepSize.value ? 'on' : ''}
+                  class={keepSize.value ? 'is-selected' : ''}
                   onClick={() =>
                     setKeep(
                       true,
@@ -1818,7 +1818,9 @@ function SettingsDialog({
                   type="button"
                   role="radio"
                   aria-checked={(settings.theme ?? 'dark') === theme}
-                  class={(settings.theme ?? 'dark') === theme ? 'on' : ''}
+                  class={
+                    (settings.theme ?? 'dark') === theme ? 'is-selected' : ''
+                  }
                   onClick={() => {
                     update({theme: theme});
                     applyTheme(theme);

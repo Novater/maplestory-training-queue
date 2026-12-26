@@ -73,7 +73,7 @@ export function IconButton(props: {
   disabled?: boolean;
   href?: string;
 }) {
-  const className = `round-icon-button${props.small ? ' round-icon-button-small' : ''}${props.on ? ' on' : ''}`;
+  const className = `round-icon-button${props.small ? ' round-icon-button-small' : ''}${props.on ? ' is-selected' : ''}`;
   if (props.href)
     return (
       <a

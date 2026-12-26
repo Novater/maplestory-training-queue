@@ -50,8 +50,10 @@ words. This project names classes in three parts:
 
 - **Component:** the thing as a whole. `.pace-bar`, `.party-row`, `.room-menu`.
 - **Part:** the component name plus the part name. `.pace-bar-fill`, `.party-row-name`.
-- **State or variant:** a separate `is-` class added next to the part.
-  `.pace-bar-fill.is-ahead`, `.party-row.is-you`, `.room-menu.is-open`.
+- **Variant:** a fixed kind of the component, named component plus kind and added next
+  to the component class. `.action-button.action-button-primary`, `.icon-small`.
+- **State:** something that changes while the page is open, as a separate `is-` class.
+  `.chip.is-selected`, `.text-field.is-focused`, `.text-field.is-invalid`.
 
 Rules:
 
@@ -60,6 +62,8 @@ Rules:
   (`.pace-bar span` hides what the span is; give it a class).
 - `is-` classes are only styled together with their component class, so `.is-open` on
   one component can never affect another.
+- No tag before a class (`.chip`, not `button.chip`). The class already says what the
+  element is; a tag only raises the selector's weight. Stylelint checks this.
 
 ## CSS
 

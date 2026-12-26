@@ -244,11 +244,14 @@ export function SiteNav({home}: {home?: boolean} = {}) {
         <nav class="nav-links">
           <SiteSearch />
           {account?.admin && (
-            <a href="/admin" class={path.value === '/admin' ? 'on' : ''}>
+            <a
+              href="/admin"
+              class={path.value === '/admin' ? 'is-selected' : ''}
+            >
               Admin
             </a>
           )}
-          <a href="/m" class={path.value.startsWith('/m') ? 'on' : ''}>
+          <a href="/m" class={path.value.startsWith('/m') ? 'is-selected' : ''}>
             Maps
           </a>
           {account?.profile && (
@@ -257,7 +260,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
               class={
                 path.value.toLowerCase() ===
                 `/p/${account.profile.ign.toLowerCase()}`
-                  ? 'on'
+                  ? 'is-selected'
                   : ''
               }
             >
@@ -309,14 +312,14 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             )}
             {account?.profile && <hr />}
             <a
-              class={`nav-item${currentPath.startsWith('/m') ? ' on' : ''}`}
+              class={`nav-item${currentPath.startsWith('/m') ? ' is-selected' : ''}`}
               href="/m"
             >
               Maps
             </a>
             {account?.profile && (
               <a
-                class={`nav-item${currentPath.toLowerCase() === mine.toLowerCase() ? ' on' : ''}`}
+                class={`nav-item${currentPath.toLowerCase() === mine.toLowerCase() ? ' is-selected' : ''}`}
                 href={mine}
               >
                 My sessions
@@ -324,7 +327,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             )}
             {account?.admin && (
               <a
-                class={`nav-item${currentPath === '/admin' ? ' on' : ''}`}
+                class={`nav-item${currentPath === '/admin' ? ' is-selected' : ''}`}
                 href="/admin"
               >
                 Admin
@@ -333,7 +336,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
             <hr />
             {account?.profile && (
               <a
-                class={`nav-item nav-item-me${currentPath === '/profile' ? ' on' : ''}`}
+                class={`nav-item nav-item-me${currentPath === '/profile' ? ' is-selected' : ''}`}
                 href="/profile"
               >
                 <span class="avatar">{account.profile.ign[0]}</span>

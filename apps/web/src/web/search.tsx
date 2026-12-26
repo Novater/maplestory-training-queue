@@ -93,7 +93,7 @@ export function SiteSearch({class: className = ''}: {class?: string}) {
     return (
       <a
         key={hit.href}
-        class={`search-hit${i === highlighted ? ' on' : ''}`}
+        class={`search-hit${i === highlighted ? ' is-selected' : ''}`}
         href={hit.href}
         role="option"
         aria-selected={i === highlighted}

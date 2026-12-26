@@ -89,7 +89,7 @@ export function MapsIndex() {
           <button
             key={regionName || 'all'}
             type="button"
-            class={`maps-page-region${region === regionName ? ' on' : ''}`}
+            class={`maps-page-region${region === regionName ? ' is-selected' : ''}`}
             aria-pressed={region === regionName}
             onClick={() => set(size, days, regionName)}
           >
@@ -126,7 +126,7 @@ export function MapsIndex() {
               key={sizeOption}
               type="button"
               aria-pressed={size === sizeOption}
-              class={`chip${size === sizeOption ? ' on' : ''}`}
+              class={`chip${size === sizeOption ? ' is-selected' : ''}`}
               onClick={() => set(sizeOption, days, region)}
             >
               {label}
@@ -138,7 +138,7 @@ export function MapsIndex() {
               key={daysOption}
               type="button"
               aria-pressed={days === daysOption}
-              class={`chip${days === daysOption ? ' on' : ''}`}
+              class={`chip${days === daysOption ? ' is-selected' : ''}`}
               onClick={() => set(size, daysOption, region)}
             >
               {label}
@@ -376,7 +376,7 @@ export function MapPage({id}: {id: string}) {
           type="button"
           role="tab"
           aria-selected={tab === 'rank'}
-          class={tab === 'rank' ? 'on' : ''}
+          class={tab === 'rank' ? 'is-selected' : ''}
           onClick={() => setTab('rank')}
         >
           Rankings
@@ -385,7 +385,7 @@ export function MapPage({id}: {id: string}) {
           type="button"
           role="tab"
           aria-selected={tab === 'stats'}
-          class={tab === 'stats' ? 'on' : ''}
+          class={tab === 'stats' ? 'is-selected' : ''}
           onClick={() => setTab('stats')}
         >
           Statistics
@@ -408,7 +408,7 @@ export function MapPage({id}: {id: string}) {
             type="button"
             role="radio"
             aria-checked={size === sizeOption}
-            class={`chip${size === sizeOption ? ' on' : ''}`}
+            class={`chip${size === sizeOption ? ' is-selected' : ''}`}
             onClick={() => pickSize(sizeOption)}
           >
             {label}
@@ -420,7 +420,7 @@ export function MapPage({id}: {id: string}) {
             key={dayCount}
             type="button"
             aria-pressed={days === dayCount}
-            class={`chip${days === dayCount ? ' on' : ''}`}
+            class={`chip${days === dayCount ? ' is-selected' : ''}`}
             onClick={() => pickDays(dayCount)}
           >
             {label}
@@ -482,7 +482,7 @@ export function MapPage({id}: {id: string}) {
                   class={
                     mine &&
                     (topEntry.ign ?? '').toLowerCase() === mine.toLowerCase()
-                      ? 'on'
+                      ? 'is-selected'
                       : ''
                   }
                   onClick={() => go(`/s/${topEntry.id}`)}
@@ -589,7 +589,7 @@ export function MapPage({id}: {id: string}) {
                 {mapData.buckets.map(bucket => (
                   <tr
                     key={bucket.lv}
-                    class={bucket.lv === mapData.lv ? 'on' : ''}
+                    class={bucket.lv === mapData.lv ? 'is-selected' : ''}
                     onClick={() => pickLevel(bucket.lv)}
                   >
                     <td>{`${bucket.lv}–${(bucket.lv ?? 0) + 4}`}</td>
@@ -615,7 +615,7 @@ function LevelChips({d, pick}: {d: MapData; pick: (b: number | null) => void}) {
       <span class="muted small">Compare with</span>
       <button
         type="button"
-        class={`chip${d.lv === null ? ' on' : ''}`}
+        class={`chip${d.lv === null ? ' is-selected' : ''}`}
         onClick={() => pick(null)}
       >
         All levels<span class="chip-count">{d.sessions}</span>
@@ -624,7 +624,7 @@ function LevelChips({d, pick}: {d: MapData; pick: (b: number | null) => void}) {
         <button
           type="button"
           key={bucket.lv}
-          class={`chip${bucket.lv === d.lv ? ' on' : ''}`}
+          class={`chip${bucket.lv === d.lv ? ' is-selected' : ''}`}
           onClick={() => pick(bucket.lv)}
         >
           {`Lv ${bucket.lv}–${(bucket.lv ?? 0) + 4}`}

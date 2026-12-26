@@ -382,7 +382,7 @@ function ReportBody({
             return (
               <div
                 key={mapRow.map}
-                class={`report-row${selected === mapRow.map ? ' on' : ''}`}
+                class={`report-row${selected === mapRow.map ? ' is-selected' : ''}`}
                 onClick={() => toggle(mapRow.map)}
               >
                 {percentile !== null ? (

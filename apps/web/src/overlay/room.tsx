@@ -177,7 +177,7 @@ function AwaySetting({room}: {room: RoomInfo}) {
           <button
             key={label}
             type="button"
-            class={current === minutes ? 'on' : ''}
+            class={current === minutes ? 'is-selected' : ''}
             aria-pressed={current === minutes}
             onClick={() =>
               current !== minutes && act({a: 'room_update', awayMin: minutes})
