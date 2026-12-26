@@ -14,12 +14,12 @@
 }
 
 [dir='rtl'] .action-button .action-button-icon {
-  margin-left: 8px;
+  margin-left: var(--space-4);
   margin-right: 0;
 }
 
 .action-button .action-button-icon[dir='rtl'] {
-  margin-left: 8px;
+  margin-left: var(--space-4);
   margin-right: 0;
 }
 
@@ -28,18 +28,18 @@
 }
 
 .action-button-label + .action-button-icon {
-  margin-left: 8px;
+  margin-left: var(--space-4);
   margin-right: 0;
 }
 
 [dir='rtl'] .action-button-label + .action-button-icon {
   margin-left: 0;
-  margin-right: 8px;
+  margin-right: var(--space-4);
 }
 
 .action-button-label + .action-button-icon[dir='rtl'] {
   margin-left: 0;
-  margin-right: 8px;
+  margin-right: var(--space-4);
 }
 
 .action-button-icon {
@@ -58,10 +58,10 @@
 
 .action-button .action-button-icon {
   display: inline-block;
-  font-size: 1.125rem;
+  font-size: var(--font-size-8);
   height: 1.125rem;
   margin-left: 0;
-  margin-right: 8px;
+  margin-right: var(--space-4);
   position: relative;
   vertical-align: top;
   width: 1.125rem;
@@ -72,11 +72,11 @@
   appearance: none;
   background: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-medium);
   box-sizing: border-box;
   display: inline-flex;
   font-family: var(--font-family-sans);
-  font-size: 0.875rem;
+  font-size: var(--font-size-6);
   -moz-osx-font-smoothing: grayscale;
   -webkit-font-smoothing: antialiased;
   font-weight: 500;
@@ -87,7 +87,7 @@
   min-width: 64px;
   outline: none;
   overflow: visible;
-  padding: 0 8px;
+  padding: 0 var(--space-4);
   position: relative;
   -webkit-tap-highlight-color: transparent;
   text-decoration: none;
@@ -108,87 +108,87 @@
 }
 
 .action-button-outlined {
-  border-radius: 4px;
+  border-radius: var(--radius-medium);
   border-style: solid;
   border-width: 1px;
   font-family: var(--font-family-sans);
-  font-size: 0.875rem;
+  font-size: var(--font-size-6);
   font-weight: 500;
   height: 36px;
   letter-spacing: 0;
-  padding: 0 15px;
+  padding: 0 var(--space-8);
   text-transform: none;
-  transition: border 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: border var(--duration-medium) cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .action-button-primary .action-button-icon {
-  font-size: 1.125rem;
+  font-size: var(--font-size-8);
   height: 1.125rem;
-  margin-left: -4px;
-  margin-right: 8px;
+  margin-left: calc(var(--space-2) * -1);
+  margin-right: var(--space-4);
   width: 1.125rem;
 }
 
 .action-button-outlined .action-button-icon {
-  font-size: 1.125rem;
+  font-size: var(--font-size-8);
   height: 1.125rem;
-  margin-left: -4px;
-  margin-right: 8px;
+  margin-left: calc(var(--space-2) * -1);
+  margin-right: var(--space-4);
   width: 1.125rem;
 }
 
 [dir='rtl'] .action-button-primary .action-button-icon {
-  margin-left: 8px;
-  margin-right: -4px;
+  margin-left: var(--space-4);
+  margin-right: calc(var(--space-2) * -1);
 }
 
 [dir='rtl'] .action-button-outlined .action-button-icon {
-  margin-left: 8px;
-  margin-right: -4px;
+  margin-left: var(--space-4);
+  margin-right: calc(var(--space-2) * -1);
 }
 
 .action-button-primary .action-button-icon[dir='rtl'] {
-  margin-left: 8px;
-  margin-right: -4px;
+  margin-left: var(--space-4);
+  margin-right: calc(var(--space-2) * -1);
 }
 
 .action-button-outlined .action-button-icon[dir='rtl'] {
-  margin-left: 8px;
-  margin-right: -4px;
+  margin-left: var(--space-4);
+  margin-right: calc(var(--space-2) * -1);
 }
 
 .action-button-primary .action-button-label + .action-button-icon {
-  margin-left: 8px;
-  margin-right: -4px;
+  margin-left: var(--space-4);
+  margin-right: calc(var(--space-2) * -1);
 }
 
 .action-button-outlined .action-button-label + .action-button-icon {
-  margin-left: 8px;
-  margin-right: -4px;
+  margin-left: var(--space-4);
+  margin-right: calc(var(--space-2) * -1);
 }
 
 [dir='rtl'] .action-button-primary .action-button-label + .action-button-icon {
-  margin-left: -4px;
-  margin-right: 8px;
+  margin-left: calc(var(--space-2) * -1);
+  margin-right: var(--space-4);
 }
 
 [dir='rtl'] .action-button-outlined .action-button-label + .action-button-icon {
-  margin-left: -4px;
-  margin-right: 8px;
+  margin-left: calc(var(--space-2) * -1);
+  margin-right: var(--space-4);
 }
 
 .action-button-primary .action-button-label + .action-button-icon[dir='rtl'] {
-  margin-left: -4px;
-  margin-right: 8px;
+  margin-left: calc(var(--space-2) * -1);
+  margin-right: var(--space-4);
 }
 
 .action-button-outlined .action-button-label + .action-button-icon[dir='rtl'] {
-  margin-left: -4px;
-  margin-right: 8px;
+  margin-left: calc(var(--space-2) * -1);
+  margin-right: var(--space-4);
 }
 
 .dialog .action-button {
-  font-size: 12px;
+  font-size: var(--font-size-4);
   height: 30px;
 }
 
@@ -198,10 +198,10 @@
 
 .action-button-primary {
   font-family: var(--font-family-sans);
-  font-size: 0.875rem;
+  font-size: var(--font-size-6);
   height: 36px;
-  padding: 0 16px;
-  transition: box-shadow 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  padding: 0 var(--space-8);
+  transition: box-shadow var(--duration-medium) cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .action-button-you:not(.action-button-primary) {

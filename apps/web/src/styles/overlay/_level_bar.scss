@@ -1,7 +1,7 @@
 // Level bar: a player's EXP towards the next level, this session brighter.
 
 .level-bar {
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   flex: 1;
   height: 11px;
   overflow: hidden;
@@ -39,7 +39,7 @@
 
 .level-bar-percent {
   color: var(--color-text);
-  font: 700 8.5px/11px var(--font-family-sans);
+  font: 700 var(--font-size-1) / 11px var(--font-family-sans);
   inset: 0;
   position: absolute;
   text-align: center;

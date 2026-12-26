@@ -2,10 +2,10 @@
 
 .avatar {
   background: var(--color-text);
-  border-radius: 14px;
+  border-radius: var(--radius-xlarge);
   color: var(--color-behind-text);
   display: grid;
-  font-size: 13px;
+  font-size: var(--font-size-5);
   font-weight: 700;
   height: 28px;
   place-items: center;
@@ -29,7 +29,7 @@
   background: var(--color-surface-hover);
   border-radius: 50%;
   color: var(--color-text);
-  font-size: 12px;
+  font-size: var(--font-size-4);
   height: 28px;
   width: 28px;
 }
@@ -40,7 +40,7 @@
   color: var(--color-text);
   display: grid;
   flex: none;
-  font-size: 13px;
+  font-size: var(--font-size-5);
   height: 30px;
   place-items: center;
   width: 30px;
@@ -52,7 +52,7 @@
   color: var(--color-text);
   display: grid;
   flex: none;
-  font-size: 13px;
+  font-size: var(--font-size-5);
   height: 30px;
   place-items: center;
   width: 30px;

@@ -3,9 +3,9 @@
 .select {
   border: 1px solid var(--color-on-accent);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--font-size-7);
   height: 56px;
-  padding: 0 12px;
+  padding: 0 var(--space-6);
   width: 100%;
 }
 
@@ -17,13 +17,13 @@
 
 .select-label {
   color: var(--color-text-muted);
-  font-size: 12px;
-  padding: 0 4px;
+  font-size: var(--font-size-4);
+  padding: 0 var(--space-2);
 }
 
 .select {
   background: var(--color-surface);
   border-color: var(--color-border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-large);
   color: var(--color-text);
 }

@@ -6,12 +6,12 @@
 }
 
 .soon {
-  border-radius: 10px;
-  font-size: 10px;
+  border-radius: var(--radius-large);
+  font-size: var(--font-size-2);
   font-weight: 700;
   letter-spacing: 0.04em;
-  margin-left: 4px;
-  padding: 1px 6px;
+  margin-left: var(--space-2);
+  padding: 1px var(--space-3);
   text-transform: uppercase;
 }
 
@@ -24,7 +24,7 @@ html {
 }
 
 body {
-  font-size: 14px;
+  font-size: var(--font-size-6);
   -webkit-font-smoothing: antialiased;
   line-height: 20px;
   margin: 0;
@@ -57,7 +57,7 @@ button {
 }
 
 .small {
-  font-size: 12px;
+  font-size: var(--font-size-4);
   line-height: 16px;
 }
 
@@ -68,7 +68,7 @@ button {
 .row {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
 .grow {
@@ -79,7 +79,7 @@ button {
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-8);
 }
 
 .ellipsis {
@@ -96,13 +96,13 @@ button {
 }
 
 .empty {
-  padding: 32px 16px;
+  padding: var(--space-16) var(--space-8);
   text-align: center;
 }
 
 .stale {
-  font-size: 14px;
-  padding: 8px 24px;
+  font-size: var(--font-size-6);
+  padding: var(--space-4) var(--space-12);
   position: sticky;
   text-align: center;
   top: 64px;
@@ -111,7 +111,7 @@ button {
 
 .divider {
   height: 1px;
-  margin: 8px 0;
+  margin: var(--space-4) 0;
 }
 
 .overlay-nudge .small {
@@ -186,7 +186,7 @@ a:hover {
 }
 
 .action-button .mh {
-  margin-right: 6px;
+  margin-right: var(--space-3);
 }
 
 .soon {
@@ -222,7 +222,7 @@ input[type='checkbox'] {
 
 .eyebrow {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--font-size-5);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -231,12 +231,12 @@ input[type='checkbox'] {
 .hint {
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-large);
   color: var(--color-text);
-  font: 500 16px var(--font-family-sans);
+  font: 500 var(--font-size-7) var(--font-family-sans);
   height: 48px;
   outline: 0;
-  padding: 0 16px;
+  padding: 0 var(--space-8);
   width: 280px;
 }
 

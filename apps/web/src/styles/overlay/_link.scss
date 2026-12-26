@@ -7,11 +7,11 @@
   color: var(--color-link);
   cursor: pointer;
   font: inherit;
-  padding: 2px 0;
+  padding: var(--space-1) 0;
   text-decoration: none;
 }
 
 .exp-meter-party .link-style {
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   justify-self: start;
 }

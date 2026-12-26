@@ -38,15 +38,15 @@
 }
 
 .player-page-parse .parse {
-  font: 700 34px/1 var(--font-family-display);
+  font: 700 var(--font-size-12) / 1 var(--font-family-display);
 }
 
 .leaderboard .parse {
-  font-size: 16px;
+  font-size: var(--font-size-7);
 }
 
 .player-page-parse span .parse {
-  font: 800 13px var(--font-family-sans);
+  font: 800 var(--font-size-5) var(--font-family-sans);
 }
 
 .parse-roster {
@@ -54,20 +54,20 @@
   color: var(--color-text-muted);
   display: flex;
   flex-wrap: wrap;
-  font-size: 12.5px;
-  gap: 6px;
-  margin-top: 14px;
+  font-size: var(--font-size-5);
+  gap: var(--space-3);
+  margin-top: var(--space-6);
 }
 
 .parse-who {
   align-items: center;
   background: var(--color-on-accent);
   border: 1px solid var(--color-border);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   display: inline-flex;
   font-weight: 600;
-  gap: 6px;
-  padding: 3px 8px;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4);
   text-decoration: none;
 }
 
@@ -83,30 +83,30 @@
 }
 
 .parse-source {
-  font-size: 12px;
+  font-size: var(--font-size-4);
   margin-left: auto;
 }
 
 .parse-plus {
   color: var(--color-text-muted);
-  font-size: 15px;
+  font-size: var(--font-size-7);
 }
 
 .parse-header {
   align-items: baseline;
   display: flex;
-  gap: 10px;
+  gap: var(--space-5);
   justify-content: space-between;
-  margin-top: 22px;
+  margin-top: var(--space-10);
 }
 
 .parse-tag {
   background: var(--color-text);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   color: var(--color-on-accent);
   display: inline-grid;
   flex: none;
-  font: 700 11px var(--font-family-sans);
+  font: 700 var(--font-size-3) var(--font-family-sans);
   height: 18px;
   place-items: center;
   width: 18px;
@@ -120,7 +120,7 @@
 }
 
 .parse-names small {
-  font-size: 11.5px;
+  font-size: var(--font-size-4);
   font-weight: 600;
 }
 
@@ -142,13 +142,13 @@
   align-items: center;
   cursor: pointer;
   display: grid;
-  gap: 10px;
+  gap: var(--space-5);
   grid-template-columns: 120px 1fr;
   height: 24px;
 }
 
 .parse-lane-count {
-  font-size: 12.5px;
+  font-size: var(--font-size-5);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -171,7 +171,7 @@
 
 .parse-lane u span {
   color: var(--color-on-accent);
-  font: 700 10px/1 var(--font-family-sans);
+  font: 700 var(--font-size-2) / 1 var(--font-family-sans);
   left: 3px;
   position: absolute;
   top: 50%;
@@ -182,15 +182,17 @@
   color: var(--color-text-muted);
   display: flex;
   flex-wrap: wrap;
-  font-size: 12px;
-  gap: 6px 16px;
-  margin: 8px 0 0 130px;
+  font-size: var(--font-size-4);
+  gap: var(--space-3) var(--space-8);
+  // The left margin lines the legend up with the bars, after the 130px name column.
+  // stylelint-disable-next-line declaration-property-value-disallowed-list
+  margin: var(--space-4) 0 0 130px;
 }
 
 .parse-legend i {
   display: inline-block;
   height: 10px;
-  margin-right: 5px;
+  margin-right: var(--space-2);
   vertical-align: -1px;
   width: 10px;
 }

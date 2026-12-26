@@ -81,8 +81,8 @@
 .level-up-stack {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin: 2px 0 4px;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2);
 }
 
 .level-up {
@@ -97,15 +97,15 @@
   box-shadow: 0 0 0 2px var(--color-accent-tint);
   color: var(--color-accent-text);
   display: flex;
-  font-size: 12px;
+  font-size: var(--font-size-4);
   font-weight: 700;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
 
 .level-up-burst {
   animation: level-up-pop 1s ease-out 2;
-  font-size: 18px;
+  font-size: var(--font-size-8);
 }
 
 .level-up-effect {
@@ -131,10 +131,10 @@
   border-radius: 50%;
   height: 460px;
   left: 50%;
-  margin-left: -230px;
   mask: radial-gradient(circle, var(--color-page) 18%, transparent 62%);
   position: absolute;
   top: -78px;
+  translate: -50% 0;
   width: 460px;
 }
 
@@ -163,7 +163,7 @@
   color: var(--color-text);
   display: block;
   left: 0;
-  padding: 10px 0 9px;
+  padding: var(--space-5) 0 var(--space-4);
   position: absolute;
   right: 0;
   text-align: center;
@@ -205,7 +205,7 @@
 
 .level-up-level {
   color: var(--color-text);
-  font: 800 34px/1 var(--font-family-sans);
+  font: 800 var(--font-size-12) / 1 var(--font-family-sans);
   letter-spacing: 0.01em;
   text-shadow:
     0 0 10px var(--color-text-faint),
@@ -214,15 +214,15 @@
 
 .level-up-gold {
   color: var(--color-accent-text);
-  font: 700 13px var(--font-family-sans);
-  margin-top: 3px;
+  font: 700 var(--font-size-5) var(--font-family-sans);
+  margin-top: var(--space-1);
   text-shadow: 0 1px 0 var(--color-scrim);
 }
 
 .level-up-effect .level-up-congrats {
   height: 22px;
-  margin-top: 6px;
-  padding: 0 10px;
+  margin-top: var(--space-3);
+  padding: 0 var(--space-5);
   pointer-events: auto;
 }
 
@@ -231,7 +231,7 @@
   border: 0;
   color: var(--color-text);
   cursor: pointer;
-  font: 700 13px/18px var(--font-family-sans);
+  font: 700 var(--font-size-5) / 18px var(--font-family-sans);
   height: 18px;
   padding: 0;
   pointer-events: auto;
@@ -262,16 +262,16 @@
 .level-ask-row {
   align-items: center;
   display: flex;
-  gap: 6px;
+  gap: var(--space-3);
 }
 
 .level-ask-in {
   border: 1px solid var(--color-border-strong);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   box-sizing: border-box;
-  font: 600 13px var(--font-family-sans);
+  font: 600 var(--font-size-5) var(--font-family-sans);
   height: 24px;
-  padding: 0 7px;
+  padding: 0 var(--space-3);
   width: 70px;
 }
 
@@ -280,13 +280,13 @@
   animation:
     level-up-mini-in 0.35s ease-out,
     level-up-mini-glow 1.2s ease-in-out 2;
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   display: flex;
-  font: 500 11px/1.3 var(--font-family-sans);
-  gap: 6px;
-  margin: 0 0 4px;
+  font: 500 var(--font-size-3) / 1.3 var(--font-family-sans);
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
   overflow: hidden;
-  padding: 4px 6px;
+  padding: var(--space-2) var(--space-3);
   position: relative;
   white-space: nowrap;
 }
@@ -296,12 +296,12 @@
 }
 
 .level-up-mini-star {
-  font-size: 14px;
+  font-size: var(--font-size-6);
 }
 
 .level-up-mini .level-up-close {
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--font-size-6);
   position: static;
 }
 

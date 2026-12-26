@@ -1,12 +1,12 @@
 // Cards: boxed sections with a header.
 
 .card-pad {
-  padding: 16px;
+  padding: var(--space-8);
 }
 
 .card-title {
   font-family: var(--font-family-display);
-  font-size: 20px;
+  font-size: var(--font-size-9);
   font-weight: 700;
   line-height: 28px;
 }
@@ -14,14 +14,14 @@
 .card-head {
   align-items: center;
   display: flex;
-  gap: 8px;
-  padding: 12px 16px 8px;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-8) var(--space-4);
 }
 
 .card-head h2 {
   flex: 1;
   font-family: var(--font-family-display);
-  font-size: 16px;
+  font-size: var(--font-size-7);
   font-weight: 700;
   line-height: 24px;
 }
@@ -29,13 +29,13 @@
 .room-card .card-head h2 {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-xlarge);
   box-shadow: none;
 }
 
@@ -43,9 +43,11 @@
   align-items: center;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-6);
+  // Page layout, not spacing inside a component: the card sits well below the top bar.
+  // stylelint-disable-next-line declaration-property-value-disallowed-list
   margin: 96px auto 0;
   max-width: 440px;
-  padding: 0 16px;
+  padding: 0 var(--space-8);
   text-align: center;
 }

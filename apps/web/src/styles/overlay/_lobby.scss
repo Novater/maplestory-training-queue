@@ -7,7 +7,7 @@
 .lobby-row-edge {
   align-self: stretch;
   background: var(--color-accent-hover);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   flex: none;
   width: 3px;
 }
@@ -16,22 +16,22 @@
   align-items: stretch;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   box-shadow: none;
   display: flex;
-  gap: 6px;
+  gap: var(--space-3);
   min-height: 0;
-  padding: 0 4px 0 0;
+  padding: 0 var(--space-2) 0 0;
 }
 
 .lobby-row-main {
   flex: 1;
   min-width: 0;
-  padding: 4px 0;
+  padding: var(--space-2) 0;
 }
 
 .lobby-row-meta {
-  font-size: 11px;
+  font-size: var(--font-size-3);
   line-height: 14px;
   overflow: visible;
   text-overflow: clip;
@@ -40,7 +40,7 @@
 
 .lobby-row-right {
   flex: none;
-  font-size: 11px;
+  font-size: var(--font-size-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -57,9 +57,9 @@
   align-items: center;
   color: var(--color-text);
   display: flex;
-  font-size: 12.5px;
+  font-size: var(--font-size-5);
   font-weight: 700;
-  gap: 4px;
+  gap: var(--space-2);
   line-height: 16px;
   min-width: 0;
   overflow: hidden;

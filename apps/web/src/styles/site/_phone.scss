@@ -3,8 +3,8 @@
 .setup-steps {
   display: flex;
   flex-direction: column;
-  font-size: 14px;
-  gap: 10px;
+  font-size: var(--font-size-6);
+  gap: var(--space-5);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -13,56 +13,56 @@
 .setup-steps li {
   align-items: baseline;
   display: flex;
-  gap: 10px;
+  gap: var(--space-5);
 }
 
 .phone-panel {
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 22px;
+  gap: var(--space-6);
+  margin-bottom: var(--space-10);
 }
 
 .phone-h1 {
   font-family: var(--font-family-display);
-  font-size: 40px;
+  font-size: var(--font-size-13);
   font-weight: 700;
   line-height: 1.1;
 }
 
 .phone-lead {
   color: var(--color-text-muted);
-  font-size: 15px;
-  margin-top: 6px;
+  font-size: var(--font-size-7);
+  margin-top: var(--space-3);
 }
 
 .phone-steps {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--space-6);
+  padding: var(--space-8);
 }
 
 .phone-steps-header {
   color: var(--color-text);
-  font-size: 15px;
+  font-size: var(--font-size-7);
 }
 
 .phone-steps-row {
   align-items: flex-start;
   display: flex;
-  gap: 10px;
+  gap: var(--space-5);
 }
 
 .phone-steps-step {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-3);
   margin: 0;
   min-width: 0;
 }
@@ -70,7 +70,7 @@
 .phone-steps-pic {
   background: var(--color-page);
   border: 1px solid var(--color-border-strong);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   display: block;
   height: 120px;
   overflow: hidden;
@@ -86,7 +86,7 @@
 
 .phone-steps-step figcaption {
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-4);
   line-height: 1.4;
 }
 
@@ -97,7 +97,7 @@
 .phone-steps-arrow {
   align-self: center;
   color: var(--color-text-muted);
-  margin-top: -20px;
+  margin-top: calc(var(--space-10) * -1);
 }
 
 @media (width <= 640px) {
@@ -108,6 +108,6 @@
 
 @media (width <= 640px) {
   .phone-steps-row {
-    gap: 8px;
+    gap: var(--space-4);
   }
 }

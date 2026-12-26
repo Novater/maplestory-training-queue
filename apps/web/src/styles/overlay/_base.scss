@@ -1,12 +1,12 @@
 // Page-wide basics: element defaults and small helper classes (muted, small, grow and similar).
 
 .soon {
-  border-radius: 10px;
-  font-size: 10px;
+  border-radius: var(--radius-large);
+  font-size: var(--font-size-2);
   font-weight: 700;
   letter-spacing: 0.04em;
-  margin-left: 4px;
-  padding: 1px 6px;
+  margin-left: var(--space-2);
+  padding: 1px var(--space-3);
   text-transform: uppercase;
 }
 
@@ -47,7 +47,7 @@ button {
 }
 
 .small {
-  font-size: 11px;
+  font-size: var(--font-size-3);
 }
 
 .grow {
@@ -58,13 +58,13 @@ button {
 .row {
   align-items: center;
   display: flex;
-  gap: 6px;
+  gap: var(--space-3);
 }
 
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
 input[type='range'] {
@@ -77,7 +77,7 @@ input[type='range'] {
 }
 
 ::-webkit-scrollbar-thumb {
-  border-radius: 3px;
+  border-radius: var(--radius-small);
 }
 
 .ellipsis {
@@ -88,7 +88,7 @@ input[type='range'] {
 }
 
 body {
-  font-size: 12px;
+  font-size: var(--font-size-4);
   -webkit-font-smoothing: antialiased;
   line-height: 15px;
   margin: 0;
@@ -112,12 +112,12 @@ body {
 
 .row-menu {
   border: 1px solid var(--color-text-muted);
-  border-radius: 0 0 3px 3px;
+  border-radius: 0 0 var(--radius-small) var(--radius-small);
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: -4px;
-  padding: 3px 4px;
+  gap: var(--space-2);
+  margin-top: calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
 }
 
 .mono {
@@ -131,7 +131,7 @@ body {
 }
 
 .overlay-bar .mh {
-  margin-right: 2px;
+  margin-right: var(--space-1);
 }
 
 .room-controls .grow {
@@ -154,7 +154,7 @@ body {
 
 .roll {
   font-variant-numeric: tabular-nums;
-  transition: color 0.4s;
+  transition: color var(--duration-medium);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -236,7 +236,7 @@ body {
 select {
   background-color: var(--color-surface-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-medium);
   box-shadow: none;
   color: var(--color-text);
   font-family: var(--font-family-sans);

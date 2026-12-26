@@ -3,22 +3,22 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 .field-help {
-  font-size: 11px;
-  padding: 0 12px;
+  font-size: var(--font-size-3);
+  padding: 0 var(--space-6);
 }
 
 .field-error {
   color: var(--color-behind-text);
-  font-size: 11px;
-  padding: 0 12px;
+  font-size: var(--font-size-3);
+  padding: 0 var(--space-6);
 }
 
 .dialog-body .field {
-  margin-top: 2px;
+  margin-top: var(--space-1);
 }
 
 .field-help {

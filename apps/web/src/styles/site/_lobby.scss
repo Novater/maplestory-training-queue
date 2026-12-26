@@ -3,7 +3,7 @@
 .lobby-grid {
   align-items: start;
   display: grid;
-  gap: 24px;
+  gap: var(--space-12);
   grid-template-columns: 280px 1fr;
 }
 

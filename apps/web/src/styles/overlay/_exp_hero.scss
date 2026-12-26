@@ -14,48 +14,48 @@
 .exp-hero {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2);
 }
 
 .exp-hero-row {
   align-items: flex-end;
   display: flex;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
 .exp-hero-label {
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-2);
 }
 
 .exp-hero-big {
   color: var(--color-text);
-  font: 700 40px/0.95 var(--font-family-display);
+  font: 700 var(--font-size-13) / 0.95 var(--font-family-display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  transition: color 0.4s;
+  transition: color var(--duration-medium);
 }
 
 .exp-hero-unit {
   color: var(--color-text-secondary);
-  font: 800 12px var(--font-family-sans);
-  padding-bottom: 4px;
+  font: 800 var(--font-size-4) var(--font-family-sans);
+  padding-bottom: var(--space-2);
 }
 
 .exp-hero-versus {
   color: var(--color-text-secondary);
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   line-height: 1.2;
   margin-left: auto;
-  padding-bottom: 2px;
+  padding-bottom: var(--space-1);
   text-align: right;
 }
 
 .exp-hero-versus b {
   display: block;
-  font: 800 15px var(--font-family-sans);
+  font: 800 var(--font-size-7) var(--font-family-sans);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -70,9 +70,9 @@
 
 .exp-hero-in {
   align-self: flex-end;
-  font: 500 14px var(--font-family-sans);
+  font: 500 var(--font-size-6) var(--font-family-sans);
   font-variant-numeric: tabular-nums;
-  margin: 0 0 8px 8px;
+  margin: 0 0 var(--space-4) var(--space-4);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -91,26 +91,26 @@
 }
 
 .exp-hero-time-to-level b {
-  font: 700 30px/1 var(--font-family-display);
+  font: 700 var(--font-size-11) / 1 var(--font-family-display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 
 .exp-hero-time-to-level span {
-  font: 600 11px var(--font-family-sans);
-  margin-top: 3px;
+  font: 600 var(--font-size-3) var(--font-family-sans);
+  margin-top: var(--space-1);
 }
 
 .exp-hero-under {
   align-items: baseline;
   display: flex;
-  font-size: 11.5px;
-  gap: 8px;
+  font-size: var(--font-size-4);
+  gap: var(--space-4);
   white-space: nowrap;
 }
 
 .exp-hero-under .exp-hero-versus {
-  font-size: 11.5px;
+  font-size: var(--font-size-4);
   line-height: inherit;
   margin: 0;
   padding: 0;
@@ -119,7 +119,7 @@
 
 .exp-hero-under .exp-hero-versus b {
   display: inline;
-  font: 700 12px var(--font-family-sans);
+  font: 700 var(--font-size-4) var(--font-family-sans);
 }
 
 .exp-hero-up {

@@ -3,16 +3,16 @@
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--space-2);
   justify-content: flex-end;
-  padding: 6px 8px 8px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
 }
 
 .dialog-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
   user-select: text;
 }
 
@@ -23,7 +23,7 @@
   inset: 0;
   justify-content: center;
   overflow: auto;
-  padding: 8px;
+  padding: var(--space-4);
   position: fixed;
   z-index: 7;
 }
@@ -34,10 +34,10 @@
 }
 
 .dialog-title {
-  border-radius: 4px;
-  font: 700 11px var(--font-family-sans);
-  margin: 5px 5px 0;
-  padding: 5px 8px;
+  border-radius: var(--radius-medium);
+  font: 700 var(--font-size-3) var(--font-family-sans);
+  margin: var(--space-2) var(--space-2) 0;
+  padding: var(--space-2) var(--space-4);
 }
 
 .dialog {

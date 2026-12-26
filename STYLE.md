@@ -69,9 +69,24 @@ Rules:
 
 ### Tokens: no raw values in components
 
-Every colour, font, size, space, radius, shadow and duration comes from
-`apps/web/src/styles/_tokens.scss` as a CSS variable. Component styles never contain a hex
-colour, `rgba()`, font name or pixel size except `0`, `1px` borders and `2px` focus rings.
+Colours, fonts, font sizes, spacing, corners, shadows and transition times come from
+`apps/web/src/styles/_tokens.scss` as CSS variables. Component styles never contain a hex
+colour, `rgba()` or font name, and never a raw value for margin, padding, gap,
+border-radius, font-size or a transition time. Stylelint checks all of these.
+
+- **Spacing** is in 2-pixel steps and the name gives the size: `--space-4` is 8px. For a
+  negative margin, write `calc(var(--space-2) * -1)`.
+- **Font sizes** are numbered from `--font-size-1` (9px) to `--font-size-15` (64px).
+- **Corners:** `--radius-small` (2px), `-medium` (4px), `-large` (8px), `-xlarge` (12px)
+  and `-full` for pills and round buttons.
+- **Times:** `--duration-fast`, `-medium`, `-slow` and `-long`. They become 0 for players
+  who ask for less motion. Long keyframe animations, such as the level-up effect, may keep
+  their own lengths.
+
+A component's own dimensions (a 48px button, a 460px glow) and positions (`top: -3px`)
+stay as plain values: they belong to that component, not to a scale. Borders are `1px`,
+focus rings `2px`. If a page-layout value really fits no step, keep it and say why in a
+comment above it, with `// stylelint-disable-next-line`.
 
 Tokens are named by role, not by colour: `--color-accent`, `--color-ahead`,
 `--color-text-muted`. Changing the gold accent then means changing one line.

@@ -6,9 +6,9 @@
   border-bottom: 0;
   color: var(--color-on-accent);
   display: flex;
-  font-size: 14px;
-  gap: 10px;
-  padding: 8px 16px;
+  font-size: var(--font-size-6);
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-8);
 }
 
 .update-web b {

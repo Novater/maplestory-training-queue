@@ -2,14 +2,14 @@
 
 .segmented {
   display: inline-flex;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-4);
   overflow: hidden;
 }
 
 .segmented button {
   border-left: 1px solid var(--color-text-muted);
   cursor: pointer;
-  padding: 3px 9px;
+  padding: var(--space-1) var(--space-4);
 }
 
 .segmented button:first-child {
@@ -20,16 +20,16 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
-  gap: 2px;
-  padding: 2px;
+  gap: var(--space-1);
+  padding: var(--space-1);
 }
 
 .segmented button {
   background: transparent;
   border: 0;
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-medium);
   color: var(--color-text-muted);
-  font: var(--font-weight-medium) var(--font-size-small) var(--font-family-sans);
+  font: var(--font-weight-medium) var(--font-size-3) var(--font-family-sans);
   text-shadow: none;
 }
 

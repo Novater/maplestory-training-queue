@@ -8,90 +8,90 @@
 .hero {
   align-items: flex-start;
   display: flex;
-  gap: 64px;
+  gap: var(--space-32);
   margin: 0 auto;
   max-width: 1180px;
-  padding: 72px 40px 64px;
+  padding: var(--space-32) var(--space-20) var(--space-32);
 }
 
 .hero-text {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--space-10);
   min-width: 0;
-  padding-top: 24px;
+  padding-top: var(--space-12);
 }
 
 .hero-high {
   color: var(--color-text-muted);
-  font-size: 15px;
+  font-size: var(--font-size-7);
 }
 
 .hero-h1 {
   color: var(--color-text);
   font-family: var(--font-family-display);
-  font-size: 64px;
+  font-size: var(--font-size-15);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.02;
 }
 
 .hero-h1-medium {
-  font-size: 52px;
+  font-size: var(--font-size-14);
   line-height: 1.05;
 }
 
 .hero-h1-small {
-  font-size: 40px;
+  font-size: var(--font-size-13);
 }
 
 .hero-lead {
   color: var(--color-text-secondary);
-  font-size: 18px;
+  font-size: var(--font-size-8);
   line-height: 1.5;
   max-width: 520px;
 }
 
 .hero-note {
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-6);
 }
 
 .hero-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 4px;
+  gap: var(--space-5);
+  margin-top: var(--space-2);
 }
 
 .hero-row {
   display: flex;
-  gap: 10px;
+  gap: var(--space-5);
 }
 
 .hero-fine {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--font-size-5);
 }
 
 .hero-action {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 4px;
+  gap: var(--space-8);
+  margin-top: var(--space-2);
 }
 
 .hero-art {
   flex: none;
-  padding-left: 40px;
+  padding-left: var(--space-20);
   position: relative;
   width: 420px;
 }
 
 .hero-shot {
-  border-radius: 10px;
+  border-radius: var(--radius-large);
   box-shadow:
     0 30px 80px var(--color-page),
     0 0 0 1px var(--color-surface-hover);
@@ -101,7 +101,7 @@
 }
 
 .hero-mini {
-  border-radius: 10px;
+  border-radius: var(--radius-large);
   box-shadow:
     0 20px 50px var(--color-page),
     0 0 0 1px var(--color-surface-hover);
@@ -113,14 +113,14 @@
 }
 
 .hero-home {
-  padding-top: 64px;
+  padding-top: var(--space-32);
 }
 
 @media (width <= 1000px) {
   .hero {
     flex-direction: column;
-    gap: 40px;
-    padding: 40px 20px;
+    gap: var(--space-20);
+    padding: var(--space-20) var(--space-10);
   }
 }
 
@@ -146,13 +146,13 @@
 
 @media (width <= 1000px) {
   .hero-h1 {
-    font-size: 46px;
+    font-size: var(--font-size-14);
   }
 }
 
 @media (width <= 1000px) {
   .hero-h1-medium {
-    font-size: 40px;
+    font-size: var(--font-size-13);
   }
 }
 

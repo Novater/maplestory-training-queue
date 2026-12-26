@@ -1,19 +1,19 @@
 // Banners: a notice across the top of a panel.
 
 .banner {
-  border-radius: 4px;
+  border-radius: var(--radius-medium);
   box-shadow: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2);
   margin: 0;
-  padding: 6px;
+  padding: var(--space-3);
   text-shadow: none;
 }
 
 .banner-eyebrow {
   color: var(--color-accent-text);
-  font: 800 10.5px var(--font-family-sans);
+  font: 800 var(--font-size-3) var(--font-family-sans);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }

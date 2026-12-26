@@ -8,8 +8,8 @@
   color: var(--color-text);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 2px 0 6px;
+  gap: var(--space-3);
+  margin: var(--space-1) 0 var(--space-3);
   text-shadow: none;
 }
 
@@ -20,9 +20,9 @@
 
 .exp-ask-go.button {
   flex: 1;
-  font-size: 13px;
+  font-size: var(--font-size-5);
   height: auto;
-  padding: 9px 10px;
+  padding: var(--space-4) var(--space-5);
 }
 
 .exp-ask b {

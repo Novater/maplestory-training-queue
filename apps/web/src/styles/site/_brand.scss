@@ -3,7 +3,7 @@
 .wordmark {
   color: var(--color-text);
   font-family: var(--font-family-display);
-  font-size: 19px;
+  font-size: var(--font-size-9);
   font-weight: 700;
   letter-spacing: 0.005em;
 }
@@ -18,7 +18,7 @@
 
 .brand-slogan {
   color: var(--color-text-secondary);
-  font-size: 17px;
+  font-size: var(--font-size-8);
   font-style: normal;
   margin: 0;
 }

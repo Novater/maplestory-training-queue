@@ -3,34 +3,34 @@
 .exp-meter-subtitle {
   color: var(--color-link);
   display: flex;
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   font-variant-numeric: tabular-nums;
-  gap: 6px;
+  gap: var(--space-3);
   justify-content: space-between;
 }
 
 .exp-meter-more {
   align-self: flex-end;
   color: var(--color-link);
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   text-decoration: underline;
 }
 
 .exp-meter-fix {
   background: var(--color-surface);
   border: 1px solid var(--color-accent-border);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   cursor: default;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 5px 6px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
 }
 
 .exp-meter-more {
   cursor: pointer;
   font: inherit;
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   padding: 0;
   text-decoration: underline;
 }
@@ -38,34 +38,34 @@
 .exp-meter-top {
   align-items: center;
   display: flex;
-  font-size: 12px;
-  gap: 6px;
+  font-size: var(--font-size-4);
+  gap: var(--space-3);
 }
 
 .exp-meter-controls {
   display: inline-flex;
-  gap: 3px;
+  gap: var(--space-1);
   margin-left: auto;
 }
 
 .exp-meter-session {
   align-items: baseline;
   display: flex;
-  gap: 6px;
-  padding: 3px 6px;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
   white-space: nowrap;
 }
 
 .exp-meter-session b {
-  font: 800 13px/16px var(--font-family-sans);
+  font: 800 var(--font-size-5) / 16px var(--font-family-sans);
 }
 
 .exp-meter-location {
   align-items: center;
   display: flex;
-  font-size: 11px;
-  gap: 6px;
-  margin-top: 4px;
+  font-size: var(--font-size-3);
+  gap: var(--space-3);
+  margin-top: var(--space-2);
   min-width: 0;
 }
 
@@ -87,23 +87,23 @@
 
 .exp-meter-live {
   flex: none;
-  font-size: 10px;
+  font-size: var(--font-size-2);
   font-weight: 600;
 }
 
 .exp-meter-change {
   flex: none;
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   text-decoration: underline;
 }
 
 .exp-meter-party {
   display: grid;
-  font-size: 11px;
-  gap: 3px;
+  font-size: var(--font-size-3);
+  gap: var(--space-1);
   line-height: 1.35;
-  margin-top: 6px;
-  padding: 7px 9px;
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
 }
 
 .exp-meter-party b {
@@ -112,41 +112,41 @@
 
 .exp-meter-report {
   display: block;
-  font-size: 10.5px;
-  margin-top: 2px;
+  font-size: var(--font-size-3);
+  margin-top: var(--space-1);
 }
 
 .exp-meter-report-box {
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   display: grid;
-  font-size: 11px;
-  gap: 5px;
-  margin-top: 6px;
-  padding: 8px;
+  font-size: var(--font-size-3);
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
 }
 
 .exp-meter-report-note {
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   box-sizing: border-box;
-  font: 12px var(--font-family-sans);
-  padding: 4px 6px;
+  font: var(--font-size-4) var(--font-family-sans);
+  padding: var(--space-2) var(--space-3);
   resize: vertical;
   width: 100%;
 }
 
 .exp-meter-location-hint {
   display: block;
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   line-height: 1.3;
-  margin-top: 2px;
+  margin-top: var(--space-1);
 }
 
 .exp-meter-location-select {
   flex: 1;
-  font: 600 11px var(--font-family-sans);
+  font: 600 var(--font-size-3) var(--font-family-sans);
   height: 22px;
   min-width: 0;
-  padding: 0 2px;
+  padding: 0 var(--space-1);
 }
 
 .room-no-map .exp-meter-location-select {
@@ -156,9 +156,9 @@
 .exp-meter-mirror {
   align-items: center;
   display: flex;
-  font: 12px var(--font-family-sans);
-  gap: 6px;
-  margin-top: 6px;
+  font: var(--font-size-4) var(--font-family-sans);
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .exp-meter-mirror i {
@@ -170,7 +170,7 @@
 
 .exp-meter-level-bar {
   align-self: center;
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   flex: 1;
   height: 6px;
   min-width: 30px;
@@ -184,11 +184,11 @@
   min-width: 2px;
   position: absolute;
   top: 0;
-  transition: width 0.6s ease;
+  transition: width var(--duration-slow) ease;
 }
 
 .exp-meter-percent {
-  font: 600 11px var(--font-family-sans);
+  font: 600 var(--font-size-3) var(--font-family-sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -200,7 +200,7 @@
 }
 
 .exp-hero-under .exp-meter-session b {
-  font: 700 12px var(--font-family-sans);
+  font: 700 var(--font-size-4) var(--font-family-sans);
 }
 
 .exp-meter-location-right {
@@ -209,7 +209,7 @@
 }
 
 .exp-meter-location-right .exp-meter-more {
-  font-size: 11px;
+  font-size: var(--font-size-3);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -304,7 +304,7 @@
   background: var(--color-surface);
   background-color: var(--color-surface-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-medium);
   box-shadow: none;
   color: var(--color-text);
   font-family: var(--font-family-sans);

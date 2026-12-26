@@ -89,17 +89,23 @@
   // Codes and keys people copy, such as the sign-in code.
   --font-family-mono: ui-monospace, 'SFMono-Regular', 'Menlo', monospace;
 
-  --font-size-small: 11px;
-  // Labels on text boxes and other controls.
-  --font-size-label: 12px;
-  --font-size-body: 13px;
-  // Typing in text boxes. 16px stops phones zooming in on focus.
-  --font-size-input: 16px;
-  --font-size-large: 15px;
-  --font-size-heading: 19px;
-  --font-size-title: 28px;
-  // The EXP/hr number in the overlay.
-  --font-size-hero: 40px;
+  // Font sizes, smallest to largest. The overlay mostly uses 2 to 5; the website's
+  // body text is 7 (16px stops phones zooming in on text boxes).
+  --font-size-1: 9px;
+  --font-size-2: 10px;
+  --font-size-3: 11px;
+  --font-size-4: 12px;
+  --font-size-5: 13px;
+  --font-size-6: 14px;
+  --font-size-7: 16px;
+  --font-size-8: 18px;
+  --font-size-9: 20px;
+  --font-size-10: 24px;
+  --font-size-11: 28px;
+  --font-size-12: 34px;
+  --font-size-13: 40px;
+  --font-size-14: 52px;
+  --font-size-15: 64px;
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;
@@ -108,21 +114,28 @@
   --line-height-tight: 1.2;
   --line-height-body: 1.45;
 
-  // Spacing, on a 4-pixel grid. Use these for padding, margins and gaps.
+  // Spacing for padding, margins and gaps, in 2-pixel steps: --space-N is N × 2px.
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-8: 16px;
+  --space-10: 20px;
+  --space-12: 24px;
+  --space-16: 32px;
+  --space-20: 40px;
+  --space-24: 48px;
+  --space-32: 64px;
 
-  // Corners. Small by default; "full" is only for bars and round avatars.
+  // Corners. Small by default; "full" is only for bars, pills and round avatars.
 
-  --radius-small: 4px;
-  --radius-medium: 6px;
+  --radius-small: 2px;
+  --radius-medium: 4px;
   --radius-large: 8px;
+  --radius-xlarge: 12px;
   --radius-full: 999px;
 
   // Fixed sizes.
@@ -138,9 +151,10 @@
 
   // Motion. Durations become 0 for players who ask for less motion (see below).
 
-  --duration-fast: 120ms;
-  --duration-medium: 400ms;
+  --duration-fast: 150ms;
+  --duration-medium: 300ms;
   --duration-slow: 600ms;
+  --duration-long: 1000ms;
   --easing-standard: ease;
 }
 
@@ -201,5 +215,6 @@
     --duration-fast: 0ms;
     --duration-medium: 0ms;
     --duration-slow: 0ms;
+    --duration-long: 0ms;
   }
 }

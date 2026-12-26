@@ -3,16 +3,16 @@
 .group-meter {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 2px 0 0;
+  gap: var(--space-1);
+  padding: var(--space-1) 0 0;
 }
 
 .group-meter-header {
   align-items: center;
   color: var(--color-text-muted);
   display: flex;
-  font: 700 8.5px/11px var(--font-family-sans);
-  gap: 5px;
+  font: 700 var(--font-size-1) / 11px var(--font-family-sans);
+  gap: var(--space-2);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -20,7 +20,7 @@
 
 .group-meter-count {
   flex: 1;
-  font-size: 10px;
+  font-size: var(--font-size-2);
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -36,20 +36,20 @@
   align-items: center;
   color: var(--color-text);
   display: flex;
-  font: 500 11px/18px var(--font-family-sans);
-  gap: 5px;
+  font: 500 var(--font-size-3) / 18px var(--font-family-sans);
+  gap: var(--space-2);
   white-space: nowrap;
 }
 
 .group-meter-key {
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   box-sizing: border-box;
   color: var(--color-text);
   flex: none;
-  font: 800 9.5px/16px var(--font-family-sans);
+  font: 800 var(--font-size-2) / 16px var(--font-family-sans);
   height: 16px;
   min-width: 18px;
-  padding: 0 3px;
+  padding: 0 var(--space-1);
   text-align: center;
 }
 
@@ -62,7 +62,7 @@
 
 .group-meter-name {
   flex: 1;
-  font-size: 11.5px;
+  font-size: var(--font-size-4);
   font-weight: 700;
   min-width: 0;
   overflow: hidden;
@@ -71,8 +71,8 @@
 
 .group-meter-more {
   align-self: flex-start;
-  font-size: 10.5px;
-  padding: 0 2px;
+  font-size: var(--font-size-3);
+  padding: 0 var(--space-1);
 }
 
 .group-meter-dot-off {
@@ -82,9 +82,9 @@
 .group-meter-away {
   align-items: center;
   display: flex;
-  font: 500 10.5px/16px var(--font-family-sans);
-  gap: 5px;
-  margin-top: 2px;
+  font: 500 var(--font-size-3) / 16px var(--font-family-sans);
+  gap: var(--space-2);
+  margin-top: var(--space-1);
   padding: 1px 0 0;
   white-space: nowrap;
 }
@@ -102,15 +102,15 @@
 
 .group-meter-star {
   flex: none;
-  font-size: 10px;
+  font-size: var(--font-size-2);
   text-align: center;
   width: 10px;
 }
 
 .group-meter-row-bar {
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   overflow: hidden;
-  padding: 2px 4px;
+  padding: var(--space-1) var(--space-2);
   position: relative;
 }
 
@@ -128,7 +128,7 @@
 
 .group-meter-label {
   flex: none;
-  font-size: 10px;
+  font-size: var(--font-size-2);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: right;

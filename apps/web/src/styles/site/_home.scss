@@ -4,15 +4,15 @@
   align-items: center;
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-large);
   bottom: 16px;
   box-shadow: 0 4px 16px var(--color-page);
   color: var(--color-text);
   display: flex;
-  gap: 12px;
+  gap: var(--space-6);
   left: 16px;
   max-width: 460px;
-  padding: 12px 8px 12px 16px;
+  padding: var(--space-6) var(--space-4) var(--space-6) var(--space-8);
   position: fixed;
   z-index: 20;
 }
@@ -24,30 +24,30 @@
 }
 
 .home-list {
-  margin-top: 26px;
+  margin-top: var(--space-12);
 }
 
 .home-overlay-card {
   align-items: center;
   background: var(--color-surface);
   border: 1px solid var(--color-accent);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   color: var(--color-text);
   display: flex;
-  gap: 12px;
-  margin: 18px 0;
-  padding: 14px;
+  gap: var(--space-6);
+  margin: var(--space-8) 0;
+  padding: var(--space-6);
   text-decoration: none;
 }
 
 .home-overlay-card b {
   display: block;
-  font: 700 16px var(--font-family-display);
+  font: 700 var(--font-size-7) var(--font-family-display);
 }
 
 .home-overlay-card span span {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--font-size-5);
 }
 
 .home-overlay-open {
@@ -58,17 +58,17 @@
 
 .home-links {
   display: grid;
-  gap: 10px;
+  gap: var(--space-5);
   grid-template-columns: 1fr 1fr;
-  margin-top: 14px;
+  margin-top: var(--space-6);
 }
 
 .home-links a {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   color: var(--color-text);
   font-weight: 600;
-  padding: 14px;
+  padding: var(--space-6);
   text-decoration: none;
 }

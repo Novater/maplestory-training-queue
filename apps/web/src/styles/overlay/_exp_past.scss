@@ -3,13 +3,13 @@
 .exp-past {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-2);
 }
 
 .exp-past-list {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   display: flex;
   flex-direction: column;
 }
@@ -18,9 +18,9 @@
   align-items: baseline;
   border-top: 1px solid var(--color-border);
   display: flex;
-  font-size: 10.5px;
-  gap: 6px;
-  padding: 3px 6px;
+  font-size: var(--font-size-3);
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -39,14 +39,14 @@
 }
 
 .exp-past-go {
-  font-size: 10px;
+  font-size: var(--font-size-2);
 }
 
 .exp-past-all {
   display: block;
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
   font-weight: 700;
-  padding: 4px 6px;
+  padding: var(--space-2) var(--space-3);
   text-align: center;
   text-decoration: none;
 }
@@ -58,15 +58,15 @@
 .exp-last-top {
   align-items: center;
   display: flex;
-  gap: 6px;
+  gap: var(--space-3);
 }
 
 .exp-last-top b {
-  font-size: 12px;
+  font-size: var(--font-size-4);
 }
 
 .exp-last-when {
-  font-size: 10.5px;
+  font-size: var(--font-size-3);
 }
 
 .exp-last-close {

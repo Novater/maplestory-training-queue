@@ -8,13 +8,13 @@
   align-items: flex-start;
   cursor: pointer;
   display: flex;
-  gap: 12px;
-  padding: 8px 0;
+  gap: var(--space-6);
+  padding: var(--space-4) 0;
 }
 
 .radio-row input {
   accent-color: var(--color-accent);
   height: 20px;
-  margin: 2px 0 0;
+  margin: var(--space-1) 0 0;
   width: 20px;
 }

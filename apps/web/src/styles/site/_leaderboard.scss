@@ -4,8 +4,8 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-collapse: collapse;
-  border-radius: 12px;
-  font-size: 14.5px;
+  border-radius: var(--radius-xlarge);
+  font-size: var(--font-size-6);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
   width: 100%;
@@ -14,21 +14,21 @@
 .leaderboard-plain {
   background: none;
   border: 0;
-  margin-top: 8px;
+  margin-top: var(--space-4);
 }
 
 .leaderboard th {
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--font-size-5);
   font-weight: 500;
-  padding: 9px 10px;
+  padding: var(--space-4) var(--space-5);
   text-align: left;
 }
 
 .leaderboard td {
   border-bottom: 1px solid var(--color-border);
-  padding: 9px 10px;
+  padding: var(--space-4) var(--space-5);
 }
 
 .leaderboard tbody tr {

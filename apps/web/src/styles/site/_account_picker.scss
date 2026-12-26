@@ -1,32 +1,32 @@
 // Account picker: choosing between the accounts signed in on this device.
 
 .account-picker {
-  margin: 32px auto;
+  margin: var(--space-16) auto;
   max-width: 420px;
-  padding: 20px;
+  padding: var(--space-10);
 }
 
 .account-picker-title {
-  font-size: 20px;
-  margin: 0 0 4px;
+  font-size: var(--font-size-9);
+  margin: 0 0 var(--space-2);
 }
 
 .account-picker-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 14px 0;
+  gap: var(--space-4);
+  margin: var(--space-6) 0;
 }
 
 .account-picker-row {
   align-items: center;
   border: 1px solid var(--color-text);
-  border-radius: 8px;
+  border-radius: var(--radius-large);
   cursor: pointer;
   display: flex;
   font: inherit;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-6);
   text-align: left;
   width: 100%;
 }
@@ -37,7 +37,7 @@
   color: var(--color-party);
   cursor: pointer;
   font: inherit;
-  padding: 4px 0;
+  padding: var(--space-2) 0;
 }
 
 .account-picker-row {

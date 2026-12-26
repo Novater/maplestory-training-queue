@@ -4,16 +4,16 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  font-size: 10px;
-  gap: 5px;
+  font-size: var(--font-size-2);
+  gap: var(--space-2);
   line-height: 12px;
-  margin-top: 3px;
+  margin-top: var(--space-1);
   min-width: 0;
 }
 
 .exp-panel-bar {
   background: var(--color-surface-raised);
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   flex: 1 1 50px;
   height: 5px;
   min-width: 40px;
@@ -28,7 +28,7 @@
   );
   display: block;
   height: 100%;
-  transition: width 0.6s ease;
+  transition: width var(--duration-slow) ease;
 }
 
 .exp-panel-percent {
@@ -63,8 +63,8 @@
 
 .exp-panel-share {
   display: block;
-  font-size: 11px;
-  margin: 2px 0 4px;
+  font-size: var(--font-size-3);
+  margin: var(--space-1) 0 var(--space-2);
 }
 
 .exp-panel-card p {
@@ -73,51 +73,51 @@
 
 .exp-panel-stats {
   display: grid;
-  gap: 5px;
+  gap: var(--space-2);
   grid-template-columns: 1fr 1fr;
 }
 
 .exp-panel-stats b {
   display: block;
-  font-size: 13px;
+  font-size: var(--font-size-5);
   font-variant-numeric: tabular-nums;
 }
 
 .exp-panel-stats span {
   color: var(--color-text-secondary);
-  font-size: 9.5px;
+  font-size: var(--font-size-2);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .exp-panel-warn-row {
   align-items: center;
-  border-radius: 4px;
+  border-radius: var(--radius-medium);
   display: flex;
-  font-size: 11px;
-  gap: 8px;
-  margin: 4px 0;
-  padding: 5px 8px;
+  font-size: var(--font-size-3);
+  gap: var(--space-4);
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-4);
 }
 
 .exp-panel-peek img {
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   image-rendering: pixelated;
   width: 100%;
 }
 
 .exp-panel-report {
   display: block;
-  font-size: 11px;
-  margin: 2px 0 4px;
+  font-size: var(--font-size-3);
+  margin: var(--space-1) 0 var(--space-2);
 }
 
 .exp-panel-note {
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   box-sizing: border-box;
   font: inherit;
-  font-size: 11px;
-  padding: 4px 6px;
+  font-size: var(--font-size-3);
+  padding: var(--space-2) var(--space-3);
   resize: vertical;
   width: 100%;
 }
@@ -127,7 +127,7 @@
 }
 
 .exp-gauge-bar .exp-panel-percent {
-  font: 700 9.5px/13px var(--font-family-sans);
+  font: 700 var(--font-size-2) / 13px var(--font-family-sans);
   font-variant-numeric: tabular-nums;
   inset: 0;
   position: absolute;
@@ -140,36 +140,36 @@
 }
 
 .exp-panel-total {
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   display: inline-block;
   font-weight: 800;
-  margin-right: 6px;
-  padding: 0 5px;
+  margin-right: var(--space-3);
+  padding: 0 var(--space-2);
 }
 
 .exp-panel-card {
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   display: flex;
   flex-direction: column;
-  font-size: 11px;
-  gap: 6px;
-  margin: 4px 0;
-  padding: 8px;
+  font-size: var(--font-size-3);
+  gap: var(--space-3);
+  margin: var(--space-2) 0;
+  padding: var(--space-4);
 }
 
 .exp-panel-stats div {
   border: 1px solid var(--color-text);
-  border-radius: 2px;
-  padding: 4px 6px;
+  border-radius: var(--radius-small);
+  padding: var(--space-2) var(--space-3);
 }
 
 .exp-panel-stats-3 {
-  gap: 3px;
+  gap: var(--space-1);
   grid-template-columns: 1fr 1fr 1fr;
 }
 
 .exp-panel-stats-3 b {
-  font-size: 12px;
+  font-size: var(--font-size-4);
 }
 
 .exp-gauge .exp-gauge-right .exp-panel-rate {
@@ -188,34 +188,34 @@
 
 .exp-panel-paused {
   align-items: center;
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   display: flex;
-  font-size: 11px;
-  gap: 6px;
+  font-size: var(--font-size-3);
+  gap: var(--space-3);
   line-height: 1.35;
-  margin: 0 0 4px;
-  padding: 4px 7px;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
 }
 
 .exp-panel-confirm {
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   display: flex;
   flex-direction: column;
-  font-size: 11px;
-  gap: 5px;
+  font-size: var(--font-size-3);
+  gap: var(--space-2);
   line-height: 1.4;
-  margin: 0 0 4px;
-  padding: 7px;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-3);
 }
 
 .exp-panel-recap {
   align-items: center;
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   display: flex;
-  font-size: 11px;
-  gap: 6px;
-  margin: 0 0 4px;
-  padding: 3px 4px 3px 8px;
+  font-size: var(--font-size-3);
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
 }
 
 .exp-panel-warn {

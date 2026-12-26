@@ -18,7 +18,7 @@
 .round-icon-button {
   background: transparent;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-xlarge);
   color: var(--color-text);
   cursor: pointer;
   display: inline-grid;
@@ -178,7 +178,7 @@
 .icon-button {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-medium);
   box-shadow: none;
   color: var(--color-text);
   filter: none;
@@ -190,7 +190,7 @@
 .icon-button-bar {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-medium);
   box-shadow: none;
   color: var(--color-text);
   filter: none;
@@ -202,7 +202,7 @@
 .section-icon-button {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border-radius: var(--radius-medium);
   box-shadow: none;
   color: var(--color-text);
   filter: none;

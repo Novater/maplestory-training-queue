@@ -2,12 +2,12 @@
 
 .exp-status {
   align-items: center;
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   display: inline-flex;
   flex: none;
-  font: 700 9.5px/14px var(--font-family-sans);
-  gap: 3px;
-  padding: 0 4px;
+  font: 700 var(--font-size-2) / 14px var(--font-family-sans);
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
   white-space: nowrap;
 }
 
@@ -19,7 +19,7 @@
 }
 
 .lobby-row-name .overlay-dot + .exp-status {
-  margin-left: 2px;
+  margin-left: var(--space-1);
 }
 
 .exp-status-tr {

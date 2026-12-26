@@ -1,33 +1,33 @@
 // Account picker: choosing between the accounts signed in on this device.
 
 .account-picker-ov {
-  padding: 4px 2px;
+  padding: var(--space-2) var(--space-1);
 }
 
 .account-picker-ov .account-picker-title {
-  font-size: 13px;
+  font-size: var(--font-size-5);
   margin: 0;
 }
 
 .account-picker-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin: 8px 0;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
 }
 
 .account-picker-ov .account-picker-row {
   align-items: center;
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-medium);
   color: inherit;
   cursor: pointer;
   display: flex;
   font: inherit;
-  font-size: 12px;
-  gap: 8px;
-  padding: 5px 8px;
+  font-size: var(--font-size-4);
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
   text-align: left;
   width: 100%;
 }
@@ -35,8 +35,8 @@
 .account-picker-ov .account-picker-add {
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
-  padding: 2px 0;
+  font-size: var(--font-size-3);
+  padding: var(--space-1) 0;
   text-decoration: underline;
 }
 

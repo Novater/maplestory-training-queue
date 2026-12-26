@@ -3,32 +3,32 @@
 .room-controls-dlg {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
 .room-controls-dlg .room-controls-label {
-  font-size: 13px;
+  font-size: var(--font-size-5);
   font-weight: 600;
 }
 
 .room-tag {
   align-items: center;
   border: 1px solid var(--color-party);
-  border-radius: 4px;
+  border-radius: var(--radius-medium);
   display: inline-flex;
-  font-size: 10px;
+  font-size: var(--font-size-2);
   font-weight: 800;
-  gap: 3px;
+  gap: var(--space-1);
   letter-spacing: 0.08em;
-  margin-right: 6px;
-  padding: 1px 6px 1px 4px;
+  margin-right: var(--space-3);
+  padding: 1px var(--space-3) 1px var(--space-2);
   text-transform: uppercase;
   vertical-align: 1px;
 }
 
 .code-input input {
   font-family: var(--font-family-mono);
-  font-size: 20px;
+  font-size: var(--font-size-9);
   letter-spacing: 4px;
   text-transform: uppercase;
 }
@@ -36,40 +36,40 @@
 .link-code {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-3);
 }
 
 .link-code-row {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
 .link-code-command {
   flex: 1;
-  font-size: 16px;
+  font-size: var(--font-size-7);
   letter-spacing: 0;
-  padding: 8px 12px;
+  padding: var(--space-4) var(--space-6);
 }
 
 .claim-ign {
   align-items: flex-start;
   border: 1px solid var(--color-accent-border);
-  border-radius: 8px;
+  border-radius: var(--radius-large);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
 }
 
 .have-code > summary {
   color: var(--color-text-faint);
   cursor: pointer;
-  margin: 4px 0 8px;
+  margin: var(--space-2) 0 var(--space-4);
 }
 
 .have-code[open] > summary {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-6);
 }
 
 .claim-ign {

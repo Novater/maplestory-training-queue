@@ -3,7 +3,7 @@
 .list {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-xlarge);
   overflow: hidden;
 }
 
@@ -11,13 +11,13 @@
   align-items: center;
   border-bottom: 1px solid var(--color-border);
   display: flex;
-  font-size: 14px;
-  padding: 14px 18px;
+  font-size: var(--font-size-6);
+  padding: var(--space-6) var(--space-8);
 }
 
 .list-head a {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--font-size-5);
   text-decoration: none;
 }
 
@@ -27,7 +27,7 @@
 
 .list-empty {
   color: var(--color-text-muted);
-  font-size: 14px;
-  padding: 28px 18px;
+  font-size: var(--font-size-6);
+  padding: var(--space-12) var(--space-8);
   text-align: center;
 }

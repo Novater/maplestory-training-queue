@@ -3,15 +3,15 @@
 .overlay-dot {
   background: var(--color-surface);
   border: 1px solid var(--color-text);
-  border-radius: 7px;
+  border-radius: var(--radius-large);
   color: var(--color-ahead-text);
   display: inline-block;
-  font-size: 8.5px;
+  font-size: var(--font-size-1);
   font-weight: 700;
   letter-spacing: 0.3px;
   line-height: 11px;
-  margin-left: 4px;
-  padding: 0 4px;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
   text-transform: uppercase;
   vertical-align: 1px;
 }
@@ -21,7 +21,7 @@
   content: '';
   display: inline-block;
   height: 5px;
-  margin-right: 3px;
+  margin-right: var(--space-1);
   vertical-align: 1px;
   width: 5px;
 }
@@ -32,11 +32,11 @@
 
 .lobby-row-name .overlay-dot {
   flex: none;
-  margin-left: 4px;
+  margin-left: var(--space-2);
 }
 
 .lobby-row-meta .overlay-dot {
-  margin: 0 4px 0 0;
+  margin: 0 var(--space-2) 0 0;
   vertical-align: 1px;
 }
 
@@ -44,7 +44,7 @@
   border-radius: 50%;
   flex: none;
   height: 9px;
-  margin-left: 4px;
+  margin-left: var(--space-2);
   padding: 0;
   vertical-align: 0;
   width: 9px;

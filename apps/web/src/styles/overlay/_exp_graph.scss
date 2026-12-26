@@ -17,14 +17,14 @@
 .exp-graph-empty {
   align-items: center;
   border: 1px dashed var(--color-border);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
   display: flex;
   justify-content: center;
 }
 
 .exp-graph-empty span {
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: var(--font-size-2);
 }
 
 .exp-graph {

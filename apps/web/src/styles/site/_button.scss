@@ -3,7 +3,7 @@
 .button-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-4);
 }
 
 .button-row > * {
@@ -13,36 +13,36 @@
 .claim-ign .button {
   background: var(--color-accent);
   border: 1px solid var(--color-accent-border);
-  border-radius: 6px;
+  border-radius: var(--radius-medium);
   color: var(--color-on-accent);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: var(--space-3) var(--space-6);
 }
 
 .level-up-stack-web .button {
   background: var(--color-accent);
   border: 1px solid var(--color-accent-border);
-  border-radius: 6px;
+  border-radius: var(--radius-medium);
   cursor: pointer;
   font-weight: 700;
-  padding: 4px 12px;
+  padding: var(--space-2) var(--space-6);
 }
 
 .update-web .button-mini {
   background: var(--color-on-accent);
   border: 1px solid var(--color-party);
   border-color: var(--color-on-accent);
-  border-radius: 4px;
+  border-radius: var(--radius-medium);
   color: var(--color-accent-text);
   cursor: pointer;
   font-weight: 700;
-  padding: 4px 12px;
+  padding: var(--space-2) var(--space-6);
 }
 
 .button-big.action-button {
-  font-size: 15px;
+  font-size: var(--font-size-7);
   height: 48px;
-  padding: 0 26px;
+  padding: 0 var(--space-12);
 }

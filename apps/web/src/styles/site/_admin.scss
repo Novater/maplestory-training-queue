@@ -2,12 +2,12 @@
 
 .key-box {
   background: var(--color-accent-tint);
-  border-radius: 10px;
+  border-radius: var(--radius-large);
   color: var(--color-accent-text);
   font-family: var(--font-family-mono);
-  font-size: 28px;
+  font-size: var(--font-size-11);
   letter-spacing: 6px;
-  padding: 16px;
+  padding: var(--space-8);
   text-align: center;
   user-select: all;
 }

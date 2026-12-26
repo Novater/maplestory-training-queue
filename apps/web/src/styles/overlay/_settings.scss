@@ -9,7 +9,7 @@
 .room-set-header {
   align-items: center;
   display: flex;
-  font-size: 12px;
+  font-size: var(--font-size-4);
   justify-content: space-between;
-  margin: 2px 0 4px;
+  margin: var(--space-1) 0 var(--space-2);
 }
