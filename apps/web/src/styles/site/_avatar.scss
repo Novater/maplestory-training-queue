@@ -12,7 +12,7 @@
   width: 28px;
 }
 
-.account-picker:not(.account-picker-ov) .avatar {
+.account-picker:not(.account-picker-overlay) .avatar {
   align-items: center;
   background: var(--color-behind);
   border-radius: 50%;

@@ -49,7 +49,7 @@ export function Admin() {
             <h2>Invite codes</h2>
           </div>
           <form
-            class="card-pad stack"
+            class="card-padded stack"
             style={{paddingTop: 0}}
             onSubmit={e => {
               e.preventDefault();
@@ -386,7 +386,7 @@ function GroupLink() {
         <h2>Group invite link</h2>
         {link && <span class="small muted">{link.uses} signed up with it</span>}
       </div>
-      <div class="card-pad stack" style={{paddingTop: 0}}>
+      <div class="card-padded stack" style={{paddingTop: 0}}>
         <p class="small muted">
           One link to paste in your guild chat or Discord. Anyone who opens it
           can sign up, and each person gets their own private key. Never makes
@@ -489,7 +489,7 @@ function DiscordBot() {
           </span>
         )}
       </div>
-      <div class="card-pad stack" style={{paddingTop: 0}}>
+      <div class="card-padded stack" style={{paddingTop: 0}}>
         <p class="small muted">
           Open rooms post live in the channel you choose, with a Join button,
           and a pinned message opens the overlay. Players can link their
@@ -652,7 +652,7 @@ function OpenSignup() {
   };
   if (open === null) return null;
   return (
-    <div class="card card-pad" style={{marginBottom: '24px'}}>
+    <div class="card card-padded" style={{marginBottom: '24px'}}>
       <label class="radio-row">
         <input
           type="checkbox"
@@ -730,7 +730,7 @@ function ProblemReports() {
             : 'None yet'}
         </span>
       </div>
-      <div class="card-pad stack" style={{gap: '10px', paddingTop: 0}}>
+      <div class="card-padded stack" style={{gap: '10px', paddingTop: 0}}>
         <p class="small muted">
           Sent by players from the overlay (Report a problem). To have them
           looked at, download them and drop the file in the chat with Claude.
@@ -890,7 +890,7 @@ function MapFixes() {
         <h2>Map corrections</h2>
         <span class="small muted">{`${rows.length} read${rows.length === 1 ? '' : 's'} corrected`}</span>
       </div>
-      <div class="card-pad stack" style={{gap: '8px', paddingTop: 0}}>
+      <div class="card-padded stack" style={{gap: '8px', paddingTop: 0}}>
         <p class="small muted">
           When players pick another map than the one read off their minimap.
           Once 2 players fix a read the same way, every overlay uses it.

@@ -250,7 +250,7 @@ check(
 );
 check(/→ 73 in \d/.test(t), 'and the time to the next level', t);
 check(
-  (await row.locator('.group-meter-dot-tr').count()) === 1,
+  (await row.locator('.group-meter-dot-training').count()) === 1,
   'a training dot on their row (worked out from their EXP)',
   t,
 );
@@ -310,7 +310,7 @@ check(
 );
 check(
   await until(
-    async () => (await A.locator('.pace-bar u').count()) === 1,
+    async () => (await A.locator('.pace-bar-average').count()) === 1,
     20000,
   ),
   'with a pace bar marking your average',
@@ -332,7 +332,7 @@ check(
   'no parse on the overlay',
 );
 check(
-  /\d+m/.test(await A.locator('.exp-hero-time-to-level b').innerText()) &&
+  /\d+m/.test(await A.locator('.exp-hero-time-to-level-value').innerText()) &&
     /to Lv 73/.test(await A.locator('.exp-hero-time-to-level').innerText()),
   'the time to the next level sits beside EXP/hr, just as big',
   await A.locator('.exp-hero-time-to-level')

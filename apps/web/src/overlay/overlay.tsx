@@ -716,7 +716,13 @@ function MiniGroup({
   const rank = (id: string) => {
     if (awayIds?.has(id)) return 3;
     const k = expStatus(rows[id])?.k;
-    return k === 'tr' ? 0 : k === 'id' ? 1 : k === 'aw' && !awayIds ? 3 : 2;
+    return k === 'training'
+      ? 0
+      : k === 'idle'
+        ? 1
+        : k === 'away' && !awayIds
+          ? 3
+          : 2;
   };
   const sorted = ids
     .filter(id => id !== mineId)
@@ -732,7 +738,9 @@ function MiniGroup({
   const MAX = 8;
   const shownIds = here.slice(0, MAX);
   const more = here.length - shownIds.length;
-  const training = ids.filter(id => expStatus(rows[id])?.k === 'tr').length;
+  const training = ids.filter(
+    id => expStatus(rows[id])?.k === 'training',
+  ).length;
   // In a room the collapsed rows rank like the meter, with the segment one tap away.
   const meter = awayIds
     ? roomRows(
@@ -844,7 +852,7 @@ function MiniGroup({
             return (
               <div
                 key={id}
-                class={`group-meter-row group-meter-row-bar${status?.k === 'pa' ? ' group-meter-row-partied' : ''}`}
+                class={`group-meter-row group-meter-row-bar${status?.k === 'paused' ? ' group-meter-row-partied' : ''}`}
                 title={`${who.ign}: ${status?.label ?? 'not sharing EXP'}${expRow ? ` · Lv ${expRow.lv}${statusText.txt !== '—' ? ` · Lv ${expRow.lv + 1} in ${statusText.txt}` : ''}` : ''}`}
               >
                 {expRow && (
@@ -910,7 +918,10 @@ function MiniGroup({
           class="group-meter-away"
           title="Away: not training, overlay closed"
         >
-          <span class="group-meter-dot group-meter-dot-aw" aria-hidden="true" />
+          <span
+            class="group-meter-dot group-meter-dot-away"
+            aria-hidden="true"
+          />
           <span class="group-meter-away-label">{`Away · ${away.length}`}</span>
           <span class="group-meter-away-note">
             {away.map(id => names.get(id)!.ign).join(', ')}
@@ -1539,7 +1550,7 @@ function Picker({setDlg}: {setDlg: (d: OpenDialog) => void}) {
           </button>
           {open && (
             <button
-              class={`section-icon-button${searching ? ' is-on' : ''}`}
+              class={`section-icon-button${searching ? ' is-active' : ''}`}
               type="button"
               aria-label={searching ? 'Close search' : 'Search'}
               aria-expanded={searching}

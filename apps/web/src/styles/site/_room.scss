@@ -1,12 +1,12 @@
 // Rooms: room controls, invite and link codes, notes when someone leaves or a room closes.
 
-.room-controls-dlg {
+.room-controls-dialog {
   align-items: center;
   display: flex;
   gap: var(--space-4);
 }
 
-.room-controls-dlg .room-controls-label {
+.room-controls-dialog .room-controls-label {
   font-size: var(--font-size-5);
   font-weight: 600;
 }

@@ -1,6 +1,6 @@
 // EXP bars: bars above or below your average, with the current one highlighted.
 
-.exp-bars-bar-on {
+.exp-bars-bar.is-highlighted {
   stroke: var(--color-text);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
@@ -93,11 +93,11 @@
   fill: var(--color-behind-text);
 }
 
-.exp-bars-mark-d {
+.exp-bars-mark-death {
   color: var(--color-behind-text);
 }
 
-.exp-bars-mark-l {
+.exp-bars-mark-level {
   color: var(--color-accent-text);
 }
 

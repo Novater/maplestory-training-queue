@@ -135,15 +135,15 @@
   width: 42px;
 }
 
-.group-meter-dot-tr {
+.group-meter-dot-training {
   background: var(--color-ahead);
 }
 
-.group-meter-dot-id {
+.group-meter-dot-idle {
   background: var(--color-accent-hover);
 }
 
-.group-meter-dot-aw {
+.group-meter-dot-away {
   background: var(--color-surface-hover);
 }
 
@@ -161,7 +161,7 @@
   color: var(--color-accent-text);
 }
 
-.group-meter-dot-pa {
+.group-meter-dot-paused {
   background: var(--color-party);
 }
 

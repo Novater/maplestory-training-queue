@@ -80,21 +80,24 @@ export function fmtMin(m: number): string {
 }
 export const percentText = (p: number) => `${(p / 100).toFixed(2)}%`;
 /** Training / Idle 4m / Away 12m, worked out from their EXP (null when they don't share it). */
-export type ExpStatus = {k: 'tr' | 'id' | 'aw' | 'pa'; label: string};
+export type ExpStatus = {
+  k: 'training' | 'idle' | 'away' | 'paused';
+  label: string;
+};
 export function expStatus(view: ExpView | undefined): ExpStatus | null {
   if (!view) return null;
   if (view.held) {
     const m = Math.floor((serverNow() - view.held) / 60_000);
-    return {k: 'pa', label: m >= 1 ? `Paused ${m}m` : 'Paused'};
+    return {k: 'paused', label: m >= 1 ? `Paused ${m}m` : 'Paused'};
   }
   if (view.st !== 'live') {
     const m = view.awayAt
       ? Math.floor((serverNow() - view.awayAt) / 60_000)
       : 0;
-    return {k: 'aw', label: m >= 1 ? `Away ${m}m` : 'Away'};
+    return {k: 'away', label: m >= 1 ? `Away ${m}m` : 'Away'};
   }
-  if (view.idle) return {k: 'id', label: `Idle ${view.idle}m`};
-  return {k: 'tr', label: 'Training'};
+  if (view.idle) return {k: 'idle', label: `Idle ${view.idle}m`};
+  return {k: 'training', label: 'Training'};
 }
 /** Time to the next level, as a short text: "41m", "~6m" (idle, at their last pace) or "—". */
 export function ttlText(view: ExpView): {
@@ -194,7 +197,7 @@ export function ExpLine({eid}: {eid?: string}) {
           <>
             {fmtRate(view.now)}
             {view.eta ? (
-              <span class="exp-panel-eta">{` · Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
+              <span class="exp-panel-time-to-level">{` · Lv ${view.lv + 1} in ${fmtMin(view.eta)}`}</span>
             ) : null}
           </>
         )}
@@ -595,7 +598,7 @@ export function FixLevel({
       }}
     >
       <input
-        class="level-ask-in"
+        class="level-ask-input"
         style={{width: '56px'}}
         onFocus={() => void grabFocus()}
         inputMode="numeric"
@@ -661,7 +664,7 @@ function LevelAsk() {
       </p>
       <div class="level-ask-row">
         <input
-          class="level-ask-in"
+          class="level-ask-input"
           onFocus={() => void grabFocus()}
           inputMode="numeric"
           pattern="[0-9]*"
@@ -950,7 +953,7 @@ function MyExpHere({eid}: {eid: string}) {
             }}
           >
             {`Lv ${view.lv}`}
-            <span class="level-badge-pen" aria-hidden="true">
+            <span class="level-badge-edit" aria-hidden="true">
               ✎
             </span>
           </button>
@@ -967,7 +970,7 @@ function MyExpHere({eid}: {eid: string}) {
           <span class="exp-meter-controls" onClick={e => e.stopPropagation()}>
             {view.held && (
               <button
-                class="exp-control exp-control-on"
+                class="exp-control is-confirming"
                 type="button"
                 title="Carry on with this session"
                 onClick={resumeExp}
@@ -976,7 +979,7 @@ function MyExpHere({eid}: {eid: string}) {
               </button>
             )}
             <button
-              class={`exp-control${confirmReset ? ' exp-control-on' : ''}`}
+              class={`exp-control${confirmReset ? ' is-confirming' : ''}`}
               type="button"
               title="Reset: start a new session"
               aria-label="Reset"
@@ -1222,8 +1225,8 @@ function paceOf(view: ExpView) {
       diff >= 0.05
         ? ('up' as const)
         : diff <= -0.05
-          ? ('dn' as const)
-          : ('eq' as const),
+          ? ('down' as const)
+          : ('even' as const),
   };
 }
 
@@ -1365,7 +1368,7 @@ function FirstReading({since}: {since?: number}) {
         —
       </span>
       {left !== null && left > 0 && (
-        <span class="exp-hero-in">{`in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>
+        <span class="exp-hero-countdown">{`in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}</span>
       )}
     </>
   );
@@ -1655,7 +1658,7 @@ export function BarGraph({
               width={Math.max(0.5, barWidth - gap)}
               height={barHeight}
               style={`x:${x}px;y:${y}px;height:${barHeight}px`}
-              class={`exp-bars-bar exp-bars-bar-${i === barCount ? 'current' : barTone(value, average)}${tip === i ? ' exp-bars-bar-on' : ''}`}
+              class={`exp-bars-bar exp-bars-bar-${i === barCount ? 'current' : barTone(value, average)}${tip === i ? ' is-highlighted' : ''}`}
             />
           );
         })}
@@ -1695,7 +1698,7 @@ export function BarGraph({
         [...markAt].map(([i, k]) => (
           <i
             key={`m${i}`}
-            class={`exp-bars-mark exp-bars-mark-${k}`}
+            class={`exp-bars-mark exp-bars-mark-${k === 'd' ? 'death' : 'level'}`}
             style={{left: percentOf(x0 + i * barWidth + barWidth / 2)}}
             title={k === 'd' ? 'Died' : 'Levelled up'}
           >
@@ -1808,7 +1811,7 @@ export function MiniExpLine({eid}: {eid?: string | null}) {
         })()}
         {view.me && view.held && (
           <button
-            class="exp-control exp-control-on mini-exp-control"
+            class="exp-control is-confirming mini-exp-control"
             type="button"
             title="Resume"
             aria-label="Resume"

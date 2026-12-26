@@ -468,7 +468,7 @@ function ReportBody({
                     .map(([a, b]) => (
                       <u
                         key={a}
-                        class="report-bar-segment off"
+                        class="report-bar-segment report-bar-segment-no-map"
                         style={{
                           left: `${(a / minuteCount) * 100}%`,
                           width: `${((b - a) / minuteCount) * 100}%`,
@@ -506,12 +506,18 @@ function ReportBody({
           )}
           {r.rec.sm.some(([, k]) => k === 'l') && (
             <span class="report-mark-label">
-              <b class="report-mark-label-icon up">▲</b> level up
+              <b class="report-mark-label-icon report-mark-label-icon-level-up">
+                ▲
+              </b>{' '}
+              level up
             </span>
           )}
           {r.deaths > 0 && (
             <span class="report-mark-label">
-              <b class="report-mark-label-icon down">✕</b> died
+              <b class="report-mark-label-icon report-mark-label-icon-death">
+                ✕
+              </b>{' '}
+              died
             </span>
           )}
         </div>
@@ -797,7 +803,9 @@ function Graph({
               y={PAD_TOP + PLOT_HEIGHT - 4}
               text-anchor="middle"
               class={
-                kind === 'd' ? 'report-map-mark down' : 'report-map-mark up'
+                kind === 'd'
+                  ? 'report-map-mark report-map-mark-death'
+                  : 'report-map-mark report-map-mark-level-up'
               }
             >
               {kind === 'd' ? '✕' : '▲'}

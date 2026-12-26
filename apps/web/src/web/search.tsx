@@ -111,7 +111,7 @@ export function SiteSearch({class: className = ''}: {class?: string}) {
   return (
     <div class={`search ${className}`} ref={box}>
       <input
-        class="search-in"
+        class="search-input"
         type="search"
         placeholder="Search players and maps"
         aria-label="Search players and maps"

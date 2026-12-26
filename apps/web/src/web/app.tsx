@@ -286,7 +286,7 @@ export function SiteNav({home}: {home?: boolean} = {}) {
       </header>
       {menu && (
         <>
-          <div class="nav-dim" onClick={() => setMenu(false)} />
+          <div class="nav-backdrop" onClick={() => setMenu(false)} />
           <nav class="nav-sheet" aria-label="Menu">
             <SiteSearch class="search-sheet" />
             {account?.profile && (

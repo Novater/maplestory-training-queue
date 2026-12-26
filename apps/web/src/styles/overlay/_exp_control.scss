@@ -25,7 +25,7 @@
   border-color: var(--color-border-strong);
 }
 
-.exp-control-on {
+.exp-control.is-confirming {
   background: linear-gradient(var(--color-text), var(--color-accent-hover));
   border-color: var(--color-accent-border);
   color: var(--color-text-faint);

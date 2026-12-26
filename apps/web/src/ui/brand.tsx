@@ -13,10 +13,10 @@ export function MushroomHouse({
   title?: string;
 }) {
   // Each copy gets its own gradient ids: shared ids break when the first copy on the page is hidden.
-  const maskId = useMemo(() => `mh${++sequence}`, []);
+  const maskId = useMemo(() => `brand-mark${++sequence}`, []);
   return (
     <svg
-      class="mh"
+      class="brand-mark"
       width={size}
       height={size}
       viewBox="-0.6 -0.6 34 36"

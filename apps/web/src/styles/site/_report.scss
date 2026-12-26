@@ -555,12 +555,12 @@
   margin-right: var(--space-2);
 }
 
-.report-map-mark.up {
+.report-map-mark-level-up {
   color: var(--color-ahead-text);
   fill: var(--color-ahead-text);
 }
 
-.report-map-mark.down {
+.report-map-mark-death {
   color: var(--color-accent-text);
   fill: var(--color-accent-text);
 }
@@ -665,4 +665,18 @@
   color: var(--color-accent-text);
   display: inline-flex;
   text-decoration: none;
+}
+
+.report-bar-segment-no-map {
+  background: var(--color-text-faint);
+}
+
+.report-mark-label-icon-level-up {
+  color: var(--color-ahead-text);
+  fill: var(--color-ahead-text);
+}
+
+.report-mark-label-icon-death {
+  color: var(--color-accent-text);
+  fill: var(--color-accent-text);
 }

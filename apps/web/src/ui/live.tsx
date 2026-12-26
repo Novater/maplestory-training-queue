@@ -38,7 +38,7 @@ export function Roll({
       return;
     }
     if (tint && Math.abs(v - from) > Math.abs(from) * 0.005)
-      setDir(v > from ? 'up' : 'dn');
+      setDir(v > from ? 'up' : 'down');
     const startedAt = performance.now();
     const step = (t: number) => {
       const x = Math.min(1, (t - startedAt) / 600);
@@ -62,7 +62,7 @@ export function Beat() {
   return (
     <i
       key={n}
-      class={`beat${n ? ' beat-on' : ''}`}
+      class={`beat${n ? ' is-active' : ''}`}
       title="Blinks each time your EXP is read"
       aria-hidden="true"
     />

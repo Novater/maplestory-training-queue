@@ -22,42 +22,42 @@
   margin-left: var(--space-1);
 }
 
-.exp-status-tr {
+.exp-status-training {
   background: var(--color-accent-tint);
   border: 1px solid var(--color-accent-border);
   color: var(--color-accent-text);
 }
 
-.exp-status-tr .exp-status-dot {
+.exp-status-training .exp-status-dot {
   background: var(--color-ahead);
 }
 
-.exp-status-id {
+.exp-status-idle {
   background: var(--color-accent-tint);
   border: 1px solid var(--color-accent-border);
   color: var(--color-accent-text);
 }
 
-.exp-status-id .exp-status-dot {
+.exp-status-idle .exp-status-dot {
   background: var(--color-accent-hover);
 }
 
-.exp-status-aw {
+.exp-status-away {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
 }
 
-.exp-status-aw .exp-status-dot {
+.exp-status-away .exp-status-dot {
   background: var(--color-surface-hover);
 }
 
-.exp-status-pa {
+.exp-status-paused {
   background: var(--color-surface);
   border: 1px solid var(--color-text-muted);
   color: var(--color-party);
 }
 
-.exp-status-pa .exp-status-dot {
+.exp-status-paused .exp-status-dot {
   background: var(--color-party);
 }

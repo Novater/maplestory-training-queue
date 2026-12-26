@@ -1,10 +1,10 @@
 // Account picker: choosing between the accounts signed in on this device.
 
-.account-picker-ov {
+.account-picker-overlay {
   padding: var(--space-2) var(--space-1);
 }
 
-.account-picker-ov .account-picker-title {
+.account-picker-overlay .account-picker-title {
   font-size: var(--font-size-5);
   margin: 0;
 }
@@ -16,7 +16,7 @@
   margin: var(--space-4) 0;
 }
 
-.account-picker-ov .account-picker-row {
+.account-picker-overlay .account-picker-row {
   align-items: center;
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
@@ -32,7 +32,7 @@
   width: 100%;
 }
 
-.account-picker-ov .account-picker-add {
+.account-picker-overlay .account-picker-add {
   cursor: pointer;
   font: inherit;
   font-size: var(--font-size-3);
@@ -40,11 +40,11 @@
   text-decoration: underline;
 }
 
-.account-picker-ov .account-picker-row:hover {
+.account-picker-overlay .account-picker-row:hover {
   background: var(--color-accent-tint);
 }
 
-.account-picker-ov .account-picker-add {
+.account-picker-overlay .account-picker-add {
   background: none;
   border: 0;
   color: var(--color-party);

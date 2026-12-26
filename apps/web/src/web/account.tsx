@@ -233,7 +233,7 @@ export function SignIn({note}: {note?: string} = {}) {
     <div class="site">
       <SiteNav />
       <div class="sign-in">
-        <div class="card card-pad stack">
+        <div class="card card-padded stack">
           <div>
             {note && (
               <p class="small" style={{marginBottom: '4px', color: '#1a73e8'}}>
@@ -293,7 +293,7 @@ export function SignIn({note}: {note?: string} = {}) {
         </div>
         {providers?.dev && (
           <form
-            class="card card-pad stack"
+            class="card card-padded stack"
             style={{marginTop: '16px'}}
             onSubmit={e => {
               e.preventDefault();
@@ -354,7 +354,7 @@ function SaveKey({
   const [copied, setCopied] = useState(false);
   return (
     <div class="sign-in">
-      <div class="card card-pad stack">
+      <div class="card card-padded stack">
         <h1 class="card-title">
           {first ? 'Save your sign-in key' : 'Your new sign-in key'}
         </h1>
@@ -407,7 +407,7 @@ export function ProfileForm({first}: {first?: boolean}) {
   return (
     <div class="page page-narrow">
       <form
-        class="card card-pad stack"
+        class="card card-padded stack"
         onSubmit={e => {
           e.preventDefault();
           void save();
@@ -538,7 +538,7 @@ export function JoinWithLink({token}: {token: string}) {
     <div class="site">
       <SiteNav />
       <div class="sign-in">
-        <div class="card card-pad stack">
+        <div class="card card-padded stack">
           <div>
             <h1 class="card-title">You’re invited to partyquest.gg</h1>
             <p class="muted" style={{marginTop: '4px'}}>

@@ -236,7 +236,7 @@ check(
     .catch(() => ''),
 );
 await A.waitForTimeout(MIN + 10_000); // a minute for EXP/hr and a session total
-const g1 = await A.locator('.exp-meter-session b').first().innerText();
+const g1 = await A.locator('.exp-meter-session-value').first().innerText();
 check(
   /\d+(\.\d)?k/.test(await A.locator('.exp-hero-big').innerText()) &&
     /\/hr/.test(await A.locator('.exp-hero').innerText()),
@@ -338,7 +338,9 @@ await A.screenshot({path: '/tmp/shots/solo-room.png'});
 
 // 3. Leaving: the session carries on, on your own.
 await A.waitForTimeout(6000);
-const inRoom = kOf(await A.locator('.exp-meter-session b').first().innerText());
+const inRoom = kOf(
+  await A.locator('.exp-meter-session-value').first().innerText(),
+);
 await A.getByRole('button', {name: 'Room ▾'}).click();
 await A.getByRole('menuitem', {name: 'Leave room'}).click();
 check(
@@ -365,7 +367,9 @@ check(
     .catch(() => ''),
 );
 await A.waitForTimeout(6000);
-const after = kOf(await A.locator('.exp-meter-session b').first().innerText());
+const after = kOf(
+  await A.locator('.exp-meter-session-value').first().innerText(),
+);
 check(
   after >= inRoom,
   'with the same session, still counting',
@@ -386,7 +390,9 @@ await A.getByLabel('Room name').fill('Alicat solo room');
 await A.getByRole('button', {name: 'Open room'}).click();
 await A.locator('.here-fold').waitFor({timeout: 8000});
 await A.waitForTimeout(4000);
-const own = kOf(await A.locator('.exp-meter-session b').first().innerText());
+const own = kOf(
+  await A.locator('.exp-meter-session-value').first().innerText(),
+);
 check(
   own >= after && own > 0,
   'opening your own room keeps your session (not a new one)',
@@ -414,9 +420,9 @@ check(
 );
 await A.waitForTimeout(4000);
 check(
-  kOf(await A.locator('.exp-meter-session b').first().innerText()) >= own,
+  kOf(await A.locator('.exp-meter-session-value').first().innerText()) >= own,
   'still the same session',
-  await A.locator('.exp-meter-session b').first().innerText(),
+  await A.locator('.exp-meter-session-value').first().innerText(),
 );
 
 // 4. End session: saved with a report anyone can open from its link.

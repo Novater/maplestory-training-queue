@@ -1,6 +1,6 @@
 // Page-wide basics: element defaults and small helper classes (muted, small, grow and similar).
 
-.mh {
+.brand-mark {
   flex: none;
   vertical-align: -3px;
 }
@@ -134,11 +134,11 @@ button {
   word-break: break-all;
 }
 
-.sign-in .card > .mh {
+.sign-in .card > .brand-mark {
   margin: 0 auto;
 }
 
-.sign-in .card-pad > .mh {
+.sign-in .card-padded > .brand-mark {
   margin: 0 auto;
 }
 
@@ -185,7 +185,7 @@ a:hover {
   background: var(--color-accent-tint);
 }
 
-.button .mh {
+.button .brand-mark {
   margin-right: var(--space-3);
 }
 
@@ -276,44 +276,6 @@ input[type='checkbox'] {
 .report-table .count {
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.report-bar .off {
-  background: var(--color-text-faint);
-}
-
-.report-mark-label .up {
-  color: var(--color-ahead-text);
-  fill: var(--color-ahead-text);
-}
-
-.report-mark-label .down {
-  color: var(--color-accent-text);
-  fill: var(--color-accent-text);
-}
-
-.parse-lane .alone {
-  opacity: 0.45;
-}
-
-.parse-lane .off {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--color-surface-hover) 0 4px,
-    var(--color-surface-hover) 4px 8px
-  );
-}
-
-.parse-legend .alone {
-  opacity: 0.45;
-}
-
-.parse-legend .off {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--color-surface-hover) 0 3px,
-    var(--color-surface-hover) 3px 6px
-  );
 }
 
 .home-overlay-card .grow {

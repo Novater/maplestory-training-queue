@@ -80,7 +80,7 @@ export function NewQueueDialog({
           Everyone’s report and the map rankings use the room’s map.
         </p>
       </div>
-      <div class="room-controls room-controls-dlg">
+      <div class="room-controls room-controls-dialog">
         <span class="room-controls-label">Room size</span>
         <span class="party-size">
           <button

@@ -20,11 +20,3 @@
   padding: 0;
   text-decoration: underline;
 }
-
-.parse-lane .external {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--color-text-faint) 0 3px,
-    var(--color-surface-hover) 3px 7px
-  );
-}

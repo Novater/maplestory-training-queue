@@ -217,3 +217,40 @@
     display: block;
   }
 }
+
+.parse-lane-segment-alone {
+  opacity: 0.45;
+}
+
+.parse-lane-segment-no-map {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-hover) 0 4px,
+    var(--color-surface-hover) 4px 8px
+  );
+}
+
+.parse-legend-swatch-alone {
+  opacity: 0.45;
+}
+
+.parse-legend-swatch-no-map {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-hover) 0 3px,
+    var(--color-surface-hover) 3px 6px
+  );
+}
+
+.parse-lane-segment-external {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-text-faint) 0 3px,
+    var(--color-surface-hover) 3px 7px
+  );
+}
+
+// Segments outside the group or player picked in the party log.
+.parse-lane-segment.is-faded {
+  opacity: 0.15;
+}

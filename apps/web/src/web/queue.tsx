@@ -282,7 +282,7 @@ function WebRoom() {
                   Remove
                 </Button>
               )}
-              <div class="party-row-xp">
+              <div class="party-row-exp">
                 <ExpLine eid={person.eid} />
               </div>
             </div>

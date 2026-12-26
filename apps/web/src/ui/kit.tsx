@@ -496,7 +496,9 @@ export function AccountPicker({overlay}: {overlay?: boolean}) {
   return (
     <div
       class={
-        overlay ? 'account-picker account-picker-ov' : 'account-picker card'
+        overlay
+          ? 'account-picker account-picker-overlay'
+          : 'account-picker card'
       }
     >
       <h2 class="account-picker-title">Which character?</h2>
@@ -507,7 +509,7 @@ export function AccountPicker({overlay}: {overlay?: boolean}) {
         {accounts.value.map(account => (
           <button
             type="button"
-            class={`account-picker-row${account.userId === currentUserId ? ' account-picker-row-on' : ''}`}
+            class={`account-picker-row${account.userId === currentUserId ? ' is-current' : ''}`}
             onClick={() => void chooseAccount(account.userId)}
           >
             <span class="avatar">{(account.ign ?? '?')[0]}</span>

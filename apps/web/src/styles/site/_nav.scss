@@ -176,7 +176,7 @@
   width: 16px;
 }
 
-.nav-dim {
+.nav-backdrop {
   background: var(--color-page);
   inset: 56px 0 0;
   position: fixed;
@@ -280,7 +280,7 @@
 }
 
 @media (width >= 761px) {
-  .nav-dim {
+  .nav-backdrop {
     display: none;
   }
 }

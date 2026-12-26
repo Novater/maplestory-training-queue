@@ -22,12 +22,12 @@
   width: 6px;
 }
 
-.beat-on {
+.beat.is-active {
   animation: beat 0.7s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .beat-on {
+  .beat.is-active {
     animation: none;
   }
 }

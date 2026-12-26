@@ -417,7 +417,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
                 {segs.map(([start, end, mapName, groupTag]) => (
                   <u
                     key={start}
-                    class={`parse-lane-segment ${mapName ? '' : 'off'}${groupTag ? '' : ' alone'}${selection && !inSelection(session.slug, start) ? ' dim' : ''}`}
+                    class={`parse-lane-segment${mapName ? '' : ' parse-lane-segment-no-map'}${groupTag ? '' : ' parse-lane-segment-alone'}${selection && !inSelection(session.slug, start) ? ' is-faded' : ''}`}
                     style={{
                       left: `${(start / minuteCount) * 100}%`,
                       width: `${((end - start) / minuteCount) * 100}%`,
@@ -439,7 +439,7 @@ function PartyBody({d, id}: {d: Log; id: string}) {
             <span class="parse-lane-count muted">{other}</span>
             <span class="parse-lane">
               <u
-                class="parse-lane-segment external"
+                class="parse-lane-segment parse-lane-segment-external"
                 style={{left: 0, width: '100%'}}
                 title="In the party, not on partyquest.gg (map unknown)"
               />
@@ -455,13 +455,13 @@ function PartyBody({d, id}: {d: Log; id: string}) {
           ))}
           <span>
             <i
-              class="parse-legend-swatch alone"
+              class="parse-legend-swatch parse-legend-swatch-alone"
               style={{background: '#7d9cff'}}
             />
             Paler: alone on that map
           </span>
           <span>
-            <i class="parse-legend-swatch off" />
+            <i class="parse-legend-swatch parse-legend-swatch-no-map" />
             Town
           </span>
         </div>

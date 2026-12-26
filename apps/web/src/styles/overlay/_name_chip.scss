@@ -31,15 +31,15 @@
   box-sizing: border-box;
 }
 
-.name-chip-dot-tr {
+.name-chip-dot-training {
   background: var(--color-ahead);
 }
 
-.name-chip-dot-id {
+.name-chip-dot-idle {
   background: var(--color-accent-hover);
 }
 
-.name-chip-dot-aw {
+.name-chip-dot-away {
   background: var(--color-surface-hover);
 }
 
@@ -48,6 +48,6 @@
   border: 1.5px solid var(--color-border-strong);
 }
 
-.name-chip-dot-pa {
+.name-chip-dot-paused {
   background: var(--color-party);
 }

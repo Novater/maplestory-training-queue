@@ -364,7 +364,9 @@ check(
     .catch(() => ''),
 );
 // Reloading the overlay (an update) and sharing again carries on the same session.
-const sesBefore = await A.locator('.exp-meter-session b').first().innerText();
+const sesBefore = await A.locator('.exp-meter-session-value')
+  .first()
+  .innerText();
 await A.reload();
 await A.locator('.here-fold').waitFor({timeout: 10000});
 await game(A, 150);
@@ -376,13 +378,15 @@ check(
   (await until(
     async () =>
       /\+[\d.]+k/.test(
-        await A.locator('.exp-meter-session b').first().innerText(),
+        await A.locator('.exp-meter-session-value').first().innerText(),
       ),
     15000,
   )) &&
-    !/^\+0$/.test(await A.locator('.exp-meter-session b').first().innerText()),
+    !/^\+0$/.test(
+      await A.locator('.exp-meter-session-value').first().innerText(),
+    ),
   'sharing again after a reload keeps the session',
-  `${sesBefore} → ${await A.locator('.exp-meter-session b')
+  `${sesBefore} → ${await A.locator('.exp-meter-session-value')
     .first()
     .innerText()
     .catch(() => '')}`,

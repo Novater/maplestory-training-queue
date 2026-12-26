@@ -68,7 +68,7 @@
   animation: exp-hero-breathe 1.6s ease-in-out infinite;
 }
 
-.exp-hero-in {
+.exp-hero-countdown {
   align-self: flex-end;
   font: 500 var(--font-size-6) var(--font-family-sans);
   font-variant-numeric: tabular-nums;
@@ -126,7 +126,7 @@
   color: var(--color-ahead-text);
 }
 
-.exp-hero-dn {
+.exp-hero-down {
   color: var(--color-behind-text);
 }
 
@@ -134,7 +134,7 @@
   background: var(--color-ahead);
 }
 
-.pace-bar .exp-hero-dn {
+.pace-bar .exp-hero-down {
   background: var(--color-behind);
 }
 
@@ -142,7 +142,7 @@
   color: var(--color-text-faint);
 }
 
-.exp-hero-in {
+.exp-hero-countdown {
   color: var(--color-text-muted);
 }
 

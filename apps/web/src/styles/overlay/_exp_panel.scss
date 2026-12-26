@@ -44,7 +44,7 @@
   white-space: nowrap;
 }
 
-.exp-panel-eta {
+.exp-panel-time-to-level {
   color: var(--color-text-secondary);
   font-weight: 600;
 }
@@ -135,7 +135,7 @@
   white-space: nowrap;
 }
 
-.exp-gauge-subtitle .exp-panel-eta {
+.exp-gauge-subtitle .exp-panel-time-to-level {
   font-weight: 500;
 }
 
@@ -248,7 +248,7 @@
     1px 1px 0 var(--color-page);
 }
 
-.exp-gauge-subtitle .exp-panel-eta {
+.exp-gauge-subtitle .exp-panel-time-to-level {
   color: var(--color-link);
 }
 

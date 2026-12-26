@@ -103,7 +103,9 @@ function NameChips({
   return (
     <div class="nchips">
       {people.map(p => {
-        const k = p.away ? 'aw' : (expStatus(expRows.value[p.eid])?.k ?? 'off');
+        const k = p.away
+          ? 'away'
+          : (expStatus(expRows.value[p.eid])?.k ?? 'off');
         return (
           <span
             key={p.eid}
@@ -662,7 +664,7 @@ export function RoomMenu() {
           >
             Copy invite link
           </button>
-          <i class="room-menu-sep" />
+          <i class="room-menu-separator" />
           <button
             type="button"
             role="menuitem"
