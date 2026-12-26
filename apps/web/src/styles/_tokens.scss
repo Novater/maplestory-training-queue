@@ -58,6 +58,18 @@
   // Danger: actions that end something for everyone, such as Close room.
   --color-danger-text: #d9a0a0;
 
+  // Parse colours, as on Warcraft Logs: how a session ranks against others on the map.
+  --color-parse-gold: #e5cc80;
+  --color-parse-pink: #e268a8;
+  --color-parse-orange: #ff8000;
+  --color-parse-purple: #a335ee;
+  --color-parse-blue: #0070dd;
+  --color-parse-green: #1eff00;
+  --color-parse-grey: #9d9d9d;
+
+  // Discord's brand colour, for the "linked to Discord" dot only.
+  --color-discord: #5865f2;
+
   // Bars: the empty part of the pace bar and level bars.
   --color-track: #1e242d;
 
@@ -66,6 +78,9 @@
 
   // Shadows: only for things that float above the page, such as menus.
   --shadow-menu: 0 6px 18px rgb(0 0 0 / 0.5);
+
+  // The dim layer behind a dialog. Dark in both themes.
+  --color-scrim: rgb(0 0 0 / 0.45);
 
   // Fonts. Inter for everything; Space Grotesk only for big numbers and the wordmark.
 
@@ -159,6 +174,10 @@
   --color-party: #33669f;
   --color-neutral: #c9c2b5;
   --color-danger-text: #a83a32;
+
+  --color-parse-gold: #a8862a;
+  --color-parse-green: #1f8f12;
+  --color-parse-grey: #7d7d7d;
 
   --color-track: #e3ddd2;
 
