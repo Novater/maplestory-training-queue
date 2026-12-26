@@ -45,7 +45,9 @@
     "WORLD": "Classic",
     // Public URL of the app, used for sign-in redirects. Leave empty to use the address
     // the request came in on (works for workers.dev and local dev); set it for a custom domain.
-    "APP_URL": "https://partyquest.gg",
+    // Empty until https://partyquest.gg serves the site; then set it to that address and
+    // the old address starts sending people there.
+    "APP_URL": "",
     // Link to the desktop overlay installer (e.g. your GitHub release). Leave empty to
     // offer only the no-install browser overlay.
     "OVERLAY_DOWNLOAD_URL": ""
