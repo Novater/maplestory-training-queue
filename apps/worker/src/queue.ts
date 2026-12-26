@@ -141,7 +141,7 @@ export class QueueObject extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'),
     );
-    ctx.blockConcurrencyWhile(async () => {
+    void ctx.blockConcurrencyWhile(async () => {
       const sql = ctx.storage.sql;
       sql.exec(
         'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)',
@@ -1177,55 +1177,6 @@ export class QueueObject extends DurableObject<Env> {
           components: [],
         }),
       ),
-    );
-  }
-
-  /** Edit "you're up" DMs once the call is settled (seated, no-show, left). */
-  private async settleCallDms(prev: QueueState | null, s: QueueState) {
-    const done = Object.entries(this.callDms).filter(
-      ([key]) => s.entries[key.split('|')[0]]?.state !== 'called',
-    );
-    if (!done.length) return;
-    for (const [id] of done) delete this.callDms[id];
-    this.putMeta('_dms', this.callDms);
-    await Promise.all(
-      done.map(([key, d]) => {
-        const id = key.split('|')[0];
-        const e = s.entries[id];
-        const t = tx(d.lang);
-        const before = prev?.entries[id];
-        const gone =
-          !e &&
-          !!before &&
-          Object.values(s.log ?? {})
-            .slice(-4)
-            .some(x => x.text.startsWith(`${before.ign} didn’t show`));
-        const text =
-          e?.state === 'party'
-            ? t.seated(
-                e.slotId ? (s.slots[e.slotId]?.tag ?? d.slotTag) : d.slotTag,
-                d.channel,
-                e.ign,
-              )
-            : e?.state === 'waiting' || gone
-              ? t.noShow(d.channel)
-              : before?.ack === false && !e
-                ? t.noShow(d.channel)
-                : t.left(d.channel);
-        // Seated: the DM keeps an "I'm done" button for when they finish.
-        const comps =
-          e?.state === 'party' && s.status !== 'closed'
-            ? [
-                row({
-                  type: 2,
-                  style: 4,
-                  label: t.imDone,
-                  custom_id: `done|${s.id}|${d.userId}`,
-                }),
-              ]
-            : [];
-        return edit(this.env, d.ch, d.msg, {content: text, components: comps});
-      }),
     );
   }
 

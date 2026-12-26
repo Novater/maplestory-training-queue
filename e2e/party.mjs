@@ -15,7 +15,7 @@ import {
 } from '../apps/web/src/lib/expGlyphs.ts';
 const require = createRequire(import.meta.url);
 const {chromium} = require('/opt/npm-tools/node_modules/playwright');
-const [HC, AC, BC, CC] = process.argv.slice(2);
+const [, AC, BC, CC] = process.argv.slice(2);
 const SHOT =
   process.env.EXP_SHOT ??
   new URL('../apps/web/test/.screens/w800_lv72.png', import.meta.url).pathname;
@@ -423,7 +423,7 @@ async function finish(P) {
   return tab;
 }
 const RC = await finish(C);
-const RB = await finish(B);
+await finish(B);
 const RA = await finish(A);
 await RA.waitForTimeout(1500);
 await RA.reload();

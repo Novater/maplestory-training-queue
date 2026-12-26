@@ -1,7 +1,7 @@
 import {evictDurableObject} from 'cloudflare:test';
 import {env, exports} from 'cloudflare:workers';
 import {describe, expect, it} from 'vitest';
-import type {InboxMsg, LobbyMsg, ServerMsg} from '@tq/protocol';
+import type {LobbyMsg, ServerMsg} from '@tq/protocol';
 
 const E = env as unknown as {DB: D1Database};
 const worker = (exports as unknown as {default: Fetcher}).default;

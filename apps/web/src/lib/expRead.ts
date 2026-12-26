@@ -54,8 +54,6 @@ export function useStore(s: KV) {
 
 const NATIVE = 7; // bracket and digit height at the game's normal size
 
-const lum = (d: Img['data'], i: number) =>
-  (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10;
 const isGreen = (d: Img['data'], i: number) =>
   d[i + 1] > 120 && d[i + 1] > d[i] + 15 && d[i + 1] > d[i + 2] + 35;
 const isOrange = (d: Img['data'], i: number) =>
@@ -175,7 +173,7 @@ function bracketRows(all: Stem[]): Stem[][] {
  * The area from (x0, y0) on the game's own pixel grid: how strongly each native pixel is lit,
  * 0..1 (1 = the text colour). Averaging over each native pixel copes with stretched, blurry windows.
  */
-export function toNative(
+function toNative(
   img: Img,
   x0: number,
   y0: number,
@@ -212,7 +210,7 @@ export function toNative(
 
 type Glyph = number[][]; // rows × cols, 0..1
 /** Split a native-grid strip into characters at blank columns. */
-export function glyphs(
+function glyphs(
   bits: Float32Array,
   cols: number,
   rows: number,
@@ -269,12 +267,9 @@ function tmpl(t: string[]): number[][] {
   return v;
 }
 /** Set while reading a stretched (not whole-number scaled) window. */
-export let blurry = false;
-export const setBlurry = (b: boolean) => {
-  blurry = b;
-};
+let blurry = false;
 
-export function match(g: Glyph, font: Record<string, string[]>): Guess[] {
+function match(g: Glyph, font: Record<string, string[]>): Guess[] {
   const w = g[0]?.length ?? 0;
   const res: Guess[] = [];
   for (const [ch, t0] of Object.entries(font)) {

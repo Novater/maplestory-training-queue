@@ -48,18 +48,6 @@ async function ov(ctx, code, ign) {
   await o.getByText(/Find a party/).waitFor();
   return o;
 }
-const newCtx = async () => {
-  const c = await b.newContext({
-    viewport: {width: 380, height: 900},
-    permissions: ['clipboard-read', 'clipboard-write'],
-  });
-  await c.addInitScript(() => {
-    localStorage.setItem('tq.lang', 'en');
-    localStorage.setItem('tq.hidePopBar', '1');
-    localStorage.setItem('tq.lobbyOpen', '1');
-  });
-  return c;
-};
 async function game(P, step) {
   await P.evaluate(
     ({FONT, LVF, png, STEP}) => {

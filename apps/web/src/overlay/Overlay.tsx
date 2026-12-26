@@ -619,7 +619,7 @@ export function Overlay() {
 }
 
 /** The collapsed overlay: one line with what matters now. Click it to open back up. */
-export function MiniBody({onOpen}: {onOpen: () => void}) {
+function MiniBody({onOpen}: {onOpen: () => void}) {
   const v = shown.value;
   const mineId =
     v && me.value
@@ -677,7 +677,7 @@ function roomAway(v: typeof shown.value): Set<string> | null {
   );
 }
 
-export function MiniGroup({
+function MiniGroup({
   mineId,
   onOpen,
 }: {

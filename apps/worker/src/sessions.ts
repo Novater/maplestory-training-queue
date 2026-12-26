@@ -22,7 +22,7 @@ import {randomId} from './env';
 import {logErr} from './log';
 import {partyLinks, updatePartyLogs} from './party';
 
-export const SESSION_KEEP_MS = 365 * 86_400_000;
+const SESSION_KEEP_MS = 365 * 86_400_000;
 
 const runInserts = (
   env: Env,
@@ -198,8 +198,8 @@ export async function mapBench(env: Env, map: string, lv: number) {
 }
 
 /** Why a map in a session has no parse: no map at all, never 10 minutes in a row, or too few others there yet. */
-export type NoParse = 'map' | 'short' | 'few';
-export interface RunParse {
+type NoParse = 'map' | 'short' | 'few';
+interface RunParse {
   p: number | null;
   n: number;
   lvP: number | null;

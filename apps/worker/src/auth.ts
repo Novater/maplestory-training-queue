@@ -6,6 +6,7 @@ import {IGN_RE, LIMITS, makeInviteCode, normalizeInvite} from '@tq/protocol';
 
 const clean = (t: unknown, max: number) =>
   String(t ?? '')
+    // eslint-disable-next-line no-control-regex -- strips control characters from user text on purpose.
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .trim()
     .slice(0, max);
@@ -36,7 +37,7 @@ async function hmacKey(secret: string) {
   );
 }
 
-export async function sign(
+async function sign(
   env: Env,
   payload: Record<string, unknown>,
 ): Promise<string> {
@@ -51,7 +52,7 @@ export async function sign(
   return `${body}.${b64u(sig)}`;
 }
 
-export async function verify<T extends {exp: number; k: string}>(
+async function verify<T extends {exp: number; k: string}>(
   env: Env,
   token: string,
   kind: string,
@@ -281,10 +282,7 @@ const redirectUri = (env: Env, p: Provider) =>
   `${env.APP_URL}/auth/${p}/callback`;
 
 /** The ADMIN_INVITE_CODE secret works as an admin invite until the first admin exists. */
-export async function bootstrapAdminCode(
-  env: Env,
-  code: string,
-): Promise<boolean> {
+async function bootstrapAdminCode(env: Env, code: string): Promise<boolean> {
   const boot = env.ADMIN_INVITE_CODE
     ? normalizeInvite(env.ADMIN_INVITE_CODE)
     : null;
@@ -412,11 +410,11 @@ async function googleSub(env: Env, code: string): Promise<string | null> {
     }),
   });
   if (!r.ok) return null;
-  const {id_token} = (await r.json()) as {id_token?: string};
-  if (!id_token) return null;
+  const {id_token: idToken} = (await r.json()) as {id_token?: string};
+  if (!idToken) return null;
   // The token came straight from Google over TLS, so its claims can be read without a signature check.
   const claims = JSON.parse(
-    new TextDecoder().decode(unb64u(id_token.split('.')[1])),
+    new TextDecoder().decode(unb64u(idToken.split('.')[1])),
   ) as {sub?: string; aud?: string; iss?: string};
   if (
     claims.aud !== env.GOOGLE_CLIENT_ID ||
@@ -444,9 +442,11 @@ async function discordId(
     }),
   });
   if (!r.ok) return null;
-  const {access_token} = (await r.json()) as {access_token?: string};
-  if (!access_token) return null;
-  const auth = {authorization: `Bearer ${access_token}`};
+  const {access_token: accessToken} = (await r.json()) as {
+    access_token?: string;
+  };
+  if (!accessToken) return null;
+  const auth = {authorization: `Bearer ${accessToken}`};
   const [me, gs] = await Promise.all([
     fetch('https://discord.com/api/users/@me', {headers: auth}),
     fetch('https://discord.com/api/users/@me/guilds', {headers: auth}),
@@ -696,7 +696,7 @@ export async function magicLink(
 }
 
 /** A path on this site to send someone back to (not another site). */
-export const safePath = (r: string) =>
+const safePath = (r: string) =>
   r.startsWith('/') &&
   !r.startsWith('//') &&
   !r.startsWith('/\\') &&
@@ -727,7 +727,7 @@ export async function moveHome(
 }
 
 /** How long a phone code (QR) works: a code on screen signs in whoever scans it, so it's short. */
-export const PHONE_LINK_MS = 2 * 60_000;
+const PHONE_LINK_MS = 2 * 60_000;
 
 /** The overlay's phone code: signs this player in on a phone once, within 2 minutes, at the overlay view. */
 export async function phoneLink(

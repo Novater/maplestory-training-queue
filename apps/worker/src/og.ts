@@ -289,7 +289,7 @@ function facts(r: Report) {
   return {mins, lv, date, where, ign: r.ign ?? 'Someone'};
 }
 
-export async function drawCard(r: Report, id: string) {
+async function drawCard(r: Report, id: string) {
   await loadFonts();
   const c = new Canvas();
   c.backdrop();
@@ -526,7 +526,7 @@ function partyFacts(d: Party) {
   };
 }
 
-export async function drawPartyCard(d: Party, id: string) {
+async function drawPartyCard(d: Party, id: string) {
   await loadFonts();
   const c = new Canvas();
   c.backdrop();

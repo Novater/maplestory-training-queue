@@ -123,7 +123,7 @@ function OverlayNudge({leader}: {leader: boolean}) {
   );
 }
 
-export function QueueHeader({
+function QueueHeader({
   title,
   sub,
   children,
@@ -144,7 +144,7 @@ export function QueueHeader({
   );
 }
 
-export function StaleNotice() {
+function StaleNotice() {
   const c = queueConn.value;
   useTick(!!c?.downSince.value, 2000);
   const since = c?.downSince.value;

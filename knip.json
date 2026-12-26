@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    ".": {"entry": ["e2e/*.mjs", "tools/**/*.mjs"]},
+    "apps/web": {
+      "entry": ["src/main-web.tsx", "src/main-overlay.tsx", "scripts/*.mjs", "test/**/*.ts"],
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "apps/worker": {
+      "entry": ["src/index.ts", "scripts/*.mjs", "test/**/*.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "packages/protocol": {
+      "entry": ["src/index.ts", "test/**/*.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "apps/overlay": {"entry": [], "project": []}
+  }
+}

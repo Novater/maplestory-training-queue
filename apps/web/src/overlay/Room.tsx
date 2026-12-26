@@ -246,7 +246,6 @@ export function RoomMember({v}: {v: MemberView}) {
     <>
       {meIn && <MyExp eid={v.me!.id} />}
       <RoomPeople
-        place={room.name}
         size={room.size}
         people={here.map(p => ({
           eid: p.eid,
@@ -428,7 +427,6 @@ export function RoomHost({s}: {s: QueueState}) {
       )}
       {mine && <MyExp eid={mine.id} />}
       <RoomPeople
-        place={room.name}
         size={room.size}
         people={here.map(e => ({
           eid: e.id,

@@ -10,7 +10,7 @@
 
 import {fullRange, type Px} from './mapFind';
 
-export interface PartyRow {
+interface PartyRow {
   /** The name, black text on white, 1 byte a pixel. */
   bin: Uint8Array;
   w: number;

@@ -271,32 +271,6 @@ export function TextField(props: {
   );
 }
 
-export function Select(props: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options: Array<{value: string; label: string}>;
-}) {
-  const [id] = useState(() => `sel${++fieldIds}`);
-  return (
-    <div class="field">
-      <label class="select-label" for={id}>
-        {props.label}
-      </label>
-      <select
-        id={id}
-        class="select"
-        value={props.value}
-        onChange={e => props.onChange((e.target as HTMLSelectElement).value)}
-      >
-        {props.options.map(o => (
-          <option value={o.value}>{o.label}</option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
 // ---------- dialog ----------
 
 export function Dialog(props: {
@@ -354,7 +328,7 @@ export function useTick(active = true, ms = 1000) {
   }, [active, ms]);
 }
 
-export const mmss = (ms: number) => {
+const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
@@ -365,8 +339,6 @@ export function duration(ms: number) {
   if (m < 60) return `${m} min`;
   return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
-export const plannedLabel = (min: number | null) =>
-  min ? (min % 60 === 0 ? `${min / 60} h` : duration(min * 60000)) : '';
 
 export function clockTime(at: number) {
   return new Date(at).toLocaleTimeString([], {
@@ -394,13 +366,7 @@ export function Countdown({
   );
 }
 
-import {
-  appUsers,
-  copyCmd,
-  copyName,
-  discordUsers,
-  overlayUsers,
-} from '../lib/store';
+import {appUsers, discordUsers, overlayUsers} from '../lib/store';
 /**
  * For the leader: can this player see alerts right now? overlay (green), app open (blue),
  * offline (grey: whisper them), or added by hand (not on the app).
@@ -451,7 +417,7 @@ export function StatusDot({
   );
 }
 
-export function OverlayDot({
+function OverlayDot({
   userId,
   hand,
   short,
@@ -502,111 +468,6 @@ export function OverlayDot({
     'ovdot--off',
     "Nothing open right now: they won't see alerts. Whisper them in game.",
     'offline',
-  );
-}
-
-/** "23m", "1h 5m" for a span in ms (rounded up to the minute). */
-export function spanLabel(ms: number): string {
-  const m = Math.max(0, Math.ceil(ms / 60_000));
-  return m < 60
-    ? `${m}m`
-    : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
-}
-/** Time left of an expected training time: "23m left" / "over 5m". */
-export function leftLabel(
-  endsAt: number,
-  now: number,
-): {text: string; late: boolean} {
-  return endsAt >= now
-    ? {text: `${spanLabel(endsAt - now)} left`, late: false}
-    : {text: `over ${spanLabel(now - endsAt)}`, late: true};
-}
-/** An ETA: "~in 25m" (or "now"). */
-export function etaLabel(
-  eta: {at: number; approx: boolean} | undefined | null,
-  now: number,
-): string {
-  if (!eta) return '';
-  if (eta.at <= now + 60_000) return 'up next';
-  return `${eta.approx ? '~' : ''}in ${spanLabel(eta.at - now)}`;
-}
-
-/** A player's name that copies "/w Name" or "/invite Name" when clicked. */
-
-/** Two buttons: copy "/w Name" or "/invite Name" for the game chat. */
-export function WhisperInvite({ign, web}: {ign: string; web?: boolean}) {
-  return (
-    <span class={`wi${web ? ' wi--web' : ''}`}>
-      <button
-        type="button"
-        class="b b--you"
-        title={`Copy “/w ${ign}” to whisper them`}
-        onClick={e => {
-          e.stopPropagation();
-          copyName(ign, 'w');
-        }}
-      >
-        /w
-      </button>
-      <button
-        type="button"
-        class="b b--you"
-        title={`Copy “/invite ${ign}” to invite them to the party`}
-        onClick={e => {
-          e.stopPropagation();
-          copyName(ign, 'invite');
-        }}
-      >
-        /invite
-      </button>
-    </span>
-  );
-}
-export function CopyName({
-  ign,
-  children,
-}: {
-  ign: string;
-  children?: preact.ComponentChildren;
-}) {
-  return (
-    <span class="copyname" onMouseDown={e => e.stopPropagation()}>
-      <button
-        type="button"
-        class="copyname__t"
-        title={`Click to copy “${copyCmd(ign)}”`}
-        onClick={e => {
-          e.stopPropagation();
-          copyName(ign);
-        }}
-      >
-        {children ?? ign}
-      </button>
-      <button
-        type="button"
-        class="copyname__ic"
-        aria-label={`Copy “/w ${ign}” to whisper`}
-        title={`Whisper: copy “/w ${ign}”`}
-        onClick={e => {
-          e.stopPropagation();
-          copyName(ign, 'w');
-        }}
-      >
-        <Icon name="whisper" small class="copyname__icon" />
-      </button>
-      <button
-        type="button"
-        class="copyname__ic copyname__ic--inv"
-        aria-label={`Copy “/invite ${ign}” to invite to the party`}
-        title={`Party invite: copy “/invite ${ign}”`}
-        onClick={e => {
-          e.stopPropagation();
-          copyName(ign, 'invite');
-        }}
-      >
-        <Icon name="invite" small class="copyname__icon" />
-      </button>
-    </span>
   );
 }
 

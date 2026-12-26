@@ -12,7 +12,7 @@
 // Only the map's id is sent anywhere; the picture stays on this computer.
 
 import {signal} from '@preact/signals';
-import {matchMapRead, mapById} from '@tq/protocol';
+import {matchMapRead} from '@tq/protocol';
 import type {MapCut} from './mapFind';
 import {frameBrightness, readMapCut} from './expReader';
 import {readCut} from './mapOcr';
@@ -35,9 +35,9 @@ export const mapSeen = signal<MapSeen>({st: 'off'});
 export const mapManual = signal(false);
 
 /** How often the minimap's corner is read. */
-export let MAP_EVERY_MS = 1000;
+let MAP_EVERY_MS = 1000;
 /** A new map counts after two reads in a row this far apart agree. */
-export let MAP_SETTLE_MS = 900;
+let MAP_SETTLE_MS = 900;
 /** The whole window is searched at most this often (minimap moved or closed). */
 const MAP_SEARCH_MS = 4000;
 /** Darker than this (0..255, the whole picture), the game is fading between maps. */
@@ -305,11 +305,3 @@ export function stopMapWatch() {
   timer = null;
   mapSeen.value = {st: 'off'};
 }
-
-/** A map's name for a seen state (for the overlay). */
-export const seenName = (s: MapSeen) =>
-  s.st === 'map'
-    ? (mapById(s.id)?.name ?? '')
-    : s.st === 'town' || s.st === 'unsure'
-      ? s.name
-      : '';

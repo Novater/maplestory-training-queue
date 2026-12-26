@@ -122,10 +122,7 @@ export async function readCut(c: MapCut): Promise<string | null> {
  * would be the wrong map. A word made only of strokes like I, l, 1 or | is read again by counting
  * the separate upright strokes in the picture itself.
  */
-export function numeral(
-  word: TWord,
-  c: Pick<MapCut, 'bin' | 'w' | 'h'>,
-): string {
+function numeral(word: TWord, c: Pick<MapCut, 'bin' | 'w' | 'h'>): string {
   if (!/^[Iil1|]+$/.test(word.text)) return word.text;
   const {x0, y0, x1, y1} = word.bbox;
   const W = c.w;

@@ -294,14 +294,6 @@ export function stopExpShare() {
   expShare.value = 'off';
 }
 
-/** Left the party: stop quietly (the server already ended the session). */
-export function endExpShare() {
-  expEnded.value = false;
-  stopReading();
-  expPaused.value = false;
-  expShare.value = 'off';
-}
-
 function stopReading() {
   stopMapWatch();
   stopPartyWatch();
@@ -316,15 +308,15 @@ function stopReading() {
  * The picture split into overlapping bands of rows, bottom first: the bottom 45% (where the game's
  * bar is), then the rest from the top. Each overlaps the next by more than the bar is tall.
  */
-function bands(H: number): Array<[number, number]> {
-  const size = Math.max(200, Math.round(H * 0.2));
-  const lap = Math.max(110, Math.round(H * 0.08));
+function bands(frameHeight: number): Array<[number, number]> {
+  const size = Math.max(200, Math.round(frameHeight * 0.2));
+  const lap = Math.max(110, Math.round(frameHeight * 0.08));
   const out: Array<[number, number]> = [];
-  const mid = Math.floor(H * 0.55);
-  for (let y = H; y > mid; y -= size - lap)
+  const mid = Math.floor(frameHeight * 0.55);
+  for (let y = frameHeight; y > mid; y -= size - lap)
     out.push([Math.max(0, y - size), y]);
   for (let y = 0; y < mid + lap; y += size - lap)
-    out.push([y, Math.min(H, y + size)]);
+    out.push([y, Math.min(frameHeight, y + size)]);
   return out;
 }
 
@@ -454,7 +446,7 @@ async function readTick() {
 
 /** Learn the digit shapes other players' overlays agreed on, once per page. */
 let sharedLoaded = false;
-export function loadSharedGlyphs() {
+function loadSharedGlyphs() {
   if (sharedLoaded) return;
   sharedLoaded = true;
   void api<{glyphs: Record<string, string[][]>}>('/api/exp/glyphs')

@@ -10,7 +10,7 @@ import {logErr} from './log';
 type Expiring = {token: string; at: number};
 
 /** Queues with no activity for this long drop out of the lobby (C7). */
-export const STALE_MS = 2 * 3_600_000;
+const STALE_MS = 2 * 3_600_000;
 
 export class LobbyObject extends DurableObject<Env> {
   private queues = new Map<string, QueueSummary>();

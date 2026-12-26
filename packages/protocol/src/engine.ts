@@ -221,6 +221,7 @@ function log(s: QueueState, now: number, text: string) {
 const clean = (t: unknown, max: number) =>
   typeof t === 'string'
     ? t
+        // eslint-disable-next-line no-control-regex -- strips control characters from user text on purpose.
         .replace(/[\u0000-\u001f\u007f]/g, '')
         .trim()
         .slice(0, max)
@@ -362,14 +363,8 @@ function autoCall(s: QueueState, now: number, effects: Effect[]) {
   }
 }
 
-/** Can this player take this open spot? (Free, and not reserved for another guild.) */
-function spotCheck(
-  s: QueueState,
-  slotId: string,
-  guild: string | null,
-  ctx: EngineCtx,
-  excludeEntry?: string,
-): Slot | ErrorCode {
+/** Can a player take this open spot? (It exists and is free.) */
+function spotCheck(s: QueueState, slotId: string): Slot | ErrorCode {
   const slot = s.slots[slotId];
   if (!slot) return 'bad_slot';
   if (!freeSlots(s).some(x => x.id === slot.id)) return 'slot_taken';
@@ -1124,7 +1119,7 @@ export function apply(
       if (!IGN_RE.test(ign)) return fail('bad_input');
       if (ignInUse(s, ign)) return fail('ign_taken');
       const guild = clean(act.guild ?? '', LIMITS.guildMax) || null;
-      const spot = act.slotId ? spotCheck(s, act.slotId, guild, ctx) : null;
+      const spot = act.slotId ? spotCheck(s, act.slotId) : null;
       if (typeof spot === 'string') return fail(spot);
       const want = canonType(s, act.want);
       if (want === undefined) return fail('bad_input');
@@ -1170,9 +1165,7 @@ export function apply(
       const pinfo = {userId: p.userId, ign: p.ign, guild: p.guild};
       // Already added by hand under the same IGN: link that entry to their account, keeping its place.
       const hand = handAddedEntry(s, p.ign);
-      const spot = act.slotId
-        ? spotCheck(s, act.slotId, p.guild, ctx, hand?.id)
-        : null;
+      const spot = act.slotId ? spotCheck(s, act.slotId) : null;
       if (typeof spot === 'string') return fail(spot);
       let e: Entry;
       if (hand) {

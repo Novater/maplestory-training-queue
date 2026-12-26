@@ -4,7 +4,7 @@ import {mapById, readKey} from '@tq/protocol';
 import type {Env} from './env';
 
 /** Players who must make the same fix before it becomes a rule. */
-export const FIX_PLAYERS = 2;
+const FIX_PLAYERS = 2;
 
 /** Every learned rule (read key → map id), for overlays to download. */
 export async function mapRules(env: Env): Promise<Record<string, string>> {

@@ -26,7 +26,6 @@ import {
   devSignIn,
   inviteUsable,
   issueKey,
-  sessionToken,
   finishOAuth,
   openSignup,
   quickStart,
@@ -65,6 +64,7 @@ export {InboxObject} from './inbox';
 const clean = (t: unknown, max: number) =>
   typeof t === 'string'
     ? t
+        // eslint-disable-next-line no-control-regex -- strips control characters from user text on purpose.
         .replace(/[\u0000-\u001f\u007f]/g, '')
         .trim()
         .slice(0, max)
@@ -948,7 +948,7 @@ async function apiRoutes(
       if (!botReady(env)) return errorJson(400, 'bot_not_ready');
       const st = await botSettings(env);
       if (!st.channelId) return errorJson(400, 'no_channel');
-      const id = await post(env, st.channelId, pinMessage(env));
+      const id = await post(env, st.channelId, pinMessage());
       if (!id) return errorJson(502, 'discord_error');
       const pinned =
         (await discord(

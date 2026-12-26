@@ -6,7 +6,6 @@ import {
   type QueueState,
   awayLimit,
   boardFor,
-  entryOfUser,
   insideRoom,
   leaderIgnOf,
   sortedSlots,
@@ -33,7 +32,7 @@ export interface Msg {
 }
 
 /** One call to Discord's API as the bot. Retries once on a rate limit. Returns null on failure. */
-export async function discord<T = any>(
+export async function discord<T = unknown>(
   env: Env,
   method: string,
   path: string,
@@ -193,11 +192,6 @@ const T = {
     cantMake: 'Can’t make it',
     leaderName: 'Leader’s name',
     onTheWay: 'On your way ✓',
-    seated: (tag: string, ch: number, ign = '') =>
-      `✅ ${ign ? `**${ign}** is` : 'You’re'} in **${tag}** · Ch ${ch}. Have fun!`,
-    noShow: (ch: number) =>
-      `⌛ You missed your turn in Ch ${ch}, so you were taken out of the line. Rejoin any time.`,
-    left: (ch: number) => `You left the queue for Ch ${ch}.`,
     removed: (ch: number) =>
       `The leader took you out of the queue for Ch ${ch}.`,
     closed: (ch: number, map: string) =>
@@ -220,9 +214,6 @@ const T = {
     plus1h: '+1h, still training',
     timeUp: (tag: string, ch: number, ign = '') =>
       `⏰ ${ign ? `**${ign}**: y` : 'Y'}our planned time in **${tag}** · Ch ${ch} is up. Still training? Or tap **I’m done** and the next player gets your spot.`,
-    extended: (ch: number) => `Got it: +1h in Ch ${ch}. Have fun!`,
-    doneThanks: (ch: number) =>
-      `Thanks! Your spot in Ch ${ch} goes to the next player.`,
     party: 'Party',
     line: 'Line',
     waiting: (n: number) => `${n} waiting`,
@@ -234,12 +225,6 @@ const T = {
     closedBoard: 'This queue is closed.',
     leader: 'Leader',
     live: 'Updates live',
-    inMin: (m: number) =>
-      m <= 0
-        ? 'up next'
-        : m < 60
-          ? `~in ${m}m`
-          : `~in ${Math.floor(m / 60)}h ${m % 60}m`,
   },
   vi: {
     youreUp: 'Đến lượt bạn!',
@@ -249,11 +234,6 @@ const T = {
     cantMake: 'Không tới được',
     leaderName: 'Tên đội trưởng',
     onTheWay: 'Đang tới ✓',
-    seated: (tag: string, ch: number, ign = '') =>
-      `✅ ${ign ? `**${ign}**` : 'Bạn'} đã vào **${tag}** · Kênh ${ch}. Chúc vui!`,
-    noShow: (ch: number) =>
-      `⌛ Bạn đã lỡ lượt ở Kênh ${ch} nên đã bị đưa ra khỏi hàng. Có thể vào lại bất cứ lúc nào.`,
-    left: (ch: number) => `Bạn đã rời hàng chờ Kênh ${ch}.`,
     removed: (ch: number) =>
       `Đội trưởng đã cho bạn ra khỏi hàng chờ Kênh ${ch}.`,
     closed: (ch: number, map: string) =>
@@ -276,9 +256,6 @@ const T = {
     plus1h: '+1 giờ, vẫn luyện',
     timeUp: (tag: string, ch: number, ign = '') =>
       `⏰ ${ign ? `**${ign}**: ` : ''}Đã hết thời gian dự kiến ở **${tag}** · Kênh ${ch}. Vẫn luyện tiếp? Hoặc bấm **Tôi xong** để người tiếp theo nhận vị trí.`,
-    extended: (ch: number) => `Đã thêm 1 giờ ở Kênh ${ch}. Chúc vui!`,
-    doneThanks: (ch: number) =>
-      `Cảm ơn! Vị trí của bạn ở Kênh ${ch} sẽ dành cho người tiếp theo.`,
     party: 'Tổ đội',
     line: 'Hàng chờ',
     waiting: (n: number) => `${n} đang chờ`,
@@ -290,24 +267,19 @@ const T = {
     closedBoard: 'Hàng chờ này đã đóng.',
     leader: 'Đội trưởng',
     live: 'Cập nhật trực tiếp',
-    inMin: (m: number) =>
-      m <= 0
-        ? 'kế tiếp'
-        : m < 60
-          ? `~sau ${m}m`
-          : `~sau ${Math.floor(m / 60)}h ${m % 60}m`,
   },
 };
 export const tx = (l: Lang) => T[l];
 
 // ---------- messages ----------
 
-const btn = (
-  label: string,
-  custom_id: string,
-  style = 2,
-  disabled = false,
-) => ({type: 2, style, label, custom_id, disabled});
+const btn = (label: string, customId: string, style = 2, disabled = false) => ({
+  type: 2,
+  style,
+  label,
+  custom_id: customId,
+  disabled,
+});
 export const row = (...components: unknown[]) => ({type: 1, components});
 
 export function calledDm(
@@ -502,5 +474,3 @@ export function timeUpDm(
     ],
   };
 }
-
-export const myEntry = entryOfUser;

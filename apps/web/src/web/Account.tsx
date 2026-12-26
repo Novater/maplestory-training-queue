@@ -1,7 +1,6 @@
 // Joining the app with an invite code, signing in, and the profile.
 
 import {INVITE_LEN, normalizeInvite} from '@tq/protocol';
-import {t} from '../lib/i18n';
 import {useEffect, useState} from 'preact/hooks';
 import {
   ApiError,
@@ -15,7 +14,7 @@ import {
   type MeInfo,
 } from '../lib/api';
 import {errText, loadMe, markPicked, me, toast} from '../lib/store';
-import {Button, ClaimIgn, LangToggle, TextField} from '../ui/kit';
+import {Button, ClaimIgn, TextField} from '../ui/kit';
 import {LinkDiscord} from '../ui/shared';
 import {SiteNav} from './App';
 
@@ -343,7 +342,7 @@ export function HeroArt({small}: {small?: boolean}) {
 }
 
 /** Shown once when a new personal key is made: the server keeps only a hash of it. */
-export function SaveKey({
+function SaveKey({
   keyText,
   onDone,
   first,
@@ -478,10 +477,6 @@ export function ProfileForm({first}: {first?: boolean}) {
       </form>
     </div>
   );
-}
-
-export function reloadMe() {
-  return loadMe();
 }
 
 /** The page behind a group link (/join/…): one tap to sign up. Not automatic, so link previews can't make accounts. */

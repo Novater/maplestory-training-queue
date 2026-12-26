@@ -135,13 +135,9 @@ export function MushroomHouse({
 /** Where a room is, if its host set a map or channel (rooms don't need either). */
 export const roomWhere = (s: {mapName: string; channel: number}) =>
   [s.channel ? `Ch ${s.channel}` : '', s.mapName].filter(Boolean).join(' · ');
-
-export const APP_NAME = 'partyquest.gg';
-
 /** The name with EXP picked out in gold. */
 export const Wordmark = () => (
   <span class="wm">
     partyquest<span class="wm__tld">.gg</span>
   </span>
 );
-export const APP_TAGLINE = 'Hang out, train together.';

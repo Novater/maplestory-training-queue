@@ -35,7 +35,7 @@ const dpip = () =>
 export const overlaySupported = () => !!dpip();
 
 /** The player's "Keep on top of the game" choice (on unless turned off). */
-export const keepOnTop = () => {
+const keepOnTop = () => {
   try {
     return (
       JSON.parse(localStorage.getItem('tq.settings') ?? '{}').onTop !== false

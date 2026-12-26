@@ -6,7 +6,6 @@ import {
   type Action,
   type ClientMsg,
   ERROR_TEXT,
-  nextToCall,
   type ErrorCode,
   type ExpSummary,
   type ExpView,
@@ -44,7 +43,7 @@ import {Live} from './socket';
 
 /** undefined while loading, null when signed out. */
 export const me = signal<MeInfo | null | undefined>(undefined);
-export const maps = signal<MapPreset[]>([]);
+const maps = signal<MapPreset[]>([]);
 /** Training queues are on hold (coming soon): only rooms can be opened, unless the server turns them on. */
 
 /**
@@ -230,8 +229,7 @@ export const errText = (e: unknown) =>
 
 export const lobby = signal<Map<string, QueueSummary>>(new Map());
 /** People in a room who are here (away people don't take a seat). */
-export const roomHere = (x: QueueSummary) =>
-  Math.max(0, x.party - (x.away ?? 0));
+const roomHere = (x: QueueSummary) => Math.max(0, x.party - (x.away ?? 0));
 /** "4/6 here · 1 away" for a room's lobby row. */
 export const roomCount = (x: QueueSummary) =>
   `${roomHere(x)}${x.room?.size ? `/${x.room.size}` : ''} here${x.away ? ` · ${x.away} away` : ''}`;
@@ -300,28 +298,6 @@ function stopLobby() {
   lobbyUsers = 0;
   lobbySock?.close();
   lobbySock = null;
-}
-
-export async function setSubscribed(queueId: string, on: boolean) {
-  const m = me.value;
-  if (!m) return;
-  const before = m.subscriptions;
-  me.value = {
-    ...m,
-    subscriptions: on
-      ? [...before, queueId]
-      : before.filter(x => x !== queueId),
-  };
-  try {
-    await api(`/api/queues/${queueId}/subscribe`, {
-      method: on ? 'PUT' : 'DELETE',
-    });
-    if (on)
-      toast('Subscribed. You’ll get a ping when the leader needs a fill.');
-  } catch (e) {
-    me.value = {...me.value!, subscriptions: before};
-    toast(errText(e));
-  }
 }
 
 export async function createQueue(
@@ -518,8 +494,6 @@ let sync: QueueSync | null = null;
 /** This page is the overlay (browser overlay window or desktop app). */
 const inOverlay = isTauri || /\/overlay(\.html)?$/.test(location.pathname);
 let watchingParty = false;
-
-export const isLeader = computed(() => shown.value?.role === 'leader');
 /** For the leader: who has the overlay open on this queue right now. */
 export const overlayUsers = computed(() => {
   const v = shown.value;
@@ -546,19 +520,6 @@ export const appUsers = computed(() => {
 export const discordUsers = computed(() => {
   const v = shown.value;
   return new Set(v && v.role === 'leader' ? (v.presence?.discord ?? []) : []);
-});
-/** For the leader: players in the queue with nothing open, who won't see alerts. */
-export const offlineCount = computed(() => {
-  const v = shown.value;
-  if (v?.role !== 'leader') return 0;
-  return Object.values(v.state.entries).filter(
-    e =>
-      e.userId &&
-      e.userId !== v.state.leaderId &&
-      !overlayUsers.value.has(e.userId) &&
-      !appUsers.value.has(e.userId) &&
-      !discordUsers.value.has(e.userId),
-  ).length;
 });
 
 export function openQueue(id: string) {
@@ -665,37 +626,6 @@ function flushDeferred() {
 }
 window.addEventListener('pagehide', flushDeferred);
 
-/** Take actions now, with a few seconds to undo them before they're sent. */
-export function actUndoable(acts: Action[], label: string) {
-  flushDeferred();
-  if (!sync || !queueConn.value) return;
-  const s = sync;
-  const items = acts.map(a => ({seq: s.act(a), act: a}));
-  shown.value = s.shown();
-  const d = {
-    items,
-    timer: window.setTimeout(() => {
-      if (deferred === d) flushDeferred();
-    }, 5000),
-  };
-  deferred = d;
-  toast(
-    label,
-    {
-      label: 'Undo',
-      run: () => {
-        if (deferred !== d) return;
-        window.clearTimeout(d.timer);
-        deferred = null;
-        for (const it of items) s.cancel(it.seq);
-        shown.value = s.shown();
-        toast('Undone');
-      },
-    },
-    5000,
-  );
-}
-
 export function act(a: Action) {
   flushDeferred(); // keep the order the leader did things in
   const live = queueConn.value;
@@ -713,11 +643,6 @@ export function act(a: Action) {
       me.value = {...m, currentQueueId: queueId.value};
     if (a.a === 'leave') me.value = {...m, currentQueueId: null};
   }
-}
-
-export function setWatchParty(on: boolean) {
-  watchingParty = on;
-  queueConn.value?.send({t: 'watch_party', on});
 }
 
 export const serverNow = () => (sync ? sync.serverNow() : Date.now());
@@ -941,16 +866,6 @@ export function copyName(ign: string, mode: CopyMode = copyMode.value) {
   if (navigator.clipboard?.writeText)
     navigator.clipboard.writeText(text).then(done, fallback);
   else fallback();
-}
-
-/** Call the next player and copy their name, ready to whisper. */
-export function callNextAndCopy(slotId?: string) {
-  const v = shown.value;
-  if (v?.role !== 'leader') return;
-  const s = v.state;
-  const next = nextToCall(s, slotId)?.entry;
-  act({a: 'call_next', ...(slotId ? {slotId} : {})});
-  if (next) copyName(next.ign);
 }
 
 /** Who's in the party (by entry id), with names: queue spots, leaders and people inside a room. */

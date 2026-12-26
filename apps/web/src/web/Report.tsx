@@ -18,7 +18,7 @@ interface RunParse {
   lvN: number;
   lv: number;
 }
-export interface MapRow {
+interface MapRow {
   map: string;
   name: string;
   street: string;

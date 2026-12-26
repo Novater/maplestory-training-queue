@@ -3,7 +3,7 @@
 
 import {signal} from '@preact/signals';
 
-export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 /** A newer version is live: show "Reload". */
 export const updateReady = signal(false);
 

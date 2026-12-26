@@ -54,6 +54,7 @@ export default tseslint.config(
         {
           selector: 'variable',
           format: ['camelCase', 'UPPER_CASE', 'PascalCase'],
+          leadingUnderscore: 'allow',
         },
         {
           selector: 'parameter',
@@ -67,6 +68,18 @@ export default tseslint.config(
         {selector: 'import', format: null},
       ],
       '@typescript-eslint/no-explicit-any': 'error',
+      // Google TypeScript guide: === always, except `== null`, which also matches undefined.
+      eqeqeq: ['error', 'always', {null: 'ignore'}],
+      // A leading underscore marks a value that must be named but is not used, such as a
+      // field taken out of an object with destructuring.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          destructuredArrayIgnorePattern: '^_',
+        },
+      ],
     },
   },
   {

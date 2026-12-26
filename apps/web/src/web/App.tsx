@@ -511,7 +511,7 @@ function AlertCard({a}: {a: Alert}) {
 }
 
 /** The main way to use the app: a small window on top of the game. */
-export function OverlayButton({onChoose}: {onChoose?: () => void}) {
+function OverlayButton({onChoose}: {onChoose?: () => void}) {
   const m = me.value;
   const open = overlayOpen.value;
   if (isPhone())
@@ -599,8 +599,6 @@ function OverlayChoice({onClose}: {onClose: () => void}) {
     </Dialog>
   );
 }
-
-export {openOverlayWindow} from '../lib/overlayWindow';
 
 /** Opened from Discord's pinned "Open the overlay": one button, then the overlay asks for the IGN itself. */
 const landing = signal(

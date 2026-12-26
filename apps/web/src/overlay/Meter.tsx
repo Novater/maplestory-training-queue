@@ -26,7 +26,7 @@ const loadSort = (): RoomSort => {
     return 'rate';
   }
 };
-export const roomSort = signal<RoomSort>(loadSort());
+const roomSort = signal<RoomSort>(loadSort());
 const setSort = (v: RoomSort) => {
   roomSort.value = v;
   try {
@@ -47,7 +47,7 @@ const HUES = [
   '#d86a6a',
   '#7f93c9',
 ];
-export const personColour = (ign: string, you?: boolean) => {
+const personColour = (ign: string, you?: boolean) => {
   if (you) return '#e0679f';
   let h = 0;
   for (const c of ign) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -114,7 +114,7 @@ export function roomRows(
  * The rows under a heading per map: yours first, then the busiest; town (or no map) and people not
  * sharing last. Each map keeps the chosen sort inside it.
  */
-export function byMap(
+function byMap(
   rows: RoomRow[],
 ): Array<{key: string; name: string; rows: RoomRow[]}> {
   const groups = new Map<string, RoomRow[]>();
@@ -140,7 +140,7 @@ export function byMap(
 }
 
 /** A level's EXP bar: dull gold up to where the session started, bright gold for what's been earned since. */
-export function LevelBar({
+function LevelBar({
   start,
   now,
   label,
@@ -322,11 +322,10 @@ function Row({
 }
 
 /**
- * The room's people (who's here), each with their own EXP bar. The header folds them to names,
- * sorts (optional) and copies a line for game chat. `menu`/`under` add the host's ⋯ for someone.
+ * The room's people (who's here), each with their own EXP bar. The header switches between
+ * details and names only. `menu`/`under` add the host's ⋯ for someone.
  */
 export function RoomPeople({
-  place,
   size,
   people,
   folded,
@@ -335,7 +334,6 @@ export function RoomPeople({
   menu,
   under,
 }: {
-  place: string;
   size?: number | null;
   people: RoomPerson[];
   folded: boolean;

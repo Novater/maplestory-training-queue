@@ -6,7 +6,6 @@ import {useEffect, useRef, useState} from 'preact/hooks';
 import {signal} from '@preact/signals';
 import type {ExpView} from '@tq/protocol';
 import {
-  soloExp,
   awaitReport,
   closeLastSession,
   dismissLastSession,
@@ -55,12 +54,11 @@ import {
   setTrainAt,
   trainAt,
 } from '../lib/expShare';
-import {Beat, Gains, Roll, still} from './live';
-import {copyText, playerLink, reportLink} from '../lib/copy';
+import {Beat, Gains, Roll} from './live';
+import {playerLink, reportLink} from '../lib/copy';
 
 /** Your own page on the website. */
 export const myPage = () => playerLink(me.value?.profile?.ign ?? '');
-const plusExp = (x: number) => `+${fmtExp(x)} EXP`;
 
 /** A whole number with thousands separators (270,412): for reports and rankings, where exact matters. */
 export const fmtFull = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -80,13 +78,6 @@ export function fmtMin(m: number): string {
   return `${Math.max(1, m)}m`;
 }
 export const pctText = (p: number) => `${(p / 100).toFixed(2)}%`;
-
-/** Their shared EXP is going up: they're at the map, training (so not still "on the way"). */
-export function earningExp(eid: string): boolean {
-  const r = expRows.value[eid];
-  return !!r && r.st === 'live' && (r.rate ?? 0) > 0;
-}
-
 /** Training / Idle 4m / Away 12m, worked out from their EXP (null when they don't share it). */
 export type ExpStatus = {k: 'tr' | 'id' | 'aw' | 'pa'; label: string};
 export function expStatus(r: ExpView | undefined): ExpStatus | null {
@@ -146,7 +137,7 @@ export function ExpChips({eid}: {eid?: string}) {
 }
 
 /** "Lv 73 in 41m": time to the next level, as a small yellow chip. */
-export function TtlChip({r}: {r: ExpView}) {
+function TtlChip({r}: {r: ExpView}) {
   const t = ttlText(r);
   if (t.txt === '—') return null;
   return (
@@ -211,35 +202,6 @@ export function ExpLine({eid}: {eid?: string}) {
     </div>
   );
 }
-
-/** "now 310k": EXP/hr over the last minute, green when well above the steady rate, red when well below. */
-export function NowPill({r}: {r: ExpView}) {
-  if (
-    r.st !== 'live' ||
-    r.now === undefined ||
-    r.now === null ||
-    r.rate === null
-  )
-    return null;
-  const cls =
-    r.now >= r.rate * 1.1
-      ? ' now--up'
-      : r.now <= r.rate * 0.7
-        ? ' now--dn'
-        : '';
-  return (
-    <span class={`now${cls}`} title="EXP/hr over the last minute">
-      <i aria-hidden="true" />
-      {`last min ${fmtExp(r.now)}`}
-    </span>
-  );
-}
-const falling = (r: ExpView) =>
-  r.st === 'live' &&
-  r.rate !== null &&
-  r.now !== undefined &&
-  r.now !== null &&
-  r.now <= r.rate * 0.7;
 
 /** Overlay rows: the level and EXP/hr, a game-style EXP gauge with the %, and time to the next level. */
 export function ExpGauge({eid, gz}: {eid?: string; gz?: string}) {
@@ -335,7 +297,7 @@ export function PartyRate({eids}: {eids: Array<string | undefined>}) {
 }
 
 /** Level-ups in the party right now, newest first (cleared after a while or when closed). */
-export const levelUps = signal<
+const levelUps = signal<
   Array<{id: string; name: string; lv: number; me: boolean; at: number}>
 >([]);
 
@@ -667,7 +629,7 @@ function LevelAsk() {
       class="xp-card lvask"
       onSubmit={e => {
         e.preventDefault();
-        submit();
+        void submit();
       }}
     >
       <b>What level are you?</b>
@@ -1721,60 +1683,6 @@ export function BarGraph({
         </span>
       )}
     </div>
-  );
-}
-
-/** Now, average and peak as three small tiles, keyed to the graph's marks. */
-function StatTiles({r, small}: {r: ExpView; small?: boolean}) {
-  const m = r.me;
-  const live = r.st === 'live';
-  // A new peak gets a moment: the tile flashes and says so.
-  const pk = useRef(m?.best ?? null);
-  const [peaked, setPeaked] = useState(false);
-  useEffect(() => {
-    const was = pk.current;
-    pk.current = m?.best ?? null;
-    if (!was || !m?.best || m.best <= was || still()) return;
-    setPeaked(true);
-    const t = setTimeout(() => setPeaked(false), 2400);
-    return () => clearTimeout(t);
-  }, [m?.best]);
-  return (
-    <span class={`tiles${small ? ' tiles--sm' : ''}`}>
-      <span
-        class={`tile${r.quiet ? ' tile--dn' : ''}`}
-        title="EXP/hr over the last minute"
-      >
-        <span class="tile__k">
-          <i class="sw sw--now" />
-          last min
-        </span>
-        <b>
-          {!live ? '—' : r.now == null ? '—' : <Roll v={r.now} fmt={fmtExp} />}
-        </b>
-      </span>
-      <span
-        class="tile"
-        title="EXP/hr over this whole session (paused time left out)"
-      >
-        <span class="tile__k">
-          <i class="sw sw--avg" />
-          {small ? 'avg' : 'average'}
-        </span>
-        <b>{m?.avg ? <Roll v={m.avg} fmt={fmtExp} /> : '—'}</b>
-      </span>
-      <span
-        class={`tile${peaked ? ' tile--peak' : ''}`}
-        title="EXP/hr in your best 5 minutes this session"
-      >
-        <span class="tile__k">
-          <i class="sw sw--pk" />
-          peak
-        </span>
-        <b>{m?.best ? <Roll v={m.best} fmt={fmtExp} /> : '—'}</b>
-        {peaked && !small && <span class="peakpill">New peak!</span>}
-      </span>
-    </span>
   );
 }
 

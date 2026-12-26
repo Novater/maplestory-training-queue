@@ -269,14 +269,7 @@ export const isPhone = () => {
     return false;
   }
 };
-/** On a phone, the player chose the full website over the overlay view. */
-export const wantsFullSite = () => {
-  try {
-    return localStorage.getItem('tq.fullSite') === '1';
-  } catch {
-    return false;
-  }
-};
+
 export function setFullSite(on: boolean) {
   try {
     if (on) localStorage.setItem('tq.fullSite', '1');
